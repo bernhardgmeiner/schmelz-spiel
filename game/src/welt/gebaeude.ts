@@ -60,7 +60,7 @@ function wand(b: Bauer, w: Wand, art: Art, nr: number) {
   const L = w.l, P = 'putz' as const, ab = art === 'haupt' ? TUER_BREITE / 2 : art === 'hof' ? 1.55 : 0;
   // Kollision und Türöffnung
   if (ab) { w.sperre(ab, L, 0, H); w.sperre(0, ab, art === 'haupt' ? TUER_HOEHE : 4.8, H); } else w.sperre(0, L, 0, H);
-  const tafel = (s0: number, s1: number, y0: number, y1: number, f = CREME) => { if (s1 - s0 > 0.01 && y1 - y0 > 0.01) w.box((s0 + s1) / 2, y0, -0.15, s1 - s0, y1 - y0, 0.3, f, { stoff: P, verlauf: y0 < 0.6 }); };
+  const tafel = (s0: number, s1: number, y0: number, y1: number, f = CREME) => { if (s1 - s0 > 0.01 && y1 - y0 > 0.01) w.box((s0 + s1) / 2, y0, -0.09, s1 - s0, y1 - y0, 0.18, f, { stoff: P, verlauf: y0 < 0.6 }); };
   const fuge = (s: number, y0: number, y1: number) => w.box(s, y0, 0.0, 0.034, y1 - y0, 0.006, FUGE, { schatten: false, verlauf: false }), lage = (s0: number, s1: number, y: number) => w.box((s0 + s1) / 2, y - 0.017, 0, s1 - s0, 0.034, 0.006, FUGE, { schatten: false, verlauf: false });
   // Sockel und Dachkante
   sockel(w, ab, L); attika(w, L, H);
@@ -94,7 +94,7 @@ function wand(b: Bauer, w: Wand, art: Art, nr: number) {
 
 /** Fassadensockel aus dunklerem Beton, oben abgeschrägt, mit Schattenfuge zur Wand */
 function sockel(w: Wand, s0: number, s1: number) {
-  const m = (s0 + s1) / 2, l = s1 - s0;
+  const m = (s0 + s1) / 2, l = s1 - s0 + 0.01; // an freien Enden 5 mm über die Wand, bündig würde es flackern
   w.box(m, 0, 0.0, l, 0.42, 0.1, SOCKEL, { stoff: 'beton' }); w.box(m, 0.405, -0.012, l, 0.06, 0.08, SOCKEL, { stoff: 'beton', kippX: -0.6 * w.aussen, verlauf: false, schatten: false });
   w.box(m, 0.46, 0.0, l, 0.018, 0.008, 0x6f6b63, { schatten: false, verlauf: false });
 }
@@ -102,7 +102,7 @@ function sockel(w: Wand, s0: number, s1: number) {
 function attika(w: Wand, l: number, h: number) {
   const o: BauOpt = { stoff: 'metall', verlauf: false };
   w.box(l / 2, h - 0.34, 0.0, l, 0.02, 0.01, 0x77736b, { schatten: false, verlauf: false });
-  w.box(l / 2, h - 0.02, -0.14, l + 0.12, 0.09, 0.46, 0xa4abae, o); w.box(l / 2, h - 0.1, 0.075, l + 0.12, 0.1, 0.022, 0x9aa1a4, o);
+  w.box(l / 2, h - 0.02, -0.14, l + 0.12, 0.09, 0.46, 0xa4abae, o); w.box(l / 2, h - 0.1, 0.075, l + 0.11, 0.1, 0.022, 0x9aa1a4, o);
 }
 
 function dach(b: Bauer, winter: boolean, r: () => number) {
@@ -111,7 +111,7 @@ function dach(b: Bauer, winter: boolean, r: () => number) {
   const X = LOCH.x + 0.12, h = new THREE.Path(); [[-X, LOCH.z0 - 0.12], [X, LOCH.z0 - 0.12], [X, LOCH.z1 + 0.12], [-X, LOCH.z1 + 0.12]].forEach(([x, z], i) => (i ? h.lineTo(x, -z) : h.moveTo(x, -z))); f.holes.push(h);
   b.form(new THREE.ShapeGeometry(f).rotateX(-Math.PI / 2), new THREE.Matrix4().makeTranslation(0, 12.5, 0), winter ? 0xeff3f6 : 0xb3ada0, { ...deko, stoff: 'erde', verlauf: false });
   // Aufbauten: Lüftung, Lichtkuppeln, Stiegenhauskopf, Photovoltaik
-  for (const [x, z, br, t, ho] of [[-17, 3.5, 3.4, 2.6, 1.7], [17.5, 40.5, 4.2, 3, 1.5], [0, 40.6, 5, 3.2, 2.1], [17, -6, 2, 2, 1.1], [-28, 40, 2.4, 1.8, 1.2]] as number[][]) { b.box(x, 12.5, z, br, ho, t, 0xc3c8ca, { ...deko, stoff: 'metall' }); b.box(x, 12.5 + ho, z, br + 0.2, 0.08, t + 0.2, 0x9ba2a5, { ...deko, stoff: 'metall' }); for (let i = 0; i < 6; i++) b.box(x, 12.8 + i * 0.13, z - t / 2 - 0.02, br * 0.6, 0.05, 0.05, 0x7e868a, { ...deko, schatten: false }); }
+  for (const [x, z, br, t, ho] of [[-17, 3.5, 3.4, 2.6, 1.7], [17.5, 40.5, 4.2, 3, 1.5], [0, 40.6, 5, 3.2, 2.1], [17, -6, 2, 2, 1.1], [-28, 40, 2.4, 1.8, 1.2]] as number[][]) for (const zone of x ? ['aussen'] : ['aussen', 'dachhof']) b.in(zone, 'matt', () => { b.box(x, 12.5, z, br, ho, t, 0xc3c8ca, { ...deko, stoff: 'metall' }); b.box(x, 12.5 + ho, z, br + 0.2, 0.08, t + 0.2, 0x9ba2a5, { ...deko, stoff: 'metall' }); for (let i = 0; i < 6; i++) b.box(x, 12.8 + i * 0.13, z - t / 2 - 0.02, br * 0.6, 0.05, 0.05, 0x7e868a, { ...deko, schatten: false }); });
   for (let i = 0; i < 9; i++) { const x = [-29, 29, -18, 18, -18, 18, -8, 8, 28][i], z = [3.6, 3.6, 14, 14, 30, 30, 5, 5, 40][i]; b.box(x, 12.5, z, 1.3, 0.35, 1.3, 0xd6d9d8, deko); b.kugel(x, 12.82, z, 0.62, 0xcfe0e6, { ...deko, sy: 0.45, fein: 1 }); }
   if (!winter) for (let q = 0; q < 2; q++) for (let i = 0; i < 9; i++) for (const s of [-1, 1]) b.box(s * (12.4 + q * 5.2), 12.72, 11.5 + i * 2.6, 4.6, 0.05, 1.7, 0x1c2b44, { ...deko, stoff: 'metall', kippX: 0.3 });
   b.stab([-1.5, 12.5, 41], [-1.5, 19, 41], 0.07, 0xb9bfc2, deko); for (let i = 0; i < 5; i++) b.box(-1.5, 17 + i * 0.36, 41, 1.1 - i * 0.13, 0.025, 0.025, 0xb9bfc2, deko); void r;
@@ -125,13 +125,13 @@ function turnsaaltrakt(b: Bauer, winter: boolean) {
     const w = new Wand(b, [s * 26.7, 56.1], [s * 26.7, 83.5], s), n = 9, t = w.l / n;
     const zug = (W: Wand, l: number, band: boolean, k: number) => {
       const q = (y0: number, y1: number, f: number, tief = 0.3) => W.box(l / 2, y0, -tief / 2, l, y1 - y0, tief, f, { ...M, verlauf: y0 < 0.6 });
-      q(0, 2.6, CREME); q(2.6, band ? 5.2 : 9, GELB); if (band) q(7.3, 9, GELB); sockel(W, 0, l); attika(W, l, 9); W.box(l / 2, 2.58, 0.01, l, 0.05, 0.05, 0xd0d4d3, { stoff: 'metall', verlauf: false });
-      for (let i = 0; i <= k; i++) { const p = (i * l) / k; if (i && i < k) { W.box(p, 2.63, 0, 0.022, 2.57, 0.008, 0xb98a22, { schatten: false }); W.box(p, 7.3, 0, 0.022, 1.7, 0.008, 0xb98a22, { schatten: false }); W.box(p, 0.34, 0, 0.022, 2.24, 0.008, FUGE, { schatten: false }); } if (band && i < k) { W.fenster(p + l / k / 2, l / k - 0.16, 5.2, 7.3); W.box(p, 5.2, -0.1, 0.16, 2.1, 0.2, 0xdfe2e1, { stoff: 'metall', verlauf: false }); } }
+      q(0, 2.6, CREME); q(2.6, band ? 5.2 : 9, GELB); if (band) q(7.3, 9, GELB); sockel(W, 0, l); attika(W, l, 9); W.box(l / 2, 2.58, 0.01, l + 0.014, 0.05, 0.05, 0xd0d4d3, { stoff: 'metall', verlauf: false });
+      for (let i = 0; i <= k; i++) { const p = (i * l) / k; if (i && i < k) { W.box(p, 2.63, 0, 0.022, 2.57, 0.008, 0xb98a22, { schatten: false }); W.box(p, 7.3, 0, 0.022, 1.7, 0.008, 0xb98a22, { schatten: false }); W.box(p, 0.47, 0, 0.022, 2.11, 0.008, FUGE, { schatten: false }); } if (band && i < k) { W.fenster(p + l / k / 2, l / k - 0.16, 5.2, 7.3); W.box(p, 5.2, -0.1, 0.16, 2.1, 0.2, 0xdfe2e1, { stoff: 'metall', verlauf: false }); } }
     };
     zug(w, w.l, true, n); void t;
-    const sued = new Wand(b, [s * 26.7, 83.5], [s * 10, 83.5], s); zug(sued, sued.l, false, 6);
-    const nord = new Wand(b, [s * 21.8, 56.1], [s * 26.7, 56.1], s); zug(nord, nord.l, false, 2);
-    const oben = new Wand(b, [s * 10, 83.5], [s * 10, 56.1], s); oben.box(oben.l / 2, 6.9, -0.15, oben.l, 2.1, 0.3, GELB, M); oben.box(oben.l - 26.9, 0, -0.15, 0.6, 6.9, 0.3, CREME, M); b.box(s * 10.15, 9, 69.8, 0.42, 0.07, 27.4, 0xaab1b4, { ...deko, stoff: 'metall' });
+    const sued = new Wand(b, [s * 26.69, 83.5], [s * 10.02, 83.5], s); zug(sued, sued.l, false, 6);
+    const nord = new Wand(b, [s * 21.8, 56.1], [s * 26.69, 56.1], s); zug(nord, nord.l, false, 2);
+    const oben = new Wand(b, [s * 10, 83.5], [s * 10, 56.1], s); oben.box(oben.l / 2, 6.9, -0.15, oben.l, 2.1, 0.3, GELB, M); oben.box(oben.l - 26.9, 0, -0.15, 0.6, 6.9, 0.3, CREME, M); b.box(s * 10.15, 9, 69.8, 0.42, 0.062, 27.4, 0xaab1b4, { ...deko, stoff: 'metall' });
     b.box(s * 18.35, 8.6, 69.8, 16.5, 0.1, 27.2, dachf, { ...deko, stoff: 'erde' }); b.box(s * 16, 6.9, 56.0, 12, 2.1, 0.3, GELB, M);
     for (let i = 0; i < 4; i++) { b.box(s * 18, 8.7, 60 + i * 6.2, 3.2, 0.5, 1.4, 0xd6d9d8, deko); b.box(s * 18, 9.2, 60 + i * 6.2, 3, 0.06, 1.2, 0xbcd3dc, deko); }
   }

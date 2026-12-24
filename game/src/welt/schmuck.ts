@@ -1,7 +1,7 @@
 // Schmuck und Bilder: Formen unter dem Oberlicht, Christbaum, Pinnwand, Karten, Plakate.
 
 import * as THREE from 'three';
-import { Bauer, bildflaeche, pseudoZufall, SCHRIFT, type BauOpt } from './bauer';
+import { Bauer, bildSpaeter, pseudoZufall, SCHRIFT, type BauOpt } from './bauer';
 
 const deko: BauOpt = { kollision: false };
 const licht: BauOpt = { kollision: false, art: 'leucht' };
@@ -30,7 +30,8 @@ export function formenAmHimmel(b: Bauer) {
 }
 
 export function christbaum(b: Bauer, x: number, y: number, z: number, g: number) {
-  b.zylinder(x, y, z, 0.2 * g, 0.24 * g, 0.7 * g, 0x7a5236, { kollision: true });
+  b.zylinder(x, y, z, 0.2 * g, 0.24 * g, 0.7 * g, 0x7a5236, deko);
+  b.kollisionRund(x, y, z, 1.5 * g, 5 * g); // bis zu den Spitzen der untersten Zweige
   // Viele gezackte Lagen übereinander: Spitzen hängen, Kerben liegen höher
   for (let i = 0; i < 11; i++) {
     const n = 26 - i, R = (1.8 - i * 0.155) * g, h = (0.95 - i * 0.03) * g, y0 = y + (0.62 + i * 0.4) * g, p: number[] = [];
@@ -48,24 +49,10 @@ export function christbaum(b: Bauer, x: number, y: number, z: number, g: number)
   b.form(stern, new THREE.Matrix4().makeTranslation(x, y + 5.3 * g, z), 0xffe07a, licht);
 }
 
-export function pinnwand(): THREE.Mesh {
-  return bildflaeche(3.4, 1.7, (g, w, h) => {
-    g.fillStyle = '#c99c62'; g.fillRect(0, 0, w, h); g.strokeStyle = '#8b5e34'; g.lineWidth = 14; g.strokeRect(0, 0, w, h);
-    const z: [string, string, number, number, number, number][] = [['Schulgarten', 'sucht Hände!', 0.05, 0.1, 0.25, 0.38], ['Lesekreis', 'Dienstag', 0.36, 0.08, 0.2, 0.34], ['Schmelzlauf', '1 Runde, 1 Ziel', 0.62, 0.12, 0.32, 0.36], ['Schachklub', 'Zug um Zug', 0.08, 0.55, 0.24, 0.34], ['Band gesucht:', 'Bass & Drums', 0.4, 0.5, 0.25, 0.4], ['Fundbüro', 'fragt Lina', 0.7, 0.56, 0.23, 0.34]];
-    z.forEach(([a, c, x, y, b, hh], i) => {
-      g.save(); g.translate((x + b / 2) * w, (y + hh / 2) * h); g.rotate(((i % 3) - 1) * 0.045);
-      g.fillStyle = ['#fff8e4', '#d7ecf7', '#ffe08a', '#f9d3da', '#dff0d2', '#ffffff'][i]; g.fillRect((-b * w) / 2, (-hh * h) / 2, b * w, hh * h);
-      g.fillStyle = '#17324a'; g.textAlign = 'center'; g.font = `700 ${h * 0.085}px ${SCHRIFT}`; g.fillText(a, 0, -h * 0.02, b * w * 0.9);
-      g.font = `500 ${h * 0.065}px ${SCHRIFT}`; g.fillText(c, 0, h * 0.08, b * w * 0.9);
-      g.fillStyle = '#d4483b'; g.beginPath(); g.arc(0, (-hh * h) / 2 + 14, 8, 0, 7); g.fill(); g.restore();
-    });
-  });
-}
-
 export function periodensystem(): THREE.Mesh {
   // 1 bis 36, Position (Spalte, Zeile) aus den Gruppen des Periodensystems
   const s = 'H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr'.split(' ');
-  return bildflaeche(3.4, 1.7, (g, w, h) => {
+  return bildSpaeter(3.4, 1.7, (g, w, h) => {
     g.fillStyle = '#fdf8ee'; g.fillRect(0, 0, w, h); g.fillStyle = '#17324a'; g.font = `700 40px ${SCHRIFT}`; g.fillText('Periodensystem: die ersten 36 Elemente', 30, 58);
     const c = (w - 60) / 18, r = (h - 110) / 4;
     s.forEach((e, i) => {
@@ -90,7 +77,7 @@ const WELT: [string, number[]][] = [ // stark vereinfachte Umrisse (Länge, Brei
 const umriss = (g: CanvasRenderingContext2D, p: number[], X: (l: number) => number, Y: (b: number) => number) => { g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(X(p[i]), Y(p[i + 1])); g.closePath(); g.fill(); g.stroke(); };
 
 export function weltkarte(b = 2.2, h = 1.25): THREE.Mesh {
-  return bildflaeche(b, h, (g, w, hh) => {
+  return bildSpaeter(b, h, (g, w, hh) => {
     g.fillStyle = '#fbfaf4'; g.fillRect(0, 0, w, hh); g.fillStyle = '#a9d3ea'; g.fillRect(w * 0.02, hh * 0.04, w * 0.96, hh * 0.92);
     const X = (l: number) => w * (0.5 + (l / 360) * 0.95), Y = (br: number) => hh * (0.6 - (br / 180) * 1.12);
     g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 1; for (let l = -150; l <= 150; l += 30) { g.beginPath(); g.moveTo(X(l), hh * 0.04); g.lineTo(X(l), hh * 0.96); g.stroke(); } for (let q = -40; q <= 80; q += 20) { g.beginPath(); g.moveTo(w * 0.02, Y(q)); g.lineTo(w * 0.98, Y(q)); g.stroke(); }
@@ -101,7 +88,7 @@ export function weltkarte(b = 2.2, h = 1.25): THREE.Mesh {
 
 const OESTERREICH = [9.53, 47.27, 9.6, 47.53, 9.75, 47.58, 9.97, 47.5, 10.18, 47.28, 10.45, 47.58, 10.87, 47.5, 11.2, 47.42, 11.6, 47.58, 12.2, 47.6, 12.25, 47.7, 12.8, 47.6, 13.05, 47.5, 13.0, 47.72, 12.9, 47.95, 12.76, 48.12, 13.35, 48.35, 13.5, 48.57, 13.83, 48.77, 14.05, 48.6, 14.7, 48.6, 14.98, 49.0, 15.5, 48.95, 16.1, 48.75, 16.9, 48.72, 16.95, 48.25, 17.15, 48.0, 17.07, 47.72, 16.45, 47.68, 16.5, 47.4, 16.45, 47.0, 16.1, 46.85, 15.65, 46.7, 15.0, 46.62, 14.55, 46.4, 13.7, 46.53, 12.75, 46.65, 12.4, 46.72, 12.15, 46.93, 12.13, 47.08, 11.5, 47.0, 11.0, 46.78, 10.47, 46.86, 10.1, 46.85, 9.87, 47.0];
 export function oesterreichkarte(b = 2.1, h = 1.2): THREE.Mesh {
-  return bildflaeche(b, h, (g, w, hh) => {
+  return bildSpaeter(b, h, (g, w, hh) => {
     g.fillStyle = '#f7f3e4'; g.fillRect(0, 0, w, hh);
     const X = (l: number) => w * (0.06 + ((l - 9.4) / 7.9) * 0.88), Y = (br: number) => hh * (0.9 - ((br - 46.3) / 2.85) * 0.76);
     g.lineJoin = 'round'; g.strokeStyle = '#b5452f'; g.lineWidth = 5; const v = g.createLinearGradient(0, hh, w, 0); v.addColorStop(0, '#c98a4b'); v.addColorStop(0.45, '#d9b565'); v.addColorStop(0.75, '#a9c46c'); v.addColorStop(1, '#8dbb68'); g.fillStyle = v; umriss(g, OESTERREICH, X, Y);
@@ -109,33 +96,6 @@ export function oesterreichkarte(b = 2.1, h = 1.2): THREE.Mesh {
     g.fillStyle = '#22252c'; for (const [n, l, br] of [['Wien', 16.37, 48.21], ['Graz', 15.44, 47.07], ['Linz', 14.29, 48.31], ['Salzburg', 13.05, 47.8], ['Innsbruck', 11.39, 47.26], ['Klagenfurt', 14.31, 46.62], ['Bregenz', 9.75, 47.5], ['Eisenstadt', 16.53, 47.85], ['St. Pölten', 15.63, 48.2]] as [string, number, number][]) { g.beginPath(); g.arc(X(l), Y(br), n === 'Wien' ? 8 : 5, 0, 7); g.fill(); g.font = `${n === 'Wien' ? 800 : 600} ${hh * (n === 'Wien' ? 0.055 : 0.04)}px ${SCHRIFT}`; g.textAlign = l > 16 ? 'right' : 'left'; g.fillText(n, X(l) + (l > 16 ? -11 : 9), Y(br) - 7); }
     g.textAlign = 'left'; g.font = `800 ${hh * 0.09}px ${SCHRIFT}`; g.fillText('Österreich', w * 0.05, hh * 0.13);
   }, 420);
-}
-
-/** Selbst gemachte Plakate zu Ländern oder Themen, mit Fotos-Flächen und Schriftzeilen. */
-export function themenplakat(titel: string, farbe: string, saat: number, b = 0.75, h = 1): THREE.Mesh {
-  return bildflaeche(b, h, (g, w, hh) => {
-    const r = pseudoZufall(saat * 91 + 7), p = ['#e0633c', '#3f77b5', '#f0b63a', '#2f9c95', '#d94f70', '#6fa84f', '#8fc4e2'];
-    g.fillStyle = farbe; g.fillRect(0, 0, w, hh); g.fillStyle = '#fffdf6'; g.fillRect(w * 0.05, hh * 0.03, w * 0.9, hh * 0.13);
-    g.fillStyle = '#22303c'; g.textAlign = 'center'; let gr = hh * 0.1; do { g.font = `800 ${gr}px ${SCHRIFT}`; gr -= 1; } while (g.measureText(titel).width > w * 0.84); g.fillText(titel, w / 2, hh * 0.13);
-    for (let i = 0; i < 6; i++) { // Bild oder Text
-      g.save(); g.translate(w * (0.27 + (i % 2) * 0.46), hh * (0.31 + Math.floor(i / 2) * 0.26)); g.rotate((r() - 0.5) * 0.1); const bw = w * 0.4, bh = hh * 0.21;
-      g.fillStyle = '#fff'; g.fillRect(-bw / 2, -bh / 2, bw, bh);
-      if ((i + saat) % 3) { const v = g.createLinearGradient(0, -bh / 2, 0, bh / 2); v.addColorStop(0, '#9fd0ee'); v.addColorStop(0.55, '#e9f2ea'); v.addColorStop(0.56, p[Math.floor(r() * 7)]); v.addColorStop(1, '#4b6b3f'); g.fillStyle = v; g.fillRect(-bw * 0.46, -bh * 0.45, bw * 0.92, bh * 0.9); g.fillStyle = p[Math.floor(r() * 7)]; g.beginPath(); g.moveTo(-bw * 0.3, bh * 0.2); g.lineTo(bw * (r() - 0.5) * 0.4, -bh * 0.25); g.lineTo(bw * 0.35, bh * 0.2); g.fill(); }
-      else { g.fillStyle = '#5b6670'; for (let k = 0; k < 7; k++) g.fillRect(-bw * 0.42, -bh * 0.38 + k * bh * 0.12, bw * (0.6 + r() * 0.24), bh * 0.035); }
-      g.restore();
-    }
-  }, 300);
-}
-
-/** Buntes Bild aus dem Kunstunterricht. */
-export function kunstbild(i: number, b = 1.0, h = 0.8): THREE.Mesh {
-  return bildflaeche(b, h, (g, w, hh) => {
-    const r = pseudoZufall(40 + i), p = [['#1f3b63', '#e8b84a', '#e4572e', '#f3efe0', '#4f8fbf'], ['#f1e3c6', '#b5452f', '#2f5d50', '#e0a030', '#22252c'], ['#dfe9ee', '#d94f70', '#3f77b5', '#f0b63a', '#6fa84f']][i % 3];
-    g.fillStyle = '#fff'; g.fillRect(0, 0, w, hh); g.save(); g.beginPath(); g.rect(w * 0.05, hh * 0.06, w * 0.9, hh * 0.88); g.clip(); g.fillStyle = p[0]; g.fillRect(0, 0, w, hh);
-    for (let k = 0; k < 70; k++) { g.globalAlpha = 0.35 + r() * 0.5; g.fillStyle = p[Math.floor(r() * 5)]; g.strokeStyle = g.fillStyle; const x = r() * w, y = r() * hh, q = 14 + r() * 70; g.save(); g.translate(x, y); g.rotate(r() * 6);
-      if (i % 4 === 0) { g.lineWidth = 6 + r() * 12; g.beginPath(); g.arc(0, 0, q, 0, 2 + r() * 4); g.stroke(); } else if (i % 4 === 1) g.fillRect(-q / 2, -q / 6, q, q / 3); else if (i % 4 === 2) { g.beginPath(); g.ellipse(0, 0, q * 0.6, q * 0.25, 0, 0, 7); g.fill(); } else { g.beginPath(); g.moveTo(0, -q * 0.6); g.lineTo(q * 0.5, q * 0.4); g.lineTo(-q * 0.5, q * 0.4); g.fill(); } g.restore(); }
-    g.restore();
-  }, 260);
 }
 
 /** Bepflanzung: Blätter und Blüten statt Kugeln. Mitte, Breite, Tiefe, Anzahl */

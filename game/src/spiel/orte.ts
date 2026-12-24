@@ -124,5 +124,5 @@ export const FUNDE: Fundstueck[] = [
 /** Wissenstafeln der Schmelz: id wie im Lexikon. */
 export const TAFELN: [string, P3, number][] = [
   ['name', [-12.1, GALERIE, 21.9], W], ['exerzierplatz', [-3.8, 0, -20.6], N], ['friedhof', [12.1, GALERIE, 31.4], O], ['zukunft', [49, 0, 34], W], ['nibelungen', [-41, 0, 74], O], ['usz', [-24, 0, -20.4], N],
-  ['schule', [2.9, BODEN, 8.3], S], ['rapid', [19, 0, -45], S], ['bezirk', [13, 0, -21], N], ['wien', [-2.8, BODEN, 38.2], S], ['marcus', [-20, 0, 92.6], S], ['bienen', [9.4, 0, 100.6], N],
+  ['schule', [2.9, BODEN, 8.3], N], ['rapid', [19, 0, -45], S], ['bezirk', [13, 0, -21], N], ['wien', [-2.8, BODEN, 38.2], S], ['marcus', [-20, 0, 92.6], S], ['bienen', [9.4, 0, 100.6], N],
 ];

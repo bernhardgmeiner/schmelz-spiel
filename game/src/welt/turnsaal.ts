@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Bauer, schild, type BauOpt } from './bauer';
 import { BODEN, FREIWURF_Z } from './masse';
 import { wand, type Haenge } from './moebel';
+import { plakat } from './plakate';
 
 const deko: BauOpt = { kollision: false };
 const moebel: BauOpt = { moebel: true };
@@ -15,7 +16,7 @@ export function turnsaal(b: Bauer, haenge: Haenge) {
   const X = 9.7, z0 = 57, z1 = 82.8, H = 6.1, POLSTER = 0x3d5c96;
   b.box(0, 0, (z0 + z1) / 2, 2 * X, BODEN, z1 - z0, 0xd9a35c, { verlauf: false, stoff: 'parkett' });
   b.box(0, BODEN + H, (z0 + z1) / 2, 2 * X, 0.2, z1 - z0, 0xc99a62, { stoff: 'holz' });
-  for (let z = z0 + 1.5; z < z1; z += 2.4) b.box(0, BODEN + H - 0.12, z, 2 * X, 0.2, 0.14, 0xb0803f, { ...deko, stoff: 'holz' });
+  for (let z = z0 + 1.5; z < z1; z += 2.4) b.box(0, BODEN + H - 0.12, z, 2 * X - 0.02, 0.2, 0.14, 0xb0803f, { ...deko, stoff: 'holz' });
   for (const x of [-5, 0, 5]) for (let z = z0 + 3; z < z1; z += 5) b.box(x, BODEN + H - 0.16, z, 0.3, 0.05, 2.4, 0xfffdf4, licht);
   for (const s of [-1, 1]) {
     wand(b, 'z', s * (X + 0.1), z0, z1, BODEN, H, 0.2, 0xe6cfa6);
@@ -30,8 +31,9 @@ export function turnsaal(b: Bauer, haenge: Haenge) {
   }
   wand(b, 'x', z0 - 0.1, -X, X, BODEN, H, 0.2, 0xe6cfa6, [[0, 2.7, 2.7]]);
   for (const s of [-1, 1]) b.box(s * (X + 1.35) / 2, BODEN, z0 + 0.04, X - 1.35, 2.4, 0.08, POLSTER, deko);
+  haenge(plakat('korb'), -5, BODEN + 3.25, z0 + 0.02); haenge(plakat('puls'), 5, BODEN + 3.25, z0 + 0.02);
   // Linien
-  const linie = (x: number, z: number, w: number, t: number, f: number) => b.box(x, BODEN + 0.004, z, w, 0.008, t, f, { kollision: false, verlauf: false });
+  const linie = (x: number, z: number, w: number, t: number, f: number) => b.box(x, BODEN + 0.004, z, w, f === 0x22252c ? 0.006 : f === 0x3f77b5 ? 0.0045 : 0.0075, t, f, { kollision: false, verlauf: false });
   const zm = (z0 + z1) / 2;
   for (const s of [-1, 1]) { linie(s * 7.5, zm, 0.07, 23, 0x22252c); linie(0, zm + s * 11.5, 15, 0.07, 0x22252c); linie(s * 4.5, zm, 0.06, 18, 0x3f77b5); linie(0, zm + s * 9, 9, 0.06, 0x3f77b5); linie(0, zm + s * 3, 9, 0.06, 0x3f77b5); }
   linie(0, zm, 15, 0.07, 0x22252c);
@@ -62,10 +64,10 @@ export function turnsaal(b: Bauer, haenge: Haenge) {
     b.box(x + (x > 0 ? 0 : 0), BODEN, z1 + 0.05, 1.9, 3.6, 0.05, 0xcfe8ee, { art: 'glas' });
     b.box(x - 1, BODEN, z1 + 0.05, 0.12, 5.4, 0.16, 0xdfe4e5, deko);
   }
-  b.box(9.85, BODEN, z1 + 0.05, 0.3, 5.4, 0.2, 0xdfe4e5); b.box(-9.85, BODEN, z1 + 0.05, 0.3, 5.4, 0.2, 0xdfe4e5);
+  for (const s of [-1, 1]) b.box(s * 9.85, BODEN, z1 + 0.075, 0.3, 3.6, 0.15, 0xdfe4e5);
   b.box(0.98, BODEN, z1 + 0.05, 0.12, 3.6, 0.16, 0xdfe4e5, deko);
   b.box(0, BODEN + 2.7, z1 + 0.05, 1.9, 0.9, 0.05, 0xcfe8ee, { art: 'glas' }); b.box(0, BODEN + 2.62, z1 + 0.05, 2, 0.1, 0.16, 0xdfe4e5, deko);
-  b.box(0, BODEN + 3.6, z1 + 0.05, 19.8, 2.4, 0.2, 0xf1ede3);
+  b.box(0, BODEN + 3.6, z1 + 0.05, 19.78, 2.4, 0.2, 0xf1ede3);
   for (const y of [1.1]) b.box(-5.5, BODEN + y, z1 + 0.05, 8.9, 0.07, 0.14, 0xdfe4e5, deko), b.box(5.5, BODEN + y, z1 + 0.05, 8.9, 0.07, 0.14, 0xdfe4e5, deko);
   b.in('aussen', 'matt', () => { b.box(0, 0, 83.6, 4, BODEN, 1.2, 0xc9c3b8); b.box(0, 0, 84.4, 4, BODEN / 2, 0.5, 0xc9c3b8); });
   haenge(schild(['Schulgarten →', 'Exit'], 1.8, 0.6, '#3f8f6a'), 0, BODEN + 4.2, z1 - 0.1, Math.PI);

@@ -2,7 +2,7 @@
 // Alles entsteht aus Code und wird vom Bauer zu wenigen Netzen verschmolzen.
 
 import * as THREE from 'three';
-import { Bauer, bildflaeche, SCHRIFT, type BauOpt } from './bauer';
+import { Bauer, bildflaeche, NICHT_DRAUF, SCHRIFT, type BauOpt } from './bauer';
 import { BODEN, RH } from './masse';
 
 export const F = {
@@ -35,12 +35,14 @@ export function wand(b: Bauer, laengs: 'x' | 'z', fest: number, a: number, e: nu
     if (bis - von < 0.01 || hh < 0.01) return;
     const m = (von + bis) / 2, l = bis - von;
     lege(m, l, yy, hh, dicke, farbe, { stoff: 'putz' });
+    // Anstrich und Leisten laufen an freien Wandenden so weit ums Eck, wie sie seitlich vorstehen. Bündig würden sie flackern.
+    const u0 = von === a ? 1 : 0, u1 = bis === e ? 1 : 0, um = (ue: number, y1: number, h1: number, f: number, o: BauOpt) => lege(m + ((u1 - u0) * ue) / 4, l + ((u0 + u1) * ue) / 2, y1, h1, dicke + ue, f, { ...deko, stoff: 'glatt', ...o });
     if (yy === y) {
-      if (sockel) lege(m, l, yy, 1.02, dicke + 0.02, sockel, { ...deko, stoff: 'glatt' });
-      lege(m, l, yy, 0.1, dicke + 0.044, sockel ? 0x34404c : 0x6a6f73, { ...deko, stoff: 'glatt', rund: 0.008 });
-      if (sockel) lege(m, l, yy + 1.02, 0.014, dicke + 0.03, 0x2f4f72, { ...deko, stoff: 'glatt' }); // Abschlussleiste über dem blauen Anstrich
+      if (sockel) um(0.02, yy, 1.02, sockel, {});
+      um(0.044, yy, 0.1, sockel ? 0x34404c : 0x6a6f73, { rund: 0.008 });
+      if (sockel) um(0.03, yy + 1.02, 0.014, 0x2f4f72, {}); // Abschlussleiste über dem blauen Anstrich
     }
-    if (yy + hh > y + h - 0.01 && hh > 0.5) lege(m, l, yy + hh - 0.035, 0.035, dicke + 0.012, 0xb9b6ae, { ...deko, stoff: 'glatt' }); // Schattenfuge unter der Decke
+    if (yy + hh > y + h - 0.01 && hh > 0.5) um(0.012, yy + hh - 0.036, 0.035, 0xb9b6ae, {}); // Schattenfuge unter der Decke
   };
   let pos = a;
   for (const [m, br, hh] of [...loecher].sort((p, q) => p[0] - q[0])) {
@@ -102,7 +104,7 @@ export function rasterleuchte(b: Bauer, x: number, y: number, z: number, l: numb
 }
 
 /** Faltenvorhang. Läuft von a nach e (nur x oder z ändert sich), seite = Richtung der sichtbaren Seite. */
-export function vorhang(b: Bauer, laengs: 'x' | 'z', fest: number, a: number, e: number, y: number, h: number, farbe: number, tief = 0.07, falten = 7) {
+export function vorhang(b: Bauer, laengs: 'x' | 'z', fest: number, a: number, e: number, y: number, h: number, farbe: number, tief = 0.07, falten = 7, haeltKamera = false) {
   const l = Math.abs(e - a), n = Math.max(6, Math.round(l * falten * 4));
   const g = new THREE.PlaneGeometry(l, h, n, 1), p = g.getAttribute('position');
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), u = p.getY(i) > 0 ? 0.75 : 1; p.setZ(i, (Math.sin(x * falten * 6.283) * 0.75 + Math.sin(x * falten * 2.9 + 1.3) * 0.35) * tief * u); }
@@ -113,6 +115,14 @@ export function vorhang(b: Bauer, laengs: 'x' | 'z', fest: number, a: number, e:
     const q = g.clone(); if (s) { const o = q.getAttribute('position'); for (let i = 0; i < o.count; i++) { const x = -o.getX(i); o.setZ(i, -(Math.sin(x * falten * 6.283) * 0.75 + Math.sin(x * falten * 2.9 + 1.3) * 0.35) * tief * (o.getY(i) > 0 ? 0.75 : 1)); } q.computeVertexNormals(); }
     b.form(q, M, farbe, { ...deko, stoff: 'gewebe' });
   }
+  // Stoff ist kein Durchgang. Frei hängende Vorhänge halten auch die Kamera auf, sonst füllt der Stoff das Bild.
+  b.kollision(laengs === 'x' ? m : fest, y + h / 2, laengs === 'x' ? fest : m, laengs === 'x' ? l : tief * 2, h, laengs === 'x' ? tief * 2 : l, undefined, !haeltKamera);
+}
+
+/** Sitzbank an einer Wand: Sitzbrett aus Holz. Hinaufsteigen geht nicht, dafür sorgt eine unsichtbare Sperre. */
+export function bank(b: Bauer, x: number, y: number, z: number, bx: number, bz: number, farbe: number = F.ERLE) {
+  b.box(x, y + 0.42, z, bx, 0.045, bz, farbe, { ...deko, stoff: 'holz', rund: 0.015 });
+  b.kollision(x, y + NICHT_DRAUF / 2, z, bx, NICHT_DRAUF, bz, undefined, true);
 }
 
 export function heizkoerper(b: Bauer, x: number, y: number, z: number, l: number, laengs: 'x' | 'z', s: number) {
@@ -121,7 +131,7 @@ export function heizkoerper(b: Bauer, x: number, y: number, z: number, l: number
   for (const h of [0.14, 0.62]) b.box(x - (X ? 0 : s * 0.0), y + h, z, X ? l : 0.05, 0.04, X ? 0.05 : l, 0xf3f1ea, deko);
 }
 
-export interface RaumOpt { boden: number; bodenStoff?: 'lino' | 'parkett' | 'glatt'; farben: [aussen: number, sued: number, innen: number, nord: number]; seite: 1 | -1; y?: number; tueren: number[]; vorhang?: number; h?: number }
+export interface RaumOpt { boden: number; bodenStoff?: 'lino' | 'parkett' | 'glatt'; farben: [aussen: number, sued: number, innen: number, nord: number]; seite: 1 | -1; y?: number; tueren: number[]; tuerBr?: number; vorhang?: number; h?: number }
 /**
  * Boden, Decke, Außen- und Querwände, Fensterband, Heizkörper und Lampen eines Raums.
  * Die Gangwand steht schon; hier kommt nur ihre Farbe auf der Raumseite dazu.
@@ -129,12 +139,13 @@ export interface RaumOpt { boden: number; bodenStoff?: 'lino' | 'parkett' | 'gla
 export function raum(b: Bauer, x0: number, x1: number, z0: number, z1: number, o: RaumOpt) {
   const y = o.y ?? BODEN, h = o.h ?? RH, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, bx = x1 - x0, tz = z1 - z0, s = o.seite;
   const ax = s > 0 ? x1 : x0, gx = s > 0 ? x0 : x1;
-  b.box(mx, y - 0.3, mz, bx, 0.3, tz, o.boden, { stoff: o.bodenStoff ?? 'lino' });
+  const dick = y > 1 ? 0.27 : 0.3; // im Stock endet der Boden knapp über der Decke darunter
+  b.box(mx, y - dick, mz, bx, dick, tz, o.boden, { stoff: o.bodenStoff ?? 'lino' });
   b.box(mx, y + h, mz, bx, 0.12, tz, F.DECKE, { stoff: 'raster' });
   wand(b, 'x', z0 - 0.1, x0, x1, y, h, 0.2, o.farben[3]);
   wand(b, 'x', z1 + 0.1, x0, x1, y, h, 0.2, o.farben[1]);
   // Gangwand, Raumseite: dünne Farbschicht mit Türöffnungen
-  wand(b, 'z', gx + s * 0.02, z0, z1, y, h, 0.04, o.farben[2], o.tueren.map((t): Oeffnung => [t, 1.9, 2.35]));
+  wand(b, 'z', gx + s * 0.02, z0, z1, y, h, 0.04, o.farben[2], o.tueren.map((t): Oeffnung => [t, o.tuerBr ?? 1.9, 2.35]));
   // Fensterwand: Brüstung, Sturz, Pfeiler, Fensterband mit Rahmen
   const br = 0.92, ho = 2.98, F0 = o.farben[0];
   b.box(ax + s * 0.12, y, mz, 0.24, br, tz, F0, { stoff: 'putz' });
@@ -152,9 +163,9 @@ export function raum(b: Bauer, x0: number, x1: number, z0: number, z1: number, o
     if (o.vorhang) for (const q of [-1, 1]) vorhang(b, 'z', ax - s * 0.3, z + q * (fb / 2 + 0.12) - 0.26, z + q * (fb / 2 + 0.12) + 0.26, y + 0.35, ho - 0.2, o.vorhang, 0.055, 8);
   }
   if (o.vorhang) b.box(ax - s * 0.3, y + ho + 0.16, mz, 0.04, 0.03, tz - 0.1, F.ALU, deko);
-  b.box(ax - s * 0.06, y + br - 0.04, mz, 0.4, 0.045, tz, 0xf1efe8, { ...deko, stoff: 'glatt' });
+  b.box(ax - s * 0.06, y + br - 0.04, mz, 0.4, 0.045, tz - 0.006, 0xf1efe8, { ...deko, stoff: 'glatt' });
   const reihen = bx > 5 ? [-0.25, 0.25] : [0];
-  for (const r of reihen) for (let z = z0 + 2; z < z1 - 0.9; z += 3.1) rasterleuchte(b, mx + r * bx, y + h, z, 2.5, 'z');
+  for (const r of reihen) for (let z = z0 + 2; z < z1 - 0.9; z += 3.1) rasterleuchte(b, mx + r * bx, y + h, Math.min(z, z1 - 1.3), 2.5, 'z');
 }
 
 // ---------- Möbel ----------
@@ -186,7 +197,8 @@ export function tisch(b: Bauer, x: number, y: number, z: number, br: number, t: 
 
 /** Blätter als kreuzweise Flächen: sieht auf Augenhöhe echter aus als Kugeln. */
 export function pflanze(b: Bauer, x: number, y: number, z: number, g = 1, topf = 0xb8603f) {
-  b.zylinder(x, y, z, 0.21 * g, 0.155 * g, 0.34 * g, topf, { kollision: true, seiten: 18, stoff: 'putz' });
+  b.zylinder(x, y, z, 0.21 * g, 0.155 * g, 0.34 * g, topf, { ...deko, seiten: 18, stoff: 'putz' });
+  b.kollisionRund(x, y, z, 0.34 * g, NICHT_DRAUF); // Topf samt Blättern
   b.zylinder(x, y + 0.31 * g, z, 0.19 * g, 0.19 * g, 0.02 * g, 0x3a2a20, { ...deko, stoff: 'erde' });
   for (let i = 0; i < 26; i++) {
     const w = i * 2.4, neig = 0.25 + (i % 7) * 0.16, l = (0.55 + ((i * 37) % 10) * 0.055) * g;
@@ -252,7 +264,7 @@ export function regal(b: Bauer, x: number, y: number, z: number, l: number, laen
   const buch = [0x7d3f38, 0x3f5873, 0xb39a5e, 0x47624f, 0x574a63, 0xcfc6b0, 0x2f363f, 0xa0683f, 0x4b6b69, 0x6d3f4b, 0xd8d0bd, 0x5b6469];
   const t = beidseitig ? 0.6 : 0.32, X = laengs === 'x', H: BauOpt = { ...deko, stoff: 'holz' };
   const q = (p: number, yy: number, c: number, lx: number, hh: number, tt: number, f: number, o: BauOpt = deko) => b.box(x + (X ? p : c), yy, z + (X ? c : p), X ? lx : tt, hh, X ? tt : lx, f, o);
-  q(0, y, beidseitig ? 0 : 0, l, h, beidseitig ? 0.03 : 0.02, 0xb07c44, H);
+  q(0, y, 0, l - 0.01, h - 0.012, beidseitig ? 0.03 : 0.02, 0xb07c44, H);
   b.kollision(x, y + h / 2, z, X ? l : t, h, X ? t : l, undefined, true);
   const seg = Math.max(1, Math.round(l / 0.95));
   for (let i = 0; i <= seg; i++) q(-l / 2 + (i * l) / seg, y, 0, 0.03, h, t, F.ERLE, H);
@@ -263,7 +275,9 @@ export function regal(b: Bauer, x: number, y: number, z: number, l: number, laen
     for (const s of beidseitig ? [-1, 1] : [0]) for (let p = -l / 2 + 0.04; p < l / 2 - 0.08;) {
       if (r() < 0.07) { p += 0.1 + r() * 0.22; continue; }
       const c = buch[Math.floor(r() * buch.length)], n = 2 + Math.floor(r() * 4), hh = 0.19 + r() * 0.1, br = 0.022 + r() * 0.03; // Reihen gleicher Bände
-      for (let k = 0; k < n && p < l / 2 - 0.07; k++) { q(p + br / 2, yy + 0.025, s * 0.15, br - 0.003, hh + (r() - 0.5) * 0.012, 0.18 + r() * 0.02, c); p += br; }
+      for (let k = 0; k < n && p < l / 2 - 0.07; k++) {
+        const pf = -l / 2 + (Math.round((p + br / 2 + l / 2) / (l / seg)) * l) / seg; if (p < pf + 0.017 && p + br > pf - 0.017) { p = pf + 0.018; if (p > l / 2 - 0.07) break; } // nicht durch die Zwischenwand
+        q(p + br / 2, yy + 0.025, s * 0.15, br - 0.003, hh + (r() - 0.5) * 0.012, 0.18 + r() * 0.02, c); p += br; }
     }
   }
 }

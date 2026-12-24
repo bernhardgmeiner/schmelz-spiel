@@ -7,9 +7,10 @@ import { baueFigur, bewege, FRISUREN, HAAR, HAUT, HOSE, JACKE, PERSONEN, rede, t
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bildflaeche, SCHRIFT } from '../welt/bauer';
 import { belege } from '../welt/stoffe';
-import { beiSprachwechsel, fachName } from '../i18n';
+import { beiSprachwechsel, fachName, l } from '../i18n';
 import { stand } from '../kern/stand';
 import { Kapselinhalt } from './kapsel';
+import { LEXIKON } from './lexikon';
 import { bereich, bereichBei, CHARAKTERE, FUNDE, PLAETZE, PUNKTE, TAFELN, type Charakter, type Fundstueck, type P3 } from './orte';
 
 export interface Station {
@@ -189,21 +190,26 @@ export class Funde {
 }
 
 // ---------- Tafeln ----------
+/** Wissenstafeln: schlanke Stelen aus Stahl, auf beiden Seiten bedruckt. Von jeder Seite erkennt man Zeichen und Titel. */
 export function baueTafeln(szene: THREE.Scene): { id: string; pos: THREE.Vector3 }[] {
-  const holz = ding(0x8f6842, 'holz');
+  const stahl = ding(0x3a4148, 'metall'), B = 0.6, H = 0.86;
+  const bedrucke = (id: string) => bildflaeche(B, H, (c, w, h) => {
+    const titel = l(LEXIKON.find((x) => x.id === id)!.titel);
+    c.fillStyle = '#17324a'; c.fillRect(0, 0, w, h); c.fillStyle = '#e6bb8c'; c.fillRect(0, h * 0.965, w, h * 0.035);
+    c.beginPath(); c.arc(w * 0.21, h * 0.17, w * 0.13, 0, 7); c.fill(); c.fillStyle = '#17324a'; c.textAlign = 'center'; c.font = `800 ${w * 0.2}px ${SCHRIFT}`; c.fillText('i', w * 0.21, h * 0.17 + w * 0.072);
+    c.textAlign = 'left'; c.fillStyle = '#fdf8ee'; let gr = w * 0.15, zeilen: string[] = [];
+    do { c.font = `700 ${gr}px ${SCHRIFT}`; zeilen = ['']; for (const wort of titel.split(' ')) { const z = zeilen[zeilen.length - 1], n = z ? z + ' ' + wort : wort; if (z && c.measureText(n).width > w * 0.84) zeilen.push(wort); else zeilen[zeilen.length - 1] = n; } gr *= 0.95; } while (zeilen.length > 4 || zeilen.some((z) => c.measureText(z).width > w * 0.84));
+    zeilen.forEach((z, i) => c.fillText(z, w * 0.08, h * 0.42 + i * gr * 1.25));
+  }, 420);
+  const druck: [string, THREE.Mesh][] = [];
+  beiSprachwechsel(() => { for (const [id, m] of druck) { const neu = bedrucke(id), mat = m.material as THREE.MeshLambertMaterial; mat.map?.dispose(); mat.map = (neu.material as THREE.MeshLambertMaterial).map; neu.geometry.dispose(); } });
   return TAFELN.map(([id, [x, y, z], blick]) => {
     const g = new THREE.Group();
-    const pfosten = new THREE.Mesh(new THREE.BoxGeometry(0.09, 1.0, 0.09).translate(0, 0.5, 0.05), holz);
-    const platte = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.62, 0.05), holz);
-    const bild = bildflaeche(0.84, 0.54, (c, w, h) => {
-      c.fillStyle = '#17324a'; c.fillRect(0, 0, w, h);
-      c.fillStyle = '#e6bb8c'; c.translate(w / 2, h * 0.36); c.rotate(Math.PI / 4); c.fillRect(-26, -26, 52, 52); c.rotate(-Math.PI / 4);
-      c.fillStyle = '#17324a'; c.textAlign = 'center'; c.font = `800 46px ${SCHRIFT}`; c.fillText('i', 0, 16);
-      c.fillStyle = 'rgba(253,248,238,.85)'; for (let i = 0; i < 3; i++) c.fillRect(-w * 0.32, h * 0.28 + i * 15, w * (0.64 - (i === 2 ? 0.25 : 0)), 6);
-    });
-    platte.position.set(0, 1.16, 0); platte.rotation.x = 0.35; bild.position.set(0, 1.172, -0.034); bild.rotation.set(-0.35, Math.PI, 0);
-    pfosten.castShadow = platte.castShadow = true;
-    g.add(pfosten, platte, bild);
+    const teile = [new THREE.BoxGeometry(0.5, 0.012, 0.3).translate(0, 0.006, 0), new THREE.BoxGeometry(B + 0.02, H + 0.02, 0.03).translate(0, 1.08, 0)];
+    for (const q of [-1, 1]) teile.push(new THREE.BoxGeometry(0.03, 1.52, 0.045).translate(q * (B / 2 + 0.022), 0.76, 0));
+    const korpus = new THREE.Mesh(mergeGeometries(teile), stahl); korpus.castShadow = true; g.add(korpus);
+    const vorne = bedrucke(id), hinten = new THREE.Mesh(vorne.geometry, vorne.material); druck.push([id, vorne]);
+    vorne.position.set(0, 1.08, -0.017); vorne.rotation.y = Math.PI; hinten.position.set(0, 1.08, 0.017); g.add(vorne, hinten);
     g.position.set(x, y, z); g.rotation.y = blick;
     szene.add(g);
     return { id, pos: new THREE.Vector3(x, y, z) };

@@ -17,9 +17,9 @@ export function baueEingang(b: Bauer, haenge: Haenge) {
   for (let k = 0; k < 2; k++) {
     const z = -2.6 - 0.35 * (k + 1) + 0.175, h = BODEN - 0.1 * (k + 1);
     b.box(0, 0, z, 7.2, h, 0.35, STEIN);
-    b.box(0, h - 0.004, z - 0.14, 7.2, 0.012, 0.07, 0xf2cc34, deko);
+    b.box(0, h - 0.004, z - 0.136, 7.17, 0.012, 0.07, 0xf2cc34, deko);
   }
-  b.box(0, BODEN - 0.004, -2.56, 7.2, 0.012, 0.07, 0xf2cc34, deko);
+  b.box(0, BODEN - 0.004, -2.56, 7.17, 0.012, 0.07, 0xf2cc34, deko);
   for (const s of [-1, 1]) {
     for (const z of [-3.3, -1.85, -0.4]) b.zylinder(s * 3.7, 0, z, 0.03, 0.03, 1 + BODEN, ALU, { seiten: 6 });
     b.box(s * 3.7, 1 + BODEN, -1.85, 0.07, 0.05, 3, ALU, deko);

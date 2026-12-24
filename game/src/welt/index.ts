@@ -44,20 +44,20 @@ export function raumBei(x: number, y: number, z: number): string {
   return s === 0 ? 'atrium' : s === 1 ? 'galerie' : 'stock2';
 }
 
-function sichtVon(raum: string, k: THREE.Vector3): string[] {
+export function sichtVon(raum: string, k: THREE.Vector3): string[] {
   switch (raum) {
     case 'aussen': {
       const d = Math.hypot(Math.max(0, Math.abs(k.x) - 24), Math.max(0, -k.z, k.z - 84));
       if (d > 60) return ['aussen'];
       return ['aussen', ...(k.z < 1 ? ['halle', 'atrium', 'galerie'] : []), ...(k.z > 82 ? ['turnsaal'] : []), ...(k.y > 9 ? ['dachhof'] : [])];
     }
-    case 'dachhof': return ['dachhof', 'stock2', ...(k.y > 11 ? ['aussen'] : [])];
-    case 'halle': return ['aussen', 'halle', 'atrium', 'galerie'];
+    case 'dachhof': return ['dachhof', 'stock2', ...(Math.abs(k.z - 16) < 3.5 ? ['klasse2'] : []), ...(Math.abs(k.z - 28.5) < 5.5 ? ['klasse3'] : []), ...(k.x < -4 ? ['galerie'] : []), ...(k.y > 11 ? ['aussen'] : [])];
+    case 'halle': return ['aussen', 'halle', 'atrium', 'galerie', 'gang', ...(k.z > 5 ? UNTEN : [])];
     case 'atrium': return ['halle', 'atrium', 'galerie', 'gang', ...UNTEN, ...(Math.abs(k.x) < 7.2 ? ['aussen'] : [])];
-    case 'gang': return ['gang', 'atrium', 'galerie', ...(Math.abs(k.x) < 5 ? ['turnsaal', 'halle'] : [])];
-    case 'turnsaal': return ['turnsaal', 'gang', 'aussen'];
+    case 'gang': return ['gang', 'atrium', 'galerie', 'klasse', 'musik', ...(Math.abs(k.x) < 9 ? ['turnsaal', 'halle', 'aussen'] : [])];
+    case 'turnsaal': return ['turnsaal', 'gang', 'aussen', 'atrium', 'galerie'];
     case 'galerie': return ['galerie', 'atrium', 'halle', 'gang', ...UNTEN, ...OBEN, ...(k.x < -8 ? ['stock2'] : [])];
-    case 'stock2': return ['stock2', 'dachhof', 'klasse2', 'klasse3', ...(k.x < -8 ? ['galerie'] : [])];
+    case 'stock2': return ['stock2', 'dachhof', 'klasse2', 'klasse3', ...(k.x < -7.4 ? ['galerie'] : []), ...(k.x < -8.5 && k.z > 11 && k.z < 27 ? ['atrium'] : [])];
     case 'klasse2': case 'klasse3': return [raum, 'stock2', 'dachhof'];
     default: return OBEN.includes(raum) ? [raum, 'galerie', 'atrium'] : [raum, 'atrium', 'galerie'];
   }
@@ -92,7 +92,8 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
   const letzteKamera = new THREE.Vector3();
   let raum = '', sichtbar = new Set<string>();
   const zeige = (an: Set<string>) => {
-    for (const [n, g] of zonen) g.visible = an.has(n === 'aussen' || n === 'dachhof' ? n : n.slice(6));
+    // Der Treppenkopf vertritt den 2. Stock, wenn man nur durch die Öffnung hinaufschaut
+    for (const [n, g] of zonen) g.visible = n === 'innen-kopf' ? an.has('galerie') && !an.has('stock2') : an.has(n === 'aussen' || n === 'dachhof' ? n : n.slice(6));
     for (const [n, g] of schilder) g.visible = an.has(n === 'aussen' ? n : n.slice(6));
   };
 
@@ -133,7 +134,7 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
       if (neu.size !== sichtbar.size || [...neu].some((n) => !sichtbar.has(n))) { sichtbar = neu; zeige(neu); himmel.schattenNeu = true; }
       schatten = neu.has('aussen') || neu.has('dachhof');
       // Von drinnen sieht man durch die Türen nur einen Streifen, vom Vorplatz aus nichts hinter dem Haus
-      const drin = raum !== 'aussen' && raum !== 'dachhof', vorne = !drin && k.z < 1 && Math.abs(k.x) < 26 && k.y < 11, streifen = drin ? (raum === 'turnsaal' ? 2 : 1) : vorne ? 3 : 0;
+      const drin = raum !== 'aussen' && raum !== 'dachhof', vorne = !drin && k.z < 1 && Math.abs(k.x) < 26 && k.y < 11, streifen = raum === 'gang' ? 0 : drin ? (raum === 'turnsaal' ? 2 : 1) : vorne ? 3 : 0;
       if (streifen !== letzter) {
         letzter = streifen; himmel.schattenNeu = true;
         for (const [m, bb] of kacheln) m.visible = streifen === 0 || (streifen === 1 ? bb.min.z < 3 : streifen === 2 ? bb.max.z > 82 : bb.min.z < 84 || bb.min.x < -30 || bb.max.x > 30);

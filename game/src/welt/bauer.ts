@@ -33,6 +33,11 @@ export const GRUPPE_MOEBEL = (0x0002 << 16) | 0xffff;
 /** Filter für die Kamera: nur Wände */
 export const FILTER_KAMERA = (0xffff << 16) | 0x0001;
 
+/** Höhe der unsichtbaren Sperre über jeder Absturzkante: Sprung (0,7 m) plus Hochsteigen (0,4 m) plus reichlich Luft */
+export const ABSTURZ = 2.6;
+/** Möbel an Wänden, auf denen niemand stehen soll (Bänke): Auch im Sprung kommt man nicht hinauf */
+export const NICHT_DRAUF = 1.4;
+
 const ZELLE = 44;
 
 /** Räume mit eigener Spiegelung: Zone → Quader (min, max) und Aufnahmepunkt */
@@ -129,6 +134,18 @@ export class Bauer {
       .setCollisionGroups(moebel ? GRUPPE_MOEBEL : GRUPPE_WAND);
     if (q) d.setRotation(q);
     this.physik.createCollider(d);
+  }
+
+  /** Unsichtbarer Zylinder um Pflanzen und Bäume, Bezugspunkt unten. Bremst die Figur, nicht die Kamera. */
+  kollisionRund(x: number, y: number, z: number, r: number, h: number) {
+    this.physik.createCollider(RAPIER.ColliderDesc.cylinder(h / 2, r).setTranslation(x, y + h / 2, z).setCollisionGroups(GRUPPE_MOEBEL));
+  }
+
+  /** Sperre über einer Absturzkante von a nach e, waagrecht oder schräg. Bremst die Figur, nicht die Kamera. */
+  absturz(a: number[], e: number[], unten = -0.03, oben = ABSTURZ, dicke = 0.2) {
+    const l = Math.hypot(e[0] - a[0], e[2] - a[2]), nx = ((e[2] - a[2]) / l) * dicke / 2, nz = (-(e[0] - a[0]) / l) * dicke / 2, p: number[] = [];
+    for (const q of [a, e]) for (const s of [-1, 1]) for (const h of [unten, oben]) p.push(q[0] + s * nx, q[1] + h, q[2] + s * nz);
+    this.physik.createCollider(RAPIER.ColliderDesc.convexHull(new Float32Array(p))!.setCollisionGroups(GRUPPE_MOEBEL));
   }
 
   zylinder(x: number, y: number, z: number, ro: number, ru: number, h: number, farbe: number, opt: BauOpt & { seiten?: number } = {}) {
@@ -240,6 +257,29 @@ export function bildflaeche(b: number, h: number, zeichne: (g: CanvasRenderingCo
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
   return new THREE.Mesh(new THREE.PlaneGeometry(b, h), belege(new THREE.MeshLambertMaterial({ map: tex }), { art: 'beide', stoff: null, welt: true }));
+}
+
+const blaetter = new Map<number, THREE.DataTexture>(), wartend: (() => void)[] = [];
+let malt = false;
+const maleNaechstes = () => { const f = wartend.shift(); if (!f) { malt = false; return; } malt = true; f(); setTimeout(maleNaechstes, 24); };
+/**
+ * Wie bildflaeche, aber gezeichnet wird erst, wenn das Bild zum ersten Mal in Sicht kommt, und nur eines auf einmal.
+ * Bis dahin zeigt die Fläche die Papierfarbe. Spart Ladezeit und Speicher für Räume, die niemand besucht.
+ */
+export function bildSpaeter(b: number, h: number, zeichne: (g: CanvasRenderingContext2D, w: number, h: number) => void, px = 256, papier = 0xf3eee2): THREE.Mesh {
+  let leer = blaetter.get(papier);
+  if (!leer) { leer = new THREE.DataTexture(new Uint8Array([papier >> 16, (papier >> 8) & 255, papier & 255, 255]), 1, 1); leer.colorSpace = THREE.SRGBColorSpace; leer.needsUpdate = true; blaetter.set(papier, leer); }
+  const m = new THREE.MeshLambertMaterial({ map: leer }), n = new THREE.Mesh(new THREE.PlaneGeometry(b, h), belege(m, { art: 'beide', stoff: null, welt: true })), nichts = n.onBeforeRender;
+  n.onBeforeRender = () => {
+    n.onBeforeRender = nichts;
+    wartend.push(() => {
+      const c = document.createElement('canvas'), k = Math.min(1, 1024 / (Math.max(b, h) * px));
+      c.width = Math.round(b * px * k); c.height = Math.round(h * px * k); zeichne(c.getContext('2d')!, c.width, c.height);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; m.map = t;
+    });
+    if (!malt) { malt = true; setTimeout(maleNaechstes, 0); }
+  };
+  return n;
 }
 
 export const SCHRIFT = '"Bricolage Grotesque Variable", system-ui, sans-serif';

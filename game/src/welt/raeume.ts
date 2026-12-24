@@ -2,10 +2,14 @@
 // Ostseite: x von 14 (Gangwand) bis 21,1 (Fenster), Westseite gespiegelt.
 
 import * as THREE from 'three';
-import { Bauer, bildflaeche, pseudoZufall, schild, SCHRIFT } from './bauer';
+import { Bauer, bildSpaeter, pseudoZufall, schild, SCHRIFT } from './bauer';
 import { BODEN, GALERIE, OG2, RAUM_X } from './masse';
 import { computer, deko, F, kram, lautsprecher, licht, moebel, pflanze, projektor, raum, regal, rucksack, schriftzug, sofa, stuhl, tafel, tisch, uhr, waschplatz, type Haenge } from './moebel';
-import { oesterreichkarte, periodensystem, themenplakat, weltkarte, kunstbild } from './schmuck';
+import { plakat, type Plakat } from './plakate';
+import { oesterreichkarte, periodensystem, weltkarte } from './schmuck';
+
+/** Lichte Breite der Räume mit nur einem Türflügel, passend zur Öffnung in der Gangwand */
+const EIN = 1.2;
 
 const [XI, XA] = RAUM_X, O = -Math.PI / 2, W = Math.PI / 2, S = Math.PI;
 const GRAU_BODEN = 0x8d9499, VORHANG = 0x5f7f68, TUERKIS = 0x8fbab4, HELLGELB = 0xede3bd, MINT = 0xcbdccb;
@@ -36,7 +40,7 @@ function bibliothek(b: Bauer, haenge: Haenge) {
   for (let i = 0; i < 4; i++) b.box(17.3, y + 0.415 + i * 0.028, 20.4, 0.24, 0.026, 0.17, [0xa8372f, 0x2f5f96, 0xd9a432, 0x2f7a58][i], { ...deko, drehung: i * 0.4 });
   pflanze(b, 20.7, y, 10.6, 1.3); pflanze(b, 15.9, y, 22.1, 1.1);
   haenge(schild(['Lesen · Schmökern · Nachschlagen', 'Lernen · Arbeiten'], 3.6, 0.62, '#3f9d95'), 17.6, y + 2.95, z1 - 0.02, S);
-  haenge(themenplakat('Lesekreis', '#d9e8d0', 4, 0.7, 0.95), 19.9, y + 1.75, z1 - 0.02, S); uhr(b, 20.2, y + 2.85, z1 - 0.05, S, 0.2);
+  haenge(plakat('buch'), 18.95, y + 1.75, z1 - 0.02, S); haenge(plakat('haiku'), 15.4, y + 1.75, z1 - 0.02, S); haenge(plakat('quelle'), 19.8, y + 1.75, z1 - 0.02, S); uhr(b, 20.2, y + 2.85, z1 - 0.05, S, 0.2);
 }
 
 /** Zweiertische in Reihen mit Blick nach vorne (nach Süden zur Tafel) */
@@ -63,7 +67,7 @@ function klasse(b: Bauer, haenge: Haenge) {
   b.zylinder(19.05, y + 0.74, 34.9, 0.05, 0.11, 0.05, F.HOLZ, { ...deko, seiten: 18 }); b.stab([19.05, y + 0.78, 34.9], [19.05, y + 0.86, 34.9], 0.03, 0xc9a24a, deko); b.kugel(19.05, y + 1.04, 34.9, 0.17, 0x3f8fc4, { ...deko, fein: 4 }); for (const [a, c, g] of [[0.4, 0.3, 0.1], [2.1, -0.1, 0.11], [3.9, 0.35, 0.12], [5.2, -0.4, 0.07]]) b.kugel(19.05 + Math.cos(a) * 0.085, y + 1.04 + c * 0.15, 34.9 + Math.sin(a) * 0.085, g, 0x8aa85a, { ...deko, fein: 2 });
   waschplatz(b, XI + 0.05, y, 34.9, W);
   reihen(b, 1, y, 26.5, 4, 1.62, [16.05, 18.85], 0xf4f3ee, 0x2f62a8, F.SCHWARZ, F.ALU, false, 1);
-  haenge(weltkarte(2.3, 1.3), XI + 0.045, y + 1.95, 26.7, W); haenge(themenplakat('Wo liegt was?', '#cfe6f0', 2), 16, y + 1.75, z0 + 0.02); haenge(themenplakat('Unsere Woche', '#f7e3b0', 5), 17, y + 1.75, z0 + 0.02); haenge(oesterreichkarte(1.9, 1.08), 19.3, y + 1.85, z0 + 0.02);
+  haenge(weltkarte(2.3, 1.3), XI + 0.045, y + 1.95, 26.7, W); haenge(plakat('massstab'), 16, y + 1.75, z0 + 0.02); haenge(plakat('pythagoras'), 17, y + 1.75, z0 + 0.02); haenge(oesterreichkarte(1.9, 1.08), 19.3, y + 1.85, z0 + 0.02);
   b.box(16.6, y, z0 + 0.24, 2.4, 0.9, 0.42, F.BUCHE, { moebel: true, stoff: 'holz' }); for (let i = 1; i < 4; i++) b.box(15.4 + i * 0.6, y + 0.04, z0 + 0.455, 0.012, 0.82, 0.01, 0x7a5a34, deko); pflanze(b, 20.6, y, 36.0, 1.1);
 }
 
@@ -97,7 +101,7 @@ function labor(b: Bauer, haenge: Haenge) {
   b.zylinder(-20.7, y + 0.5, 10.3, 0.08, 0.08, 0.46, 0xc9281e, { ...deko, seiten: 18, rund: 0 }); b.zylinder(-20.7, y + 0.96, 10.3, 0.02, 0.05, 0.08, 0x1c1d20, deko);
   skelett(b, -20.35, y, 21.7);
   waschplatz(b, -XI - 0.05, y, 12.2, O);
-  haenge(periodensystem(), -XI - 0.045, y + 1.95, 20.0, O); haenge(themenplakat('Zelle & Co', '#cfe3c4', 8), -18.4, y + 1.8, z1 - 0.02, S); haenge(themenplakat('Sicher im Labor', '#f3d6c4', 11), -17.4, y + 1.8, z1 - 0.02, S);
+  haenge(periodensystem(), -XI - 0.045, y + 1.95, 20.0, O); haenge(plakat('ph'), -16.4, y + 1.8, z1 - 0.02, S); haenge(plakat('zelle'), -18.4, y + 1.8, z1 - 0.02, S); haenge(plakat('sicher'), -17.4, y + 1.8, z1 - 0.02, S);
 }
 
 function skelett(b: Bauer, x: number, y: number, z: number) {
@@ -117,7 +121,7 @@ function skelett(b: Bauer, x: number, y: number, z: number) {
 function musiksaal(b: Bauer, haenge: Haenge) {
   const z0 = 24, z1 = 36.5, y0 = BODEN, y = BODEN + 0.15;
   raum(b, -XA, -XI, z0, z1, { boden: 0x7f8a90, farben: [0xf4efe2, 0xf4efe2, HELLGELB, 0xf4efe2], seite: -1, tueren: [30], vorhang: VORHANG });
-  b.box(-17.55, y0, 34.5, 7.0, 0.15, 3.9, 0xa9763f, { stoff: 'parkett' });
+  b.box(-17.57, y0, 34.5, 7.04, 0.15, 4.0, 0xa9763f, { stoff: 'parkett' });
   // Flügel aus schwarzem Lack
   const p = new THREE.Shape(); p.moveTo(-0.75, -0.9); p.lineTo(0.75, -0.9); p.lineTo(0.75, 0.15); p.bezierCurveTo(0.75, 0.8, 0.15, 0.6, 0, 1.15); p.bezierCurveTo(-0.15, 1.45, -0.75, 1.4, -0.75, 0.9); p.closePath();
   const fx = -16.0, fz = 34.5, LACK = 0x0f1012, drehe = new THREE.Matrix4().makeRotationY(Math.PI);
@@ -141,12 +145,9 @@ function musiksaal(b: Bauer, haenge: Haenge) {
   b.zylinder(dx, y + 0.42, dz + 0.72, 0.17, 0.17, 0.07, 0x1c1d20, { ...deko, seiten: 22 }); b.stab([dx, y, dz + 0.72], [dx, y + 0.42, dz + 0.72], 0.035, 0xc4cacc, deko);
   b.kollision(dx, y + 0.5, dz + 0.1, 1.7, 1, 1.2, undefined, true);
   for (const [x, z, f, h] of [[-14.55, 33.3, 0x6b2f1c, 0.76], [-14.95, 33.65, 0x8f4526, 0.76]]) { b.zylinder(x, y, z, 0.15, 0.11, h * 0.4, f, { ...deko, seiten: 26, stoff: 'holz' }); b.zylinder(x, y + h * 0.4, z, 0.14, 0.15, h * 0.6, f, { ...deko, seiten: 26, stoff: 'holz' }); b.zylinder(x, y + h, z, 0.145, 0.145, 0.03, 0xc4cacc, { ...deko, seiten: 26 }); b.zylinder(x, y + h + 0.03, z, 0.135, 0.135, 0.006, 0xeee4cc, { ...deko, seiten: 26 }); b.kollision(x, y + 0.4, z, 0.3, 0.8, 0.3, undefined, true); }
-  // Gitarren an der Wand, darüber Konzertplakate
+  // Gitarren an der Wand, darüber Lehrplakate
   gitarre(b, -17.0, y + 1.35, z1 - 0.09, 'klassisch', 0xc98840); gitarre(b, -17.7, y + 1.35, z1 - 0.09, 'klassisch', 0x9a5a2c); gitarre(b, -18.4, y + 1.35, z1 - 0.07, 'e', 0xb5202a); gitarre(b, -19.1, y + 1.3, z1 - 0.07, 'e', 0x17181b); gitarre(b, -20.5, y + 1.35, z1 - 0.07, 'e', 0xe9d9a8);
-  ([['KLANG', 'der Schmelz', '#c9502f'], ['MOZART', 'Salzburg 1756 – Wien 1791', '#24466e'], ['JAZZ', 'im Atrium', '#e0a92e'], ['BEAT', '4/4', '#22252c'], ['OPERA', 'night', '#74439a'], ['CHOR', 'alle Stimmen', '#2b8a82']] as [string, string, string][]).forEach(([a, c, f], i) => haenge(bildflaeche(0.95, 0.72, (g, w, h) => {
-    const v = g.createLinearGradient(0, 0, w, h); v.addColorStop(0, f); v.addColorStop(1, '#15171b'); g.fillStyle = v; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = 3; for (let k = 0; k < 9; k++) { g.beginPath(); g.arc(w * (0.2 + (i % 3) * 0.3), h * 0.9, 20 + k * 26, 0, 7); g.stroke(); }
-    g.fillStyle = '#fffaf0'; g.textAlign = 'center'; let gr = 100; do { g.font = `800 ${gr}px ${SCHRIFT}`; gr -= 4; } while (g.measureText(a).width > w * 0.86); g.fillText(a, w / 2, h * 0.52); g.font = `500 24px ${SCHRIFT}`; g.fillText(c, w / 2, h * 0.78, w * 0.9);
-  }), -20.4 + i * 1.1, y + 2.75, z1 - 0.02, S));
+  (['walzer', 'kammerton', 'stimmen', 'dynamik', 'familien', 'durmoll'] as Plakat[]).forEach((n, i) => haenge(plakat(n), -20.4 + i * 1.1, y + 2.75, z1 - 0.02, S));
   tafel(b, haenge, -17.5, y0, z0, 0, 3.4, (g: Z, w, h) => {
     g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 3; for (const o of [0.2, 0.62]) for (let k = 0; k < 5; k++) { g.beginPath(); g.moveTo(w * 0.05, h * (o + k * 0.045)); g.lineTo(w * 0.95, h * (o + k * 0.045)); g.stroke(); }
     g.fillStyle = '#fff'; for (let k = 0; k < 9; k++) { const x = w * (0.18 + k * 0.085), q = h * (0.38 - k * 0.0225); g.save(); g.translate(x, q); g.rotate(-0.35); g.beginPath(); g.ellipse(0, 0, 13, 9, 0, 0, 7); g.fill(); g.restore(); g.beginPath(); g.moveTo(x + 11, q - 3); g.lineTo(x + 11, q - 62); g.stroke(); } g.font = `600 ${h * 0.1}px ${SCHRIFT}`; g.fillText('C-Dur', w * 0.05, h * 0.12);
@@ -191,18 +192,18 @@ function lehrerzimmer(b: Bauer, haenge: Haenge) {
   b.box(16.2, y + 0.92, z1 - 0.3, 0.32, 0.42, 0.4, 0x1c1d20, { ...deko, rund: 0.03 }); b.box(16.2, y + 1.0, z1 - 0.51, 0.2, 0.012, 0.1, 0xc4cacc, deko); b.box(16.2, y + 1.24, z1 - 0.505, 0.12, 0.05, 0.01, 0x7fc4f0, licht);
   for (let i = 0; i < 6; i++) b.zylinder(17.0 + (i % 3) * 0.13, y + 0.92, z1 - 0.38 + Math.floor(i / 3) * 0.13, 0.042, 0.036, 0.095, [0xf6f4ec, 0xd9643c, 0x3f77b5, 0xe4a93a, 0x3f8f6a, 0xf6f4ec][i], { ...deko, seiten: 16 });
   b.box(20.3, y, z1 - 0.35, 0.65, 1.85, 0.62, 0xf3f3f0, { moebel: true, rund: 0.03 }); b.box(20.05, y + 1.0, z1 - 0.68, 0.03, 0.5, 0.03, F.ALU, deko); for (let i = 0; i < 5; i++) b.box(20.2 + (i % 2) * 0.2, y + 0.95 + i * 0.13, z1 - 0.665, 0.1, 0.1, 0.006, [0xf0b63a, 0xd94f70, 0xfdfdfa, 0x7fcfc6, 0xf4e08a][i], { ...deko, kippZ: i * 0.1 - 0.2 });
-  haenge(bildflaeche(2.2, 1.2, (g, w, h) => { // Supplierplan ohne Namen
+  haenge(bildSpaeter(2.2, 1.2, (g, w, h) => { // Supplierplan ohne Namen
     g.fillStyle = '#fdfdf9'; g.fillRect(0, 0, w, h); g.fillStyle = '#24384c'; g.font = `800 ${h * 0.09}px ${SCHRIFT}`; g.fillText('Stundenplan', w * 0.04, h * 0.12); const p = ['#cfe3f2', '#f7dcae', '#d3ebcf', '#f3cdd3', '#e2d5f0', '#fdfdf9'];
     for (let i = 0; i < 16; i++) for (let k = 0; k < 9; k++) { g.fillStyle = p[(i * 7 + k * 3 + ((i * k) % 4)) % 6]; g.fillRect(w * (0.04 + i * 0.0575), h * (0.18 + k * 0.088), w * 0.053, h * 0.078); }
   }), 17.4, y + 1.85, z1 - 0.02, S);
-  haenge(themenplakat('Konferenz', '#f3e0b8', 3, 0.6, 0.8), 19.45, y + 1.8, z1 - 0.02, S); uhr(b, 20.3, y + 2.75, z1 - 0.05, S, 0.2); pflanze(b, 20.6, y, 10.6, 1.4); pflanze(b, 14.45, y, 22.0, 1.1);
+  haenge(plakat('laerm'), 19.45, y + 1.8, z1 - 0.02, S); uhr(b, 20.3, y + 2.75, z1 - 0.05, S, 0.2); pflanze(b, 20.6, y, 10.6, 1.4); pflanze(b, 14.45, y, 22.0, 1.1);
   sofa(b, 14.85, y, 12.4, O, 1.9, 0x8a4a3a);
 }
 
 // ---------- 1. Stock: Direktion ----------
 function direktion(b: Bauer, haenge: Haenge) {
   const y = GALERIE, z0 = 24, z1 = 29.6, r = pseudoZufall(57);
-  raum(b, XI, XA, z0, z1, { boden: 0x8a5f38, bodenStoff: 'parkett', farben: [0xf4f0e4, 0xf4f0e4, 0xf4f0e4, 0xdfe6df], seite: 1, y, tueren: [27], vorhang: 0xe6dcc2 });
+  raum(b, XI, XA, z0, z1, { boden: 0x8a5f38, bodenStoff: 'parkett', farben: [0xf4f0e4, 0xf4f0e4, 0xf4f0e4, 0xdfe6df], seite: 1, y, tueren: [27], tuerBr: EIN, vorhang: 0xe6dcc2 });
   tisch(b, 19.2, y, 26.8, 0.85, 1.9, 0x8a5a38, 0x2f3338); b.box(19.55, y + 0.1, 26.8, 0.04, 0.58, 1.6, 0x7a4e30, { ...deko, stoff: 'holz' });
   computer(b, 19.25, y + 0.745, 27.3, O); kram(b, 19.1, y + 0.745, 26.3, 6); b.zylinder(19.0, y + 0.745, 25.98, 0.04, 0.05, 0.1, 0x24466e, { ...deko, seiten: 14 }); for (let i = 0; i < 4; i++) b.stab([19.0, y + 0.8, 25.98], [19.0 + (i - 1.5) * 0.02, y + 0.93, 25.98 + (i % 2) * 0.03], 0.008, [0xd4483b, 0x3f77b5, 0xf0b63a, 0x22252c][i], { ...deko, seiten: 5 });
   // Bürosessel und Besuchsstühle
@@ -211,34 +212,39 @@ function direktion(b: Bauer, haenge: Haenge) {
   regal(b, 17.6, y, z0 + 0.18, 4.6, 'x', false, 2.1, r); sofa(b, 16.6, y, 29.0, 0, 1.7, 0x3f6f6a);
   // Pokale
   for (let i = 0; i < 4; i++) { const x = 18.4 + i * 0.36; b.box(x, y + 1.0, z1 - 0.16, 0.09, 0.04, 0.09, 0x22252c, deko); b.zylinder(x, y + 1.04, z1 - 0.16, 0.015, 0.03, 0.08, 0xd4a83a, deko); b.zylinder(x, y + 1.12, z1 - 0.16, 0.06, 0.025, 0.1 + i * 0.015, 0xd4a83a, { ...deko, seiten: 18, stoff: 'metall' }); } b.box(18.95, y, z1 - 0.2, 1.7, 1.0, 0.36, 0x8a5a38, { moebel: true, stoff: 'holz' });
-  haenge(oesterreichkarte(1.9, 1.08), 16.6, y + 1.95, z1 - 0.02, S); haenge(kunstbild(4, 1, 0.75), 19, y + 1.95, z1 - 0.02, S); pflanze(b, 20.6, y, 24.6, 1.5);
+  haenge(oesterreichkarte(1.9, 1.08), 16.6, y + 1.95, z1 - 0.02, S); haenge(plakat('kinderrechte'), 19, y + 1.95, z1 - 0.02, S); pflanze(b, 20.6, y, 24.6, 1.5);
 }
 
 // ---------- 1. Stock: Sekretariat ----------
 function sekretariat(b: Bauer, haenge: Haenge) {
   const y = GALERIE, z0 = 30, z1 = 36.5, r = pseudoZufall(63);
-  raum(b, XI, XA, z0, z1, { boden: GRAU_BODEN, farben: [0xf4f2ea, 0xf0b98f, 0xf4f2ea, 0xf4f2ea], seite: 1, y, tueren: [33.2] });
+  raum(b, XI, XA, z0, z1, { boden: GRAU_BODEN, farben: [0xf4f2ea, 0xf0b98f, 0xf4f2ea, 0xf4f2ea], seite: 1, y, tueren: [33.2], tuerBr: EIN });
   b.box(16.6, y, 32.3, 0.12, 1.05, 4.4, F.ERLE, { moebel: true, stoff: 'holz' }); b.box(16.55, y + 1.05, 32.3, 0.48, 0.045, 4.5, 0xf4f3ee, { ...deko, rund: 0.014 });
   b.box(16.55, y + 1.095, 31.2, 0.2, 0.13, 0.3, 0xd8dcde, { ...deko, rund: 0.02 }); b.zylinder(16.5, y + 1.095, 32.4, 0.035, 0.05, 0.05, 0xc9a24a, { ...deko, seiten: 18 }); b.kugel(16.5, y + 1.16, 32.4, 0.035, 0xc9a24a, deko); for (let i = 0; i < 5; i++) b.box(16.55, y + 1.095 + i * 0.006, 33.2, 0.21, 0.005, 0.297, 0xfdfdfa, { ...deko, drehung: i * 0.05 });
   for (const z of [31.6, 34.4]) { tisch(b, 18.9, y, z, 0.8, 1.7, F.BUCHE, F.STAHL); computer(b, 19.0, y + 0.745, z, O); kram(b, 18.8, y + 0.745, z + 0.6, 4 + Math.round(z)); stuhl(b, 19.8, y, z, W, 0x2f5f96, 0x2a2d31); }
   for (let i = 0; i < 4; i++) { const z = 30.45 + i * 0.0, x = 17.6 + i * 0.86; b.box(x, y, z, 0.84, 1.95, 0.42, i % 2 ? 0xd9dee0 : 0xcfd5d8, { moebel: true, stoff: 'metall' }); for (let k = 0; k < 4; k++) { b.box(x, y + 0.28 + k * 0.46, z + 0.215, 0.78, 0.42, 0.012, 0xe4e8e9, deko); b.box(x, y + 0.5 + k * 0.46, z + 0.235, 0.14, 0.025, 0.025, 0x5b6167, deko); } }
   regal(b, 18.8, y, z1 - 0.19, 3.6, 'x', false, 1.9, r); b.box(15.5, y, z1 - 0.4, 0.75, 1.05, 0.65, 0xe8eaea, { moebel: true, rund: 0.03 }); b.box(15.5, y + 1.05, z1 - 0.4, 0.7, 0.1, 0.6, 0x34383e, { ...deko, rund: 0.03 }); b.box(15.35, y + 0.95, z1 - 0.74, 0.22, 0.12, 0.02, 0x6fb6e0, licht);
   for (let i = 0; i < 3; i++) stuhl(b, 14.45, y, 30.6 + i * 0.6, O, 0x2f5f96, F.ALU);
-  haenge(schild(['Bitte hier melden', 'Öffnungszeiten: vor und nach dem Unterricht'], 1.7, 0.42, '#e0633c'), 16.5, y + 2.75, z0 + 0.02); haenge(themenplakat('Fundbüro', '#d6e6ef', 9, 0.6, 0.8), 15.5, y + 1.95, z1 - 0.02, S); uhr(b, 17.2, y + 2.85, z1 - 0.05, S, 0.2); pflanze(b, 20.6, y, 36.0, 1.2);
+  haenge(schild(['Bitte hier melden', 'Öffnungszeiten: vor und nach dem Unterricht'], 1.7, 0.42, '#e0633c'), 16.5, y + 2.75, z0 + 0.02); haenge(plakat('notruf'), 15.5, y + 1.95, z1 - 0.02, S); uhr(b, 17.2, y + 2.85, z1 - 0.05, S, 0.2); pflanze(b, 20.6, y, 36.0, 1.2);
 }
 
 // ---------- 2. Stock: Klasse 2B, grün-blau, Frühling ----------
 function klasse2B(b: Bauer, haenge: Haenge) {
   const y = OG2, z0 = 10, z1 = 22.5;
-  raum(b, XI, XA, z0, z1, { boden: GRAU_BODEN, farben: [0xf4f2ea, 0xa3bd92, 0x86a9c4, 0xc07a62], seite: 1, y, tueren: [16], vorhang: VORHANG, h: 3.5 });
+  raum(b, XI, XA, z0, z1, { boden: GRAU_BODEN, farben: [0xf4f2ea, 0xa3bd92, 0x86a9c4, 0xc07a62], seite: 1, y, tueren: [16], tuerBr: EIN, vorhang: VORHANG, h: 3.5 });
   tafel(b, haenge, 17.7, y, z1, S, 3.4, (g: Z, w, h) => { g.fillStyle = 'rgba(255,255,255,.92)'; g.font = `600 ${h * 0.12}px ${SCHRIFT}`; g.fillText('Good morning, 2B!', w * 0.05, h * 0.2); g.font = `500 ${h * 0.09}px ${SCHRIFT}`; ['1  Homework check', '2  Simple past: was / were', '3  Partner talk'].forEach((t, i) => g.fillText(t, w * 0.07, h * (0.4 + i * 0.15))); });
   reihen(b, 1, y, 12.3, 5, 1.5, [16.1, 18.9], F.ERLE, 0x5a3a24, F.ERLE, 0x2f62a8, true, 3);
   tisch(b, 19.5, y, 20.9, 1.4, 0.7, F.ERLE, 0x5a3a24, 0.74, true); stuhl(b, 19.5, y, 21.55, 0, F.ERLE, 0x2f62a8); kram(b, 19.4, y + 0.745, 20.9, 6);
-  haenge(schriftzug('FRÜHLING', 2.6, 0.42, '#fff6c8', '#5b9fd0'), XI + 0.045, y + 2.75, 19.8, W);
-  ['Philippinen', 'Österreich', 'Kenia', 'Türkei', 'Serbien', 'Brasilien'].forEach((t, i) => haenge(themenplakat(t, ['#ffe9a8', '#ffd0c4', '#cdeac4', '#cfe3f7', '#ecd6f2', '#ffe0b8'][i], 20 + i, 0.72, 0.95), 14.9 + i * 0.98, y + 1.75, z0 + 0.02));
-  for (let i = 0; i < 4; i++) haenge(kunstbild(i + 20, 0.7, 0.55), XI + 0.045, y + 1.75, 11 + i * 0.85, W);
+  haenge(schriftzug('IRREGULAR VERBS', 3.2, 0.36, '#fff6c8', '#3f7aa8'), XI + 0.045, y + 2.5, 12.28, W);
+  (['philippinen', 'oesterreich', 'kenia', 'tuerkei', 'serbien', 'brasilien'] as Plakat[]).forEach((n, i) => haenge(plakat(n), 14.9 + i * 0.98, y + 1.75, z0 + 0.02));
+  (['see', 'eat', 'write', 'swim'] as Plakat[]).forEach((n, i) => haenge(plakat(n), XI + 0.045, y + 1.75, 11 + i * 0.85, W));
   // Girlande quer durch den Raum
   const fa = [0xe0483b, 0xf0b63a, 0x3f8f6a, 0x3f77b5, 0xd94f70]; for (const [za, ze] of [[11, 14.5], [15, 18.5]]) for (let i = 0; i < 18; i++) { const t = i / 17, x = 14.2 + t * 6.7, h = y + 3.3 - Math.sin(t * Math.PI) * 0.5, f = new THREE.Shape(); f.moveTo(-0.1, 0); f.lineTo(0.1, 0); f.lineTo(0, -0.2); for (const d of [0, Math.PI]) b.form(new THREE.ShapeGeometry(f), new THREE.Matrix4().makeRotationY(d).setPosition(x, h, za + (ze - za) * t), fa[i % 5], deko); }
+  for (const [za, ze] of [[11, 14.5], [15, 18.5]]) { // Schnur von Wand zu Wand, daran hängen die Wimpel
+    const p = (t: number): number[] => [14.2 + t * 6.7, y + 3.3 - Math.sin(t * Math.PI) * 0.5, za + (ze - za) * t];
+    for (let i = 0; i < 34; i++) b.stab(p(i / 34), p((i + 1) / 34), 0.009, 0xd9d2c2, { ...deko, seiten: 4 });
+    for (const [x, t] of [[XI + 0.04, 0], [XA, 1]]) { const q = p(t); b.stab([x, q[1] + 0.05, q[2]], q, 0.009, 0xd9d2c2, { ...deko, seiten: 4 }); b.kugel(x, q[1] + 0.05, q[2], 0.018, F.ALU, { ...deko, fein: 0 }); }
+  }
   // Alter Fernseher auf Wandhalter
   b.box(20.5, y + 2.3, z1 - 0.4, 0.66, 0.5, 0.5, 0x202226, { ...deko, rund: 0.04, drehung: 0.35 }); b.box(20.41, y + 2.36, z1 - 0.665, 0.5, 0.38, 0.02, 0x3a4a52, { ...deko, drehung: 0.35 }); b.box(20.6, y + 2.24, z1 - 0.25, 0.5, 0.04, 0.5, F.STAHL, deko);
   waschplatz(b, XI + 0.05, y, 21.6, W); pflanze(b, 20.6, y, 10.6, 1.2); lautsprecher(b, 15.5, y + 2.7, z1 - 0.18, S);
@@ -247,7 +253,7 @@ function klasse2B(b: Bauer, haenge: Haenge) {
 // ---------- 2. Stock: Klasse 6A, orange, gelbe Trennwände ----------
 function klasse6A(b: Bauer, haenge: Haenge) {
   const y = OG2, z0 = 24, z1 = 36.5;
-  raum(b, -XA, -XI, z0, z1, { boden: GRAU_BODEN, farben: [0xf4f2ea, 0xdba982, 0xdba982, 0xf4f2ea], seite: -1, y, tueren: [30], vorhang: VORHANG, h: 3.5 });
+  raum(b, -XA, -XI, z0, z1, { boden: GRAU_BODEN, farben: [0xf4f2ea, 0xdba982, 0xdba982, 0xf4f2ea], seite: -1, y, tueren: [30], tuerBr: EIN, vorhang: VORHANG, h: 3.5 });
   tafel(b, haenge, -17.6, y, z1, S, 3.6, (g: Z, w, h) => { // Wiener Grätzel
     g.fillStyle = '#1c3f94'; g.font = `700 ${h * 0.1}px ${SCHRIFT}`; g.fillText('Wiener Grätzel: Wer kennt sie?', w * 0.04, h * 0.14); g.font = `500 ${h * 0.082}px ${SCHRIFT}`;
     ['Nibelungenviertel', 'Spittelberg', 'Cottageviertel', 'Karmeliterviertel', 'Servitenviertel', 'Großfeldsiedlung', 'Kreta', 'Schleifmühlviertel', 'Wulzendorf', 'St. Marx', 'Seestadt'].forEach((t, i) => { g.fillStyle = i ? ['#1f2a36', '#b3261e', '#17703f'][i % 3] : '#b3261e'; g.fillText(`• ${t}`, w * (0.05 + Math.floor(i / 6) * 0.48), h * (0.29 + (i % 6) * 0.115)); });
@@ -257,6 +263,6 @@ function klasse6A(b: Bauer, haenge: Haenge) {
   // Sichtschutz für Schularbeiten mit roten Klemmen
   for (let i = 0; i < 5; i++) for (const x of [-16.2, -19.0]) { const z = 26.4 + i * 1.5; b.box(x, y + 0.74, z, 0.018, 0.36, 0.5, (i + (x > -17 ? 0 : 1)) % 2 ? 0xf2a93a : 0xf4cf3a, deko); b.box(x, y + 0.69, z - 0.2, 0.05, 0.1, 0.05, 0xc9281e, deko); b.box(x, y + 0.69, z + 0.2, 0.05, 0.1, 0.05, 0xc9281e, deko); }
   tisch(b, -19.6, y, 34.8, 1.4, 0.7, F.BUCHE); stuhl(b, -19.6, y, 35.5, 0, F.ERLE, F.STAHL); computer(b, -19.4, y + 0.745, 34.85, S);
-  haenge(oesterreichkarte(2.1, 1.2), -XI - 0.045, y + 1.95, 26.6, O); haenge(themenplakat('Matura 2027', '#fff2cf', 31), -16, y + 1.8, z0 + 0.02); haenge(themenplakat('Debate Club', '#d3e4f3', 33), -17.1, y + 1.8, z0 + 0.02); haenge(themenplakat('Wien', '#f6d2c4', 35), -18.2, y + 1.8, z0 + 0.02);
+  haenge(oesterreichkarte(2.1, 1.2), -XI - 0.045, y + 1.95, 26.6, O); haenge(plakat('gruss'), -19.3, y + 1.8, z0 + 0.02); haenge(plakat('argument'), -16, y + 1.8, z0 + 0.02); haenge(plakat('debate'), -17.1, y + 1.8, z0 + 0.02); haenge(plakat('wien'), -18.2, y + 1.8, z0 + 0.02);
   waschplatz(b, -XI - 0.05, y, 34.9, O); pflanze(b, -20.6, y, 24.6, 1.2); void moebel; void schriftzug;
 }

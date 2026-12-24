@@ -26,7 +26,8 @@ export class Nachlass {
     if (da && !this.dinge.length) this.dinge = PLAETZE.map(([d, ort, [x, y, z]]) => {
       const g = new THREE.Group(); g.name = `nachlass-${d}`;
       const ding = baueDing(d); g.add(ding);
-      if (d === 'kerne') ding.remove(...ding.children.slice(1)); // Die Kerne sind gesetzt, nur das Kuvert steckt noch da g.position.set(...ort); g.rotation.set(x, y, z, 'YXZ');
+      if (d === 'kerne') ding.remove(...ding.children.slice(1)); // Die Kerne sind gesetzt, nur das Kuvert steckt noch da
+      g.position.set(...ort); g.rotation.set(x, y, z, 'YXZ');
       this.szene.add(g);
       return g;
     });

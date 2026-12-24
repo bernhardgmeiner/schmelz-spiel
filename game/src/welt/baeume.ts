@@ -80,7 +80,7 @@ function stamm(art: number): THREE.BufferGeometry {
   const t: THREE.BufferGeometry[] = [], ast = (a: THREE.Vector3, e: THREE.Vector3, r0: number, r1: number, s: number) => { const d = e.clone().sub(a), l = d.length(); t.push(new THREE.CylinderGeometry(r1, r0, l, s, 1, true).translate(0, l / 2, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())).translate(a.x, a.y, a.z)); };
   const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   if (art === 1) ast(v(0, 0, 0), v(0, 0.95, 0), 0.022, 0.004, 7);
-  else { const d = art === 2 ? 0.014 : 0.024; ast(v(0, 0, 0), v(0.008, 0.34, 0.004), d * 1.25, d * 0.82, 9); ast(v(0.008, 0.34, 0.004), v(-0.01, 0.75, 0), d * 0.8, d * 0.28, 7); for (let i = 0; i < 6; i++) { const w = i * 2.4, y = 0.31 + i * 0.05, l = 0.2 - i * 0.012; ast(v(0, y, 0), v(Math.cos(w) * l, y + 0.2, Math.sin(w) * l), d * 0.42, d * 0.12, 5); } }
+  else { const d = art === 2 ? 0.013 : 0.019; ast(v(0, 0, 0), v(0.008, 0.34, 0.004), d * 1.25, d * 0.82, 12); ast(v(0.008, 0.34, 0.004), v(-0.01, 0.75, 0), d * 0.8, d * 0.28, 7); for (let i = 0; i < 6; i++) { const w = i * 2.4, y = 0.31 + i * 0.05, l = 0.2 - i * 0.012; ast(v(0, y, 0), v(Math.cos(w) * l, y + 0.2, Math.sin(w) * l), d * 0.42, d * 0.12, 5); } }
   const g = mergeGeometries(t); g.deleteAttribute('uv'); return g;
 }
 
@@ -184,7 +184,7 @@ export class Gras {
   update(p: THREE.Vector3) {
     const Z = 0.46, R = 18, cx = Math.floor(p.x / 3), cz = Math.floor(p.z / 3); if (cx === this.zelle[0] && cz === this.zelle[1]) return; this.zelle = [cx, cz];
     const h = (a: number, b: number) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); }, m = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), f = new THREE.Color(), o = new THREE.Vector3(), g = new THREE.Vector3();
-    const [f0, f1] = this.zeit === 'herbst' ? [0x8f9142, 0xa9a050] : this.zeit === 'fruehling' ? [0x8cb850, 0xa2c566] : [0x86b04e, 0x9dbd62];
+    const [f0, f1] = this.zeit === 'herbst' ? [0x8f9142, 0xa9a050] : this.zeit === 'fruehling' ? [0x7d9a50, 0x90a862] : [0x738d4a, 0x869c5a];
     let n = 0, l = 0; const i0 = Math.floor((p.x - R) / Z), i1 = Math.ceil((p.x + R) / Z), k0 = Math.floor((p.z - R) / Z), k1 = Math.ceil((p.z + R) / Z);
     if (this.zeit !== 'winter') for (let i = i0; i <= i1; i++) for (let k = k0; k <= k1; k++) {
       const x = (i + h(i, k)) * Z, z = (k + h(k, i + 7)) * Z, d = Math.hypot(x - p.x, z - p.z); if (d > R || !this.maske.frei(x, z)) continue;

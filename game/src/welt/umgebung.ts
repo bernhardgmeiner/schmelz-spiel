@@ -71,7 +71,7 @@ function baumliste(k: Karte): Baum[] {
 }
 
 // ---------- Straßen, Wege, Plätze ----------
-const ASPHALT = 0x6f7276, WEG = 0xb9b2a4, TARTAN = 0xb5533f;
+const ASPHALT = 0x77736c, WEG = 0xb9b2a4, TARTAN = 0xb5533f;
 function wegeUndPlaetze(l: Lagen, m: Maske, k: Karte, winter: boolean) {
   const s = (f: number) => (winter ? new THREE.Color(f).lerp(new THREE.Color(0xe6ebef), 0.45).getHex() : f);
   for (const h of k.haeuser) m.flaeche(h.g); for (const [x, z, b, t, w] of k.huetten) { const c = Math.cos(w), q = Math.sin(w); m.flaeche(([[-b, -t], [b, -t], [b, t], [-b, t]] as P2[]).map(([p, r]) => [x + (p * c - r * q) / 1.9, z + (p * q + r * c) / 1.9])); }

@@ -249,7 +249,7 @@ export function waschplatz(b: Bauer, x: number, y: number, z: number, n: number)
 
 /** Regal mit Büchern. */
 export function regal(b: Bauer, x: number, y: number, z: number, l: number, laengs: 'x' | 'z', beidseitig: boolean, h: number, r: () => number) {
-  const buch = [0xa8372f, 0x2f5f96, 0xd9a432, 0x2f7a58, 0x6a4287, 0xe4dcc8, 0x28323f, 0xcf6a30, 0x2a857f, 0x8a2f4a, 0xf1ede2, 0x51606e];
+  const buch = [0x7d3f38, 0x3f5873, 0xb39a5e, 0x47624f, 0x574a63, 0xcfc6b0, 0x2f363f, 0xa0683f, 0x4b6b69, 0x6d3f4b, 0xd8d0bd, 0x5b6469];
   const t = beidseitig ? 0.6 : 0.32, X = laengs === 'x', H: BauOpt = { ...deko, stoff: 'holz' };
   const q = (p: number, yy: number, c: number, lx: number, hh: number, tt: number, f: number, o: BauOpt = deko) => b.box(x + (X ? p : c), yy, z + (X ? c : p), X ? lx : tt, hh, X ? tt : lx, f, o);
   q(0, y, beidseitig ? 0 : 0, l, h, beidseitig ? 0.03 : 0.02, 0xb07c44, H);

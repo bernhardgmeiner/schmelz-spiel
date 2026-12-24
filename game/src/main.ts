@@ -10,12 +10,13 @@ import { aufgabenFuerPaket, ladeAufgaben, ladeDialoge, ladeEinstellungen, ladeEn
 import { Eingabe } from './eingabe';
 import { Fortschritt } from './fortschritt';
 import { beiSprachwechsel, l, setzeSprache, sprache, t } from './i18n';
-import { neuesAbenteuer, speichere, stand } from './kern/stand';
+import { neuesAbenteuer, speichere, stand, standFuerQuest } from './kern/stand';
 import { klang, setzeInnen, setzeRaum, tonStart } from './kern/ton';
 import { Geschichte, SEITEN } from './spiel/geschichte';
+import { questFertig, questStart, questLaden, type GeladeneQuest } from './spiel/quest';
 import { Minispiele, SPIELNAMEN } from './spiel/minispiele';
 import { BEREICHE, bereichBei, BRANDL_ORTE, istInnen, PUNKTE, type Charakter, type P3 } from './spiel/orte';
-import { animiere, animiereCharaktere, baueCharaktere, bauePunkte, baueStationen, baueTafeln, DACHRUNDE, Funde, Kapsel, setzeStatus, stelleFigur, verteile, type Bewohner, type Punkt, type Station } from './spiel/stationen';
+import { animiere, animiereCharaktere, baueCharaktere, bauePunkte, baueStationen, baueTafeln, DACHRUNDE, Funde, Kapsel, setzeStatus, stelleFigur, verteile, verteileQuest, type Bewohner, type Punkt, type Station } from './spiel/stationen';
 import { Spieler } from './spieler';
 import { el, fensterOffen, knopf, meldung, oeffneFenster, setzeFensterWechsel, symbol } from './ui/dom';
 import { Fotomodus } from './ui/foto';
@@ -28,7 +29,7 @@ import { figurenEingesetzt, figurenVorladen, setzeFigurenStufe } from './welt/fi
 import { programmeFertig, schattenFilter } from './welt/stoffe';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const paket = (new URLSearchParams(location.search).get('paket') || 'abenteuer').trim().toLowerCase();
+let paket = (new URLSearchParams(location.search).get('paket') || 'abenteuer').trim().toLowerCase();
 
 // ---------- Grafik ----------
 let renderer: THREE.WebGLRenderer;
@@ -103,6 +104,8 @@ let punkte: Punkt[] = [];
 let aufgaben: Aufgabe[] = [];
 let pakete: string[] = [];
 let dialoge = new Map<string, DialogSchritt[]>();
+/** eigenes Material einer Lehrperson, wenn die Seite damit geöffnet wurde */
+let quest: GeladeneQuest | null = null;
 let gestartet = false;
 let warten = false; // während einer Überblendung
 
@@ -124,6 +127,7 @@ function balken(a: number) {
 
 async function laden() {
   figurenVorladen();
+  const questDa = questLaden().then((q) => { quest = q; if (q) paket = q.paket; startTexte(); });
   await Promise.all([RAPIER.init(), document.fonts.load('700 20px "Bricolage Grotesque Variable"').catch(() => {})]);
   balken(0.1);
   physik = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
@@ -135,10 +139,13 @@ async function laden() {
       return { ...a, dialoge: d };
     })().catch((err) => { console.error(err); return null; }),
   ]);
+  await questDa;
+  if (quest) standFuerQuest(quest.paket);
   welt = w;
   balken(0.8);
   let ladetext = t().bereit;
-  if (!daten) ladetext = t().fehlerLaden;
+  if (quest) aufgaben = quest.aufgaben;
+  else if (!daten) ladetext = t().fehlerLaden;
   else {
     daten.warnungen.forEach((x) => console.warn('[Aufgaben]', x));
     aufgaben = aufgabenFuerPaket(daten.aufgaben, paket);
@@ -147,7 +154,9 @@ async function laden() {
     dialoge = daten.dialoge;
     if (!aufgaben.length) ladetext = t().keineAufgaben;
   }
-  const { zuteilung, warnungen } = verteile(aufgaben);
+  if (quest && daten) pakete = [...new Set(daten.aufgaben.flatMap((a) => a.pakete))];
+  const mitGeschichte = quest ? quest.quest.art === 'geschichte' : paket === 'abenteuer';
+  const { zuteilung, warnungen } = quest && mitGeschichte ? verteileQuest(aufgaben) : verteile(aufgaben);
   warnungen.forEach((x) => console.warn('[Stationen]', x));
   aufgaben = zuteilung.map(([a]) => a);
   fortschritt = new Fortschritt(paket, aufgaben);
@@ -160,7 +169,7 @@ async function laden() {
   kapsel = new Kapsel(szene);
   spieler = new Spieler(szene, physik, kamera, BEREICHE[0].reise, BEREICHE[0].blick);
   spieler.sichtfeld = kamera.fov;
-  geschichte = new Geschichte(paket === 'abenteuer', () => stationen, fortschritt.istGeloest, () => { buehne(); hud(); }, regie);
+  geschichte = new Geschichte(mitGeschichte, () => stationen, fortschritt.istGeloest, () => { buehne(); hud(); }, regie, quest?.quest ?? null);
   mini = new Minispiele({ szene, kamera, spieler, eingabe, nachher: () => { geschichte.pruefeSeiten(); hud(); } });
   foto = new Fotomodus(renderer, szene, kamera, spieler, eingabe, () => { document.body.classList.remove('foto-an'); eingabeRegeln(); });
   buehne(true);
@@ -183,7 +192,7 @@ async function laden() {
 
 // ---------- Startbildschirm ----------
 const sicht: Spielsicht = {
-  paket,
+  get paket() { return paket; },
   get pakete() { return pakete; }, get aufgaben() { return aufgaben; }, get fortschritt() { return fortschritt; },
   get geschichte() { return geschichte; }, get stationen() { return stationen; },
   touch: () => eingabe.touch,
@@ -218,6 +227,7 @@ function startTexte() {
     en: 'Maps: © OpenStreetMap contributors (ODbL), City of Vienna, data.wien.gv.at, basemap.at (CC BY 4.0). Building shape based on a 3D Warehouse model. Materials: Poly Haven, ambientCG. Characters: MakeHuman, animations: Quaternius (CC0). The floor plan, the story, the time capsule and all characters are made up.',
   });
   $('mini-ende').textContent = t().abbrechen;
+  questStart.texte(quest);
 }
 startTexte();
 $('start-meldung').textContent = t().laden;
@@ -231,8 +241,7 @@ function baueStart() {
   $('start-neben').replaceChildren(
     knopf(t().sprache, 'still', () => setzeSprache(sprache() === 'de' ? 'en' : 'de'), 'sprache'),
     knopf(t().einstellungen, 'still', () => zeigeEinstellungen(sicht), 'regler'),
-    knopf(t().hilfe, 'still', () => zeigeHilfe(sicht), 'hilfe'),
-    knopf(t().lehrkraefte, 'still', () => zeigeLehrkraefte(sicht), 'lehr'));
+    knopf(t().hilfe, 'still', () => zeigeHilfe(sicht), 'hilfe'));
   // Eine Zeile zum Wiedereinstieg: Stand und letzter Ort
   // (auch nach einem Sprachwechsel, dann steht hier noch der Satz in der anderen Sprache)
   startBereit ||= $('start-meldung').textContent === t().bereit;
@@ -241,6 +250,7 @@ function baueStart() {
     const b = stand.ort ? bereichBei(stand.ort[0], stand.ort[1], stand.ort[2]) : null;
     $('start-meldung').textContent = t().zuletzt(stand.siegel.length, b ? l(b.name) : '');
   }
+  if (questStart.knoepfe(quest, () => zeigeLehrkraefte(sicht), fortschritt.anzahlGeloest, aufgaben.length)) return;
   if (!eingabe.touch) los.focus({ preventScroll: true });
 }
 
@@ -540,7 +550,10 @@ async function oeffne(s: Station) {
   setzeStatus(s, true);
   void p;
   geschichte.pruefeSeiten();
-  if (fortschritt.anzahlGeloest === aufgaben.length) meldung(t().alleGeloest, '', 'code');
+  if (fortschritt.anzahlGeloest === aufgaben.length) {
+    if (quest && !geschichte.aktiv) questFertig(quest, () => zeigeCode(sicht));
+    else meldung(quest && !stand.beitrag ? t().alleGeloestWeiter : t().alleGeloest, '', 'code');
+  }
   hud();
 }
 

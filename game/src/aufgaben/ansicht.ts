@@ -4,7 +4,7 @@
 import { t } from '../i18n';
 import { klang, spieleNoten } from '../kern/ton';
 import { el, oeffneFenster, symbol } from '../ui/dom';
-import { Aufgabe, DialogSchritt, medienUrl } from './daten';
+import { gespraechAus, medienUrl, type Aufgabe, type DialogSchritt } from './daten';
 
 export interface Ergebnis {
   geloest: boolean;
@@ -21,7 +21,7 @@ interface Pruefer {
 }
 
 function norm(s: string): string {
-  return s.trim().toLowerCase().replace(/\s+/g, ' ').replace(/[’`´]/g, "'");
+  return s.trim().toLowerCase().replace(/\s+/g, ' ').replace(/[’‘`´]/g, "'").replace(/∣/g, '|');
 }
 
 function mischen<T>(a: T[]): T[] {
@@ -50,7 +50,7 @@ function medium(datei: string): HTMLElement | null {
     return b;
   }
   const url = medienUrl(datei);
-  const endung = datei.split('.').pop()?.toLowerCase() ?? '';
+  const endung = datei.startsWith('data:') ? '' : datei.replace(/[?#].*$/, '').split('.').pop()?.toLowerCase() ?? '';
   if (['mp3', 'ogg', 'wav', 'm4a'].includes(endung)) {
     const a = el('audio', 'medium');
     a.controls = true; a.preload = 'metadata'; a.src = url;
@@ -62,7 +62,8 @@ function medium(datei: string): HTMLElement | null {
     return v;
   }
   const i = el('img', 'medium');
-  i.src = url; i.alt = '';
+  i.referrerPolicy = 'no-referrer'; i.alt = t().bildZurAufgabe; i.src = url;
+  i.onerror = () => i.replaceWith(el('p', 'hilfe', t().bildFehlt));
   return i;
 }
 
@@ -82,11 +83,13 @@ function multipleChoice(a: Aufgabe): Pruefer {
   const box = el('div', 'optionen');
   if (mehrere) box.append(el('p', 'hilfe', t().mehrere));
   const inputs = optionen(`mc-${a.id}`, mehrere ? 'checkbox' : 'radio', mischen(a.antworten).map((o) => [o, o]), box);
-  const soll = a.richtig.map(norm);
+  // Steht die Lösung wörtlich in der Liste, zählt auch die Großschreibung („das“ und „Das“ sind dann zwei Antworten)
+  const genau = a.richtig.every((r) => a.antworten.includes(r)), soll = genau ? a.richtig : a.richtig.map(norm);
+  const stimmt = (v: string) => soll.includes(genau ? v : norm(v));
   return {
     el: box,
-    pruefe: () => inputs.every((i) => i.checked === soll.includes(norm(i.value))),
-    loese: () => inputs.forEach((i) => { i.checked = soll.includes(norm(i.value)); }),
+    pruefe: () => inputs.every((i) => i.checked === stimmt(i.value)),
+    loese: () => inputs.forEach((i) => { i.checked = stimmt(i.value); }),
     bereit: () => inputs.some((i) => i.checked),
   };
 }
@@ -134,7 +137,7 @@ function lueckentext(a: Aufgabe): Pruefer {
   });
   return {
     el: box,
-    pruefe: () => felder.every((f, i) => (a.richtig[i] ?? '').split('/').map(norm).includes(norm(f.value))),
+    pruefe: () => felder.every((f, i) => [...(a.richtig[i] ?? '').split('/'), a.richtig[i] ?? ''].map(norm).includes(norm(f.value))),
     loese: () => felder.forEach((f, i) => { f.value = (a.richtig[i] ?? '').split('/')[0].trim(); }),
     bereit: () => felder.every((f) => f.value.trim() !== ''),
   };
@@ -222,7 +225,10 @@ function bildKlick(a: Aufgabe): Pruefer {
   const box = el('div', 'bildklick', el('p', 'hilfe', t().bildHilfe));
   const rahmen = el('div', 'bildrahmen');
   const img = el('img');
-  img.src = medienUrl(a.medien); img.alt = ''; img.draggable = false;
+  img.referrerPolicy = 'no-referrer'; img.src = medienUrl(a.medien); img.alt = t().bildZurAufgabe; img.draggable = false;
+  // Ohne Bild lässt sich nichts anklicken: Dann zählt die Aufgabe nicht als Hürde
+  let ohneBild = false;
+  img.onerror = () => { ohneBild = true; rahmen.replaceChildren(el('p', 'hilfe', `${t().bildFehlt} ${t().bildUeberspringen}`)); };
   const punkt = el('div', 'markierung');
   punkt.hidden = true;
   let wahl: [number, number] | null = null;
@@ -253,13 +259,14 @@ function bildKlick(a: Aufgabe): Pruefer {
   return {
     el: box,
     pruefe: () => {
+      if (ohneBild) return true;
       if (!wahl) return false;
       const seitenverh = img.naturalHeight / Math.max(1, img.naturalWidth);
       fest = Math.hypot(wahl[0] - x, (wahl[1] - y) * seitenverh) <= r;
       return fest;
     },
     loese: () => { setze(x, y); fest = true; },
-    bereit: () => wahl !== null,
+    bereit: () => wahl !== null || ohneBild,
   };
 }
 
@@ -278,7 +285,7 @@ function wackle(e: HTMLElement) {
 }
 
 export function zeigeAufgabe(a: Aufgabe, dialoge: Map<string, DialogSchritt[]>, schonGeloest: boolean): Promise<Ergebnis> {
-  if (a.typ === 'dialog') return zeigeDialog(a, dialoge.get(a.frage) ?? [], schonGeloest);
+  if (a.typ === 'dialog') return zeigeDialog(a, a.antworten.length ? gespraechAus(a) : dialoge.get(a.frage) ?? [], schonGeloest);
 
   return new Promise((fertig) => {
     let versuche = 0;
@@ -351,6 +358,7 @@ function zeigeDialog(a: Aufgabe, schritte: DialogSchritt[], schonGeloest: boolea
     if (!schritte.length) verlauf.append(el('p', 'fehler', `Dialog "${a.frage}" fehlt in der Dialogtabelle.`));
     const m = medium(a.medien);
     if (m) inhalt.append(m);
+    if (a.antworten.length && a.frage) inhalt.append(el('p', 'frage', a.frage));
     inhalt.append(verlauf, wahl);
 
     const sprechblase = (wer: string, was: string, eigen = false) => {
@@ -360,9 +368,10 @@ function zeigeDialog(a: Aufgabe, schritte: DialogSchritt[], schonGeloest: boolea
     const zeige = (id: string) => {
       const s = schritte.find((x) => x.schritt === id);
       wahl.replaceChildren();
-      if (!s) return;
-      sprechblase(s.sprecher, s.text);
-      if (!s.optionen.length) {
+      if (!s && !schritte.length) return;
+      if (s) sprechblase(s.sprecher, s.text);
+      if (s?.danach) { zeige(s.danach); return; }
+      if (!s?.optionen.length) {
         geloest = true;
         klang.richtig();
         text.className = 'rueckmeldung gut';

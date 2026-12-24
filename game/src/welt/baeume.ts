@@ -40,9 +40,9 @@ function bueschel(art: 'laub' | 'nadel'): THREE.CanvasTexture {
   // Grundfarbe unter den Blättern, damit verkleinerte Bilder keinen dunklen Rand bekommen
   g.fillStyle = 'rgba(150,150,150,0.004)'; g.fillRect(0, 0, S, S);
   if (art !== 'nadel') { g.strokeStyle = '#6b6b6b'; g.lineCap = 'round'; for (let i = 0; i < 7; i++) { const w = r() * 6.28, l = S * (0.2 + r() * 0.27); let x = S / 2, y = S / 2; g.lineWidth = 2.5; for (let k = 0; k < 4; k++) { const nx = x + Math.cos(w + (r() - 0.5) * 0.9) * l * 0.25, ny = y + Math.sin(w + (r() - 0.5) * 0.9) * l * 0.25; g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke(); x = nx; y = ny; } } }
-  if (art === 'laub') for (let i = 0; i < 950; i++) {
-    const w = r() * 6.28, d = Math.sqrt(r()) * S * 0.41, x = S / 2 + Math.cos(w) * d, y = S / 2 + Math.sin(w) * d, h = Math.round(120 + r() * 105 + (i / 950) * 30), l = 8 + r() * 6;
-    g.save(); g.translate(x, y); g.rotate(r() * 6.28); g.fillStyle = `rgb(${h},${h},${h})`; g.beginPath(); g.moveTo(-l, 0); g.quadraticCurveTo(0, -l * 0.62, l, 0); g.quadraticCurveTo(0, l * 0.62, -l, 0); g.fill(); g.strokeStyle = `rgba(255,255,255,.28)`; g.lineWidth = 1; g.beginPath(); g.moveTo(-l, 0); g.lineTo(l, 0); g.stroke(); g.restore();
+  if (art === 'laub') for (let i = 0; i < 620; i++) {
+    const w = r() * 6.28, d = Math.pow(r(), 0.62) * S * 0.44 * (0.72 + 0.28 * Math.sin(w * 5 + 1)), x = S / 2 + Math.cos(w) * d, y = S / 2 + Math.sin(w) * d, h = Math.round(58 + (i / 620) * 128 + r() * 62), l = 10 + r() * 8;
+    g.save(); g.translate(x, y); g.rotate(r() * 6.28); g.fillStyle = `rgb(${Math.min(255, h * 1.04)},${h},${h * 0.84})`; g.beginPath(); g.moveTo(-l, 0); g.quadraticCurveTo(0, -l * 0.62, l, 0); g.quadraticCurveTo(0, l * 0.62, -l, 0); g.fill(); g.strokeStyle = `rgba(255,255,255,.28)`; g.lineWidth = 1; g.beginPath(); g.moveTo(-l, 0); g.lineTo(l, 0); g.stroke(); g.restore();
   }
   if (art === 'nadel') for (let i = 0; i < 520; i++) { const x = S * (0.08 + r() * 0.84), y = S * (0.12 + r() * 0.7), h = Math.round(105 + r() * 130); g.strokeStyle = `rgb(${h},${h},${h})`; g.lineWidth = 2.2; const w = 1.57 + (x / S - 0.5) * 1.6 + (r() - 0.5) * 0.7, l = 14 + r() * 16; if (Math.abs(x / S - 0.5) > 0.46 - Math.abs(y / S - 0.45) * 0.4) continue; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(w) * l, y + Math.sin(w) * l); g.stroke(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
@@ -60,17 +60,17 @@ function krone(art: number, saat: number, kahl = false): THREE.BufferGeometry {
     for (let e = 0; e < 9; e++) { const y = 0.16 + e * 0.09, rad = 0.24 * (1 - e / 9.6) + 0.02; for (let i = 0; i < 6; i++) { const w = i * 1.047 + e * 0.5 + r() * 0.3, d = new THREE.Vector3(Math.cos(w), 0, Math.sin(w)), n = new THREE.Vector3(d.x * 0.62, 0.78, d.z * 0.62).normalize(); karte(new THREE.Vector3(d.x * rad * 0.62, y, d.z * rad * 0.62), n, rad * 1.5, rad * 1.45, Math.PI, 0.66 + e * 0.04, new THREE.Vector3(0, y - 0.1, 0)); } }
     for (let i = 0; i < 3; i++) karte(new THREE.Vector3(0, 0.94, 0), new THREE.Vector3(Math.cos(i * 1.047), 0, Math.sin(i * 1.047)), 0.1, 0.17, 0, 1, new THREE.Vector3(0, 0.8, 0));
   } else {
-    const [cy, rx, ry, n] = art === 2 ? [0.62, 0.2, 0.35, 34] : [0.63, 0.33, 0.34, 46], M = new THREE.Vector3(0, cy, 0);
+    const [cy, rx, ry, n] = art === 2 ? [0.62, 0.2, 0.35, 48] : [0.63, 0.34, 0.34, 72], M = new THREE.Vector3(0, cy, 0);
     if (kahl) for (let i = 0; i < 40; i++) {
       const y = 0.96 - (1.35 * i) / 40, w = i * 2.39996, q = Math.sqrt(Math.max(0, 1 - y * y)), d = new THREE.Vector3(Math.cos(w) * q, y * 0.9 + 0.25, Math.sin(w) * q).normalize();
       const nn = d.clone().cross(new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5)).normalize(), a = Math.abs(nn.y) > 0.95 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0), u = a.cross(nn).normalize(), v = nn.clone().cross(u), g = (art === 2 ? 0.26 : 0.34) * (0.8 + r() * 0.4);
       karte(new THREE.Vector3(d.x * rx * 0.62, cy - 0.06 + d.y * ry * 0.5, d.z * rx * 0.62), nn, g, g, Math.atan2(-d.dot(u), d.dot(v)), 0.75 + 0.25 * r(), M);
     }
-    const ballen = Array.from({ length: 7 }, (_, i) => { const w = i * 0.9 + r(), h = (i % 3) * 0.55 - 0.45; return new THREE.Vector3(Math.cos(w) * rx * 0.5 * Math.sqrt(1 - h * h * 0.6), cy + h * ry * 0.8, Math.sin(w) * rx * 0.5 * Math.sqrt(1 - h * h * 0.6)); });
+    const ballen = Array.from({ length: 9 }, (_, i) => { const w = i * 2.4 + r(), h = (i % 3) * 0.55 - 0.45; return new THREE.Vector3(Math.cos(w) * rx * 0.5 * Math.sqrt(1 - h * h * 0.6), cy + h * ry * 0.8, Math.sin(w) * rx * 0.5 * Math.sqrt(1 - h * h * 0.6)); });
     if (!kahl) for (let i = 0; i < n; i++) {
-      const y = 1 - (2 * (i + 0.5)) / n, w = i * 2.39996, q = Math.sqrt(1 - y * y), d = new THREE.Vector3(Math.cos(w) * q, y, Math.sin(w) * q), b = ballen[i % 7], t = 0.55 + r() * 0.4;
-      const m = b.clone().add(new THREE.Vector3(d.x * rx * t * 0.72, d.y * ry * t * 0.6, d.z * rx * t * 0.72)), aus = Math.hypot((m.x) / rx, (m.y - cy) / ry, m.z / rx), g = (art === 2 ? 0.2 : 0.27) * (0.8 + r() * 0.45);
-      karte(m, d.clone().add(new THREE.Vector3((r() - 0.5) * 1.3, (r() - 0.5) * 0.9, (r() - 0.5) * 1.3)).normalize(), g, g, r() * 6.28, Math.min(1.08, 0.5 + 0.36 * aus + 0.24 * ((m.y - cy) / ry)), M);
+      const y = 1 - (2 * (i + 0.5)) / n, w = i * 2.39996, q = Math.sqrt(1 - y * y), d = new THREE.Vector3(Math.cos(w) * q, y, Math.sin(w) * q), b = ballen[i % 9], t = 0.55 + r() * 0.4;
+      const m = b.clone().add(new THREE.Vector3(d.x * rx * t * 0.72, d.y * ry * t * 0.6, d.z * rx * t * 0.72)), aus = Math.hypot((m.x) / rx, (m.y - cy) / ry, m.z / rx), g = (art === 2 ? 0.17 : 0.225) * (0.75 + r() * 0.6);
+      karte(m, d.clone().add(new THREE.Vector3((r() - 0.5) * 1.3, (r() - 0.5) * 0.9, (r() - 0.5) * 1.3)).normalize(), g, g, r() * 6.28, Math.min(1.12, 0.3 + 0.58 * aus + 0.26 * ((m.y - cy) / ry)), M);
     }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(ix); return g;
@@ -170,11 +170,11 @@ export class Gras {
   private zelle = [1e9, 1e9];
   constructor(private maske: Maske, private zeit: Jahreszeit, private baeume: Baum[]) {
     const S = 128, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d')!, r = pseudoZufall(9);
-    for (let i = 0; i < 46; i++) { const x = 8 + r() * (S - 16), h = 40 + r() * 78, n = (r() - 0.5) * 44, f = Math.round(120 + r() * 120); g.fillStyle = `rgb(${f},${f},${f})`; g.beginPath(); g.moveTo(x - 2.6, S); g.quadraticCurveTo(x + n * 0.3 - 2, S - h * 0.6, x + n, S - h); g.quadraticCurveTo(x + n * 0.3 + 2, S - h * 0.6, x + 2.6, S); g.fill(); }
+    for (let i = 0; i < 64; i++) { const x = 6 + r() * (S - 12), h = 34 + r() * r() * 90, n = (r() - 0.5) * 56, f = Math.round(196 + r() * 59), v = g.createLinearGradient(0, S, 0, S - h); v.addColorStop(0, `rgb(${f * 0.8},${f * 0.8},${f * 0.74})`); v.addColorStop(1, `rgb(${f * 0.97},255,${f * 0.82})`); g.fillStyle = v; g.beginPath(); g.moveTo(x - 1.9, S); g.quadraticCurveTo(x + n * 0.3 - 1.5, S - h * 0.6, x + n, S - h); g.quadraticCurveTo(x + n * 0.3 + 1.5, S - h * 0.6, x + 1.9, S); g.fill(); }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    const teile = [0, 1.05, 2.1].map((w) => new THREE.PlaneGeometry(0.62, 0.3).translate(0, 0.14, 0).rotateY(w)), geo = mergeGeometries(teile), n = geo.getAttribute('normal') as THREE.BufferAttribute; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
+    const teile = [0, 1.05, 2.1].map((w) => new THREE.PlaneGeometry(0.56, 0.19).translate(0, 0.085, 0).rotateY(w)), geo = mergeGeometries(teile), n = geo.getAttribute('normal') as THREE.BufferAttribute; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
     const mat = new THREE.MeshLambertMaterial({ map: t, alphaTest: 0.5, side: THREE.DoubleSide }); wind(mat, 0.12);
-    this.netz = new THREE.InstancedMesh(geo, mat, 3400); this.netz.setColorAt(0, new THREE.Color()); this.netz.frustumCulled = false; this.netz.receiveShadow = true; this.gruppe.add(this.netz);
+    this.netz = new THREE.InstancedMesh(geo, mat, 5200); this.netz.setColorAt(0, new THREE.Color()); this.netz.frustumCulled = false; this.netz.receiveShadow = true; this.gruppe.add(this.netz);
     if (zeit === 'herbst') {
       const f = new THREE.Shape(); f.moveTo(-0.075, 0); f.quadraticCurveTo(0, -0.05, 0.075, 0); f.quadraticCurveTo(0, 0.05, -0.075, 0);
       this.laub = new THREE.InstancedMesh(new THREE.ShapeGeometry(f, 4).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), 2600); this.laub.setColorAt(0, new THREE.Color()); this.laub.frustumCulled = false; this.laub.receiveShadow = true; this.gruppe.add(this.laub);
@@ -182,13 +182,13 @@ export class Gras {
     if (zeit === 'winter') this.netz.visible = false;
   }
   update(p: THREE.Vector3) {
-    const Z = 0.72, R = 24, cx = Math.floor(p.x / 3), cz = Math.floor(p.z / 3); if (cx === this.zelle[0] && cz === this.zelle[1]) return; this.zelle = [cx, cz];
+    const Z = 0.46, R = 18, cx = Math.floor(p.x / 3), cz = Math.floor(p.z / 3); if (cx === this.zelle[0] && cz === this.zelle[1]) return; this.zelle = [cx, cz];
     const h = (a: number, b: number) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); }, m = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), f = new THREE.Color(), o = new THREE.Vector3(), g = new THREE.Vector3();
-    const [f0, f1] = this.zeit === 'herbst' ? [0x8f9142, 0xa9a050] : this.zeit === 'fruehling' ? [0x7fa03c, 0x9ab84e] : [0x6f8f38, 0x90a548];
+    const [f0, f1] = this.zeit === 'herbst' ? [0x8f9142, 0xa9a050] : this.zeit === 'fruehling' ? [0x8cb850, 0xa2c566] : [0x86b04e, 0x9dbd62];
     let n = 0, l = 0; const i0 = Math.floor((p.x - R) / Z), i1 = Math.ceil((p.x + R) / Z), k0 = Math.floor((p.z - R) / Z), k1 = Math.ceil((p.z + R) / Z);
     if (this.zeit !== 'winter') for (let i = i0; i <= i1; i++) for (let k = k0; k <= k1; k++) {
       const x = (i + h(i, k)) * Z, z = (k + h(k, i + 7)) * Z, d = Math.hypot(x - p.x, z - p.z); if (d > R || !this.maske.frei(x, z)) continue;
-      const s = (0.5 + h(i + 3, k) * 0.75) * Math.min(1, (R - d) / 7); if (s < 0.12 || n >= this.netz.instanceMatrix.count) continue;
+      const s = (0.4 + h(i + 3, k) * 0.5 + 0.55 * Math.max(0, Math.sin(x * 0.31 + Math.sin(z * 0.23) * 2) * Math.sin(z * 0.37 + 1))) * Math.min(1, (R - d) / 7); if (s < 0.12 || n >= this.netz.instanceMatrix.count) continue;
       m.compose(o.set(x, -0.02, z), q.setFromAxisAngle(Y, h(i, k + 5) * 6.28), g.set(0.8 + s * 0.4, s, 0.8 + s * 0.4)); this.netz.setMatrixAt(n, m); this.netz.setColorAt(n++, f.setHex(f0).lerp(new THREE.Color(f1), h(i + 11, k + 2)));
     }
     this.netz.count = n; this.netz.instanceMatrix.needsUpdate = true; this.netz.instanceColor!.needsUpdate = true;

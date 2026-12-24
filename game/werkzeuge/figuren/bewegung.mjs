@@ -10,11 +10,13 @@ const qmisch = (a, b, t) => { // kürzester Weg von a nach b
   return [0, 1, 2, 3].map((i) => a[i] * fa + b[i] * fb);
 };
 // Die Bibliothek steht breitbeinig mit Fäusten da (Actionfigur). Für die Schule: aufrechter und Hände locker.
+const messung = {};
+const VERSTAERKT = { gehen: {}, gehenFlott: { '^thigh': 1.65, '^calf': 1.08, '^upperarm': 1.7, '^lowerarm': 1.3, '^spine': 1.3, '^clavicle': 1.3 } };
 const AUFRECHT = { stehen: 0.7, reden: 0.7, arme: 0.6, handy: 0.6, zeigen: 0.55, nehmen: 0.3, ja: 0.7, nein: 0.7 }, LOCKER = 0.62, FAUST_BLEIBT = ['handy'];
 
 // Name im Spiel: [Datei, Name in der Bibliothek, Schleife]
 const CLIPS = {
-  stehen: [1, 'Idle_Loop', 1], gehen: [1, 'Walk_Loop', 1], joggen: [1, 'Jog_Fwd_Loop', 1], sprinten: [1, 'Sprint_Loop', 1], reden: [1, 'Idle_Talking_Loop', 1],
+  stehen: [1, 'Idle_Loop', 1], gehen: [1, 'Walk_Loop', 1], gehenFlott: [1, 'Walk_Loop', 1], joggen: [1, 'Jog_Fwd_Loop', 1], sprinten: [1, 'Sprint_Loop', 1], reden: [1, 'Idle_Talking_Loop', 1],
   sitzen: [1, 'Sitting_Idle_Loop', 1], sitzenReden: [1, 'Sitting_Talking_Loop', 1], zeigen: [1, 'Interact', 0], nehmen: [1, 'PickUp_Table', 0],
   absprung: [1, 'Jump_Start', 0], luft: [1, 'Jump_Loop', 1], landen: [1, 'Jump_Land', 0],
   arme: [2, 'Idle_FoldArms_Loop', 1], handy: [2, 'Idle_TalkingPhone_Loop', 1], lehnen: [2, 'Idle_Rail_Loop', 1], ja: [2, 'Yes', 0], nein: [2, 'Idle_No_Loop', 1],
@@ -58,6 +60,38 @@ for (const [name, [q, original, schleife]] of Object.entries(CLIPS)) {
       weg.set(P, i * 3);
     }
   }
+  // Flotter Schritt: dieselbe Gehbewegung mit größerem Ausschlag (längere Schritte, mehr Armschwung)
+  const mehr = VERSTAERKT[name]; let gemessen = 0;
+  if (mehr) {
+    const n = dreh.pelvis.length / 4, T = (g) => nodes[g].getTranslation(), q = (g, i) => [...dreh[g].subarray(i * 4, i * 4 + 4)];
+    for (const [g, f] of Object.entries(dreh)) {
+      const fak = Object.entries(mehr).find(([muster]) => new RegExp(muster, 'i').test(g))?.[1]; if (!fak || !nodes[g] || f.length !== n * 4) continue;
+      const m = [0, 0, 0, 0], q0 = q(g, 0);
+      for (let i = 0; i < n; i++) { const x = q(g, i), v = x[0] * q0[0] + x[1] * q0[1] + x[2] * q0[2] + x[3] * q0[3] < 0 ? -1 : 1; for (let k = 0; k < 4; k++) m[k] += x[k] * v; }
+      const l = Math.hypot(...m), mittel = m.map((x) => x / l), inv = [-mittel[0], -mittel[1], -mittel[2], mittel[3]];
+      for (let i = 0; i < n; i++) {
+        let d = qmul(q(g, i), inv); if (d[3] < 0) d = d.map((x) => -x);
+        const w = 2 * Math.acos(Math.min(1, d[3])), sn = Math.sin(w / 2), w2 = w * fak;
+        const d2 = sn < 1e-6 ? [0, 0, 0, 1] : [d[0] / sn * Math.sin(w2 / 2), d[1] / sn * Math.sin(w2 / 2), d[2] / sn * Math.sin(w2 / 2), Math.cos(w2 / 2)];
+        f.set(qmul(d2, mittel), i * 4);
+      }
+    }
+    // Becken so hoch, dass der tiefere Fuß am Boden bleibt; Tempo aus dem Weg des Standfußes
+    const fuss = (i, s, P) => { const wP = qmul(wRoot, q('pelvis', i)), wT = qmul(wP, q('thigh_' + s, i)), wC = qmul(wT, q('calf_' + s, i)); const a = qdreh(wRoot, P), b = qdreh(wP, T('thigh_' + s)), c = qdreh(wT, T('calf_' + s)), d = qdreh(wC, T('foot_' + s)); return [0, 1, 2].map((k) => a[k] + b[k] + c[k] + d[k]); };
+    const zeiten = a.listChannels().find((k) => k.getTargetNode().getName() === 'pelvis' && k.getTargetPath() === 'rotation').getSampler().getInput().getArray();
+    const roh = []; for (let i = 0; i < n; i++) { const P = [...weg.subarray(i * 3, i * 3 + 3)]; roh.push(Math.min(fuss(i, 'l', P)[1], fuss(i, 'r', P)[1])); }
+    const boden = Math.min(...roh.slice().sort((x, y) => x - y).slice(0, Math.ceil(n / 4))) ; let strecke = 0, vor = null;
+    for (let i = 0; i < n; i++) {
+      const P = [...weg.subarray(i * 3, i * 3 + 3)];
+      // geglättet anheben: Mittel der Nachbarbilder, sonst ruckt das Becken
+      const hub = [-2, -1, 0, 1, 2].reduce((s, o) => s + (roh[(i + o + n - 1) % (n - 1)] - boden), 0) / 5;
+      P[2] -= hub; weg.set(P, i * 3);
+      const l = fuss(i, 'l', P), r = fuss(i, 'r', P), steht = l[1] < r[1] ? ['l', l] : ['r', r];
+      if (vor && vor[0] === steht[0]) strecke += Math.max(0, vor[1][2] - steht[1][2]);
+      vor = steht;
+    }
+    gemessen = strecke / (zeiten[n - 1] - zeiten[0]);
+  }
   for (const k of a.listChannels()) {
     const ziel = k.getTargetNode().getName(), art = k.getTargetPath();
     if (BLATT.test(ziel) || !nodes[ziel] || art === 'scale' || (art === 'translation' && ziel !== 'pelvis') || ziel === 'root') continue;
@@ -72,8 +106,12 @@ for (const [name, [q, original, schleife]] of Object.entries(CLIPS)) {
     neu.addSampler(sam).addChannel(doc.createAnimationChannel().setTargetNode(nodes[ziel]).setTargetPath(art).setSampler(sam)); spuren++;
   }
   info.clips[name] = { dauer: +dauer.toFixed(4), schleife: !!schleife, tempo: +tempo(original).toFixed(3) };
+  if (gemessen) messung[name] = gemessen;
   console.log(name, original, dauer.toFixed(2), 's', spuren, 'Spuren', 'Tempo', info.clips[name].tempo);
 }
+// Tempo des flotten Schritts: im Verhältnis der gemessenen Schrittlängen
+info.clips.gehenFlott.tempo = +(info.clips.gehen.tempo * messung.gehenFlott / messung.gehen).toFixed(3);
+console.log('gehenFlott Tempo', info.clips.gehenFlott.tempo, messung);
 doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER });
 await doc.transform(fn.resample({ tolerance: 2e-4 }));
 fs.mkdirSync(ZIEL, { recursive: true });

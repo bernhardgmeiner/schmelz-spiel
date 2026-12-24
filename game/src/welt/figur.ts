@@ -10,7 +10,7 @@ export const HAUT = [0xf0c8aa, 0xdba27c, 0xb87b52, 0x8a5636, 0x5c3824, 0xf5d8c4]
 export const HAAR = [0x1d1512, 0x46291a, 0x86532a, 0xc99a4c, 0x9a3a22, 0x85898f, 0x345f98, 0xb04a7c];
 export const JACKE = [0x34659c, 0xc8532f, 0x34785a, 0xdb9f2c, 0x764a9a, 0xbf4060, 0x2a3440, 0xe6dfd0];
 export const HOSE = [0x28324a, 0x4c6484, 0x6a5540, 0x74797f, 0x2f4234];
-export const RUCKSACK = [0xd07428, 0x27857e, 0xb93c30, 0x58498f, 0xd6ae3a];
+export const RUCKSACK = [0x2f3640, 0x27857e, 0xb93c30, 0x58498f, 0xd6ae3a, 0xd07428]; // erster Wert ist der Standard: dunkel und unauffällig
 export const FRISUREN = ['kurz', 'locken', 'lang', 'dutt', 'zopf', 'tuch', 'undercut', 'glatze'];
 /** Kopfbedeckungen und wie viele Kipferl man dafür braucht. */
 export const HUETE: [string, number][] = [['keiner', 0], ['haube', 3], ['kappe', 6], ['brille', 9], ['kopfhoerer', 13], ['kochhut', 18], ['zylinder', 24], ['krone', 30]];

@@ -56,7 +56,7 @@ for (const id of process.argv.slice(2)) {
   await sharp(path.join(BAU, id + '.png')).webp({ quality: 84, alphaQuality: 90, effort: 6 }).toFile(path.join(ZIEL, id + '.webp'));
   const bein = (laenge(orte, 'l') + laenge(orte, 'r')) / (laenge(Object.fromEntries(Object.entries(U).map(([n, g]) => [n, g.p])), 'l') * 2);
   verzeichnis.koerper[id] = {
-    groesse: info.groesse, bein: +bein.toFixed(4), becken: qdreh(qinv(welt.root.q), orte.pelvis).map((x) => +x.toFixed(4)), kopf: +orte.head[1].toFixed(3), auge: +(info.augen ? (um(info.augen[0])[1] + um(info.augen[1])[1]) / 2 : orte.head[1] + 0.09 * k).toFixed(3), augen: (info.augen ?? []).map((a) => um(a).map((x) => +x.toFixed(4))), alter: info.alter ?? undefined,
+    groesse: info.groesse, bein: +bein.toFixed(4), becken: qdreh(qinv(welt.root.q), orte.pelvis).map((x) => +x.toFixed(4)), kopf: +orte.head[1].toFixed(3), auge: +(info.augen ? (um(info.augen[0])[1] + um(info.augen[1])[1]) / 2 : orte.head[1] + 0.09 * k).toFixed(3), augen: (info.augen ?? []).map((a) => um(a).map((x) => +x.toFixed(4))), alter: info.alter ?? undefined, augenradius: +((info.augenradius ?? 0.011) * k).toFixed(4),
     bereiche: info.bereiche, dreiecke: zahl, art: info.art ?? null,
   };
   console.log(id, 'Maßstab', k.toFixed(3), 'Bein', bein.toFixed(3), (fs.statSync(datei).size / 1024).toFixed(0), 'KB,', 'Atlas', (fs.statSync(path.join(ZIEL, id + '.webp')).size / 1024).toFixed(0), 'KB', JSON.stringify(zahl));

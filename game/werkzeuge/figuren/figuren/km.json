@@ -1,9 +1,11 @@
 {
  "id": "km",
  "ziele": {
-  "expression/units/caucasian/mouth-corner-puller": 0.4,
+  "expression/units/caucasian/mouth-corner-puller": 0.7,
   "expression/units/caucasian/eyebrows-left-up": 0.3,
-  "expression/units/caucasian/eyebrows-right-up": 0.3
+  "expression/units/caucasian/eyebrows-right-up": 0.3,
+  "expression/units/caucasian/eyebrows-left-extern-up": 0.25,
+  "expression/units/caucasian/eyebrows-right-extern-up": 0.25
  },
  "schuhe": "shoes04",
  "augen": "brown",

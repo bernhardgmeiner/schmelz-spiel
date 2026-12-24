@@ -16,6 +16,10 @@ export interface Quest {
   tabelle: string;
   /** Zeitpunkt der letzten Änderung (nur im eigenen Browser) */
   geaendert: number;
+  /** Kennung einer Aufgabe und was daran nach dem Einlesen zu prüfen ist. Bestätigt die Lehrperson sie, fällt der Eintrag weg. */
+  ansehen?: Record<string, string>;
+  /** Fassung, die zuletzt ganz durchgesehen wurde, und die zuletzt weitergegebene (nur im eigenen Browser) */
+  durchgesehen?: string; geteilt?: string;
 }
 
 export const GRENZEN = {
@@ -118,17 +122,26 @@ export function bereinigeZeilen(roh: unknown): Zeile[] {
   return aus;
 }
 
+/** Prüfzahl über alles, was die Klasse sieht. Ändert sie sich, zeigen verteilte Links eine alte Fassung. */
+export function fassung(q: Quest, zeilen: Zeile[]): string {
+  const felder = SPALTEN.filter((s) => s !== 'id' && s !== 'paket');
+  return fnv(JSON.stringify([q.titel, q.gruss, q.schluss, q.art, q.tabelle, ...zeilen.map((z) => felder.map((s) => (z[s] ?? '').split('|').map((x) => x.trim()).join('|')))]));
+}
+
 /** Macht aus beliebigen Daten eine sichere Quest oder null. */
 export function bereinige(roh: unknown): Quest | null {
   if (!roh || typeof roh !== 'object') return null;
-  const r = roh as Record<string, unknown>, id = text(r.id, 20);
+  const r = roh as Record<string, unknown>, id = text(r.id, 20), zeilen = bereinigeZeilen(r.zeilen);
+  const ansehen = Object.fromEntries(zeilen.flatMap((z) => { const s = r.ansehen && typeof r.ansehen === 'object' && Object.hasOwn(r.ansehen, z.id) ? text((r.ansehen as Record<string, unknown>)[z.id], GRENZEN.kurz) : ''; return s ? [[z.id, s]] : []; }));
   return {
     id: /^[a-z0-9]{4,16}$/.test(id) ? id : neueKennung(),
     titel: text(r.titel, GRENZEN.titel).replace(/\s+/g, ' '), gruss: text(r.gruss, GRENZEN.satz), schluss: text(r.schluss, GRENZEN.satz),
     art: r.art === 'stationen' ? 'stationen' : 'geschichte',
-    zeilen: bereinigeZeilen(r.zeilen),
+    zeilen,
     tabelle: googleAdresse(text(r.tabelle, 600)),
     geaendert: typeof r.geaendert === 'number' && Number.isFinite(r.geaendert) ? r.geaendert : Date.now(),
+    ...(Object.keys(ansehen).length ? { ansehen } : {}),
+    ...(r.durchgesehen ? { durchgesehen: text(r.durchgesehen, 20) } : {}), ...(r.geteilt ? { geteilt: text(r.geteilt, 20) } : {}),
   };
 }
 

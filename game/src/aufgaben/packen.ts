@@ -106,7 +106,7 @@ export function linkTeil(text: string): string {
 // ---------- Datei ----------
 export function alsDatei(q: Quest): string {
   const zeilen = q.zeilen.map((z) => Object.fromEntries(SPALTEN.filter((s) => s !== 'paket' && z[s]).map((s) => [s, z[s]])));
-  return JSON.stringify({ 'schmelz-quest': 1, id: q.id, titel: q.titel, gruss: q.gruss, schluss: q.schluss, art: q.art, ...(q.tabelle ? { tabelle: q.tabelle } : {}), zeilen }, null, 1);
+  return JSON.stringify({ 'schmelz-quest': 1, id: q.id, titel: q.titel, gruss: q.gruss, schluss: q.schluss, art: q.art, ...(q.tabelle ? { tabelle: q.tabelle } : {}), ...(q.ansehen && Object.keys(q.ansehen).length ? { ansehen: q.ansehen } : {}), zeilen }, null, 1);
 }
 /** fehlen: bekommt die Zahl der Aufgaben, die nicht mitkommen (unlesbar oder zu viele) */
 export async function leseDatei(f: Blob, fehlen?: (n: number) => void): Promise<Quest> {
@@ -116,7 +116,7 @@ export async function leseDatei(f: Blob, fehlen?: (n: number) => void): Promise<
   try { x = JSON.parse(text); } catch { const teil = linkTeil(text); if (teil) return entpacke(teil); }
   if (!x || typeof x !== 'object' || !('schmelz-quest' in x)) throw new QuestFehler('kaputt');
   if (x['schmelz-quest'] !== 1) throw new QuestFehler('neuer');
-  const q = bereinige(x);
+  const q = bereinige({ ...x, durchgesehen: '', geteilt: '' });
   if (!q) throw new QuestFehler('kaputt');
   if (Array.isArray(x.zeilen) && x.zeilen.length > q.zeilen.length) fehlen?.(x.zeilen.length - q.zeilen.length);
   return q;

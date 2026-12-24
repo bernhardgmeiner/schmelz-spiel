@@ -334,7 +334,7 @@ function baueStart() {
     const b = stand.ort ? bereichBei(stand.ort[0], stand.ort[1], stand.ort[2]) : null;
     $('start-meldung').textContent = t().zuletzt(stand.siegel.length, b ? l(b.name) : '');
   }
-  if (questStart.knoepfe(quest, () => zeigeLehrkraefte(sicht), fortschritt.anzahlGeloest, aufgaben.length)) return;
+  if (questStart.knoepfe(quest, () => zeigeLehrkraefte(sicht), fortschritt.anzahlGeloest, aufgaben.length, sicht.neustart)) return;
   if (!eingabe.touch) los.focus({ preventScroll: true });
 }
 

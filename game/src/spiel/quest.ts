@@ -80,7 +80,7 @@ export const questStart = {
     if (server.length > SERVER) kasten.append(el('details', 'quest-hinweis', el('summary', '', x.alleServer), el('p', '', server.join(', '))));
   },
   /** Gibt true zurück, wenn es nichts zu spielen gibt. */
-  knoepfe(g: GeladeneQuest | null, lehrkraefte: () => void, geloest: number, anzahl: number): boolean {
+  knoepfe(g: GeladeneQuest | null, lehrkraefte: () => void, geloest: number, anzahl: number, vonVorn?: () => void): boolean {
     const x = t(), box = $('start-lehr'), meldet = (s: string) => { $('start-meldung').textContent = s; };
     const weg = (text: string, href: string) => { const a = el('a', '', text); a.href = href; return a; };
     if (fehler) {
@@ -93,6 +93,8 @@ export const questStart = {
       if (geloest) meldet(x.questStand(geloest, anzahl));
       box.className = 'nur-links';
       box.replaceChildren(probe ? weg(x.zurWerkstatt, `werkstatt.html?quest=${g.quest.id}&schritt=3`) : weg(x.questVerlassen, location.pathname));
+      // Beim Testen bleibt der Stand wie bei der Klasse. Nach einer Korrektur lässt sich hier alles noch einmal lösen.
+      if (probe && geloest && vonVorn) box.append(knopf(x.vonVorn, 'still', vonVorn, 'neu'));
     } else {
       box.className = '';
       box.replaceChildren(el('strong', '', x.lehrkraefte), knopf(x.lehrMaterial, '', lehrkraefte, 'lehr'), dateiKnopf('still', meldet));

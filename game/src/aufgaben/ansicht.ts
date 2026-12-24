@@ -512,6 +512,26 @@ export function zeigeAufgabe(a: Aufgabe, dialoge: Map<string, DialogSchritt[]>, 
   });
 }
 
+/** Die Aufgabe, wie die Klasse sie sieht, mit eingetragener Lösung. Zum Durchsehen in der Werkstatt. */
+export function mitLoesung(a: Aufgabe): HTMLElement {
+  const box = el('div', 'mit-loesung'); if (a.sprache) box.lang = a.sprache;
+  if (a.typ === 'dialog') {
+    if (a.frage) box.append(el('p', 'frage', a.frage));
+    box.append(...a.antworten.map((x) => { const ok = x[0] === '*', nein = x[0] === '-'; const z = el('p', ok || nein ? 'option' : 'satz', ok || nein ? el('span', '', x.slice(1).trim()) : x); if (ok) markiere(z, 'richtig'); return z; }));
+  } else {
+    if (a.typ !== 'lueckentext') box.append(el('p', 'frage', a.frage));
+    const m = a.typ === 'bild_klick' ? null : medium(a.medien); if (m) box.append(m);
+    const pr = { multiple_choice: multipleChoice, wahr_falsch: wahrFalsch, lueckentext, zuordnen, reihenfolge, zahl, bild_klick: bildKlick }[a.typ](a);
+    pr.loese(); pr.el.classList.add('geloest'); pr.el.querySelectorAll('input, select, button').forEach((x) => { (x as HTMLInputElement).disabled = true; });
+    // Weitere gültige Lösungen sieht die Klasse nicht, die Lehrperson schon
+    const auch = a.typ === 'lueckentext' ? a.richtig.filter((r) => r.includes('/')) : [];
+    box.append(pr.el); if (auch.length) box.append(el('p', 'auch', `${t().giltAuch} ${auch.map((r) => r.replace(/\//g, ' / ')).join('; ')}`));
+  }
+  if (a.hinweis) box.append(el('p', 'tipp', `${t().hinweis}: ${a.hinweis}`));
+  if (a.wissen) box.append(wissenKasten(a.wissen));
+  return box;
+}
+
 function zeigeDialog(a: Aufgabe, schritte: DialogSchritt[], schonGeloest: boolean, lage: Lage): Promise<Ergebnis> {
   return new Promise((fertig) => {
     let versuche = 1 + (lage.fehler ?? 0);

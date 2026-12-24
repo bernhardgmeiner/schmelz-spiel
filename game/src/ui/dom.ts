@@ -97,8 +97,8 @@ export function oeffneFenster(o: { titel: string; unter?: string; klasse?: strin
     hinter.remove();
     stapel.splice(stapel.findIndex((x) => x.wurzel === f), 1);
     beiWechsel(stapel.length > 0);
-    // Im Spiel bleibt der Fokus frei, damit E und Leertaste wirken; am Startbildschirm geht er zurück auf den Knopf
-    if ((stapel.length || zurueck?.closest('#start')) && zurueck?.isConnected) zurueck.focus();
+    // Im Spiel bleibt der Fokus frei, damit E und Leertaste wirken; am Startbildschirm und in der Werkstatt geht er zurück auf den Knopf
+    if ((stapel.length || zurueck?.closest('#start, .seite')) && zurueck?.isConnected) zurueck.focus();
     o.beiZu?.();
   };
   const kopf = el('div', 'fenster-kopf', titel);

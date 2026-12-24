@@ -99,6 +99,29 @@
 .rueckgaengig { display: flex; align-items: center; gap: 1rem; padding: .5rem 1rem; margin-bottom: .5rem; background: #fff1da; border-radius: 10px; }
 summary { cursor: pointer; font: 600 1rem var(--titel); padding: .35rem 0; }
 
+/* Mit Zweifel gelesen: kein grüner Haken, sondern „Bitte ansehen“ */
+.loesung.unsicher .ok { color: var(--tinte); }
+.loesung.unsicher .ok::before { content: "? "; }
+.ansehen { margin: .35rem 0 0; padding: .45rem .7rem; background: #fff1da; border-radius: 8px; font-size: .95rem; overflow-wrap: anywhere; }
+div.ansehen { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem .9rem; }
+div.ansehen > span { flex: 1 1 14rem; min-width: 0; }
+.aufgabe-text .ansehen strong, .erkannt .ansehen strong { font: inherit; font-weight: 700; }
+.aufgabe.zweifel { box-shadow: inset 4px 0 0 var(--orange); }
+.vorschau-kopf .reihe { margin: 0; gap: .4rem; }
+.seite h2:focus { outline: none; }
+
+/* Alle Aufgaben durchsehen */
+.durchsicht .fenster { height: min(46rem, calc(100dvh - 3rem)); }
+.durchsicht .stelle { margin: 0 0 .7rem; color: var(--leise); }
+.durchsicht .blatt { display: grid; gap: .8rem; }
+.durchsicht .blatt p { margin: 0; }
+.durchsicht .mit-loesung { display: grid; gap: .8rem; }
+.durchsicht .mit-loesung :is(input, select, button):disabled { opacity: 1; }
+.durchsicht .mit-loesung .reihenfolge button { display: none; }
+.durchsicht :is(.tipp, .auch) { color: var(--leise); }
+.durchsicht .fenster-fuss button:last-child { margin-left: auto; }
+@media (max-width: 760px) { .durchsicht .fenster-fuss button { flex: 1 1 auto; } .durchsicht .fenster-fuss button:last-child { flex-basis: 100%; margin: 0; } }
+
 /* Quest */
 .quest-felder { display: grid; gap: 1rem; }
 .quest-felder label > span, .formular label > span, .formular .name { display: block; font: 600 .97rem var(--titel); margin-bottom: .25rem; }
@@ -117,6 +140,7 @@ summary { cursor: pointer; font: 600 1rem var(--titel); padding: .35rem 0; }
 .probe { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
 .probe > div { flex: 1 1 18rem; }
 .probe p { margin: 0; }
+.probe .reihe { margin: 0; }
 .seite .probe a.knopf-link { background: #fff; }
 .seite .probe a.knopf-link:hover { background: var(--papier); }
 canvas.qr { display: block; width: min(17rem, 100%); height: auto; image-rendering: pixelated; border-radius: 8px; margin: .8rem 0; }

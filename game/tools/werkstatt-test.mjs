@@ -15,7 +15,7 @@ speicher.set('schmelz:sprache', 'de');
 Object.assign(globalThis, { document: alles, addEventListener: () => {}, location: { search: '', hash: '', href: 'http://x/' }, matchMedia: () => ({ matches: false }) });
 
 const aus = join(tmpdir(), `schmelz-werkstatt-test-${process.pid}.mjs`), da = (f) => { try { readFileSync(`${src}/${f}.ts`); return true; } catch { return false; } };
-const module = ['aufgaben/antwort', 'aufgaben/pruefen', 'aufgaben/quest', 'aufgaben/packen', 'aufgaben/lesen', 'aufgaben/beispiel', 'aufgaben/daten', 'aufgaben/sheet', 'werkstatt/material', 'mitnehmen', 'i18n', ...['aufgaben/zahl', 'aufgaben/adresse', 'werkstatt/zahlfeld'].filter(da)];
+const module = ['aufgaben/antwort', 'aufgaben/pruefen', 'aufgaben/quest', 'aufgaben/packen', 'aufgaben/lesen', 'aufgaben/beispiel', 'aufgaben/daten', 'aufgaben/sheet', 'werkstatt/material', 'werkstatt/durchsicht', 'mitnehmen', 'i18n', ...['aufgaben/zahl', 'aufgaben/adresse', 'werkstatt/zahlfeld'].filter(da)];
 await build({
   stdin: { contents: module.map((m) => `export * as ${m.replace('/', '_')} from '${src}/${m}.ts';`).join('\n'), resolveDir: spiel, loader: 'ts' },
   bundle: true, platform: 'node', format: 'esm', outfile: aus, logLevel: 'error', nodePaths: [join(spiel, 'node_modules')], define: { 'import.meta.env': '{"BASE_URL":"./"}' },
@@ -685,6 +685,23 @@ await teil('22 Kreuz und quer', () => {
   ist('still falsch', still.length, 0); still.slice(0, +process.env.ZEIG || 5).forEach((x) => console.log(`   ${x}`));
   ist('still verschwunden', weg.length, 0); weg.slice(0, +process.env.ZEIG || 5).forEach((x) => console.log(`   ${x}`));
   console.log(`      ${blaetter} Blätter, ${aufgaben} Aufgaben, ${haken} mit Haken`);
+});
+await teil('24 Bitte ansehen, durchgesehen, schon verteilt', async () => {
+  const D = m.werkstatt_durchsicht, { bereinige } = m.aufgaben_quest;
+  const { q, r } = mitText('1. Welche Stadt liegt an der Donau?\n- Linz *\n- Graz\n- Wie lang ist die Donau?\n2. Wie heißt die Hauptstadt?\n- Wien *\n- Graz');
+  ist('übernommen', [r.neu, r.unsicher, D.zweifelhafte(q).length], [2, 1, 1]);
+  const id = D.zweifelhafte(q)[0].id, wieder = bereinige(JSON.parse(JSON.stringify(q)));
+  ist('bleibt beim Speichern', D.zweifel(wieder, id) === D.zweifel(q, id) && !!D.zweifel(q, id), true);
+  ist('steht in der Datei', JSON.parse(alsDatei(q)).ansehen, q.ansehen);
+  ist('nicht im Link', JSON.stringify(await entpacke(await packe(q))).includes('ansehen'), false);
+  ist('fremde Kennung fällt weg', bereinige({ ...q, ansehen: { gibtsnicht: 'x' } }).ansehen, undefined);
+  ist('nie geteilt', D.alteFassung(q), false);
+  D.merkeGeteilt(q); ist('gerade geteilt', D.alteFassung(q), false);
+  ist('nach dem Laden', D.alteFassung(bereinige(JSON.parse(JSON.stringify(q)))), false);
+  D.bestaetige(q, id); ist('Bestätigen ändert nichts für die Klasse', [D.alteFassung(q), q.ansehen], [false, undefined]);
+  q.zeilen[0].hinweis = 'Neu'; ist('geändert', D.alteFassung(q), true);
+  q.zeilen[0].hinweis = ''; ist('zurückgeändert', D.alteFassung(q), false);
+  q.gruss = 'Hallo'; ist('neuer Gruß', D.alteFassung(q), true);
 });
 console.log(fehler ? `${fehler} Fehler, ${gut} gut` : `Alles gut (${gut} Prüfungen)`);
 process.exit(fehler ? 1 : 0);

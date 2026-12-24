@@ -137,7 +137,7 @@ Statt der Datei kann auch ein veröffentlichtes Google Sheet dienen, sein CSV-Li
 | `zuordnen` | Paare `links = rechts` | leer | `Hund = dog|Katze = cat` |
 | `reihenfolge` | Einträge in der **richtigen** Reihenfolge (das Spiel mischt) | leer | `Zelle|Gewebe|Organ` |
 | `zahl` | leer | Zahl, optional mit Toleranz | `22±1` oder `3,14` |
-| `bild_klick` | leer | `x,y,r` in Prozent (Mittelpunkt und Radius) | `medien`: `karte.png`, `richtig`: `62,40,8` |
+| `bild_klick` | leer | `x,y,r` in Prozent (Mittelpunkt und Radius); für längliche Ziele `x,y,rx,ry,winkel` (gedrehte Ellipse, Radien in Prozent der Breite) | `medien`: `karte.png`, `richtig`: `62,40,8` |
 | `dialog` | leer, oder das Gespräch selbst: `Name: Satz|*richtig|-falsch` | leer | `frage` = Name des Dialogs in `dialoge.csv`, oder Einleitung, wenn das Gespräch in `antworten` steht |
 
 Lücken im Lückentext schreibt man mit drei Unterstrichen `___`. Groß- und Kleinschreibung und doppelte Leerzeichen sind egal.

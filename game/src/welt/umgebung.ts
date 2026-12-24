@@ -136,7 +136,7 @@ function vorplatz(b: Bauer, winter: boolean) {
     blumen(b, s * 12.8, 0.33, -17.2, 4.3, 1.5, 110, winter, s + 9);
   }
   // Mistkübel, Anschlagtafel
-  b.zylinder(5.2, 0, -5.6, 0.25, 0.22, 0.8, 0xe0633c, { kollision: true });
+  b.zylinder(9.4, 0, -4.2, 0.25, 0.22, 0.8, 0x59636b, { kollision: true }); b.zylinder(9.4, 0.8, -4.2, 0.27, 0.27, 0.05, 0x2b3238, deko);
   // Schneemann im Winter
   if (winter) {
     b.kugel(-9.6, 0.5, -15.2, 0.62, 0xffffff, { fein: 2 }); b.kugel(-9.6, 1.3, -15.2, 0.44, 0xffffff, { fein: 2 }); b.kugel(-9.6, 1.93, -15.2, 0.31, 0xffffff, { fein: 2 });

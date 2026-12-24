@@ -33,7 +33,7 @@ export function maengel(z: Zeile, dialoge?: { has: (n: string) => boolean }): st
     case 'bild_klick': {
       if (!z.medien) m.push(T('Das Bild fehlt.', 'The picture is missing.'));
       const p = (r[0] ?? '').split(',');
-      if (p.length !== 3 || p.some((x) => !x.trim() || !Number.isFinite(+x)) || +p[2] <= 0) m.push(T('Klick die richtige Stelle im Bild an.', 'Click the right spot in the picture.'));
+      if ((p.length !== 3 && p.length !== 5) || p.some((x) => !x.trim() || !Number.isFinite(+x)) || +p[2] <= 0) m.push(T('Klick die richtige Stelle im Bild an.', 'Click the right spot in the picture.'));
       break;
     }
     case 'dialog':

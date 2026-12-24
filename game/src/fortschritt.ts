@@ -1,6 +1,7 @@
 // Punkte, Abzeichen und Speicherstand (nur lokal im Browser).
 
 import type { Aufgabe } from './aufgaben/daten';
+import { fachName } from './i18n';
 import { stand } from './kern/stand';
 import { FUNDE, TAFELN, type Zweisprachig } from './spiel/orte';
 import type { Symbolname } from './ui/dom';
@@ -97,7 +98,7 @@ export class Fortschritt {
     const faecher = new Map<string, Aufgabe[]>();
     for (const a of this.aufgaben) if (a.fach) faecher.set(a.fach, [...(faecher.get(a.fach) ?? []), a]);
     if (faecher.size > 1) {
-      for (const [fach, l] of faecher) if (l.length > 1) liste.push({ id: `fach:${fach}`, name: { de: `${fach} komplett`, en: `${fach} complete` }, symbol: 'lehr', da: l.every((a) => this.istGeloest(a.id)) });
+      for (const [fach, l] of faecher) if (l.length > 1) liste.push({ id: `fach:${fach}`, name: { de: `${fach} komplett`, en: `${fachName(fach, 'en')} complete` }, symbol: 'lehr', da: l.every((a) => this.istGeloest(a.id)) });
     }
     liste.push({ id: 'paket', name: { de: 'Alle Stationen gelöst', en: 'All stations solved' }, symbol: 'pokal', da: this.aufgaben.length > 0 && n === this.aufgaben.length });
     return liste;

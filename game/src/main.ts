@@ -6,6 +6,7 @@ import '@fontsource/atkinson-hyperlegible/700.css';
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { zeigeAufgabe } from './aufgaben/ansicht';
+import { mitStand, standAus } from './aufgaben/adresse';
 import { aufgabenFuerPaket, ladeAufgaben, ladeDialoge, ladeEinstellungen, ladeEntwurf, PROBE, type Aufgabe, type DialogSchritt } from './aufgaben/daten';
 import { spielbar } from './aufgaben/sheet';
 import { Eingabe } from './eingabe';
@@ -198,7 +199,9 @@ async function laden() {
   aufgaben = zuteilung.map(([a]) => a);
   fortschritt = new Fortschritt(paket, aufgaben);
   // Ohne Speicher reist ein mitgebrachter Spielstand in der Adresse mit
-  const mit = new URLSearchParams(location.search).get('stand');
+  const mit = standAus(location.href);
+  // Ältere Adressen tragen ihn als ?stand=: hinter das # damit, sonst geht er bei jedem Neuladen an den Server
+  if (new URLSearchParams(location.search).has('stand')) history.replaceState(null, '', mitStand(location.href, mit ?? ''));
   if (mit && !speicherGeht()) { const m = liesSpielCode(mit, paket, aufgaben); if (typeof m === 'object') uebernimmStand(m, fortschritt); }
   stationen = baueStationen(szene, zuteilung);
   stationen.forEach((s) => setzeStatus(s, fortschritt.istGeloest(s.aufgabe.id)));
@@ -246,13 +249,12 @@ const sicht: Spielsicht = {
     if (k === 'schrift' || k === 'ruhig' || k === 'kontrast' || k === 'stick') lesbarkeit();
   },
   // Die Übungspakete teilen sich den Stand mit dem Abenteuer: Dort fallen nur die Aufgaben des Pakets weg
-  neustart: () => { if (quest || paket === 'abenteuer') neuesAbenteuer(); fortschritt.zuruecksetzen(); location.reload(); },
+  neustart: () => { if (quest || paket === 'abenteuer') neuesAbenteuer(); fortschritt.zuruecksetzen(); history.replaceState(null, '', mitStand(location.href, '')); location.reload(); },
   uebernimm: (m) => {
     uebernimmStand(m, fortschritt);
-    const u = new URL(location.href);
-    u.searchParams.delete('stand');
-    if (!speicherGeht()) u.searchParams.set('stand', spielCode(paket, aufgaben, fortschritt));
-    if (u.href === location.href) location.reload(); else location.href = u.href;
+    // Hinter dem #: Dieser Teil der Adresse geht nicht an den Server
+    history.replaceState(null, '', mitStand(location.href, speicherGeht() ? '' : spielCode(paket, aufgaben, fortschritt)));
+    location.reload();
   },
   foto: () => starteFoto(),
 };

@@ -640,3 +640,5 @@ body.an-der-kapsel #hud { opacity: 0; visibility: hidden; }
 .kontrast.im-gespraech .gespraech button.gespraech-antwort { background: #000; border: 2px solid #fff; }
 .kontrast #hud :focus-visible, .kontrast.im-gespraech :focus-visible { outline: 4px solid #ffd500; outline-offset: 2px; }
 .kontrast .rueckmeldung.frei { color: #5c3200; }
+.quest-hinweis summary { cursor: pointer; }
+.quest-hinweis summary + p { margin: .3rem 0 0; }

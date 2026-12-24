@@ -324,7 +324,7 @@ if SPEC.get('kittel'):
     kittel = teile.kittel(G, basis, kleid, hoehe_roh)
     kittel.parent = rig; kittel.modifiers.new('Armature', 'ARMATURE').object = rig
     bereich('kittel', kittel, range(len(kittel.data.polygons)), QUELLEN + '/polyhaven/cotton_jersey/Diffuse.jpg', 'stoff', 0.55, teilen=False)
-haare['tuch'] = teile.kopftuch(G, basis, kleid + ([kittel] if kittel else []), augmitte, hoehe_roh)  # das Tuch liegt über dem Kittel
+haare['tuch'] = teile.kopftuch(G, basis, kleid + ([kittel] if kittel else []), augmitte, hoehe_roh, mantel=kittel)  # das Tuch liegt über dem Kittel
 if kittel:
     print('Kittel unter dem Tuch angepasst:', teile.unter_tuch(haare['tuch'], kittel, hoehe_roh), 'Punkte')
 haare['tuch'].parent = rig; haare['tuch'].modifiers.new('Armature', 'ARMATURE').object = rig
@@ -451,8 +451,14 @@ def fuege(liste, name):
 
 koerper = fuege([basis] + kleid + [schuhe, augen, brauen, wimpern], 'koerper')
 rucksack = fuege([rucksack], 'rucksack')
+kittel_tuch = None
 if kittel:
     kittel = fuege([kittel], 'kittel')
+    # Fassung für das Kopftuch: was ganz unter dem Tuch liegt, fehlt, damit bei keiner Bewegung Weiß durchsticht
+    bpy.ops.object.select_all(action='DESELECT'); kittel.select_set(True); bpy.context.view_layer.objects.active = kittel
+    bpy.ops.object.duplicate(); kittel_tuch = bpy.context.view_layer.objects.active
+    kittel_tuch.name = 'kittel_tuch'; kittel_tuch.data.name = 'kittel_tuch'
+    print('Kittel unter dem Tuch entfernt:', teile.ohne_verdeckt(haare['tuch'], kittel_tuch, hoehe_roh), 'Flächen')
 for h, o in haare.items():
     fuege([o], 'haar_' + h)
     # Haar-UV in den gemeinsamen Haaratlas legen
@@ -475,6 +481,7 @@ fern(koerper, ZIEL.get('fern', 2300))
 fern(rucksack, 160)
 if kittel:
     fern(kittel, 420)
+    fern(kittel_tuch, 400)
 for h in haare:
     fern(bpy.data.objects['haar_' + h], HAARE['stile'][h].get('fern', 260))
 

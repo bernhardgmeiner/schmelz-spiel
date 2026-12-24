@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { deinterleaveGeometry, mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import * as alt from './figur';
 import { belege } from './stoffe';
 import { stand } from '../kern/stand';
@@ -35,7 +35,7 @@ export interface Figur extends alt.Figur {
 
 interface Koerper {
   id: string; info: KoerperInfo; nah: THREE.BufferGeometry; fern: THREE.BufferGeometry; mitSack: THREE.BufferGeometry; mitSackFern: THREE.BufferGeometry;
-  haare: Record<string, [THREE.BufferGeometry, THREE.BufferGeometry]>; kittel: [THREE.BufferGeometry, THREE.BufferGeometry] | null; wurzel: THREE.Bone; namen: string[]; invers: THREE.Matrix4[]; bind: Record<string, THREE.Quaternion>;
+  haare: Record<string, [THREE.BufferGeometry, THREE.BufferGeometry]>; kittel: [THREE.BufferGeometry, THREE.BufferGeometry] | null; kittelTuch: [THREE.BufferGeometry, THREE.BufferGeometry] | null; wurzel: THREE.Bone; namen: string[]; invers: THREE.Matrix4[]; bind: Record<string, THREE.Quaternion>;
   mat: THREE.Material; clips: Record<string, THREE.AnimationClip>; sitzY: number;
 }
 interface KoerperInfo { augen?: [number, number, number][]; augenradius?: number; groesse: number; bein: number; becken: [number, number, number]; kopf: number; auge: number; bereiche: { name: string; rahmen: [number, number, number, number] }[]; art: string | null; alter?: number }
@@ -110,6 +110,8 @@ function baueKoerper(id: string, info: KoerperInfo, szene: THREE.Group, karte: T
   const netze: Record<string, THREE.SkinnedMesh> = {};
   szene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) netze[o.name] = o as THREE.SkinnedMesh; });
   const k0 = netze.koerper, skelett = k0.skeleton, wurzel = skelett.bones[0];
+  // Manche Netze kommen verschränkt gespeichert aus der Datei: entflechten, sonst lassen sie sich nicht zusammenfügen
+  for (const m of Object.values(netze)) if (Object.values(m.geometry.attributes).some((a) => (a as unknown as { isInterleavedBufferAttribute?: boolean }).isInterleavedBufferAttribute)) deinterleaveGeometry(m.geometry);
   const G = (n: string) => netze[n].geometry, eins = (g: THREE.BufferGeometry[]) => mergeGeometries(g, false)!;
   const haare: Koerper['haare'] = {};
   for (const n of Object.keys(netze)) if (n.startsWith('haar_') && !n.endsWith('_fern')) haare[n.slice(5)] = [G(n), G(n + '_fern')];
@@ -127,7 +129,7 @@ function baueKoerper(id: string, info: KoerperInfo, szene: THREE.Group, karte: T
   }
   const sitz = clips.sitzen?.tracks.find((t) => t.name === 'pelvis.position');
   const sitzY = sitz ? new THREE.Vector3(sitz.values[0], sitz.values[1], sitz.values[2]).applyQuaternion(wurzel.quaternion).y : 0.5;
-  return { id, info, nah: G('koerper'), fern: G('koerper_fern'), mitSack: eins([G('koerper'), G('rucksack')]), mitSackFern: eins([G('koerper_fern'), G('rucksack_fern')]), haare, kittel: netze.kittel ? [G('kittel'), G('kittel_fern')] : null, wurzel, namen: skelett.bones.map((x) => x.name), invers: skelett.boneInverses, bind, mat: material(karte, false), clips, sitzY };
+  return { id, info, nah: G('koerper'), fern: G('koerper_fern'), mitSack: eins([G('koerper'), G('rucksack')]), mitSackFern: eins([G('koerper_fern'), G('rucksack_fern')]), haare, kittel: netze.kittel ? [G('kittel'), G('kittel_fern')] : null, kittelTuch: netze.kittel_tuch ? [G('kittel_tuch'), G('kittel_tuch_fern')] : null, wurzel, namen: skelett.bones.map((x) => x.name), invers: skelett.boneInverses, bind, mat: material(karte, false), clips, sitzY };
 }
 
 /** Sucht den Grundkörper für eine Figur aus. */
@@ -199,7 +201,8 @@ function mache(f: Figur, k: Koerper) {
   const n: Neu = {
     k, modell, nah: [], fern: [], mixer: new THREE.AnimationMixer(modell), akt: {}, gew: {}, zeiten: {}, b, zeit: -1, ort: new THREE.Vector3(), tempo: 0, takt: (f.takt * 0.37) % 1, abstand: 0, gesehen: performance.now(), istFern: false, gier: 0, nick: 0, winkMass: 0, bild: 0, blinzel: -(f.takt * 1.7) % 4, takt0: f.takt % 6.28, lider: [], sitzQ: {},
   };
-  const mitKittel = !!o.kittel && !!k.kittel, dazu = (g: THREE.BufferGeometry, i: 0 | 1) => (mitKittel ? mergeGeometries([g, k.kittel![i]], false)! : g);
+  const mitKittel = !!o.kittel && !!k.kittel, mantel = o.frisur === 'tuch' && k.kittelTuch ? k.kittelTuch : k.kittel; // unter dem Kopftuch die Fassung ohne verdeckte Flächen
+  const dazu = (g: THREE.BufferGeometry, i: 0 | 1) => (mitKittel ? mergeGeometries([g, mantel![i]], false)! : g);
   n.nah.push(netz(faerbe(dazu(sack ? k.mitSack : k.nah, 0), k, o), k.mat, true)); n.fern.push(netz(faerbe(dazu(sack ? k.mitSackFern : k.fern, 1), k, o), k.mat, false));
   if (h) { n.nah.push(netz(faerbe(h[0], null, o), haarMat!, true)); n.fern.push(netz(faerbe(h[1], null, o), haarMat!, false)); }
   // Baukastenfigur abbauen, Gruppe und Schatten bleiben

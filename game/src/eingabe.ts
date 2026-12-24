@@ -7,6 +7,8 @@ export class Eingabe {
   seite = 0;
   laufen = false;
   springen = false;
+  /** Sprungtaste wird gehalten: der Sprung geht auf volle Höhe */
+  sprungHalten = false;
   /** gedrückte Aktion (für Minispiele): wahr, solange gehalten */
   halten = false;
   blickX = 0;
@@ -25,6 +27,9 @@ export class Eingabe {
   private sZoom = 0;
   private sprungWunsch = false;
   private knopfHalten = false;
+  private sprungKnopf = false;
+  private padLaufFest = false;
+  private padZeit = 0;
   private zeiger = false;
   private pad: boolean[] = [];
   private stickEl = document.getElementById('stick')!;
@@ -59,7 +64,7 @@ export class Eingabe {
       for (const n of ['pointerup', 'pointercancel', 'pointerleave']) k.addEventListener(n, () => f(false));
     };
     knopf('aktion', (an) => { this.knopfHalten = an; if (an) this.beiAktion(); });
-    knopf('sprung', (an) => { if (an) this.sprungWunsch = true; });
+    knopf('sprung', (an) => { this.sprungKnopf = an; if (an) this.sprungWunsch = true; });
   }
 
   private runter(e: PointerEvent) {
@@ -107,25 +112,35 @@ export class Eingabe {
   loslassen() {
     this.tasten.clear();
     this.stickWeg();
-    this.ziehen = null; this.zeiger = this.knopfHalten = this.sprungWunsch = false;
+    this.ziehen = null; this.zeiger = this.knopfHalten = this.sprungWunsch = this.sprungKnopf = this.padLaufFest = false;
     if (document.pointerLockElement) document.exitPointerLock();
   }
 
-  private gamepad(): { x: number; y: number; lauf: boolean; hold: boolean } {
-    const g = navigator.getGamepads?.().find((p) => p && p.connected && p.mapping === 'standard');
-    if (!g) return { x: 0, y: 0, lauf: false, hold: false };
-    const tot = (v: number) => (Math.abs(v) < 0.18 ? 0 : v);
+  /** Gamepad: linker Stick geht (halber Ausschlag = langsam), rechter schaut, A springt, X handelt, B oder RT läuft,
+   *  Druck auf den linken Stick läuft bis zum Loslassen, Y öffnet das Kapselbuch, Start das Menü, Back die Karte. */
+  private gamepad(): { x: number; y: number; lauf: boolean; hold: boolean; sprung: boolean } {
+    const jetzt = performance.now(), dt = Math.min(0.1, (jetzt - (this.padZeit || jetzt)) / 1000); this.padZeit = jetzt;
+    const alle = navigator.getGamepads?.() ?? [], g = alle.find((p) => p && p.connected && p.mapping === 'standard') ?? alle.find((p) => p && p.connected && p.axes.length >= 4 && p.buttons.length >= 10);
+    if (!g) { this.padLaufFest = false; return { x: 0, y: 0, lauf: false, hold: false, sprung: false }; }
+    // runde Totzone: schräge Richtungen bleiben gleich schnell, kleine Ausschläge sind fein dosierbar
+    const stick = (x: number, y: number, tot: number): [number, number] => { const l = Math.hypot(x, y); if (l < tot) return [0, 0]; const m = Math.min(1, (l - tot) / (0.96 - tot)) / l; return [x * m, y * m]; };
     const knopf = (i: number) => g.buttons[i]?.pressed ?? false;
     const neu = (i: number) => knopf(i) && !this.pad[i];
+    const [x, y] = stick(g.axes[0] ?? 0, g.axes[1] ?? 0, 0.16), [bx, by] = stick(g.axes[2] ?? 0, g.axes[3] ?? 0, 0.14);
     if (this.aktiv) {
-      this.sX += tot(g.axes[2]) * 0.045; this.sY += tot(g.axes[3]) * 0.03;
+      // Blick: je Sekunde, nicht je Bild; kleine Ausschläge langsam, volle schnell
+      const kurve = (v: number) => v * (0.35 + 0.65 * Math.abs(v));
+      this.sX += kurve(bx) * 2.9 * dt; this.sY += kurve(by) * 1.9 * dt;
       if (neu(0)) this.sprungWunsch = true;
       if (neu(2)) this.beiAktion();
+      if (neu(3)) this.beiTaste('KeyJ');
       if (neu(8)) this.beiTaste('KeyM');
       if (neu(9)) this.beiTaste('Escape');
+      if (neu(10)) this.padLaufFest = !this.padLaufFest;
     }
+    if (!x && !y) this.padLaufFest = false;
     this.pad = g.buttons.map((b) => b.pressed);
-    return { x: tot(g.axes[0]), y: tot(g.axes[1]), lauf: knopf(7) || knopf(10), hold: knopf(2) };
+    return { x, y, lauf: knopf(1) || (g.buttons[7]?.value ?? 0) > 0.35 || this.padLaufFest, hold: knopf(2), sprung: knopf(0) };
   }
 
   /** Einmal pro Bild aufrufen. */
@@ -141,6 +156,7 @@ export class Eingabe {
     this.seite = an ? begrenzt(seite) : 0;
     this.laufen = laufen;
     this.springen = an && this.sprungWunsch;
+    this.sprungHalten = an && (k('Space') || this.sprungKnopf || pad.sprung);
     this.halten = an && (k('KeyE', 'Space', 'Enter') || this.knopfHalten || pad.hold || this.zeiger);
     this.blickX = an ? this.sX : 0; this.blickY = an ? this.sY : 0; this.zoom = an ? this.sZoom : 0;
     this.sX = this.sY = this.sZoom = 0;

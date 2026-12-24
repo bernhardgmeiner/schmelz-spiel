@@ -41,6 +41,23 @@ try {
   $('start-meldung').textContent = t().fehlerGrafik;
   throw e;
 }
+// Der Browser kann dem Spiel die Grafik entziehen (Treiber startet neu, Tablet im Hintergrund). Danach fehlen alle beim Laden
+// gerechneten Texturen und die Welt bliebe schwarz: Hinweis zeigen und an derselben Stelle neu laden.
+let grafikWeg = false;
+{
+  const NEU = 'schmelz-grafik-neu', laden = () => { try { sessionStorage.setItem(NEU, String(Date.now())); } catch { /* ohne Merker */ } location.reload(); };
+  renderer.domElement.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault(); if (grafikWeg) return; grafikWeg = true;
+    try { if (gestartet) { const p = spieler.position, f = (x: number) => Math.round(x * 100) / 100; stand.ort = [f(p.x), f(p.y + 0.05), f(p.z), f(spieler.gierwinkel)]; speichere(); } } catch { /* Stand bleibt, wie er zuletzt gespeichert wurde */ }
+    const d = document.createElement('div'), k = document.createElement('button'), p = document.createElement('p');
+    d.setAttribute('role', 'alertdialog'); d.style.cssText = 'position:fixed;inset:0;z-index:999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;background:rgba(16,22,34,.92);color:#fff;font:600 18px/1.45 system-ui,sans-serif;text-align:center';
+    p.textContent = t().grafikWeg; p.style.cssText = 'max-width:30em;margin:0';
+    k.textContent = t().neuLaden; k.style.cssText = 'font:inherit;padding:12px 26px;border:0;border-radius:10px;background:#f2a23a;color:#1b1b1b;cursor:pointer'; k.onclick = laden;
+    d.append(p, k); document.body.append(d); k.focus();
+  });
+  // Kommt die Grafik von selbst zurück, lädt das Spiel gleich neu; höchstens einmal je halber Minute, damit ein kaputter Treiber keine Endlosschleife auslöst
+  renderer.domElement.addEventListener('webglcontextrestored', () => { let zuletzt = 0; try { zuletzt = +(sessionStorage.getItem(NEU) ?? 0); } catch { /* ohne Merker */ } if (Date.now() - zuletzt > 30000) laden(); });
+}
 schattenFilter();
 // Die Fehlerprüfung der Grafikprogramme hält beim Laden sekundenlang auf und nützt nur beim Entwickeln
 renderer.debug.checkShaderErrors = import.meta.env.DEV;
@@ -682,7 +699,7 @@ let angehalten = false, zeit = 0, bilder = 0, messung = 0, traege = 0, ruhigeZei
 function schleife() {
   requestAnimationFrame(schleife);
   const roh = uhr.getDelta();
-  if (angehalten) return;
+  if (angehalten || grafikWeg) return;
   messe(roh);
   bild(Math.min(roh, 1 / 20));
 }

@@ -18,8 +18,8 @@ export interface Welt {
   himmel: Himmel;
   leben: Leben;
   zonen: Map<string, THREE.Group>;
-  /** Blendet aus, was von der Kamera aus nicht zu sehen ist. */
-  sichtbarkeit: (kamera: THREE.Vector3) => void;
+  /** Blendet aus, was von der Kamera aus nicht zu sehen ist. figurY: Boden der Figur, der die Kamera folgt; sie bleibt damit im selben Stockwerk, auch wenn die Kamera hoch steht. */
+  sichtbarkeit: (kamera: THREE.Vector3, figurY?: number) => void;
   /** Raumlicht und Spiegelungen nachführen (einmal pro Bild, vor dem Zeichnen). */
   licht: (sofort?: boolean) => void;
   spiegelung: (an: boolean) => void;
@@ -153,7 +153,7 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
       if (!sichtbar.has(n)) return false;
       return n === 'aussen' ? Math.hypot(p.x - letzteKamera.x, p.z - letzteKamera.z) < 26 && p.z < 1 || raum === 'aussen' : raum === 'aussen' ? p.distanceToSquared(letzteKamera) < 24 * 24 : ['atrium', 'galerie', 'halle', 'gang', 'stock2', 'dachhof', 'turnsaal'].includes(n) || p.distanceToSquared(letzteKamera) < 14 * 14;
     },
-    sichtbarkeit: (k) => {
+    sichtbarkeit: (k, figurY = Infinity) => {
       draussen.update(k); letzteKamera.copy(k);
       // Schilder und Plakate sind einzelne kleine Netze: Aus der Ferne erkennt man sie nicht, jedes kostet aber einen Zeichenaufruf
       for (const g of schilder.values()) if (g.visible) for (const s of g.children) {
@@ -161,7 +161,7 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
         if (w === undefined) { const geo = (s as THREE.Mesh).geometry; if (geo && !geo.boundingSphere) geo.computeBoundingSphere(); w = (16 + 11 * (geo?.boundingSphere?.radius ?? 3)) ** 2; schildWeite.set(s, w); }
         const e = s.matrixWorld.elements, dx = e[12] - k.x, dy = e[13] - k.y, dz = e[14] - k.z; s.visible = dx * dx + dy * dy + dz * dz < w;
       }
-      raum = raumBei(k.x, k.y, k.z);
+      raum = raumBei(k.x, Math.min(k.y, figurY + 2.2), k.z);
       const neu = new Set(sichtVon(raum, k));
       if (neu.size !== sichtbar.size || [...neu].some((n) => !sichtbar.has(n))) { sichtbar = neu; zeige(neu); himmel.schattenNeu = true; }
       schatten = neu.has('aussen') || neu.has('dachhof');

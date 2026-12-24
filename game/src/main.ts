@@ -31,6 +31,7 @@ import { FILTER_KAMERA } from './welt/bauer';
 import { baueWelt, type Welt } from './welt';
 import { DACH_Y, stockwerk } from './welt/masse';
 import { bildketteMoeglich, bildtonEinrichten, Nach } from './welt/nach';
+import { SICHT } from './welt/sicht';
 import { augenhoehe, figurenEingesetzt, figurenVorladen, raeumeSicht, setzeFigurenStufe } from './welt/figur2';
 import { matrizen } from './welt/matrizen';
 import { programmeFertig, schattenFilter } from './welt/stoffe';
@@ -868,7 +869,7 @@ function bild(dt: number) {
   const mitte = gestartet && !mini.laeuft ? pos : kamera.position;
   welt!.himmel.update(dt, zeit, mitte, innen);
   welt!.leben.update(dt, zeit, mitte, welt!.zeigt);
-  welt!.sichtbarkeit(kamera.position);
+  welt!.sichtbarkeit(kamera.position, gestartet && !mini.laeuft ? pos.y : undefined);
   // Kleine Dinge, die man von hier nicht sieht oder nicht erkennt, kosten sonst je zwei bis zwanzig Zeichenaufrufe
   const nahGenug = (p: THREE.Vector3, w: number) => p.distanceToSquared(kamera.position) < w * w && welt!.offen(p);
   for (const x of tafeln) x.g.visible = nahGenug(x.pos, 60);
@@ -889,7 +890,7 @@ function bild(dt: number) {
     tipps(dt);
   }
   // Schattenbild in jedem Bild: Das Feste liegt bereit, neu gezeichnet wird nur das Bewegliche (siehe Himmel)
-  bildNr++; renderer.shadowMap.needsUpdate = welt!.schatten;
+  bildNr++; SICHT.uSichtPh.value = nach.moeglich && stufe > 0 ? bildNr % 16 : 0; renderer.shadowMap.needsUpdate = welt!.schatten;
   welt!.licht();
   // Grundbelichtung: drinnen etwas offener als im Sonnenlicht, nachts weit offen. Den Rest führt die Bildkette nach.
   const bel = innen ? 1.1 + 0.5 * welt!.himmel.nacht : 0.8 + 0.25 * welt!.himmel.nacht;

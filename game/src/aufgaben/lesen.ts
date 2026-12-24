@@ -3,7 +3,7 @@
 
 import Papa from 'papaparse';
 import { l, sprache } from '../i18n';
-import { vorbereite, WF_FRAGE, type Blatt } from './arbeitsblatt';
+import { istWfKopf, vorbereite, WF_FRAGE, type Blatt } from './arbeitsblatt';
 import { SPALTEN, TYPEN, type AufgabenTyp, type Zeile } from './daten';
 import { brauchtLoesung, maengel } from './pruefen';
 import { bereinigeZeile, erlaubtesMedium, gekuerzt, GRENZEN } from './quest';
@@ -21,10 +21,14 @@ export interface Gelesen {
   zweispaltig: boolean;
   /** Fragen, auf die es keine eindeutig prüfbare Antwort gibt */
   offeneFragen: number;
+  /** Aufgaben, deren Lösung aus dem Schlüssel kommt */
+  schluesselWoher?: number[];
   /** Tabelle mit mehr als zwei Spalten: Wahl zwischen Zuordnen und Auswahl */
   breit?: boolean;
   /** Aufgaben, bei denen etwas zu lang war und gekürzt wurde */
   gekuerzt: Set<number>;
+  /** Gelesen, aber mit Zweifel: Nummer der Aufgabe und was daran zu prüfen ist. Diese Aufgaben bekommen keinen grünen Haken. */
+  unsicher: Map<number, string[]>;
   /** Der Teil des Materials, aus dem nichts übernommen wurde: Aufgaben, für die fertig() false sagt, und alles Ungelesene */
   rest: (fertig: (nr: number) => boolean) => string;
 }
@@ -100,52 +104,102 @@ const ZUORDNEN = /^(?:ordne\b.*\b(?:zu|zusammen)\b|verbinde\b|match\b|connect\b|
 const ORDNEN = /\b(?:richtigen?|correct|right) (?:reihenfolge|order)\b|^ordne\b.*\bnach\b|^nummeriere\b/i;
 /** Darauf gibt es viele richtige Antworten, das kann kein Programm prüfen. */
 const OFFEN = /^(?:warum|wieso|weshalb|wozu|inwiefern|beschreib|erkl(?:ä|ae)r|erl(?:ä|ae)uter|begr(?:ü|ue)nd|diskutier|vergleich|beurteil|bewert|interpretier|fass|nimm|zeichne|skizzier|recherchier|(?:ü|ue)berleg|nenne|z(?:ä|ae)hle?\b|schreib(?:e|t)? (?:einen|eine|ein|(?:ü|ue)ber)\b|was (?:denkst|meinst|h(?:ä|ae)ltst|w(?:ü|ue)rdest)|wie (?:denkst|findest|ver(?:ä|ae)nder|wirkt|kam)|welche (?:folgen|gr(?:ü|ue)nde|vorteile|nachteile)|why|describe|explain|discuss|compare|give reasons|summari[sz]e|draw|list|write (?:a|an|about)\b|what do you think|how do you|name (?:two|three|some))/i;
+const AUFTRAG = /^(?:berechne|rechne|erg(?:ä|ae)nze|kreuze|setze|bilde|(?:ü|ue)bersetze|beantworte|unterstreiche|w(?:ä|ae)hle|bringe?|calculate|complete|fill|translate|choose|answer|circle|underline)\b/i;
+/** Sieht die Zeile aus wie eine eigene Aufgabe? Ein Fragezeichen zählt nur mit frage. */
+function wieAufgabe(s: string, frage = true): boolean {
+  const nummer = /^\(?(\d{1,2})\s?[.)]\s+(\S.*)$/.exec(s);
+  return (frage && /[?？]\s*$/.test(s)) || /_{3,}/.test(s) || /^(?:aufgabe|frage|(?:ü|ue)bung|task|question|exercise)\s*\d/i.test(s) || /^(?:l(?:ö|oe)sung(?:en)?|answer key|key|answers?|solutions?)\s*:/i.test(s)
+    || (!!nummer && !MONAT.test(nummer[2])) || (s.split(/\s+/).length > 2 && (ZUORDNEN.test(s) || ORDNEN.test(s) || OFFEN.test(s) || AUFTRAG.test(s)));
+}
+/** „1. Italien 2. Frankreich“, „a) … b) …“ oder „1b, 2a“: Da stecken mehrere Lösungen in einer. */
+const mehrereLoesungen = (s: string) => /\S\s+\(?\d{1,2}\)\s*\S/.test(s) || /(?:^|\s)\(?(?:\d{1,2}|[a-h])\s?[.)]\s*[^\s\d].*?[\s,;]\(?(?:\d{1,2}|[a-h])\s?[.)]\s*\S/i.test(s) || /(?:^|\s)\(?\d{1,2}\s?[.)]\s+\S.*?[\s,;]\(?\d{1,2}\s?[.)]\s+\S/.test(s) || /(?:^|[\s,;])\d{1,2}\s?[a-hrfwt](?=$|[\s,;]).*[\s,;]\d{1,2}\s?[a-hrfwt](?=$|[\s,;])/i.test(s);
 
-export function liesText(roh: string, zwei: 'paare' | 'fragen' | '' = ''): Gelesen {
-  const blatt = vorbereite(roh, putze);
+/** Was an einer gelesenen Aufgabe nicht zusammenpasst. Im Zweifel lieber einmal zu oft nachfragen. */
+function zweifel(z: Zeile): string[] {
+  const g: string[] = [], a = z.antworten ? z.antworten.split('|') : [], r = z.richtig ? z.richtig.split('|') : [], zeilen = z.frage.split('\n').map((s) => s.trim()).filter((s) => s && s !== '___');
+  const fremd = (s: string) => g.push(T(`„${kurz(s)}“ sieht aus wie eine eigene Aufgabe.`, `“${kurz(s)}” looks like a task of its own.`)), fragt = (s: string) => /[?？]\s*$/.test(s);
+  if (z.typ === 'multiple_choice') { const alle = a.every(fragt), x = a.find((s) => wieAufgabe(s, !alle)); if (x) fremd(x); }
+  // Ein Gespräch zum Ordnen enthält Fragen. Verdächtig ist nur eine einzelne am Schluss.
+  if (z.typ === 'reihenfolge') { const x = a.find((s, i) => wieAufgabe(s, i === a.length - 1 && a.filter(fragt).length === 1)); if (x) fremd(x); }
+  if (z.typ === 'zuordnen') for (const x of a) {
+    const i = x.indexOf('='), links = x.slice(0, i).trim(), rechts = x.slice(i + 1).trim();
+    if (wieAufgabe(links, !!rechts && !fragt(rechts) && a.filter((y) => fragt(y.slice(0, y.indexOf('=')).trim())).length === 1)) { fremd(links); break; }
+    if (wieAufgabe(rechts, false)) { fremd(rechts); break; }
+  }
+  if (zeilen.filter(fragt).length > 1) g.push(T('Im Aufgabentext stehen mehrere Fragen.', 'The task text contains several questions.'));
+  else { const x = zeilen.slice(1).find((s) => wieAufgabe(s, false) && !(z.typ === 'lueckentext' && /_{3,}/.test(s) && !/^\(?\d{1,2}\s?[.)]\s/.test(s)) || /^\(?[a-h]\)\s/i.test(s)); if (x) fremd(x); }
+  if (z.typ === 'wahr_falsch' && zeilen.length && fragt(zeilen[zeilen.length - 1])) g.push(T('Eine Frage kann nicht stimmen oder nicht stimmen.', 'A question cannot be true or false.'));
+  if (z.typ === 'lueckentext') {
+    const x = r.find(mehrereLoesungen);
+    if (x) g.push(T(`In der Lösung „${kurz(x)}“ stecken mehrere Lösungen.`, `The solution “${kurz(x)}” contains several solutions.`));
+    else if (!a.length) {
+      const liste = r.find((s) => /\S,\s+\S/.test(s)), b = r.find((s) => /^[a-h]$/i.test(s));
+      if (liste) g.push(T(`„${kurz(liste)}“ müsste genau so eingetippt werden. Ist das wirklich eine einzige Lösung?`, `“${kurz(liste)}” would have to be typed exactly like this. Is it really one solution?`));
+      if (b) g.push(T(`Die Lösung ist nur der Buchstabe „${b}“.`, `The solution is only the letter “${b}”.`));
+    }
+  }
+  return g;
+}
+
+export function liesText(roh: string, zwei: 'paare' | 'fragen' | '' = '', ohneSchluessel = false): Gelesen {
+  const blatt = vorbereite(roh, putze, ohneSchluessel);
   // „Frage? a) eins b) zwei“ in einer Zeile: Die Frage kommt in eine eigene Zeile, die Nummern bleiben richtig
   const stuecke = blatt.stuecke.flatMap((x) => {
     const m = x.frisch || x.tabelle ? null : /^(.*[^\s(])\s+(\(?a[).]\s*\S.*?\s\(?b[).]\s*\S.*)$/i.exec(x.s);
     return m && inEinerZeile(m[2], 0) ? [{ ...x, s: m[1] }, { ...x, s: m[2] }] : [x];
   });
-  const aus: Gelesen = { zeilen: [], von: [], hinweise: [], titel: '', art: 'text', zweispaltig: false, offeneFragen: 0, gekuerzt: new Set(), rest: () => '' };
+  const aus: Gelesen = { zeilen: [], von: [], hinweise: [], titel: '', art: 'text', zweispaltig: false, offeneFragen: 0, gekuerzt: new Set(), unsicher: new Map(), rest: () => '' };
   const sagt = (zeile: number, text: string, ernst = true) => aus.hinweise.push({ zeile, text, ernst });
   const vorgabe: Record<string, string> = {}; // Fach und Sprache vor der ersten Aufgabe gelten für alle
-  let b: Block | null = null, leer = false, zaeltPunkte = false, modus: AufgabenTyp | '' = '';
+  let b: Block | null = null, leer = false, zaeltPunkte = false, modus: AufgabenTyp | '' = '', wfNr = '';
   const neu = (nr: number, typ: AufgabenTyp | '' = '', nummeriert = false): Block => {
     schliesse(); zaeltPunkte = false;
     return (b = { von: nr, typ, nummeriert, text: [], optionen: [], punkte: [], loesung: [], woerter: [], wf: '', gespraech: [], marke: '', schreib: 0, vermutet: false, felder: {}, pruefen: '' });
   };
   // Merkt sich, wo jede Aufgabe im Text steht, damit nach dem Übernehmen nur der Rest im Feld bleibt.
   // „kopf“ gilt für alles bis zum nächsten Kopf (Anweisung, Zwischentitel) und bleibt nur mit einer Aufgabe darunter stehen.
-  const teile: Teil[] = [], einzeln = new Set<number>();
+  const teile: Teil[] = [], einzeln = new Set<number>(), benutzt = new Map<string, number>();
   const kopfAb = (nr: number, immer = false) => { if (!teile.some((x) => x.kopf && x.nr === nr)) teile.push({ nr, kopf: true, immer, marke: '', aufgaben: [] }); };
   const schliesse = () => {
     const x = b, n = aus.zeilen.length; b = null; if (!x) return;
-    const verloren = werteAus(x, aus, sagt, vorgabe, blatt.schluessel); verloren.forEach((nr) => einzeln.add(nr));
+    if (!blatt.schluessel.has(x.marke) && blatt.schluessel.has(x.marke.replace(/^\d+/, ''))) x.marke = x.marke.replace(/^\d+/, ''); // Schlüssel nur mit a) b) c)
+    if (x.marke && blatt.schluessel.has(x.marke)) benutzt.set(x.marke, (benutzt.get(x.marke) ?? 0) + 1);
+    const verloren = werteAus(x, aus, sagt, vorgabe, blatt); verloren.forEach((nr) => einzeln.add(nr));
     if (aus.zeilen.length === n && !x.text.some((y) => y.s) && !voll(x) && !Object.keys(x.felder).length) kopfAb(x.von);
     else teile.push({ nr: x.von, kopf: false, immer: false, marke: x.marke, aufgaben: aus.zeilen.slice(n).map((_, i) => n + i) });
   };
   /** Neuer Fragetext: „Ordne zu“ oder „richtige Reihenfolge“ sagt, was es wird */
   const deute = (x: Block) => {
     if (x.typ || x.text.length !== 1) return;
-    const s = x.text[0].s, w = /^(.*\S)\s*[-–—]\s*(?:wahr|richtig|true)\s*(?:oder|or|\/)\s*(?:falsch|false)\s*\?$/i.exec(s);
-    if (w) { x.typ = 'wahr_falsch'; x.text[0].s = w[1].replace(/^[„“"»](.*)[“”"«]$/, '$1'); }
+    const s = x.text[0].s, w = /^(.*?\S)(?:\s*[-–—]\s*|(?<=[.!:“”"»«])\s+)\(?(?:ist das |is this |is that )?(?:wahr|richtig|true|right|stimmt(?: das)?)\s*(?:oder|or|\/)\s*(?:falsch|false|wrong|nicht)\s*\??\)?$/i.exec(s);
+    const davor = /^(?:(?:wahr|richtig|stimmt(?: es)?)\s*(?:oder|\/)\s*(?:falsch|nicht)|true\s*(?:or|\/)\s*false)\s*[?:]\s*(\S.*[^?])$/i.exec(s);
+    if (davor) { x.typ = 'wahr_falsch'; x.text[0].s = davor[1]; }
+    else if (w) { x.typ = 'wahr_falsch'; x.text[0].s = w[1].replace(/^[„“"»](.*)[“”"«]$/, '$1'); }
     else if (ZUORDNEN.test(s)) { x.typ = 'zuordnen'; x.vermutet = true; }
     else if (ORDNEN.test(s) && !/\?$/.test(s)) { x.typ = 'reihenfolge'; x.vermutet = true; }
   };
   const voll = (x: Block) => !!(x.optionen.length || x.loesung.length || x.wf || x.gespraech.length || x.punkte.length || /\{[^{}]+\}/.test(x.text.map((t) => t.s).join(' ')));
+  /** Einträge einer Liste, die nicht selbst nummeriert sind, ohne die Anweisung darüber */
+  const einfach = (x: Block) => x.text.slice(x.vermutet || x.text[0]?.nr === x.von ? 1 : 0);
+  const listenart = (x: Block | null) => !!x && (x.typ === 'reihenfolge' || x.typ === 'zuordnen');
   const paarLauf = (x: Block) => x.text.length > 1 && x.text.slice(-2).every((t) => PAAR.test(t.s));
   const naechste = (i: number) => stuecke.slice(i + 1).find((x) => x.s !== '')?.s ?? '';
 
   stuecke.forEach((stueck, i) => {
     const nr = stueck.nr;
     let z = stueck.s;
+    if (stueck.abschnitt) {
+      schliesse(); kopfAb(nr); modus = ''; leer = true;
+      if (!z || !(istWfKopf(z) || ZUORDNEN.test(z) || ORDNEN.test(z) || /\?$|_{3,}/.test(z))) return;
+    }
     if (stueck.schreib) { if (b) (b as Block).schreib += stueck.schreib; return; }
     if (!z) { leer = true; return; }
     if (stueck.tabelle) {
       const x = b as Block | null;
-      if (x?.typ === 'zuordnen') { for (const s of z.split('\n')) x.text.push({ s, nr }); return; }
+      if (x?.typ === 'zuordnen') {
+        const reihen = z.split('\n'), ab = istKopfzeile(reihen.map((s) => s.split('\t'))) ? 1 : 0; // „Fluss  Mündung“ über den Spalten
+        reihen.slice(ab).forEach((s, j) => x.text.push({ s, nr: nr + ab + j })); return;
+      }
       if (x && !voll(x) && x.text.every((y) => y.s.length < 160)) b = null; // „Ergänze die Tabelle.“ braucht es nicht mehr
       else schliesse();
       const g = liesTabelle(stueck.tabelle, zwei), n = aus.zeilen.length;
@@ -175,6 +229,10 @@ export function liesText(roh: string, zwei: 'paare' | 'fragen' | '' = ''): Geles
       z = s; // Markdown-Überschrift über einer Aufgabe
     }
     const nackt = z.replace(/^\*\*(.+?)\*\*/, '$1');
+
+    // „Aufgabe 1: Richtig oder falsch?“, „5. Richtig oder falsch? Kreuze an.“: Darunter stehen die Aussagen
+    const wfTeil = /^(?:\(?(\d{1,2})\s?[.)]\s+|(?:frage|aufgabe|question|task|(?:ü|ue)bung|exercise|nr\.?)\s*(\d{1,2})\s*[:.)–-]?\s+)?(\S.*)$/i.exec(nackt)!;
+    if (b?.typ !== 'dialog' && istWfKopf(wfTeil[3])) { schliesse(); kopfAb(nr); modus = 'wahr_falsch'; wfNr = wfTeil[1] ?? wfTeil[2] ?? ''; return; }
 
     // Aufgabe 3: … / Frage: …
     const auf = /^(?:frage|aufgabe|question|task|übung|exercise|nr\.?)\s*(?:(\d{1,3})\s*[a-z]?\s*[:.)–-]?|[:.])\s*(.*)$/i.exec(nackt);
@@ -207,10 +265,6 @@ export function liesText(roh: string, zwei: 'paare' | 'fragen' | '' = ''): Geles
       return;
     }
 
-    // „Richtig oder falsch? Kreuze an.“: Darunter stehen die Aussagen
-    const wfKopf = b?.typ === 'dialog' ? null : WF_FRAGE.exec(nackt.replace(/^\(?\d{1,2}\s?[.)]\s+/, ''));
-    if (wfKopf && (!wfKopf[1] || /^(?:kreuz|entscheid|tick|circle|schreib|write|choose|korrigier|correct)/i.test(wfKopf[1]))) { schliesse(); kopfAb(nr); modus = 'wahr_falsch'; return; }
-
     // Aufgabenart am Zeilenanfang: Zuordnen: …
     const h = trenneKopf(nackt);
     if (h) { neu(nr, h.typ); modus = h.typ === 'wahr_falsch' ? h.typ : ''; if (h.rest) { b!.text.push({ s: h.rest, nr }); pruefeWf(b!); } return; }
@@ -232,13 +286,18 @@ export function liesText(roh: string, zwei: 'paare' | 'fragen' | '' = ''): Geles
       const n = +num[1], rest = num[2], x: Block | null = b, folgt = naechste(i);
       // Aufgabe 5 nach Aufgabe 4 ist kein weiterer Eintrag, außer die Liste zählt gerade selbst bis 5
       const danach = !!(x?.punkte.length !== n - 1 && trenneKopf(rest)) || !!x?.marke && n === +x.marke + 1 && x.punkte.length + x.optionen.length > 0 && x.punkte[x.punkte.length - 1]?.zeichen !== String(n - 1);
-      const liste = x && !danach && (x.typ === 'reihenfolge' || x.typ === 'zuordnen' || (x.typ === 'multiple_choice' && !!x.text.length));
+      // „Ordne zu:“ mit Paaren ohne Nummern darunter: Die nächste Nummer ist die nächste Aufgabe
+      const naechsteAufgabe = !!x && listenart(x) && (einfach(x).filter((t) => t.s).length > 1 || (n !== 1 && (einfach(x).some((t) => t.s) || (!x.punkte.length && !!x.marke && n === +x.marke + 1)))
+        || (x.punkte.length > 0 && !/^\d/.test(x.punkte[x.punkte.length - 1].zeichen)) || (x.punkte.length > 0 && !!x.marke && n === +x.marke + 1 && (nachLeer || wieAufgabe(rest) || !!wfEnde(rest) || !!alsOption(folgt, 0))));
+      const liste = x && !danach && !naechsteAufgabe && (x.typ === 'reihenfolge' || x.typ === 'zuordnen' || (x.typ === 'multiple_choice' && !!x.text.length));
       const eigene = /[?？]\s*$|\{[^{}]+\}|_{3,}/.test(rest) || !!wfEnde(rest) || !!alsOption(folgt, 0) || (() => { const d = /^([^:]{2,24}?)\s*:/.exec(folgt); return !!d && FELDER.some(([r]) => r.test(d[1].trim())) && !zaeltPunkte && n === 1; })();
       if (liste || (x && !x.nummeriert && x.text.length && !voll({ ...x, punkte: [] }) && !eigene && (n === 1 || zaeltPunkte))) {
         zaeltPunkte = true;
         x!.punkte.push(kennzeichen({ text: rest, ok: false, stern: false, fett: false, zeichen: String(n), nr }));
         return;
       }
+      // Unter „Richtig oder falsch“ beginnt mit „6. Erkläre …“ etwas Neues
+      if (modus === 'wahr_falsch' && !wfEnde(rest) && wieAufgabe(rest)) modus = '';
       const typ = modus; neu(nr, typ, true); b!.marke = String(n);
       const kopf2 = trenneKopf(rest);
       if (kopf2) { b!.typ = kopf2.typ; if (kopf2.rest) { b!.text.push({ s: kopf2.rest, nr }); pruefeWf(b!); } return; }
@@ -252,6 +311,8 @@ export function liesText(roh: string, zwei: 'paare' | 'fragen' | '' = ''): Geles
 
     // Antwortzeilen
     const o = alsOption(z, nr);
+    // Aussagen a) b) c) unter „Richtig oder falsch?“
+    if (o && modus === 'wahr_falsch' && /^[a-h]$/.test(o.zeichen) && (!b || ((b as Block).typ === modus && !(b as Block).optionen.length))) { const x = neu(nr, modus, true); x.marke = wfNr + o.zeichen; x.text.push({ s: o.text, nr }); pruefeWf(x); return; }
     if (o && !(o.zeichen === '-' && !b && !alsOption(naechste(i), 0))) {
       if (!b) { einzeln.add(nr); sagt(nr, T(`Zu „${kurz(z)}“ fehlt die Frage darüber.`, `“${kurz(z)}” has no question above it.`)); return; }
       const x: Block = b;
@@ -263,11 +324,13 @@ export function liesText(roh: string, zwei: 'paare' | 'fragen' | '' = ''): Geles
     }
 
     // Gewöhnlicher Text
+    if (modus === 'wahr_falsch' && /\?$/.test(z)) { modus = ''; if (b) schliesse(); } // hier beginnt etwas Neues
+    if (modus === 'wahr_falsch' && b && (b as Block).typ === modus && /[.!]$/.test((b as Block).text[(b as Block).text.length - 1]?.s ?? '')) schliesse(); // jede Zeile eine Aussage
     if (b && !nachLeer && (b as Block).optionen.length && !(b as Block).loesung.length && /^[a-zäöüß,;(]/.test(z)) {
       const letzte = (b as Block).optionen[(b as Block).optionen.length - 1]; // umgebrochene Antwortzeile aus einem PDF
       letzte.text += ` ${z}`; kennzeichen(letzte); return;
     }
-    if (!b || voll(b) || (nachLeer && (paarLauf(b) || /\?$/.test((b as Block).text[(b as Block).text.length - 1]?.s ?? '') || (b.typ === 'zuordnen' && b.text.length > 1) || (b.typ === 'lueckentext' && b.text.length)))) {
+    if (!b || voll(b) || (nachLeer && (paarLauf(b) || /\?$/.test((b as Block).text[(b as Block).text.length - 1]?.s ?? '') || (b.typ === 'zuordnen' && b.text.length > 1) || (b.typ === 'lueckentext' && b.text.length) || (b.typ === 'reihenfolge' && einfach(b).length > 1 && einfach(b).slice(-2).every((t) => t.s))))) {
       const t: AufgabenTyp | '' = nachLeer ? '' : modus; // „Wahr oder falsch:“ gilt für alle Zeilen direkt darunter
       neu(nr, modus === 'wahr_falsch' ? modus : t);
     }
@@ -276,6 +339,16 @@ export function liesText(roh: string, zwei: 'paare' | 'fragen' | '' = ''): Geles
     y.text.push({ s: z.replace(/\*\*/g, ''), nr }); pruefeWf(y); deute(y);
   });
   schliesse();
+  // Zwei Übungen mit denselben Nummern, aber nur ein Schlüssel: Niemand weiß, welche gemeint ist. Dann lieber keine Lösung als eine falsche.
+  if ([...benutzt.values()].some((n) => n > 1)) return liesText(roh, zwei, true);
+  if (ohneSchluessel) {
+    blatt.schluesselZeilen.forEach((nr) => einzeln.add(nr));
+    sagt(blatt.schluesselAb, T('Nummern kommen auf dem Blatt mehrmals vor. Der Lösungsschlüssel lässt sich nicht sicher zuteilen und bleibt im Feld. Trag die Lösungen in der Liste ein.', 'Some numbers appear more than once on the sheet. The answer key cannot be matched safely and stays in the field. Fill in the solutions in the list.'));
+  } else {
+    const marken = new Set(teile.map((x) => x.marke)), uebrig = [...blatt.schluessel.keys()].filter((k) => !benutzt.has(k) && !marken.has(k));
+    if (uebrig.length) sagt(blatt.schluesselAb, T(`Im Lösungsschlüssel steht etwas zu ${uebrig.slice(0, 8).join(', ')}, dazu gibt es keine Aufgabe. Schau nach, ob die Lösungen richtig zugeteilt sind.`, `The answer key has entries for ${uebrig.slice(0, 8).join(', ')} without a matching task. Check that the solutions are assigned correctly.`));
+    if (uebrig.length) aus.schluesselWoher?.forEach((i) => zweifle(aus, i, T('Der Lösungsschlüssel passt nicht genau zu den Nummern auf dem Blatt.', 'The answer key does not quite match the numbers on the sheet.')));
+  }
   if (blatt.weg.length) sagt(blatt.weg[0], T('Kopfzeilen, Seitenzahlen und Text rund um die Aufgaben wurden weggelassen.', 'Headers, page numbers and text around the tasks were left out.'), false);
   for (const nr of blatt.lang) { einzeln.add(nr); sagt(nr, T('Diese Zeile ist zu lang, der Schluss wurde nicht gelesen. Teil sie auf.', 'This line is too long, its end was not read. Split it up.')); }
   aus.hinweise.sort((x, y) => x.zeile - y.zeile);
@@ -291,6 +364,7 @@ function restText(roh: string, blatt: Blatt, teile: Teil[], einzeln: Set<number>
   const nimm = (von: number, bis: number) => { const s: string[] = []; for (let n = von; n < bis; n++) if (!weg.has(n) && !/^\s*```/.test(zeilen[n - 1])) s.push(zeilen[n - 1]); return s.join('\n').replace(/^(?:[ \t]*\n)+|\s+$/g, ''); };
   const stuecke: string[] = [], einzelne = [...einzeln].sort((x, y) => x - y);
   let kopf = '', nachKopf = false, schluessel = false, letzte = 0, k = 0;
+  const allein = (x: Teil) => /^\d+$/.test(x.marke) && +(/^\s*\(?(\d{1,2})\s?[.)]/.exec(kopf)?.[1] ?? NaN) + 1 === +x.marke && wieAufgabe(zeilen[x.nr - 1].trim().replace(/^\(?\d{1,2}\s?[.)]\s*/, ''));
   const immer: string[] = [];
   sortiert.forEach((x) => {
     while (anfaenge[k] < x.nr) k++;
@@ -301,6 +375,7 @@ function restText(roh: string, blatt: Blatt, teile: Teil[], einzeln: Set<number>
     if (x.aufgaben.length && x.aufgaben.every(fertig)) { for (const nr of einzelne) if (nr >= x.nr && nr < bis && nr !== letzte) stuecke.push(nimm(nr, nr + 1)); return; }
     if (letzte === x.nr) return; // zwei Aufgaben in einer Zeile
     letzte = x.nr; schluessel ||= blatt.schluessel.has(x.marke);
+    if (allein(x)) kopf = ''; // „5. Richtig oder falsch?“ gehört nicht zu „6. Erkläre …“
     if (kopf) { stuecke.push(kopf); kopf = ''; }
     stuecke.push(x.tabelle ? x.tabelle(fertig) : nimm(x.nr, bis));
   });
@@ -356,29 +431,32 @@ function sagtLesart(z: Zahlloesung, roh: string, nr: number, sp: string, sagt: S
 }
 
 /** Gibt die Zeilen zurück, die zur Aufgabe gehören, aber nicht mitkommen. */
-function werteAus(b: Block, aus: Gelesen, sagt: Sagt, vorgabe: Record<string, string>, schluessel: Map<string, string>): number[] {
+function werteAus(b: Block, aus: Gelesen, sagt: Sagt, vorgabe: Record<string, string>, blatt: Blatt): number[] {
+  const { schluessel } = blatt, zweifelhaft: string[] = [];
   let verlorene: number[] = [];
   const z: Zeile = Object.fromEntries(SPALTEN.map((s) => [s, '']));
   Object.assign(z, vorgabe, b.felder); z.punkte = b.felder.punkte?.replace(/\D/g, '') || '10';
   let text = b.text.map((t) => t.s).join('\n').replace(/\n{3,}/g, '\n\n').trim();
   let opt = b.optionen, typ: AufgabenTyp | '' = b.typ;
+  const ausSchluessel = !b.loesung.join('').trim() && !!b.marke && schluessel.has(b.marke), schonOk = [...b.optionen, ...b.punkte].filter((o) => o.ok);
   const loes = (b.loesung.join('; ').trim() || (b.marke && schluessel.get(b.marke)) || '').replace(/^[„“"»‚](.*)[“”"«‘]$/, '$1').trim();
   const nimm = (t: AufgabenTyp) => { typ = t; };
   // Eine Frage unter „Wahr oder falsch“ ist keine Aussage mehr, dort beginnt schon das Nächste
-  if (typ === 'wahr_falsch' && !b.wf && (loes ? !WAHR.test(loes) && !FALSCH.test(loes) : /\?$/.test(text))) typ = '';
+  if (typ === 'wahr_falsch' && !b.wf && (loes ? !WAHR.test(loes) && !FALSCH.test(loes) : /\?$/.test(text) || OFFEN.test(text))) typ = '';
 
   // Alle Zeilen beginnen mit *: Dann ist * nur das Aufzählungszeichen
   const sterne = opt.filter((o) => o.stern).length;
   if (sterne && !(sterne === opt.length && sterne > 1)) opt.forEach((o) => { if (o.stern) o.ok = true; });
   if (opt.length && !opt.some((o) => o.ok) && !loes) {
     const f = opt.filter((o) => o.fett);
-    if (f.length && f.length < opt.length) { f.forEach((o) => { o.ok = true; }); sagt(b.von, T('Die fett geschriebene Antwort wurde als richtig gelesen. Schau kurz nach.', 'The answer in bold was read as the correct one. Please check.'), false); }
+    if (f.length && f.length < opt.length) { f.forEach((o) => { o.ok = true; }); zweifelhaft.push(T('Die fett geschriebene Antwort wurde als richtig gelesen.', 'The answer in bold was read as the correct one.')); }
   }
   // „Ordne …“ war doch eine Frage mit Antworten zur Auswahl
   if (b.vermutet && [...opt, ...b.punkte].some((o) => o.ok)) { typ = ''; opt = [...opt, ...b.punkte]; b.punkte = []; }
   // Nummerierte Liste ohne Angabe der Art
   if (b.punkte.length && !typ) {
-    if (b.punkte.some((p) => p.ok) || loes) { opt = [...opt, ...b.punkte]; b.punkte = []; }
+    if (b.punkte.length > 1 && b.punkte.every((p) => PAAR.test(p.text) && !p.ok) && !loes) typ = 'zuordnen';
+    else if (b.punkte.some((p) => p.ok) || loes) { opt = [...opt, ...b.punkte]; b.punkte = []; }
     else { sagt(b.von, T(`„${kurz(text || b.punkte[0].text)}“: Ist das eine Reihenfolge? Dann schreib „Reihenfolge:“ davor. Oder kennzeichne die richtige Antwort mit *.`, `“${kurz(text || b.punkte[0].text)}”: Is this a sequence? Then write “Order:” in front. Or mark the correct answer with *.`)); return []; }
   }
 
@@ -408,11 +486,11 @@ function werteAus(b: Block, aus: Gelesen, sagt: Sagt, vorgabe: Record<string, st
   if (typ === 'zuordnen') {
     if (quelle.length) paare = quelle.map((s) => trenne(s, true)).filter((p): p is [string, string] => !!p);
     else {
-      const ab = paarText.findIndex((t) => trenne(t.s, t.nr !== b.von));
+      const ab = paarText.findIndex((t, i) => trenne(t.s, t.nr !== b.von && !(b.vermutet && !i)));
       if (ab >= 0) { paare = paarText.slice(ab).map((t) => trenne(t.s, true)).filter((p): p is [string, string] => !!p); text = paarText.slice(0, ab).map((t) => t.s).join('\n'); }
     }
     const verloren = (quelle.length || paarText.length) - paare.length - (quelle.length ? 0 : text ? text.split('\n').length : 0);
-    if (verloren > 0) verlorene = (quelle.length ? [...b.punkte, ...opt].map((o) => ({ s: o.text, nr: o.nr })) : paarText.filter((t) => t.nr !== b.von)).filter((t) => !trenne(t.s, true)).map((t) => t.nr);
+    if (verloren > 0) verlorene = (quelle.length ? [...b.punkte, ...opt].map((o) => ({ s: o.text, nr: o.nr })) : paarText.filter((t, i) => t.nr !== b.von && !(b.vermutet && !i))).filter((t) => !trenne(t.s, true)).map((t) => t.nr);
     if (verloren > 0) sagt(b.von, T(`Beim Zuordnen ${verloren === 1 ? 'hat eine Zeile' : `haben ${verloren} Zeilen`} kein Gegenstück. Schreib die Paare so: Hund = dog`, `${verloren === 1 ? 'One line has' : `${verloren} lines have`} no counterpart. Write pairs like this: Hund = dog`));
   } else if (!typ && !loes && !anzahl && !inKlammer.length) {
     if (opt.length > 1 && !opt.some((o) => o.ok) && opt.every((o) => trenne(o.text, false))) { nimm('zuordnen'); paare = opt.map((o) => trenne(o.text, false)!); }
@@ -430,9 +508,10 @@ function werteAus(b: Block, aus: Gelesen, sagt: Sagt, vorgabe: Record<string, st
     z.antworten = verbinde(paare.map(([x, y]) => `${x} = ${gemischt ? '' : y}`));
     if (gemischt) z.richtig = verbinde(paare.map((p) => p[1])); text ||= T('Was gehört zusammen?', 'What belongs together?');
   } else if (typ === 'reihenfolge') {
-    const liste = b.punkte.length || opt.length, frage = paarText[0]?.nr === b.von ? 1 : 0;
+    const liste = b.punkte.length || opt.length, frage = b.vermutet || paarText[0]?.nr === b.von ? 1 : 0;
     const e = liste ? [...b.punkte, ...opt].sort((p, q) => p.nr - q.nr).map((p) => p.text) : paarText.slice(frage).map((t) => t.s);
     if (!liste) text = frage ? paarText[0].s : '';
+    e.forEach((s, i) => { e[i] = s.replace(/^_+\s*|\s*_{2,}$/g, '') || s; }); // „__ Mauerfall“: Strich für die Nummer
     z.antworten = verbinde(e.length === 1 ? e[0].split(/\s*(?:→|->|>|;)\s*/) : e); if (b.vermutet) z.richtig = '?'; text ||= T('Bring die Einträge in die richtige Reihenfolge.', 'Put the items in the right order.');
   } else if (typ === 'dialog') {
     z.antworten = verbinde(b.gespraech); z.figur = b.gespraech.find((s) => !/^[*-]/.test(s))?.split(':')[0] ?? '';
@@ -449,13 +528,18 @@ function werteAus(b: Block, aus: Gelesen, sagt: Sagt, vorgabe: Record<string, st
     z.richtig = verbinde(r);
     if (b.woerter.length) z.antworten = verbinde([...new Set([...r.map((x) => x.split('/')[0].trim()), ...b.woerter.map((w) => w.trim())])]);
   } else if (opt.length) {
-    const w = opt.map((o) => o.text);
+    const w = opt.map((o) => o.text), fehlt: string[] = [], gleich = (x: string, y: string) => x.toLowerCase().replace(/[.\s]+$/, '') === y.toLowerCase().replace(/[.\s]+$/, '');
     if (loes) for (const teil of loes.split(/\s*[;,]\s*|\s+(?:und|and|&)\s+/).concat(loes)) {
-      const s = teil.replace(/^\(|[).]+$/g, '').trim(), buchstabe = /^[a-hA-H]$/.test(s) ? s.toLowerCase() : '';
+      const s = teil.replace(/^\(|[).]+$/g, '').trim(), mitText = /^\(?([a-h])\s?(?:[.):]\s*|\s*(?=\())\(?(.*?)\)?$/i.exec(teil.trim()), buchstabe = /^[a-hA-H]$/.test(s) ? s.toLowerCase() : mitText?.[2] ? mitText[1].toLowerCase() : '';
       const i = buchstabe ? (opt.some((o) => o.zeichen === buchstabe) ? opt.findIndex((o) => o.zeichen === buchstabe) : buchstabe.charCodeAt(0) - 97)
         : opt.findIndex((o) => o.text.toLowerCase() === s.toLowerCase() || o.zeichen === s || `${o.zeichen}) ${o.text}`.toLowerCase() === teil.trim().toLowerCase());
-      if (opt[i]) opt[i].ok = true;
+      if (opt[i]) opt[i].ok = true; else if (teil !== loes) fehlt.push(teil);
+      // „B (went)“: Buchstabe und Wort müssen dieselbe Antwort meinen
+      if (opt[i] && buchstabe && mitText?.[2] && !gleich(opt[i].text, mitText[2])) zweifelhaft.push(T(`Die Lösung „${kurz(teil)}“ passt nicht zu Antwort ${buchstabe}.`, `The solution “${kurz(teil)}” does not match answer ${buchstabe}.`));
     }
+    const ganz = opt.some((o) => gleich(o.text, loes));
+    if (loes && opt.some((o) => o.ok) && ((fehlt.length && !ganz) || mehrereLoesungen(loes))) zweifelhaft.push(T(`Von der Lösung „${kurz(loes)}“ passt nicht alles zu den Antworten.`, `Not all of the solution “${kurz(loes)}” matches the answers.`));
+    if (loes && schonOk.length && opt.some((o) => o.ok && !schonOk.includes(o))) zweifelhaft.push(T('Die Kennzeichnung bei den Antworten und die Lösung sagen Verschiedenes.', 'The marked answers and the solution say different things.'));
     const ok = opt.filter((o) => o.ok);
     if (opt.length === 2 && ok.length === 1 && opt.some((o) => /^(?:wahr|richtig|stimmt|true|right|correct)$/i.test(o.text)) && opt.some((o) => /^(?:falsch|stimmt nicht|unwahr|false|wrong|incorrect)$/i.test(o.text))) { nimm('wahr_falsch'); z.richtig = WAHR.test(ok[0].text) ? 'wahr' : 'falsch'; }
     else { nimm('multiple_choice'); z.antworten = verbinde(w); z.richtig = verbinde(ok.map((o) => o.text)); }
@@ -489,10 +573,15 @@ function werteAus(b: Block, aus: Gelesen, sagt: Sagt, vorgabe: Record<string, st
   z.typ = typ; z.frage = text;
   if (z.medien) { const m = z.medien; z.medien = erlaubtesMedium(m); if (!z.medien) sagt(b.von, T(`„${kurz(m)}“ ist keine erlaubte Bildadresse. Erlaubt sind Adressen mit https. Eigene Bilder fügst du nach dem Übernehmen bei der Aufgabe ein.`, `“${kurz(m)}” is not an allowed picture address. Only https addresses work. You can add your own pictures to the task after adding it.`), false); }
   if (b.pruefen) sagt(b.von, T(`Bitte prüfen: ${b.pruefen}`, `Please check: ${b.pruefen}`), false);
-  uebernimm(aus, z, b.von, sagt);
+  if (ausSchluessel && blatt.geraten) zweifelhaft.push(T('Der Lösungsschlüssel ist nicht eindeutig nummeriert. Die Lösung wurde der Reihe nach zugeteilt.', 'The answer key is not clearly numbered. The solution was assigned by position.'));
+  if (uebernimm(aus, z, b.von, sagt)) {
+    const i = aus.zeilen.length - 1; zweifelhaft.forEach((s) => zweifle(aus, i, s));
+    if (ausSchluessel) (aus.schluesselWoher ??= []).push(i);
+  }
   return verlorene;
 }
 
+const zweifle = (aus: Gelesen, i: number, s: string) => { const da = aus.unsicher.get(i) ?? []; if (!da.includes(s)) aus.unsicher.set(i, [...da, s]); };
 const ids = (aus: Gelesen) => new Set(aus.zeilen.map((z) => z.id));
 function uebernimm(aus: Gelesen, roh: Zeile, von: number, sagt: Sagt): boolean {
   const z = bereinigeZeile(roh, ids(aus));
@@ -501,6 +590,7 @@ function uebernimm(aus: Gelesen, roh: Zeile, von: number, sagt: Sagt): boolean {
   if (zuLang.length) { aus.gekuerzt.add(aus.zeilen.length); sagt(von, T(`Zu lang, der Schluss fehlt: ${zuLang.map(feldName).join(', ')}. Kürz den Text oder teil ihn auf.`, `Too long, the end is missing: ${zuLang.map(feldName).join(', ')}. Shorten the text or split it up.`)); }
   const m = maengel(z);
   if (m.length) { sagt(von, `„${kurz((z.frage || z.titel).replace(/\n/g, ' '))}“: ${m.join(' ')}`); aus.hinweise[aus.hinweise.length - 1].loesung = brauchtLoesung(z); }
+  zweifel(z).forEach((s) => zweifle(aus, aus.zeilen.length, s));
   aus.zeilen.push(z); aus.von.push(von);
   return true;
 }
@@ -510,6 +600,7 @@ function begrenze(aus: Gelesen) {
   if (n <= GRENZEN.aufgaben) return;
   aus.hinweise.unshift({ zeile: aus.von[GRENZEN.aufgaben], ernst: true, text: T(`Eine Quest hat höchstens ${GRENZEN.aufgaben} Aufgaben, hier sind es ${n}. Was ab dieser Zeile steht, kommt nicht mit. Mach aus dem Rest eine zweite Quest.`, `A quest has at most ${GRENZEN.aufgaben} tasks, this has ${n}. Everything from this line on is left out. Make a second quest from the rest.`) });
   aus.zeilen.length = aus.von.length = GRENZEN.aufgaben;
+  for (const i of [...aus.unsicher.keys()]) if (i >= GRENZEN.aufgaben) aus.unsicher.delete(i);
 }
 
 // ---------- Tabellen ----------
@@ -532,7 +623,7 @@ export function istTabelle(roh: string): boolean {
 }
 
 export function liesTabelle(roh: string, zwei: 'paare' | 'fragen' | '' = ''): Gelesen {
-  const aus: Gelesen = { zeilen: [], von: [], hinweise: [], titel: '', art: 'tabelle', zweispaltig: false, offeneFragen: 0, gekuerzt: new Set(), rest: () => roh };
+  const aus: Gelesen = { zeilen: [], von: [], hinweise: [], titel: '', art: 'tabelle', zweispaltig: false, offeneFragen: 0, gekuerzt: new Set(), unsicher: new Map(), rest: () => roh };
   const sagt = (zeile: number, text: string, ernst = true) => aus.hinweise.push({ zeile, text, ernst });
   const sauber = roh.replace(/^\uFEFF/, '').replace(/\s+$/, '');
   if (!sauber) return aus;
@@ -548,6 +639,9 @@ export function liesTabelle(roh: string, zwei: 'paare' | 'fragen' | '' = ''): Ge
     if (!da.size) return '';
     return Papa.unparse(roheZeilen.filter((_, i) => da.has(i + 1) || (mitKopf && i + 1 === alle[0].nr)), { delimiter: '\t', newline: '\n' });
   };
+  // Nummern in der ersten Spalte gehören nicht zum Inhalt
+  const nummeriert = (ab: number) => alle.length - ab > 1 && alle.slice(ab).every((x, i) => new RegExp(`^${i + 1}\\s?[.)]?$`).test(x.r[0]) && x.r.filter(Boolean).length > 2);
+  if (nummeriert(0) || (/^(?:nr\.?|no\.?|#|)$/i.test(alle[0].r[0]) && nummeriert(1))) for (const x of alle) x.r.shift();
   const kopf = alle[0].r.map((c) => c.toLowerCase());
 
   // Beim Export steht vor = + - @ ein Hochkomma, damit Excel daraus keine Formel macht
@@ -643,7 +737,7 @@ export function liesTabelle(roh: string, zwei: 'paare' | 'fragen' | '' = ''): Ge
   return aus;
 }
 const paarFrage = (namen: string[] | null, a: number, b: number) => T('Was gehört zusammen?', 'What belongs together?') + (namen?.[a] && namen[b] ? ` ${namen[a]} – ${namen[b]}` : '');
-const SPALTENNAME = /^(?:nr\.?$|(?:bundes)?land$|l(?:ä|ae)nder$|staat$|(?:landes)?hauptstadt$|stadt$|kontinent$|fluss$|berg$|einwohner|fl(?:ä|ae)che|jahr$|ereignis$|name$|tier$|pflanze$|wort$|deutsch$|englisch$|franz(?:ö|oe)sisch$|latein$|italienisch$|spanisch$|german$|english$|french$|infinitive?$|grundform$|(?:simple )?past\b|pr(?:ä|ae)teritum$|perfekt$|partizip|country$|capital$|city$|year$|event$|singular$|plural$|einzahl$|mehrzahl$|element$|symbol$|formel$|gr(?:ö|oe)(?:ß|ss)e$|einheit$|unit$|beispiel$|example$|merkmal|funktion$|function$|organ$|vokabel$|word$|meaning$|begriff$|erkl(?:ä|ae)rung$|bedeutung$|definition$)/i;
+const SPALTENNAME = /^(?:nr\.?$|(?:bundes)?land$|l(?:ä|ae)nder$|staat$|(?:landes)?hauptstadt$|stadt$|kontinent$|fluss$|m(?:ü|ue)ndung$|berg$|gebirge$|person$|erfindung$|einwohner|fl(?:ä|ae)che|jahr$|ereignis$|name$|tier$|pflanze$|wort$|deutsch$|englisch$|franz(?:ö|oe)sisch$|latein$|italienisch$|spanisch$|german$|english$|french$|infinitive?$|grundform$|(?:simple )?past\b|pr(?:ä|ae)teritum$|perfekt$|partizip|country$|capital$|city$|year$|event$|singular$|plural$|einzahl$|mehrzahl$|element$|symbol$|formel$|gr(?:ö|oe)(?:ß|ss)e$|einheit$|unit$|beispiel$|example$|merkmal|funktion$|function$|organ$|vokabel$|word$|meaning$|begriff$|erkl(?:ä|ae)rung$|bedeutung$|definition$)/i;
 /** Überschriften über den Spalten: bekannte Wörter, oder über lauter Zahlen steht ein Wort. */
 function istKopfzeile(r: string[][]): boolean {
   if (r.length < 3 || r[0].some((c) => c.length > 40 || /\?$/.test(c))) return false;

@@ -10,8 +10,11 @@ export interface Stueck {
   tabelle?: string;
   /** leere Schreibzeilen unter einer Frage */
   schreib?: number;
+  /** Teil B, „B Choose …“: Das Vorige ist hier sicher zu Ende */
+  abschnitt?: boolean;
 }
-export interface Blatt { stuecke: Stueck[]; schluessel: Map<string, string>; /** Zeilen, die nicht zum Material gehören */ weg: number[]; /** erste Zeile des Lösungsschlüssels */ schluesselAb: number; /** Zeilen, die zu lang zum Lesen sind */ lang: number[] }
+type Zeilen = { s: string; nr: number; abschnitt?: boolean }[];
+export interface Blatt { stuecke: Stueck[]; schluessel: Map<string, string>; /** Lösungen nur nach der Reihe oder nach Augenmaß zugeteilt */ geraten: boolean; /** alle Zeilen des Schlüssels */ schluesselZeilen: number[]; /** Zeilen, die nicht zum Material gehören */ weg: number[]; /** erste Zeile des Lösungsschlüssels */ schluesselAb: number; /** Zeilen, die zu lang zum Lesen sind */ lang: number[] }
 
 const ZEILE = 5000;
 
@@ -19,12 +22,24 @@ export const LUECKE_STELLE = /_{3,}|(?:_ ){2,}_|\.{5,}|…{2,}/;
 const KASTEN = '[☐☑☒□■❑✓✔✗✘○◯⬜]|\\[\\s?[xX]?\\s?\\]';
 const NUMMER = /^\(?(\d{1,2})\s?[.)]\s+(\S.*)$/, BUCHSTABE = /^\(?([a-h])\s?[.)]\s+(\S.*)$/i;
 const FELD = /^(?:tipp?|hinweis|hint|wissen|info|fach|subject|titel|title|quelle|source|bild|l(?:ö|oe)sung(?:en)?|(?:richtige )?antwort(?:en)?|answers?|(?:correct )?(?:solutions?|answers?)|w(?:ö|oe)rter|words|pr(?:ü|ue)fen|check|punkte|sprache)\s*:/i;
-const SCHLUESSEL = /^(?:#{1,6}\s*)?(?:l(?:ö|oe)sung(?:en|sschl(?:ü|ue)ssel|sblatt|steil)?|answer key|answers|solutions?|key)\s*(?::|$)\s*(.*)$/i;
+const SCHLUESSEL = /^(?:#{1,6}\s*)?(?:l(?:ö|oe)sung(?:en|sschl(?:ü|ue)ssel|sblatt|steil)?|lsg\.?|answer key|answers|solutions?|key)\s*(?::|$)\s*(.*)$/i;
+/** Steht in der Mehrzahl oder heißt Schlüssel: gilt für das ganze Blatt, auch ohne Leerzeile davor */
+const FUERS_BLATT = /^(?:#{1,6}\s*)?(?:l(?:ö|oe)sung(?:en|sschl(?:ü|ue)ssel|sblatt|steil)|lsg\.?|answer key|answers|solutions|key)(?![a-zäöüß])/i;
+const AUFTRAG = /^(?:aufgabe|frage|(?:ü|ue)bung|nr\.?|task|question|exercise|ex\.?)\s*(\d{1,2})\b/i;
+/** „A Complete the sentences.“ oder „Teil B: …“ */
+const ABSCHNITT = /^(?:[Tt]eil|TEIL|[Pp]art|PART|[Ss]ection|[Aa]bschnitt|Übung|Aufgabe|Exercise|Task)\s+([A-H]|[IVX]{1,4})(?:\s*[.:)–-]\s*|\s+|$)(.*)$/, TEIL = /^([A-H](?=\s?[.):]?\s)|[IVX]{1,4}(?=\s?[.)]))\s?[.):]?\s+([A-ZÄÖÜ].*)$/;
+const TEIL_WORT = /^(?:complete|choose|match|fill|put|read|write|answer|circle|tick|underline|decide|find|correct|translate|use|look|listen|make|true or false|right or wrong|erg(?:ä|ae)nze|ordne|kreuze|verbinde|w(?:ä|ae)hle|setze?|schreib|beantworte|f(?:ü|ue)lle?|lies|unterstreiche|entscheide|finde|bilde|(?:ü|ue)bersetze|berechne|richtig oder falsch|wahr oder falsch|bringe?)\b/i;
 const WR = '(?:wahr|richtig|stimmt|true|right|r|w|t)', FA = '(?:falsch|stimmt nicht|false|wrong|f)';
 const WF_KOPF = new RegExp(`^(?:(?:aussage|statement|behauptung)\\s*)?(${WR}|${FA})\\s*[\\s/|]\\s*(${WR}|${FA})$`, 'i');
 /** Anweisungen, unter denen a) b) c) eigene Aufgaben sind und keine Antworten zur Auswahl */
 const ANWEISUNG = /(?:^|[.:]\s*)(?:berechne|rechne|wandle|k(?:ü|ue)rze|erweitere|runde|l(?:ö|oe)se|(?:ü|ue)bersetze|bilde|setze?|erg(?:ä|ae)nze|f(?:ü|ue)lle?|vervollst|schreib|beantworte|calculate|solve|convert|translate|put|fill|complete|write|answer|use)\b/i;
 export const WF_FRAGE = /^(?:(?:wahr|richtig|stimmt(?: es)?)\s*(?:oder|\/)\s*(?:falsch|nicht)|(?:true|right)\s*(?:or|\/)\s*(?:false|wrong))\s*(?:\(\s*[rwtf]\s*\/\s*[rwtf]\s*\)\s*)?[?.!:]?\s*(.*)$/i;
+/** Überschrift über Aussagen: „Richtig oder falsch? Kreuze an.“, „Are these sentences true or false?“ */
+export function istWfKopf(s: string): boolean {
+  const m = WF_FRAGE.exec(s);
+  if (m) return !m[1] || /^(?:kreuz|entscheid|tick|circle|schreib|write|choose|korrigier|correct)/i.test(m[1]);
+  return s.length < 100 && /^(?:sind|stimmen|are|is|decide|entscheide?|kreuze?|tick|which|welche|say|say if|sag|richtige? oder)\b.*\b(?:(?:richtig|wahr) oder falsch|true or false|right or wrong)\b.{0,20}$/i.test(s) && !LUECKE_STELLE.test(s);
+}
 
 const struktur = (s: string) => /^(?:[-–•*·▪◦‣●+☐☑☒□]|\(?\d{1,3}\s?[.)]|\(?[a-h]\s?[).]\s|\[|#|`|\|)/i.test(s) || /^[^:]{1,24}:(?:\s|$)/.test(s) || FELD.test(s) || /\S\s*(?:=|→|->)\s*\S/.test(s) || s.includes('\t');
 
@@ -38,8 +53,52 @@ function istBeiwerk(s: string): boolean {
 const PLAUDER_VOR = /^(?:gerne?|nat(?:ü|ue)rlich|klar|selbstverst|sure|certainly|of course|absolutely|great|hier (?:sind|ist|kommen|findest)|here(?:’|')?s?\b)/i;
 const PLAUDER_NACH = /^(?:m(?:ö|oe)chtest du|soll ich|wenn du (?:willst|m(?:ö|oe)chtest)|sag (?:mir )?|gib (?:mir )?bescheid|viel (?:erfolg|spa(?:ß|ss))|ich hoffe|let me know|would you like|if you(?:’|')?d like|i hope|do you want|feel free|good luck)/i;
 
-/** Sucht 1, 2, 3 … (oder a, b, c …) der Reihe nach. So wird „0,75“ nie für eine Nummer gehalten. */
-function zerlege(text: string, zahl: boolean): [string, string][] {
+/** Kopfzeile mit Titel: „Arbeitsblatt 3B – Bevölkerung    Name: ____  Datum: ____“. Gibt den Titel zurück, null: keine Kopfzeile */
+function kopfzeile(s: string): string | null {
+  const r = /(?:^|[\s,;|])(?:(?:vor|nach|full )?name|klasse|class|datum|date)\s*:?\s*(?:_{2,}|\.{4,}|…+)/gi, treffer = s.match(r);
+  if (!treffer || (treffer.length < 2 && !/:/.test(treffer[0]) && !/(?:^|\s{2,}|\t)name\s*_{4,}$/i.test(s))) return null;
+  const vor = s.slice(0, s.search(r)).replace(/[\s,;:|–-]+$/, '');
+  return /_{3,}|[.!?]$/.test(vor) ? null : vor;
+}
+
+/** Schreibweisen, die nur anders aussehen: „1.)“, „( ) Inn“, „A Nominativ“, „Q: … A: …“, „Frage? Lösung: …“ in einer Zeile */
+function vereinheitliche(z: Zeilen): Zeilen {
+  const abc = (i: number, b: string) => new RegExp(`^${b}\\s+(?![.)])\\S`).test(z[i]?.s ?? '');
+  z.forEach((x, i) => {
+    x.s = x.s.replace(/^\(?(\d{1,2}|[a-hA-H])\s?\.\)\s*/, '$1) ').replace(/^\(\s?([xX✓✔]?)\s?\)\s+(?=\S)/, (_, k) => (k ? '[x] ' : '[ ] ')).replace(/^lsg\.?\s*:/i, 'Lösung:').replace(/^Q\s?:\s*/, 'Frage: ').replace(/^A\s?:\s*(?=\S)/, (m) => (/^Frage: /.test(z[i - 1]?.s ?? '') ? 'Lösung: ' : m));
+    // Antworten ohne Punkt: A, B, C direkt untereinander
+    if (abc(i, 'A') && abc(i + 1, 'B') && !TEIL_WORT.test(x.s.slice(2)) && i && z[i - 1].s) for (let j = 0; j < 8 && abc(i + j, 'ABCDEFGH'[j]); j++) z[i + j].s = z[i + j].s.replace(/^([A-H])\s+/, '$1) ');
+  });
+  return z.flatMap((x) => {
+    const m = /^(Frage: .*\S)\s+A:\s+(\S.*)$/.exec(x.s) ?? (NUMMER.test(x.s) || AUFTRAG.test(x.s) || /[?？]/.test(x.s) ? /^(.*\S)\s+(?:l(?:ö|oe)sung|lsg\.?|antwort|answer|solution)\s*:\s*(\S.*)$/i.exec(x.s) : null);
+    return m ? [{ ...x, s: m[1] }, { ...x, s: `Lösung: ${m[2]}` }] : [x];
+  });
+}
+
+/** „1 Yesterday I ____“, „2 We ____“: Aus der lückenlosen Folge wird „1.“, „2.“. „2 Liter Milch“ bleibt, wie es ist. */
+function setzePunkte(z: { s: string }[]) {
+  const roh = (s: string) => (/\t|\s{3,}\(?[a-h][.)]\s/i.test(s) ? null : /^(\d{1,2})\s+(\S.*)$/.exec(s));
+  const geht = (s: string) => /[a-zäöü]{2}/i.test(s) && (/^["„“‚'»(]?[A-ZÄÖÜ]/.test(s) || LUECKE_STELLE.test(s) || /\?$/.test(s)) || (/^[\d(]/.test(s) && (LUECKE_STELLE.test(s) || /=\s*$/.test(s)));
+  const wort = (s: string) => (/^[a-zäöüß]+/i.exec(s)?.[0] ?? '').toLowerCase(), stamm = (s: string) => wort(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').slice(0, 3);
+  const HAEUFIG = /^(?:the|a|an|he|she|it|we|they|i|you|my|our|his|her|this|that|these|in|on|at|if|there|der|die|das|den|dem|ein|eine|einen|er|sie|es|wir|ich|du|ihr|im|am|wie|was|wo|wer|wann|womit|wof(?:ü|ue)r|warum|welche[rsnm]?|what|how|where|when|who|why|which|do|does|did|is|are|nenne|berechne|ordne|erkl(?:ä|ae)re|bringe?|setze|put|write)$/;
+  const MASS = /^(?:(?:milli|zenti|dezi|kilo|hekto)?(?:meter|gramm|liter)|euro|cent|prozent|tonnen?|sekunden?|minuten?|stunden?|tage?|wochen?|jahre?|grad|st(?:ü|ue)ck|kinder|personen|(?:kilo)?met(?:re|er)s?|lit(?:re|er)s?|pounds?|hours?|minutes?|days?|years?|people)$/;
+  let lauf: { x: { s: string }; t: string }[] = [];
+  const fertig = () => {
+    const gleich = lauf.length > 1 && lauf.every((y) => stamm(y.t) && stamm(y.t) === stamm(lauf[0].t)) && !HAEUFIG.test(wort(lauf[0].t))
+      && (MASS.test(wort(lauf[0].t)) || lauf.some((y) => wort(y.t) !== wort(lauf[0].t))); // 1 Apfel, 2 Äpfel
+    if (lauf.length > 1 && !gleich) lauf.forEach((y, i) => { y.x.s = `${i + 1}. ${y.t}`; });
+    lauf = [];
+  };
+  for (const x of z) {
+    const m = roh(x.s); if (!m || !geht(m[2])) continue;
+    if (+m[1] === lauf.length + 1) lauf.push({ x, t: m[2] }); else if (m[1] === '1') { fertig(); lauf.push({ x, t: m[2] }); }
+  }
+  fertig();
+}
+
+/** Sucht 1, 2, 3 … (oder a, b, c …) der Reihe nach. So wird „0,75“ nie für eine Nummer gehalten.
+ *  nummern: Aufgaben auf dem Blatt. Fehlt im Schlüssel eine, geht es mit der nächsten weiter, wenn sie dasteht. */
+function zerlege(text: string, zahl: boolean, nummern: number[] = []): [string, string][] {
   const aus: [string, string][] = [], name = (n: number) => (zahl ? String(n) : 'abcdefgh'[n - 1]);
   const suche = (n: number, ab: number) => {
     const t = text.slice(ab), r = zahl
@@ -50,28 +109,50 @@ function zerlege(text: string, zahl: boolean): [string, string][] {
   let n = zahl ? +(/^\(?(\d{1,2})/.exec(text)?.[1] ?? 0) : 1, hier = n ? suche(n, 0) : null;
   if (!hier || hier.von > 0) return [];
   while (hier && n < (zahl ? 60 : 9)) {
-    const weiter: { von: number; bis: number } | null = n + 1 <= (zahl ? 60 : 8) ? suche(n + 1, hier.bis) : null;
+    let weiter: { von: number; bis: number } | null = n + 1 <= (zahl ? 60 : 8) ? suche(n + 1, hier.bis) : null, k = n + 1;
+    if (!weiter) for (const j of nummern) if (j > n + 1 && (weiter = suche(j, hier.bis))) { k = j; break; }
     aus.push([name(n), text.slice(hier.bis, weiter?.von).replace(/[\s,;|]+$/, '').trim()]);
-    hier = weiter; n++;
+    hier = weiter; n = k;
   }
   return aus;
 }
-function liesSchluessel(roh: string[]): Map<string, string> {
+/** Nummern in beliebiger Reihenfolge: „2. Norwegen, 1. Italien“. Leer, wenn eine doppelt vorkommt. */
+function verstreut(text: string, nummern: number[]): [string, string][] {
+  const t = /^\(?\d{1,2}\s?([.):])/.exec(text)?.[1]; if (!t) return [];
+  const orte = [...text.matchAll(new RegExp(`(?:^|[\\s,;|])\\(?(\\d{1,2})\\s?\\${t}(?!\\d)\\s*`, 'g'))].filter((m) => nummern.includes(+m[1]));
+  if (new Set(orte.map((m) => m[1])).size < orte.length || orte[0]?.index !== 0) return [];
+  return orte.map((m, i) => [m[1], text.slice(m.index! + m[0].length, orte[i + 1]?.index).replace(/[\s,;|]+$/, '').trim()]);
+}
+/** „3a) 21 3b) 56 4) 7“: Nummer und Buchstabe zusammen. Nur, wenn eine Nummer mehrere Buchstaben hat, sonst ist b die Antwort. */
+function mitBuchstaben(text: string, nummern: number[]): [string, string][] {
+  const orte = [...text.matchAll(/(?:^|[\s,;|])\(?(\d{1,2})(?:\s?([a-h])\s?(?:[.):=]\s*|\s(?=\S))|\s?[.)](?!\d)\s*)/gi)].filter((m) => m[2] || nummern.includes(+m[1])).map((m) => Object.assign(m, { 2: m[2] ?? '' }));
+  if (orte.length < 2 || orte[0].index !== 0 || !orte.some((m, i) => i && m[2] && orte[i - 1][2] && m[1] === orte[i - 1][1]) || new Set(orte.map((m) => m[1] + m[2].toLowerCase())).size < orte.length) return [];
+  return orte.map((m, i) => [m[1] + m[2].toLowerCase(), text.slice(m.index! + m[0].length, orte[i + 1]?.index).replace(/[\s,;|]+$/, '').trim()]);
+}
+function liesSchluessel(roh: string[], nummern: number[]): Map<string, string> {
   const m = new Map<string, string>(), zeilen = roh.map((z) => z.replace(/(^|\s)(?:aufgabe|frage|(?:ü|ue)bung|nr\.?|task|question|exercise|ex\.?)\s*(?=\d)/gi, '$1'));
   // Jede Zeile kann mit ihrer Nummer beginnen, oder alles steht in einer Zeile
   const eintraege = zeilen.length > 1 && zeilen.every((z) => /^\(?(?:\d{1,2}|[a-h][.)])/i.test(z))
     ? zeilen.reduce<string[]>((a, z) => { if (/^\(?\d/.test(z)) a.push(z); else if (a.length) a[a.length - 1] += ` ${z}`; return a; }, []) : [zeilen.join(' ')];
-  for (const [nr, wert] of eintraege.flatMap((e) => zerlege(e, true))) {
+  const paarweise = mitBuchstaben(zeilen.join(' '), nummern);
+  if (paarweise.length) return new Map(paarweise.filter((x) => x[1]));
+  const einzeln = eintraege.length > 1 ? nummern.filter((n) => !eintraege.some((e) => parseInt(e.replace(/^\(/, ''), 10) === n)) : nummern;
+  for (const [nr, wert] of eintraege.flatMap((e) => {
+    // Hat jede Lösung ihre Zeile, ist eine Zahl mitten in der Zeile nur dann eine Nummer, wenn ihre Zeile fehlt
+    const n = parseInt(e.replace(/^\(/, ''), 10), reihe = eintraege.length > 1 && !einzeln.includes(n + 1) ? [[String(n), e.replace(/^\(?\d{1,2}\s?(?:[.):=–-]\s*)?/, '').trim()] as [string, string]] : zerlege(e, true, eintraege.length > 1 ? [] : nummern), quer = verstreut(e, nummern);
+    return quer.length > reihe.length ? quer : reihe;
+  })) {
     const teile = zerlege(wert, false);
-    if (/^[a-h](?:\s*(?:[,;+&/]|und|and)?\s*[a-h])*$/i.test(wert)) m.set(nr, wert.match(/\b[a-h]\b|[a-h]/gi)!.join(', '));
+    if (/^[a-h](?:\s*(?:[,;+&/]|und|and)?\s*[a-h])*$/i.test(wert)) m.set(nr, wert.replace(/und|and/gi, ' ').match(/[a-h]/gi)!.join(', '));
     else if (teile.length > 1) for (const [b, w] of teile) m.set(nr + b, w);
     else if (wert) m.set(nr, wert);
   }
   return m;
 }
 
-export function vorbereite(roh: string, putze: (s: string) => string): Blatt {
-  let z: { s: string; nr: number }[] = roh.replace(/\r\n?/g, '\n').split('\n')    // Überlange Zeilen und Leerraum begrenzen, sonst rechnen die Suchmuster ewig
+/** ohneSchluessel: Der Schlüssel passt nicht eindeutig, dann wird er nur weggeschnitten. */
+export function vorbereite(roh: string, putze: (s: string) => string, ohneSchluessel = false): Blatt {
+  let z: Zeilen = roh.replace(/\r\n?/g, '\n').split('\n')    // Überlange Zeilen und Leerraum begrenzen, sonst rechnen die Suchmuster ewig
     .map((s, i) => ({ s: putze(s.slice(0, ZEILE)).replace(/ {9,}/g, '        ').replace(/\t{30,}/g, '\t').trim(), nr: i + 1 }));
   const lang = roh.length > ZEILE ? roh.split(/\r\n?|\n/).flatMap((s, i) => (s.length > ZEILE ? [i + 1] : [])) : [];
   const weg: number[] = [], wirf = (x: { s: string; nr: number }) => { weg.push(x.nr); x.s = ''; };
@@ -96,31 +177,28 @@ export function vorbereite(roh: string, putze: (s: string) => string): Blatt {
     if (/^\|.*\|$/.test(x.s)) x.s = /^[|\s:-]+$/.test(x.s) ? '' : x.s.slice(1, -1).split('|').map((c) => c.trim()).join('\t');
   });
 
+  z = vereinheitliche(z);
+  // Name und Datum neben dem Titel
+  for (const x of z.filter((y) => y.s).slice(0, 4)) {
+    const t = kopfzeile(x.s); if (t === null) continue;
+    if (t && !z.some((y) => /^# /.test(y.s))) x.s = `# ${t}`; else wirf(x);
+  }
+  // Teil A, B, C eines Blattes
+  z.forEach((x, i) => {
+    const m = ABSCHNITT.exec(x.s), t = m ? null : TEIL.exec(x.s);
+    if (t && (!TEIL_WORT.test(t[2]) || new RegExp(`^\\(?${String.fromCharCode(t[1].charCodeAt(0) + 1)}\\b`).test(naechste(i)?.s ?? ''))) return;
+    if (m || t) { x.abschnitt = true; x.s = (m ?? t)![2]; }
+  });
+  setzePunkte(z);
+
   // Umgebrochene Zeilen aus einem PDF: Trennstrich weg, Satz wieder ganz
   for (let i = 0; i < z.length - 1; i++) {
     for (let j = i + 1; z[i].s.length >= 30 && z[j]?.s; ) {
       const a = z[i].s, b = z[j].s, klein = /^[a-zäöüß,;]/.test(b);
-      if (struktur(b) || a.includes('\t') || /^#/.test(a) || LUECKE_STELLE.test(b.slice(0, 5)) || !(klein || (a.length >= 45 && !/[.!?:;)*}_\]]$/.test(a) && !/\s{3,}/.test(a + b)))) break;
+      if (z[j].abschnitt || struktur(b) || a.includes('\t') || /^#/.test(a) || LUECKE_STELLE.test(b.slice(0, 5)) || !(klein || (a.length >= 45 && !/[.!?:;)*}_\]]$/.test(a) && !/\s{3,}/.test(a + b)))) break;
       z[i].s = klein && /[a-zäöüß]-$/.test(a) && !/^(?:und|oder|bzw)\b/.test(b) ? a.slice(0, -1) + b : `${a} ${b}`;
       z.splice(j, 1);
     }
-  }
-
-  // Lösungsschlüssel am Schluss. „Lösung: b“ direkt unter einer Aufgabe ist keiner.
-  let schluessel = new Map<string, string>(), schluesselAb = Infinity;
-  for (let i = z.length - 1; i >= 0; i--) {
-    const m = SCHLUESSEL.exec(z[i].s.replace(/\*\*/g, ''));
-    if (!m || (i > 0 && z[i - 1].s && !/^(?:[-_*=]\s*){3,}$/.test(z[i - 1].s) && z[i - 1].s.length)) continue;
-    const rest = [m[1], ...z.slice(i + 1).map((x) => x.s)].filter(Boolean), gelesen = liesSchluessel(rest);
-    if (gelesen.size >= 2 && !rest.some((r) => /\?$/.test(r))) { schluessel = gelesen; schluesselAb = z[i].nr; z = z.slice(0, i); }
-    break;
-  }
-
-  // Titel: erste Zeile, wenn sie keine Aufgabe ist
-  const k = z.findIndex((x) => x.s), kopf = z[k], danach = kopf && naechste(k);
-  if (kopf && danach && kopf.s.length <= 90 && !ANWEISUNG.test(kopf.s) && !WF_FRAGE.test(kopf.s) && !/^(?:ordne|verbinde|match|connect|finde|find)\b/i.test(kopf.s) && !struktur(kopf.s.replace(/^(?:arbeitsblatt|(?:ü|ue)bungsblatt|worksheet|test|thema|topic|[^:]{0,14}-?test)\s*:\s*/i, '')) && !/[?.!:…]$|_{3,}|[{}]|\([^)]*\)$|\*$/.test(kopf.s)
-    && (!z[k + 1].s || NUMMER.test(z[k + 1].s) || /^(?:aufgabe|task|exercise)\s*\d/i.test(z[k + 1].s)) && !(z[k + 1].s === '' && (BUCHSTABE.test(danach.s) || /^[-•*[☐]/.test(danach.s) || FELD.test(danach.s)))) {
-    kopf.s = `# ${kopf.s.replace(/^(?:arbeitsblatt|(?:ü|ue)bungsblatt|worksheet)\s*:\s*/i, '').replace(/\s{2,}|\t/g, ', ')}`;
   }
 
   // Zwei Rechnungen nebeneinander: „a) 2 + 3 = ___    b) 4 + 5 = ___“
@@ -129,11 +207,48 @@ export function vorbereite(roh: string, putze: (s: string) => string): Blatt {
     return t.length > 1 && t.slice(1).every((s) => BUCHSTABE.test(s)) && t.some((s) => LUECKE_STELLE.test(s) || /=\s*$/.test(s)) ? t.map((s) => ({ s, nr: x.nr })) : [x];
   });
 
+  // Lösungsschlüssel am Schluss. „Lösung: b“ direkt unter einer Aufgabe ist keiner.
+  let schluessel = new Map<string, string>(), schluesselAb = Infinity, geraten = false;
+  for (let i = z.length - 1; i >= 0; i--) {
+    const m = SCHLUESSEL.exec(z[i].s.replace(/\*\*/g, ''));
+    if (!m) continue;
+    const luft = !i || !z[i - 1].s || /^(?:[-_*=]\s*){3,}$/.test(z[i - 1].s), fuersBlatt = FUERS_BLATT.test(z[i].s.replace(/\*\*/g, ''));
+    // Nummern, die es auf dem Blatt gibt, und Lücken der Aufgabe direkt darüber
+    const nummern = [...new Set(z.slice(0, i).flatMap((x) => { const n = NUMMER.exec(x.s) ?? /^\(?(\d{1,2})[.)]/.exec(x.s) ?? AUFTRAG.exec(x.s.replace(/^[#*\s]+/, '')); return n ? [+n[1]] : []; }))].sort((x, y) => x - y);
+    let lueckenDavor = 0; for (let j = i - 1; j >= 0 && z[j].s; j--) { lueckenDavor += z[j].s.match(new RegExp(LUECKE_STELLE.source, 'g'))?.length ?? 0; if (NUMMER.test(z[j].s)) break; }
+    const rest = [m[1], ...z.slice(i + 1).map((x) => x.s)].filter(Boolean), nackt = rest.join(' ');
+    let gelesen = liesSchluessel(rest, nummern);
+    // „a) der b) die“ zu einer Übung mit a), b), c) und Lücken
+    const teile = !gelesen.size && fuersBlatt ? zerlege(nackt, false).filter((x) => x[1]) : [];
+    if (teile.length > 1 && z.slice(0, i).filter((x) => BUCHSTABE.test(x.s) && (LUECKE_STELLE.test(x.s) || /=\s*$/.test(x.s) || /\/\s*F\)?$/i.test(x.s))).length >= teile.length) { schluessel = new Map(teile); schluesselAb = z[i].nr; z = z.slice(0, i); break; }
+    const passt = [...gelesen.keys()].every((k) => nummern.includes(parseInt(k, 10)));
+    let ja = !rest.some((r) => /\?$/.test(r)) && (gelesen.size >= 2 ? (luft && (fuersBlatt || passt || !nummern.length)) || (passt && (fuersBlatt || lueckenDavor !== gelesen.size)) : gelesen.size === 1 && passt && fuersBlatt && nummern.length > 1 && /^\(?\d{1,2}\s?[a-h]?\s?[.):]|^\(?\d{1,2}\s?[a-hrfwt]$/i.test(rest[0]));
+    // Lösungen ohne Nummern: der Reihe nach, wenn es genau so viele sind wie Aufgaben. Das bleibt eine Vermutung.
+    if (!gelesen.size && fuersBlatt && nummern.length > 1 && !/^[([]?[a-h][.)]\s/i.test(nackt)) {
+      const w = rest.length > 1 ? rest : nackt.split(/\s*[;|]\s*/).length === nummern.length ? nackt.split(/\s*[;|]\s*/) : nackt.split(/\s*,\s+/);
+      if (w.length === nummern.length && lueckenDavor !== w.length) { gelesen = new Map(w.map((x, j) => [String(nummern[j]), x.trim()])); geraten = ja = true; }
+    }
+    // „1 b 3 Italien“ in einer Zeile: 2 fehlt, und 3 könnte auch zur Lösung gehören
+    if (ja && rest.length === 1 && /^\(?\d{1,2}\s+\S/.test(rest[0]) && nummern.some((n) => !gelesen.has(String(n)) && [...gelesen.keys()].some((k) => +k < n) && [...gelesen.keys()].some((k) => +k > n))) geraten = true;
+    if (ja) { schluessel = gelesen; schluesselAb = z[i].nr; z = z.slice(0, i); }
+    break;
+  }
+  const schluesselZeilen = Number.isFinite(schluesselAb) ? roh.split(/\r\n?|\n/).flatMap((s, i) => (i + 1 >= schluesselAb && s.trim() && !weg.includes(i + 1) ? [i + 1] : [])) : [];
+  if (ohneSchluessel) schluessel = new Map();
+
+  // Titel: erste Zeile, wenn sie keine Aufgabe ist
+  const k = z.findIndex((x) => x.s), kopf = z[k], danach = kopf && naechste(k);
+  if (kopf && danach && kopf.s.length <= 90 && !ANWEISUNG.test(kopf.s) && !WF_FRAGE.test(kopf.s) && !/^(?:ordne|verbinde|match|connect|finde|find)\b/i.test(kopf.s) && !struktur(kopf.s.replace(/^(?:arbeitsblatt|(?:ü|ue)bungsblatt|worksheet|test|thema|topic|[^:]{0,14}-?test)\s*:\s*/i, '')) && !/[?.!:…]$|_{3,}|[{}]|\([^)]*\)$|\*$/.test(kopf.s)
+    && !kopf.abschnitt && (!z[k + 1].s || z[k + 1].abschnitt || NUMMER.test(z[k + 1].s) || /^(?:aufgabe|task|exercise)\s*\d/i.test(z[k + 1].s)) && !(z[k + 1].s === '' && (BUCHSTABE.test(danach.s) || /^[-•*[☐]/.test(danach.s) || FELD.test(danach.s)))) {
+    kopf.s = `# ${kopf.s.replace(/^(?:arbeitsblatt|(?:ü|ue)bungsblatt|worksheet)\s*:\s*/i, '').replace(/\s{2,}|\t/g, ', ')}`;
+  }
+
   const aus: Stueck[] = [];
   const vorher = () => { for (let i = aus.length - 1; i >= 0; i--) if (aus[i].s) return aus[i]; }, nimmVorher = () => { while (aus.length && !aus[aus.length - 1].s) aus.pop(); return aus.pop(); };
   let falschZuerst = false;
   for (let i = 0; i < z.length; i++) {
     const { s, nr } = z[i];
+    if (z[i].abschnitt) { aus.push({ s, nr, abschnitt: true }); continue; }
     // Schreibzeilen
     if (/^[_\s]{8,}$|^[.…\s]{8,}$/.test(s)) {
       let n = 1; while (/^[_\s]{8,}$|^[.…\s]{8,}$/.test(z[i + 1]?.s ?? '')) { n++; i++; }
@@ -143,10 +258,10 @@ export function vorbereite(roh: string, putze: (s: string) => string): Blatt {
     const kopfWf = WF_KOPF.exec(s.replace(/\t+/g, '  ').trim());
     if (kopfWf && kopfWf[1].toLowerCase() !== kopfWf[2].toLowerCase()) { falschZuerst = new RegExp(`^${FA}$`, 'i').test(kopfWf[1]); continue; }
     // Aussage mit zwei Kästchen dahinter
-    const wf = new RegExp(`^(.*\\S)\\s*(${KASTEN})\\s*(?:${WR}\\b)?\\s*(${KASTEN})\\s*(?:${FA}\\b)?$`, 'i').exec(s) ?? /^(.*\S)\s+\(?(?:[RW]\s*\/\s*F|T\s*\/\s*F|(?:richtig|wahr|true)\s*\/\s*(?:falsch|false))\)?$/.exec(s);
+    const wf = new RegExp(`^(.*\\S)\\s*(${KASTEN})\\s*(?:${WR}\\b)?\\s*(${KASTEN})\\s*(?:${FA}\\b)?$`, 'i').exec(s) ?? /^(.*\S)\s+\(?(?:[RWrw]\s*\/\s*[Ff]|[Tt]\s*\/\s*[Ff]|T\s+(?:or|oder)\s+F|(?:richtig|wahr|true|Richtig|Wahr|True)\s*(?:\/|\s(?:oder|or)\s)\s*(?:falsch|false|Falsch|False))\)?$/.exec(s.replace(/\s*\[\s*(R|W|T)\s*\/\s*F\s*\]$/, ' $1/F'));
     if (wf && wf[1].length > 8) {
       const an = (x = '') => /[☑☒✓✔■xX]/.test(x), lage = an(wf[2]) === an(wf[3]) ? '' : an(wf[2]) !== falschZuerst ? ' (wahr)' : ' (falsch)';
-      const u = BUCHSTABE.exec(wf[1]) ?? NUMMER.exec(wf[1]);
+      const u = BUCHSTABE.exec(wf[1]) ?? NUMMER.exec(wf[1]) ?? /^(?:aufgabe|frage|(?:ü|ue)bung|task|question|exercise)\s*(\d{1,2})\s*[.:)–-]?\s+(\S.*)$/i.exec(wf[1]);
       // „3. Richtig oder falsch?“ steht direkt darüber oder über der vorigen Aussage
       const vor = vorher(), oben = u && /[a-h]/i.test(u[1]) ? /^\(?(\d+)/.exec(vor?.frisch?.marke ?? vor?.s ?? '')?.[1] ?? '' : '';
       aus.push({ s: (u?.[2] ?? wf[1]).trim() + lage, nr, frisch: { marke: u ? oben + u[1].toLowerCase() : '', anweisung: '', wf: true } });
@@ -213,5 +328,5 @@ export function vorbereite(roh: string, putze: (s: string) => string): Blatt {
     }
     aus.push({ s, nr });
   }
-  return { stuecke: aus, schluessel, weg, schluesselAb, lang };
+  return { stuecke: aus, schluessel, geraten, schluesselZeilen, weg, schluesselAb, lang };
 }

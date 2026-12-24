@@ -155,5 +155,536 @@ await teil('Mitgelieferte Aufgaben bleiben lösbar', () => {
     if (a.typ === 'lueckentext') for (const r of a.richtig) for (const x of r.split('/')) ist(`${a.id} ${x}`, pruefeWort(x, r, a.sprache), 'richtig');
   }
 });
+// ---------- Echte Arbeitsblätter ----------
+// Jede Zeile der Erwartung: [Art, Teil der Frage, Lösung]. Ein ? hinter der Art heißt: Die Aufgabe darf keinen grünen Haken haben,
+// sie braucht eine Lösung oder trägt „Bitte ansehen“. Auswahl: richtige Antworten mit * davor.
+const ARTEN = { multiple_choice: 'wahl', wahr_falsch: 'wf', lueckentext: 'luecke', zuordnen: 'paar', reihenfolge: 'folge', zahl: 'zahl', dialog: 'dialog', bild_klick: 'bild' };
+const gruen = (g, i) => !maengel(g.zeilen[i]).length && !g.unsicher?.has(i);
+const loesungVon = (z) => { const r = z.richtig.split('|'); return z.typ === 'multiple_choice' ? z.antworten.split('|').map((x) => (r.includes(x) ? `*${x}` : x)).join('|') : z.typ === 'zuordnen' || z.typ === 'reihenfolge' ? z.antworten : z.richtig; };
+const zeigeGelesen = (g) => g.zeilen.map((z, i) => [ARTEN[z.typ] + (gruen(g, i) ? '' : '?'), z.frage, loesungVon(z)]);
+const blatt = (name, text, soll, mehr = {}) => {
+  const g = liesMaterial(text), da = zeigeGelesen(g), gleich = da.length === soll.length && da.every((d, i) => d[0] === soll[i][0] && d[1].includes(soll[i][1]) && (soll[i][2] === undefined || d[2] === soll[i][2]));
+  if (gleich) gut++; else { fehler++; console.log(`FEHLT  ${name}\n   ist  ${da.map((d) => JSON.stringify(d)).join('\n        ')}\n   soll ${soll.map((d) => JSON.stringify(d)).join('\n        ')}`); }
+  if (mehr.titel !== undefined) ist(`${name}: Titel`, g.titel, mehr.titel);
+  if (mehr.offen !== undefined) ist(`${name}: offene Fragen`, g.offeneFragen, mehr.offen);
+  if (mehr.rest !== undefined) ist(`${name}: Rest im Feld`, mitText(text).rest, mehr.rest);
+};
+await teil('20 Arbeitsblätter', () => {
+  blatt('Geografie, Zuordnen vor Auswahl', `1. Ordne zu:
+Wien - Österreich
+Budapest - Ungarn
+Belgrad - Serbien
+
+2. Was ist die Hauptstadt von Italien?
+a) Mailand
+b) Rom *
+c) Turin`, [['paar', 'Ordne zu', 'Wien = Österreich|Budapest = Ungarn|Belgrad = Serbien'], ['wahl', 'Hauptstadt von Italien', 'Mailand|*Rom|Turin']]);
+  blatt('Zuordnen, dann offene Zeilen ohne Leerzeile', `1. Ordne zu:
+Wien - Österreich
+Budapest - Ungarn
+Belgrad - Serbien
+2. Wie viele Bundesländer hat Österreich?
+Lösung: 9`, [['paar', 'Ordne zu', 'Wien = Österreich|Budapest = Ungarn|Belgrad = Serbien'], ['zahl', 'Bundesländer', '9']]);
+  blatt('Reihenfolge ohne Nummern, dann Rechnung', `1. Bringe in die richtige Reihenfolge:
+Ei
+Raupe
+Puppe
+Schmetterling
+
+2. Wie viel ist 3 + 4?
+Lösung: 7`, [['folge?', 'Reihenfolge', 'Ei|Raupe|Puppe|Schmetterling'], ['zahl', '3 + 4', '7']]);
+  blatt('Reihenfolge mit eigener Nummerierung', `1. Bringe die Schritte in die richtige Reihenfolge:
+1. Teig kneten
+2. Teig rasten lassen
+3. Ofen vorheizen
+4. Brot backen
+
+2. Wie lange rastet der Teig? (in Minuten)
+Lösung: 30`, [['folge?', 'Reihenfolge', 'Teig kneten|Teig rasten lassen|Ofen vorheizen|Brot backen'], ['zahl', 'Wie lange', '30']]);
+  blatt('Reihenfolge mit Buchstaben', `3) Ordne die Ereignisse nach der Zeit.
+a) Französische Revolution
+b) Wiener Kongress
+c) Erster Weltkrieg
+4) Der Wiener Kongress fand 1814/15 statt. (richtig)`, [['folge?', 'Ereignisse', 'Französische Revolution|Wiener Kongress|Erster Weltkrieg'], ['wf', 'Wiener Kongress fand', 'wahr']]);
+  blatt('Zwei Zuordnungen hintereinander', `1) Ordne zu.
+Hund - dog
+Katze - cat
+Maus - mouse
+2) Verbinde die Gegenteile.
+groß - klein
+alt - jung
+schnell - langsam`, [['paar', 'Ordne zu', 'Hund = dog|Katze = cat|Maus = mouse'], ['paar', 'Gegenteile', 'groß = klein|alt = jung|schnell = langsam']]);
+  blatt('Zuordnen mit zwei Spalten und Schlüssel', `1. Match the words with their translations.
+1 umbrella      a) Regenschirm
+2 suitcase      b) Fahrkarte
+3 ticket        c) Koffer
+
+2. She ____ (be) late yesterday.
+Lösung: was`, [['paar?', 'Match'], ['luecke', 'She', 'was']]);
+  blatt('Schlüssel in einer Zeile ohne Leerzeile', `1. Rom liegt in ____.
+2. Paris liegt in ____.
+3. Wien liegt in ____.
+Lösungen: 1. Italien 2. Frankreich 3. Österreich`, [['luecke', 'Rom', 'Italien'], ['luecke', 'Paris', 'Frankreich'], ['luecke', 'Wien', 'Österreich']]);
+  blatt('Schlüssel zeilenweise ohne Leerzeile', `1) Ein Heft kostet 3 €. Wie viel kosten 4 Hefte in €?
+2) Wie viel ist 15 % von 200?
+3) Runde 3,47 auf eine Dezimalstelle.
+4) Wie viele Minuten sind 2,5 Stunden?
+Lösungen:
+1) 12 €
+2) 30
+3) 3,5
+4) 150`, [['zahl', 'Heft', '12'], ['zahl', '15 %', '30'], ['zahl', 'Runde', '3.5'], ['zahl', 'Minuten', '150']]);
+  blatt('Auswahl, Schlüssel mit Buchstaben ohne Leerzeile', `1. Welches Organ pumpt das Blut?
+a) Lunge
+b) Herz
+c) Leber
+2. Wo wird Nahrung verdaut?
+a) Magen
+b) Niere
+c) Lunge
+Lösungen: 1b, 2a`, [['wahl', 'pumpt', 'Lunge|*Herz|Leber'], ['wahl', 'verdaut', '*Magen|Niere|Lunge']]);
+  blatt('Auswahl, Schlüssel untereinander', `Aufgabe 1
+Welches Gas atmen Pflanzen tagsüber ein?
+a) Sauerstoff
+b) Kohlendioxid
+c) Stickstoff
+
+Aufgabe 2
+Wo findet die Fotosynthese statt?
+a) in den Wurzeln
+b) in den Blättern
+
+Lösungsschlüssel
+Aufgabe 1: b
+Aufgabe 2: b`, [['wahl', 'Gas', 'Sauerstoff|*Kohlendioxid|Stickstoff'], ['wahl', 'Fotosynthese', 'in den Wurzeln|*in den Blättern']]);
+  blatt('Schlüssel mit Klammern und Text', `1. What is the past of "go"?
+A. goed
+B. went
+C. gone
+2. What is the past of "see"?
+A. saw
+B. seen
+C. seed
+Answer key:
+1. B (went)
+2. A (saw)`, [['wahl', '"go"', 'goed|*went|gone'], ['wahl', '"see"', '*saw|seen|seed']]);
+  blatt('Englisch, Nummern ohne Punkt', `1 Yesterday I ________ (go) to the cinema.
+2 We ________ (see) a film.
+3 She ________ (buy) popcorn.
+
+Key: 1 went 2 saw 3 bought`, [['luecke', 'Yesterday', 'went'], ['luecke', 'We', 'saw'], ['luecke', 'She', 'bought']]);
+  blatt('Englisch, ganze Unit mit Teilen', `Unit 5 – Holidays
+A Complete the sentences.
+1 We ________ (fly) to Rome last summer.
+2 They ________ (stay) at a hotel.
+
+B Choose the correct answer.
+1 Where is the Colosseum?
+a) Paris
+b) Rome *
+c) London
+2 What do you need at the airport?
+a) a passport *
+b) a pillow
+
+C Match.
+beach = Strand
+luggage = Gepäck
+flight = Flug`, [['luecke?', 'We'], ['luecke?', 'They'], ['wahl', 'Colosseum', 'Paris|*Rome|London'], ['wahl', 'airport', '*a passport|a pillow'], ['paar', '', 'beach = Strand|luggage = Gepäck|flight = Flug']], { titel: 'Unit 5 – Holidays' });
+  blatt('Zahl am Satzanfang ist keine Nummer', `Lies den Text.
+
+1 Liter Wasser wiegt 1 Kilogramm. (richtig)
+
+2 Liter Milch kosten gleich viel wie 1 Liter. (falsch)`, [['wf', 'Liter Wasser', 'wahr'], ['wf', 'Liter Milch', 'falsch']]);
+  blatt('Kopfzeile mit Titel, Name und Datum', `Arbeitsblatt 3B – Bevölkerung          Name: ____________  Datum: ________
+
+1. Wien hat rund ____ Millionen Einwohner.
+Lösung: 2
+2. Die Bevölkerung der Erde wächst. (richtig)`, [['luecke', 'Wien hat', '2'], ['wf', 'wächst', 'wahr']], { titel: 'Arbeitsblatt 3B – Bevölkerung' });
+  blatt('Kopfzeile englisch mit Klasse', `Name: ______________   Class: ______   Date: __________
+Simple Past Test
+
+1. I ____ (play) football yesterday.
+2. He ____ (eat) an apple.
+
+Answers
+1. played
+2. ate`, [['luecke', 'I ', 'played'], ['luecke', 'He', 'ate']], { titel: 'Simple Past Test' });
+  blatt('Richtig oder falsch dahinter', `1. Wien liegt an der Donau. Richtig oder falsch?
+Lösung: richtig
+2. Die Donau fließt durch Graz. Wahr oder falsch?
+Lösung: falsch
+3. The Thames flows through London. True or false?
+Lösung: true`, [['wf', 'Wien liegt an der Donau.', 'wahr'], ['wf', 'Graz', 'falsch'], ['wf', 'Thames', 'wahr']]);
+  blatt('Richtig oder falsch ohne Lösung', '2. Die Donau fließt durch Wien. Richtig oder falsch?', [['wf?', 'Die Donau fließt durch Wien.']]);
+  blatt('Richtig/Falsch-Block mit Schlüssel r und f', `Richtig oder falsch? Kreuze an.
+1. Der Mond leuchtet selbst.
+2. Die Erde dreht sich um die Sonne.
+3. Der Mars ist ein Stern.
+Lösungen: 1f 2r 3f`, [['wf', 'Mond', 'falsch'], ['wf', 'Erde', 'wahr'], ['wf', 'Mars', 'falsch']]);
+  blatt('True/False mit T und F am Ende', `Are these sentences true or false?
+1. London is the capital of Scotland. T / F
+2. Edinburgh is in Scotland. T / F
+
+Key: 1 F, 2 T`, [['wf', 'London', 'falsch'], ['wf', 'Edinburgh', 'wahr']]);
+  blatt('Richtig/Falsch mit Kästchen', `Kreuze an.
+                                        richtig   falsch
+a) Bienen haben sechs Beine.               ☒        ☐
+b) Spinnen sind Insekten.                  ☐        ☒`, [['wf', 'Bienen', 'wahr'], ['wf', 'Spinnen', 'falsch']]);
+  blatt('Richtig/Falsch, danach offene Frage', `5. Richtig oder falsch?
+a) In Städten leben mehr Menschen als auf dem Land.  R / F
+b) Wien ist kleiner als Graz.  R / F
+
+6. Erkläre, warum viele Menschen in die Städte ziehen.
+
+Lösungen: 5a richtig, 5b falsch`, [['wf', 'Städten', 'wahr'], ['wf', 'Graz', 'falsch']], { offen: 1, rest: '6. Erkläre, warum viele Menschen in die Städte ziehen.' });
+  blatt('Aussagen mit Gedankenstrich', `Der Walfisch ist ein Säugetier – richtig
+Der Pinguin kann fliegen – falsch`, [['wf', 'Walfisch', 'wahr'], ['wf', 'Pinguin', 'falsch']]);
+  blatt('Lückentext mit Wortliste oben', `Setze die Wörter ein: Magen, Darm, Mund
+
+Die Verdauung beginnt im ____. Dann kommt der Brei in den ____ und zuletzt in den ____.
+Lösung: Mund, Magen, Darm`, [['luecke', 'Die Verdauung', 'Mund|Magen|Darm']]);
+  blatt('Lückentext mit Wortkasten und nummerierten Lösungen', `Aufgabe 1: Ergänze die Wörter.
+Blüte    Wurzel    Stängel
+Die ____ (1) nimmt Wasser auf. Der ____ (2) trägt die Blätter. Aus der ____ (3) wird die Frucht.
+Lösung: 1. Wurzel 2. Stängel 3. Blüte`, [['luecke', 'nimmt Wasser', 'Wurzel|Stängel|Blüte']]);
+  blatt('Lücken in geschweiften und eckigen Klammern', `1. Das Wasser {verdunstet} über dem Meer.
+2. She [has been] to London twice.`, [['luecke', 'Das Wasser', 'verdunstet'], ['luecke', 'She', 'has been']]);
+  blatt('Übung 1, Übung 2', `Übung 1
+Wie heißt die Mehrzahl von Haus?
+Lösung: Häuser
+
+Übung 2
+Welches Wort ist ein Verb?
+a) laufen *
+b) Lauf
+c) schnell`, [['luecke', 'Mehrzahl', 'Häuser'], ['wahl', 'Verb', '*laufen|Lauf|schnell']]);
+  blatt('Übung mit Doppelpunkt und Teilaufgaben', `Übung 3: Berechne.
+a) 12 + 9 = ____
+b) 7 · 8 = ____
+c) 100 : 4 = ____
+
+Lösungen: 3a) 21 3b) 56 3c) 25`, [['luecke', '12 + 9', '21'], ['luecke', '7 · 8', '56'], ['luecke', '100 : 4', '25']]);
+  blatt('Mehrfachauswahl mit Kästchen', `Was gehört zu den Säugetieren? Kreuze an.
+☒ Wal
+☒ Fledermaus
+☐ Pinguin
+☐ Forelle
+
+Welche Tiere legen Eier?
+[x] Huhn
+[ ] Hund
+[x] Schnabeltier`, [['wahl', 'Säugetieren', '*Wal|*Fledermaus|Pinguin|Forelle'], ['wahl', 'Eier', '*Huhn|Hund|*Schnabeltier']]);
+  blatt('Auswahl in einer Zeile', `1. Wie viele Beine hat eine Spinne?  a) 6  b) 8  c) 10
+2. Wie viele Beine hat eine Biene?  a) 6  b) 8  c) 10
+
+Lösungen: 1. b 2. a`, [['wahl', 'Spinne', '6|*8|10'], ['wahl', 'Biene', '*6|8|10']]);
+  blatt('Lösung direkt unter jeder Aufgabe', `1. Hauptstadt von Spanien?
+a) Porto
+b) Madrid
+Lösung: b
+2. Hauptstadt von Portugal?
+a) Lissabon
+b) Faro
+Lösung: a`, [['wahl', 'Spanien', 'Porto|*Madrid'], ['wahl', 'Portugal', '*Lissabon|Faro']]);
+  blatt('Fragen als Antworten', `Which question is correct?
+a) Where do you live? *
+b) Where you live?
+c) Where lives you?`, [['wahl', 'Which question', '*Where do you live?|Where you live?|Where lives you?']]);
+  blatt('Geschichte, Jahreszahlen und offene Frage', `1. Wann begann der Erste Weltkrieg?
+Lösung: 1914
+
+2. Warum kam es zum Krieg? Begründe.
+
+3. Ordne die Personen zu.
+Franz Joseph I. = Kaiser von Österreich
+Wilhelm II. = Deutscher Kaiser`, [['zahl', 'Wann', '1914'], ['paar', 'Personen', 'Franz Joseph I. = Kaiser von Österreich|Wilhelm II. = Deutscher Kaiser']], { offen: 1, rest: '2. Warum kam es zum Krieg? Begründe.' });
+  blatt('Tabelle aus Excel mit Kopf', 'Frage\tRichtig\tFalsch\tFalsch\nHauptstadt von Polen?\tWarschau\tKrakau\tDanzig\nHauptstadt von Norwegen?\tOslo\tBergen\tTromsø', [['wahl', 'Polen', '*Warschau|Krakau|Danzig'], ['wahl', 'Norwegen', '*Oslo|Bergen|Tromsø']]);
+  blatt('Aufgaben und Tabelle gemischt', `1. Wie heißt der höchste Berg Österreichs?
+Lösung: Großglockner
+
+2. Ordne zu.
+Fluss\tMündung
+Donau\tSchwarzes Meer
+Rhein\tNordsee
+Rhone\tMittelmeer`, [['luecke', 'Berg', 'Großglockner'], ['paar?', 'Ordne zu', 'Donau =|Rhein =|Rhone =']]);
+  blatt('Tabelle mit senkrechten Strichen', `| Deutsch | Englisch |
+|---|---|
+| Apfel | apple |
+| Birne | pear |
+| Kirsche | cherry |`, [['paar', 'Was gehört zusammen?', 'Apfel = apple|Birne = pear|Kirsche = cherry']]);
+  blatt('Punkte am Rand und Seitenzahl', `Biologie-Test                                   Seite 1 von 2
+1. Wie viele Zähne hat ein Erwachsener? (2 P.)
+Lösung: 32
+2. Das Herz hat vier Kammern. (richtig) ___/1 P.`, [['zahl', 'Zähne', '32'], ['wf', 'Herz', 'wahr']]);
+  blatt('Schlüssel mit fremder Reihenfolge', `1. Rom liegt in ____.
+2. Oslo liegt in ____.
+
+Lösungen: 2. Norwegen, 1. Italien`, [['luecke', 'Rom', 'Italien'], ['luecke', 'Oslo', 'Norwegen']]);
+  blatt('Schlüssel ohne Nummern', `1. Rom liegt in ____.
+2. Oslo liegt in ____.
+Lösungen: Italien, Norwegen`, [['luecke?', 'Rom', 'Italien'], ['luecke?', 'Oslo', 'Norwegen']]);
+  blatt('Zwei Übungen mit gleichen Nummern, ein Schlüssel', `Übung A
+1. Rom liegt in ____.
+2. Oslo liegt in ____.
+
+Übung B
+1. Die Seine fließt durch ____.
+2. Die Themse fließt durch ____.
+
+Lösungen: 1. Italien 2. Norwegen`, [['luecke?', 'Rom'], ['luecke?', 'Oslo'], ['luecke?', 'Seine'], ['luecke?', 'Themse']]);
+  blatt('Zwei Übungen, Schlüssel je Übung', `Übung 1
+a) Rom liegt in ____.
+b) Oslo liegt in ____.
+
+Übung 2
+a) Die Seine fließt durch ____.
+b) Die Themse fließt durch ____.
+
+Lösungen:
+Übung 1: a) Italien b) Norwegen
+Übung 2: a) Paris b) London`, [['luecke', 'Rom', 'Italien'], ['luecke', 'Oslo', 'Norwegen'], ['luecke', 'Seine', 'Paris'], ['luecke', 'Themse', 'London']]);
+  blatt('Physik mit Kopfzeile, Kästchen und lückenhaftem Schlüssel', `Physik 4B, Wiederholung
+Name: ____________
+
+1. Die Einheit der Kraft ist
+☐ Joule
+☒ Newton
+☐ Watt
+
+2. 1 kW sind ______ W.
+
+3. Strom fließt nur im geschlossenen Stromkreis.   ○ richtig   ○ falsch
+
+4. Ordne den Größen die Einheiten zu:
+Spannung → Volt
+Stromstärke → Ampere
+Widerstand → Ohm
+
+5. Berechne: Ein Auto fährt 120 km in 2 h. Wie schnell ist es in km/h?
+
+Lösungen: 2. 1000   3. richtig   5. 60`, [['wahl', 'Einheit der Kraft', 'Joule|*Newton|Watt'], ['luecke', '1 kW', '1000'], ['wf', 'Stromkreis', 'wahr'], ['paar', 'Größen', 'Spannung = Volt|Stromstärke = Ampere|Widerstand = Ohm'], ['zahl', '120 km', '60']], { titel: 'Physik 4B, Wiederholung' });
+  blatt('Nummern mit Punkt und Klammer, Lsg.', `Chemie
+1.) Welches Element hat das Symbol Na?
+    a.) Natrium
+    b.) Nickel
+    c.) Stickstoff
+2.) Welches Element hat das Symbol Fe?
+    a.) Fluor
+    b.) Eisen
+Lsg.: 1a, 2b`, [['wahl', 'Na?', '*Natrium|Nickel|Stickstoff'], ['wahl', 'Fe?', 'Fluor|*Eisen']]);
+  blatt('Vokabeltest mit Schreibstrichen', `Vokabeltest Unit 3
+1. der Baum - ____________
+2. das Haus - ____________
+3. die Straße - ____________
+
+Lösung:
+1. tree
+2. house
+3. street`, [['luecke', 'Baum', 'tree'], ['luecke', 'Haus', 'house'], ['luecke', 'Straße', 'street']]);
+  blatt('Runde Klammern zum Ankreuzen, dicht', `Aufgabe 1 (4 Punkte)
+Kreuze die richtige Antwort an.
+Welcher Fluss fließt durch Linz?
+( ) Inn
+(x) Donau
+( ) Mur
+
+Aufgabe 2 (2 Punkte)
+Bringe die Bundesländer von West nach Ost in die richtige Reihenfolge.
+Vorarlberg
+Tirol
+Salzburg
+Aufgabe 3 (1 Punkt)
+Wie heißt die Hauptstadt der Steiermark?
+Lösung: Graz`, [['wahl', 'Linz', 'Inn|*Donau|Mur'], ['folge?', 'West nach Ost', 'Vorarlberg|Tirol|Salzburg'], ['luecke', 'Steiermark', 'Graz']]);
+  blatt('Mehrere richtige im Schlüssel', `1. Welche Aussagen stimmen?
+a) Wale atmen mit Lungen.
+b) Haie sind Fische.
+c) Delfine sind Fische.
+2. Welche Aussage ist falsch?
+a) Vögel legen Eier.
+b) Hunde legen Eier.
+
+Lösungen: 1 a, b  2 b`, [['wahl', 'stimmen', '*Wale atmen mit Lungen.|*Haie sind Fische.|Delfine sind Fische.'], ['wahl', 'falsch', 'Vögel legen Eier.|*Hunde legen Eier.']]);
+  blatt('Antworten A, B, C ohne Punkt', `Deutsch: Fälle
+1 In welchem Fall steht "dem Hund"?
+A Nominativ
+B Dativ
+C Akkusativ
+2 In welchem Fall steht "den Hund"?
+A Nominativ
+B Dativ
+C Akkusativ
+Lösungen: 1B 2C`, [['wahl', 'dem Hund', 'Nominativ|*Dativ|Akkusativ'], ['wahl', 'den Hund', 'Nominativ|Dativ|*Akkusativ']]);
+  blatt('Lösung in derselben Zeile', `1. Wer schrieb "Faust"? Lösung: Goethe
+2. Wer schrieb "Die Räuber"? Lösung: Schiller
+3. Wann wurde Goethe geboren? Lösung: 1749`, [['luecke', 'Faust', 'Goethe'], ['luecke', 'Räuber', 'Schiller'], ['zahl', 'geboren', '1749']]);
+  blatt('Q und A', `Q: What is the capital of France? A: Paris
+Q: What is the capital of Spain? A: Madrid`, [['luecke', 'France', 'Paris'], ['luecke', 'Spain', 'Madrid']]);
+  blatt('Schlüssel nur mit Buchstaben', `Setze ein: der, die, das
+a) ___ Hund
+b) ___ Katze
+c) ___ Haus
+Lösungen: a) der b) die c) das`, [['luecke', 'Hund', 'der'], ['luecke', 'Katze', 'die'], ['luecke', 'Haus', 'das']]);
+  blatt('Drei Lösungen auf eine Frage', `Multiple Choice Test – Volcanoes
+1. Hot liquid rock under the ground is called
+A) lava B) magma C) ash
+2. A volcano that will never erupt again is
+A) active B) dormant C) extinct
+3. Name three volcanoes in Italy.
+Answers: 1-B, 2-C, 3-Etna, Vesuvius, Stromboli`, [['wahl', 'Hot liquid', 'lava|*magma|ash'], ['wahl', 'never erupt', 'active|dormant|*extinct'], ['luecke?', 'Name three']]);
+  blatt('Brüche in zwei Spalten, Datum neben dem Titel', `Mathematik 2C                    Datum: ____________
+Kürze so weit wie möglich!
+a) 4/8 =        b) 6/9 =
+c) 10/15 =
+Lösungen: a) 1/2 b) 2/3 c) 2/3`, [['luecke', '4/8', '1⁄2'], ['luecke', '6/9', '2⁄3'], ['luecke', '10/15', '2⁄3']], { titel: 'Mathematik 2C' });
+  blatt('Aussagen a) b), gemischter Schlüssel', `Aufgabe 1: Richtig oder falsch?
+a) Eisen ist ein Metall.
+b) Holz leitet Strom.
+Aufgabe 2: Wie viele Protonen hat Wasserstoff?
+Lösungen: 1a) richtig 1b) falsch 2) 1`, [['wf', 'Eisen', 'wahr'], ['wf', 'Holz', 'falsch'], ['zahl', 'Protonen', '1']]);
+  blatt('Aussagen untereinander, dann Auswahl', `Richtig oder falsch?
+Eisen ist ein Metall.
+Holz leitet Strom.
+
+Was ist richtig?
+a) Gold ist teuer. *
+b) Gold ist billig.`, [['wf?', 'Eisen ist ein Metall.'], ['wf?', 'Holz leitet Strom.'], ['wahl', 'Was ist richtig', '*Gold ist teuer.|Gold ist billig.']]);
+  blatt('Nummern in der ersten Tabellenspalte', `Nr.\tFrage\tAntwort
+1\tWhere does Tom live?\tLondon
+2\tHow old is he?\t14`, [['luecke', 'Tom', 'London'], ['zahl', 'old', '14']]);
+  blatt('Pfeile hinter nummerierten Sätzen', `Zeitformen: Bestimme die Zeit.
+1. Ich ging nach Hause. -> Präteritum
+2. Ich bin gegangen. -> Perfekt
+3. Ich werde gehen. -> Futur`, [['paar', 'Zeitformen', 'Ich ging nach Hause. = Präteritum|Ich bin gegangen. = Perfekt|Ich werde gehen. = Futur']]);
+  blatt('Liste zählt bis zur Nummer der nächsten Aufgabe', `2. Bringe in die richtige Reihenfolge:
+1. Ei
+2. Raupe
+3. Puppe
+4. Falter
+3. Wie viele Flügel hat der Falter?
+Lösung: 4
+4. Falter sind Insekten. (richtig)`, [['folge?', 'Reihenfolge', 'Ei|Raupe|Puppe|Falter'], ['zahl', 'Flügel', '4'], ['wf', 'Insekten', 'wahr']]);
+  blatt('Tagesdaten im Schlüssel', `1. Wann begann der Zweite Weltkrieg?
+2. Wann endete er?
+3. Wer war Bundeskanzler?
+Lösungen:
+1. am 1. September 1939
+2. am 8. Mai 1945
+3. Renner`, [['luecke', 'begann', 'am 1. September 1939'], ['luecke', 'endete', 'am 8. Mai 1945'], ['luecke', 'Bundeskanzler', 'Renner']]);
+  blatt('Part A, Part B, durchgehend nummeriert', `Unit 2 Test       Name ________________
+
+Part A – Vocabulary
+Match the words.
+1. big – groß
+2. small – klein
+3. tall – hoch
+
+Part B – Grammar
+Underline the correct form.
+4. He go / goes to school.
+5. They was / were happy.
+
+Part C – Reading
+6. True or false: Tom has a dog.
+7. Where does Tom live?
+a. in London
+b. in York
+
+Answers: 4 goes, 5 were, 6 true, 7 b`, [['paar', 'Match', 'big = groß|small = klein|tall = hoch'], ['luecke', 'He go', 'goes'], ['luecke', 'They was', 'were'], ['wf', 'Tom has a dog.', 'wahr'], ['wahl', 'Where does', 'in London|*in York']], { titel: 'Unit 2 Test' });
+  blatt('Schlüssel mit „a und c“', `1) Was gehört nicht dazu?
+a) Apfel  b) Birne  c) Tisch  d) Kirsche
+
+2) Ergänze: Der Apfel ist eine ________.
+
+3) Welche Früchte sind rot? (2 Antworten)
+a) Erdbeere
+b) Banane
+c) Kirsche
+
+Lösungsblatt:
+1) c
+2) Frucht
+3) a und c`, [['wahl', 'nicht dazu', 'Apfel|Birne|*Tisch|Kirsche'], ['luecke', 'Ergänze', 'Frucht'], ['wahl', 'rot', '*Erdbeere|Banane|*Kirsche']]);
+  blatt('Mehrere Lücken und Schlüssel ohne Leerzeile', `1. Fülle die Lücken aus.
+Die Hauptstadt von Österreich ist ______. Sie liegt an der ______.
+2. Welche Sprache spricht man dort?
+Lösungen: 1. Wien, Donau 2. Deutsch`, [['luecke', 'Hauptstadt', 'Wien|Donau'], ['luecke', 'Sprache', 'Deutsch']]);
+  blatt('Einzige Aufgabe mit mehreren Lücken', `1. Fülle die Lücken aus.
+Die Hauptstadt ist ______. Sie liegt an der ______.
+Lösungen: Wien, Donau`, [['luecke', 'Hauptstadt', 'Wien|Donau']]);
+  blatt('Zwei Übungen mit gleichen Nummern, englisch', `Ex. 1 Put in the correct form.
+1. He ______ (go) home.
+2. She ______ (eat) lunch.
+Ex. 2 Choose.
+1. A cat is a/an
+a) animal
+b) plant
+Key: Ex. 1: 1. went 2. ate; Ex. 2: 1. a`, [['luecke?', 'He'], ['luecke?', 'She'], ['wahl?', 'A cat is']]);
+});
+
+await teil('21 Nie still falsch', () => {
+  // Antwortzeile, die selbst eine Aufgabe ist, und Lösung mit mehreren nummerierten Lösungen
+  const keinHaken = (name, text) => { const g = liesMaterial(text); g.zeilen.forEach((z, i) => ist(`${name}: ${z.typ} „${z.frage.slice(0, 30)}“ ohne Haken`, gruen(g, i), false)); };
+  keinHaken('Frage unter den Antworten', 'Was ist ein Säugetier?\n- Wal *\n- Hai\n- Wie viele Beine hat eine Spinne?');
+  keinHaken('Nummerierte Frage als Antwort', 'Was ist ein Säugetier?\n- Wal *\n- Hai\n- 2. Nenne die Hauptstadt.');
+  keinHaken('Lücke als Antwort', 'Was ist ein Säugetier?\n- Wal *\n- Hai\n- Rom liegt in ____.');
+  keinHaken('Mehrere Lösungen in einer', 'Rom liegt in ____.\nLösung: 1. Italien 2. Frankreich 3. Österreich');
+  keinHaken('Mehrere Lösungen, Buchstaben', 'Rom liegt in ____.\nLösung: a) Italien b) Frankreich');
+  keinHaken('Zweite Nummer mitten in der Lösung', 'Rom liegt in ____.\nLösung: Italien 2) Frankreich');
+  keinHaken('Buchstabe und Wort widersprechen sich', 'Hauptstadt von Italien?\na) Mailand\nb) Rom\nLösung: a (Rom)');
+  keinHaken('Stern und Lösung widersprechen sich', 'Hauptstadt von Italien?\na) Mailand *\nb) Rom\nLösung: b');
+  keinHaken('Fett statt Stern', 'Hauptstadt von Italien?\n- Mailand\n- **Rom**');
+  keinHaken('Buchstabe ohne Auswahl', 'Was ist die Hauptstadt von Italien?\nLösung: b');
+  keinHaken('Frage als Schritt', 'Reihenfolge: Was kommt zuerst?\nEi\nRaupe\nWie viele Beine hat eine Raupe?');
+  keinHaken('Frage als Paar', 'Zuordnen: Was passt?\nHund = dog\nKatze = cat\nWie heißt die Maus? = 2. Übersetze.');
+});
+
+await teil('23 Auch Unsinn wird schnell gelesen', () => {
+  const faelle = { Nummern: '1. '.repeat(1600), Buchstaben: 'a) '.repeat(1600), Leerraum: `Name${' '.repeat(4900)}x`, Striche: '_'.repeat(4990), Woerter: 'wort '.repeat(990), Fragen: 'Was? '.repeat(990), 'r/f': 'r/f '.repeat(1200), Klammern: '( '.repeat(2400), Lösung: 'Lösung: 1) a 2) b '.repeat(270) };
+  for (const [name, s] of Object.entries(faelle)) for (const n of [1, 20]) {
+    const text = `1. Rom liegt in ____.\n${Array(n).fill(s).join('\n')}\nLösungen: ${s}`, ab = performance.now(); liesMaterial(text); const ms = performance.now() - ab;
+    if (ms > 2500) console.log(`      ${name} x${n}: ${Math.round(ms)} ms`); ist(`${name} x${n} in vertretbarer Zeit`, ms < 8000, true);
+  }
+});
+
+// Alle Bauweisen gegeneinander: jede Art vor und nach jeder anderen, jede Nummerierung, jede Form des Schlüssels
+await teil('22 Kreuz und quer', () => {
+  const A = {
+    wahl: { frage: 'Welches Tier bellt?', zeilen: ['a) Katze', 'b) Hund', 'c) Maus'], stern: ['a) Katze', 'b) Hund *', 'c) Maus'], key: 'b', loesung: 'Katze|*Hund|Maus' },
+    wf: { frage: 'Die Donau fließt durch Wien. (richtig/falsch)', suche: 'Die Donau fließt durch Wien', stern: [], sternFrage: 'Die Donau fließt durch Wien. (richtig)', key: 'richtig', loesung: 'wahr' },
+    luecke: { frage: 'Rom liegt in ____.', suche: 'Rom liegt in', key: 'Italien', loesung: 'Italien' },
+    zahl: { frage: 'Wie viel ist 6 mal 7?', key: '42', loesung: '42' },
+    paar: { frage: 'Ordne zu:', zeilen: ['Haus - house', 'Baum - tree', 'Auto - car'], ohne: true, loesung: 'Haus = house|Baum = tree|Auto = car' },
+    folge: { frage: 'Bringe in die richtige Reihenfolge:', zeilen: ['Frühling', 'Sommer', 'Herbst'], ohne: true, loesung: 'Frühling|Sommer|Herbst' },
+    offen: { frage: 'Erkläre, wie ein Regenbogen entsteht.', ohne: true, offen: true },
+  };
+  const NUMMERN = { '1.': (n) => `${n}. `, '1)': (n) => `${n}) `, '1': (n) => `${n} `, '(1)': (n) => `(${n}) `, 'Aufgabe 1:': (n) => `Aufgabe ${n}: `, 'Übung 1': (n) => `Übung ${n}\n`, 'Exercise 1.': (n) => `Exercise ${n}. ` };
+  const SCHLUESSEL = {
+    keiner: null, darunter: null,
+    zeile: (k) => `Lösungen: ${k.map(([n, w]) => `${n}. ${w}`).join(' ')}`, beistrich: (k) => `Lösungen: ${k.map(([n, w]) => `${n}) ${w}`).join(', ')}`,
+    untereinander: (k) => `Lösungen:\n${k.map(([n, w]) => `${n}. ${w}`).join('\n')}`, nackt: (k) => `Lösungsschlüssel\n${k.map(([n, w]) => `${n}) ${w}`).join('\n')}`,
+    englisch: (k) => `Answer key:\n${k.map(([n, w]) => `${n} ${w}`).join('\n')}`, aufgabe: (k) => `Lösungen\n${k.map(([n, w]) => `Aufgabe ${n}: ${w}`).join('\n')}`,
+  };
+  let blaetter = 0, aufgaben = 0, haken = 0; const still = [], weg = [], namen = Object.keys(A);
+  for (const a of namen) for (const b of namen) for (const c of ['wahl', 'luecke']) for (const [nn, num] of Object.entries(NUMMERN)) for (const [sn, sch] of Object.entries(SCHLUESSEL)) for (const luft of ['\n\n', '\n']) for (const vorKey of sch ? ['\n\n', '\n'] : ['']) {
+    const reihe = [a, b, c].map((x) => A[x]), text = reihe.map((x, i) => {
+      const s = sn === 'keiner'; const f = s && x.sternFrage ? x.sternFrage : x.frage, z = s && x.stern ? x.stern : x.zeilen ?? [];
+      return `${num(i + 1)}${[f, ...z].join('\n')}${sn === 'darunter' && x.key ? `\nLösung: ${x.key}` : ''}`;
+    }).join(luft) + (sch ? vorKey + sch(reihe.flatMap((x, i) => (x.key ? [[i + 1, x.key]] : []))) : '');
+    const g = liesMaterial(text), wo = `${a}/${b}/${c}, ${nn}, ${sn}${luft === '\n' ? ', dicht' : ''}${vorKey === '\n' ? ', Schlüssel dicht' : ''}`, frei = [...reihe]; blaetter++;
+    const rest = g.rest((i) => gruen(g, i));
+    g.zeilen.forEach((z, i) => {
+      if (!gruen(g, i)) return;
+      haken++;
+      const j = frei.findIndex((x) => z.frage.startsWith(x.suche ?? x.frage) && loesungVon(z) === x.loesung);
+      if (j < 0) still.push(`${wo}: ${JSON.stringify([z.typ, z.frage, loesungVon(z)])}`); else frei.splice(j, 1);
+    });
+    for (const x of reihe) { aufgaben++; if (frei.includes(x) && !rest.includes(x.frage)) weg.push(`${wo}: ${x.frage}`); }
+  }
+  ist('still falsch', still.length, 0); still.slice(0, +process.env.ZEIG || 5).forEach((x) => console.log(`   ${x}`));
+  ist('still verschwunden', weg.length, 0); weg.slice(0, +process.env.ZEIG || 5).forEach((x) => console.log(`   ${x}`));
+  console.log(`      ${blaetter} Blätter, ${aufgaben} Aufgaben, ${haken} mit Haken`);
+});
 console.log(fehler ? `${fehler} Fehler, ${gut} gut` : `Alles gut (${gut} Prüfungen)`);
 process.exit(fehler ? 1 : 0);

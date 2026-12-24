@@ -7,6 +7,9 @@ import { baueFigur, bewege, FRISUREN, HAAR, HAUT, HOSE, JACKE, PERSONEN, rede, t
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bildflaeche, SCHRIFT } from '../welt/bauer';
 import { belege } from '../welt/stoffe';
+import { beiSprachwechsel, fachName } from '../i18n';
+import { stand } from '../kern/stand';
+import { Kapselinhalt } from './kapsel';
 import { bereich, bereichBei, CHARAKTERE, FUNDE, PLAETZE, PUNKTE, TAFELN, type Charakter, type Fundstueck, type P3 } from './orte';
 
 export interface Station {
@@ -63,12 +66,12 @@ const ding = (farbe: number, stoff: 'glatt' | 'holz' | 'metall' = 'glatt') => be
 /** Lernterminal: Bodenplatte, Säule und schräges Tablet in einem Netz */
 const saeuleGeo = (() => { const t = [new THREE.CylinderGeometry(0.23, 0.25, 0.025, 32).translate(0, 0.013, 0), new THREE.CylinderGeometry(0.032, 0.04, 0.96, 18).translate(0, 0.5, 0.05), new THREE.BoxGeometry(0.09, 0.07, 0.1).translate(0, 0.985, 0.05), new THREE.BoxGeometry(0.62, 0.42, 0.028).rotateX(0.95).translate(0, 1.04, 0.02)]; return mergeGeometries(t.map((g) => g.toNonIndexed())); })();
 const schirmGeo = new THREE.PlaneGeometry(0.57, 0.37).rotateY(Math.PI).rotateX(0.95).translate(0, 1.0525, 0.0116);
-function schirm(fach: string, farbe: string): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> {
+function schirmBild(fach: string, farbe: string): THREE.CanvasTexture {
   const c = document.createElement('canvas'); c.width = 512; c.height = 332; const g = c.getContext('2d')!, v = g.createLinearGradient(0, 0, 512, 332);
   v.addColorStop(0, '#1b242d'); v.addColorStop(1, '#0d1319'); g.fillStyle = v; g.fillRect(0, 0, 512, 332);
   g.fillStyle = farbe; g.fillRect(44, 60, 6, 212); g.fillStyle = '#eef2f4'; g.textAlign = 'left'; let gr = 58; do { g.font = `600 ${gr}px ${SCHRIFT}`; gr -= 3; } while (g.measureText(fach).width > 390 && gr > 18); g.fillText(fach, 76, 104);
   g.fillStyle = 'rgba(238,242,244,.22)'; for (let i = 0; i < 4; i++) g.fillRect(76, 146 + i * 34, [350, 310, 372, 190][i], 10);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return new THREE.Mesh(schirmGeo, new THREE.MeshBasicMaterial({ map: t }));
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
 
@@ -87,7 +90,9 @@ export function baueStationen(szene: THREE.Scene, zuteilung: [Aufgabe, string][]
       gruppe.add(f.gruppe);
     } else {
       const saeule = new THREE.Mesh(saeuleGeo, stahl); saeule.castShadow = true;
-      anzeige = schirm(aufgabe.fach || aufgabe.titel || 'Station', bereich(ber).farbe) as THREE.Mesh; gruppe.add(saeule, anzeige); gruppe.rotation.y = blickAuf(pos);
+      const male = () => schirmBild(fachName(aufgabe.fach) || aufgabe.titel || 'Station', bereich(ber).farbe), m = new THREE.MeshBasicMaterial({ map: male() });
+      beiSprachwechsel(() => { m.map?.dispose(); m.map = male(); });
+      anzeige = new THREE.Mesh(schirmGeo, m); gruppe.add(saeule, anzeige); gruppe.rotation.y = blickAuf(pos);
     }
     szene.add(gruppe);
     return { aufgabe, platz, bereich: ber, pos, gruppe, anzeige, figur: f };
@@ -222,6 +227,8 @@ export class Kapsel {
   private fassungen: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
   private schein: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private hof: THREE.Sprite;
+  /** Was gerade über der Öffnung gezeigt wird */
+  readonly inhalt = new Kapselinhalt();
   /** 0 = zu, 1 = offen */
   offen = 0;
   ziel = 0;
@@ -254,7 +261,7 @@ export class Kapsel {
     const knauf = new THREE.Mesh(new THREE.SphereGeometry(0.045, 14, 10), dunkel); knauf.position.set(0, 0.4, R);
     this.deckel.add(haube, knauf); this.deckel.position.set(0, Y, -R);
     const scharnier = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.16, 10).rotateZ(Math.PI / 2), dunkel); scharnier.position.set(0, Y, -R - 0.012);
-    this.gruppe.add(rumpf, band, boden, rolle, heft, kuvert, this.schein, this.hof, this.deckel, scharnier);
+    this.gruppe.add(rumpf, band, boden, rolle, heft, kuvert, this.schein, this.hof, this.deckel, scharnier, this.inhalt.gruppe);
     for (let i = 0; i < 7; i++) {
       // Stelle 1 steht vorn links, die Reihe läuft im Uhrzeigersinn über die Südseite
       const w = Math.PI * (0.72 - (i / 6) * 1.44), f = new THREE.Mesh(new THREE.OctahedronGeometry(0.05, 0), new THREE.MeshBasicMaterial({ color: 0x33475a, toneMapped: false }));
@@ -268,6 +275,7 @@ export class Kapsel {
   siegel(besetzt: boolean[]) { this.fassungen.forEach((f, i) => f.material.color.setHex(besetzt[i] ? 0xffa62b : 0x33475a)); }
   setze(offen: boolean, sofort = false) { this.ziel = offen ? 1 : 0; if (sofort) { this.offen = this.ziel; this.update(0); } }
   update(dt: number) {
+    this.inhalt.update(dt, stand.einst.ruhig);
     if (dt && this.offen === this.ziel) return;
     this.offen = THREE.MathUtils.clamp(this.offen + Math.sign(this.ziel - this.offen) * dt / 2.6, 0, 1);
     const k = this.offen * this.offen * (3 - 2 * this.offen);

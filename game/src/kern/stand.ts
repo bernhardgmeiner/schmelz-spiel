@@ -47,6 +47,8 @@ export interface SpielStand {
   spuren: string[];
   /** Was die Spieler:in in die Kapsel gelegt hat */
   beitrag: string;
+  /** Abschnitt des Schlusses am Dach, 9 = der letzte Bildschirm war zu sehen */
+  finale: number;
   /** Stand des Formats, für die Übernahme alter Spielstände */
   v: number;
   besucht: string[];
@@ -69,7 +71,7 @@ export const STANDARD_EINST: Einstellungen = {
 
 function neu(): SpielStand {
   return {
-    siegel: [], gesprochen: [], kapsel: false, kipferl: [], tafeln: [], fund: [], fundFertig: false, wende: false, entscheidung: '', spuren: [], beitrag: '', v: 3, besucht: [], best: {},
+    siegel: [], gesprochen: [], kapsel: false, kipferl: [], tafeln: [], fund: [], fundFertig: false, wende: false, entscheidung: '', spuren: [], beitrag: '', finale: 0, v: 3, besucht: [], best: {},
     figur: { haut: 1, haar: 1, frisur: 'kurz', jacke: 0, hose: 0, rucksack: 0, hut: 'keiner' },
     einst: { ...STANDARD_EINST }, einfuehrung: false, ort: null,
   };
@@ -91,7 +93,7 @@ function lade(schluessel = SCHLUESSEL): SpielStand {
  *  Kipferl und Hüte gibt es nicht mehr. Wer die Kapsel schon offen hatte, kennt die Wende;
  *  Entscheidung und Beitrag am Dach sind dann noch offen. */
 function uebernimm(s: SpielStand, roh: Partial<SpielStand>): SpielStand {
-  if (roh.v === 3) return s;
+  if (roh.v === 3) { if (roh.finale === undefined && s.beitrag) s.finale = 9; return s; } // vor 3.1 gab es das Feld nicht
   s.v = 3; s.figur.hut = 'keiner';
   s.fund = []; s.spuren = []; s.entscheidung = ''; s.beitrag = '';
   s.wende = !!s.kapsel;

@@ -27,7 +27,7 @@ export const LEXIKON: Eintrag[] = [
     en: 'The University Sports Centre was built between 1968 and 1973. PE teachers are trained here too, so our school is surrounded by sport.' } },
   { id: 'schule', titel: { de: 'Unsere Schule', en: 'Our school' }, quelle: 'Bezirksmuseum 15, Blog', text: {
     de: 'Das Gymnasium ist seit dem Schuljahr 1972/73 auf der Schmelz. Davor war es in der Langegasse im 8. Bezirk. Die Räume in diesem Spiel sind nachempfunden und nicht der echte Plan.',
-    en: 'The school has been on the Schmelz since the 1972/73 school year. Before that it was in Langegasse in the 8th district. The rooms in this game are inspired by the real ones but do not show the actual floor plan.' } },
+    en: 'The school has been on the Schmelz since the 1972/73 school year. Before that it was in Langegasse in the 8th district. The rooms in this game are inspired by the real ones but don’t show the actual floor plan.' } },
   { id: 'rapid', titel: { de: 'Fußball auf der Schmelz', en: 'Football on the Schmelz' }, quelle: 'Wikipedia: Schmelz (Wien)', text: {
     de: 'Der SK Rapid trug laut Überlieferung seine ersten Spiele hier auf der Schmelz aus, lange vor dem Stadion in Hütteldorf.',
     en: 'SK Rapid is said to have played its first matches here on the Schmelz, long before its stadium in Hütteldorf.' } },
@@ -39,7 +39,7 @@ export const LEXIKON: Eintrag[] = [
     en: 'On 1 January 2026, 2,040,914 people lived in Vienna and 9,215,956 in all of Austria. So more than one in five live in the capital.' } },
   { id: 'marcus', titel: { de: 'Ein Wagen ohne Pferd', en: 'A carriage without a horse' }, quelle: 'Wikipedia: Schmelz (Wien)', text: {
     de: 'Der Erfinder Siegfried Marcus soll auf der Schmelz eines seiner Motorfahrzeuge ausprobiert haben. In welchem Jahr, ist nicht sicher belegt. Auch das gehört zur Geschichte: Manches bleibt offen.',
-    en: 'The inventor Siegfried Marcus is said to have tested one of his motor vehicles on the Schmelz. The exact year is not certain. That is part of history too: some things stay open.' } },
+    en: 'The inventor Siegfried Marcus is said to have tested one of his motor vehicles on the Schmelz. The exact year isn’t certain. That’s part of history too: some things stay open.' } },
   { id: 'bienen', titel: { de: 'Ein Garten zum Anfassen', en: 'A hands-on garden' }, quelle: 'Allgemeinwissen Biologie', text: {
     de: 'Honigbienen leben in Völkern mit Zehntausenden Tieren. Die meisten Wildbienen leben dagegen allein. Beide bestäuben Blüten, und ohne sie gäbe es viel weniger Obst und Gemüse.',
     en: 'Honey bees live in colonies of tens of thousands. Most wild bees, however, live alone. Both pollinate flowers, and without them there would be far less fruit and vegetables.' } },

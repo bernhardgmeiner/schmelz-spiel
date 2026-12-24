@@ -12,7 +12,8 @@ import { Fortschritt } from './fortschritt';
 import { beiSprachwechsel, l, setzeSprache, sprache, t } from './i18n';
 import { neuesAbenteuer, speichere, stand, standFuerQuest } from './kern/stand';
 import { klang, setzeInnen, setzeRaum, tonStart } from './kern/ton';
-import { Geschichte, SEITEN } from './spiel/geschichte';
+import { Geschichte, SEITEN, type Kapselsicht } from './spiel/geschichte';
+import type { Ding } from './spiel/kapsel';
 import { questFertig, questStart, questLaden, type GeladeneQuest } from './spiel/quest';
 import { Minispiele, SPIELNAMEN } from './spiel/minispiele';
 import { BEREICHE, bereichBei, BRANDL_ORTE, istInnen, PUNKTE, type Charakter, type P3 } from './spiel/orte';
@@ -171,7 +172,7 @@ async function laden() {
   kapsel = new Kapsel(szene);
   spieler = new Spieler(szene, physik, kamera, BEREICHE[0].reise, BEREICHE[0].blick);
   spieler.sichtfeld = kamera.fov;
-  geschichte = new Geschichte(mitGeschichte, () => stationen, fortschritt.istGeloest, () => { buehne(); hud(); }, regie, quest?.quest ?? null);
+  geschichte = new Geschichte(mitGeschichte && stationen.length > 0, () => stationen, fortschritt.istGeloest, () => { buehne(); hud(); }, regie, quest?.quest ?? null);
   mini = new Minispiele({ szene, kamera, spieler, eingabe, nachher: () => { geschichte.pruefeSeiten(); hud(); } });
   foto = new Fotomodus(renderer, szene, kamera, spieler, eingabe, () => { document.body.classList.remove('foto-an'); eingabeRegeln(); });
   buehne(true);
@@ -222,6 +223,8 @@ function startTexte() {
   const abenteuer = paket === 'abenteuer';
   document.title = abenteuer ? `Schmelz: ${t().untertitel}` : 'Schmelz';
   $('sprung').setAttribute('aria-label', l({ de: 'Springen', en: 'Jump' }));
+  $('welt').setAttribute('aria-label', l({ de: 'Spielwelt', en: 'Game world' }));
+  document.querySelector('.start-marke')!.textContent = l({ de: 'GRG 15 · Wien', en: 'GRG 15 · Vienna' });
   $('start-unter').textContent = abenteuer ? t().untertitel : t().untertitelFrei;
   $('start-vorspann').textContent = abenteuer ? t().vorspann : `${t().paket}: ${paketName(paket)}. ${t().vorspannFrei}`;
   $('start-credits').textContent = l({
@@ -238,7 +241,9 @@ let startBereit = false;
 function baueStart() {
   startTexte();
   const schon = stand.einfuehrung;
-  const los = knopf(schon ? t().weiterspielen : t().start, 'haupt gross', starte);
+  // Ohne Aufgaben gibt es im Abenteuer nichts zu spielen: neu laden statt starten
+  const ohne = !aufgaben.length && !quest && paket === 'abenteuer';
+  const los = ohne ? knopf(t().neuLaden, 'haupt gross', () => location.reload(), 'neu') : knopf(schon ? t().weiterspielen : t().start, 'haupt gross', starte);
   $('start-knoepfe').replaceChildren(los, knopf(t().figur, '', () => zeigeFigur(sicht), 'figur'));
   $('start-neben').replaceChildren(
     knopf(t().sprache, 'still', () => setzeSprache(sprache() === 'de' ? 'en' : 'de'), 'sprache'),
@@ -247,6 +252,7 @@ function baueStart() {
   // Eine Zeile zum Wiedereinstieg: Stand und letzter Ort
   // (auch nach einem Sprachwechsel, dann steht hier noch der Satz in der anderen Sprache)
   startBereit ||= $('start-meldung').textContent === t().bereit;
+  if (ohne) $('start-meldung').textContent = t().fehlerLaden;
   if (startBereit && !(schon && geschichte.aktiv)) $('start-meldung').textContent = t().bereit;
   if (startBereit && schon && geschichte.aktiv) {
     const b = stand.ort ? bereichBei(stand.ort[0], stand.ort[1], stand.ort[2]) : null;
@@ -315,7 +321,8 @@ function wegAn(dt: number): boolean {
   ohneFortschritt += dt; wegZeit -= dt; ruheIn -= dt;
   if (ruheIn <= 0) $('hud-ziel').classList.toggle('ruht', wegZeit <= 0);
   if (ohneFortschritt > 75) { ohneFortschritt = 0; if (stand.einst.hilfe === 'bedarf') wegZeit = 8; }
-  return stand.einst.hilfe === 'immer' || (stand.einst.hilfe === 'bedarf' && wegZeit > 0);
+  // Bis zur ersten gelösten Aufgabe zeigt er den Weg von selbst
+  return stand.einst.hilfe === 'immer' || (stand.einst.hilfe === 'bedarf' && (wegZeit > 0 || !fortschritt.anzahlGeloest));
 }
 let ruheIn = 5;
 
@@ -421,7 +428,7 @@ function ortAnzeige(pos: THREE.Vector3) {
 // ---------- Bühne der Geschichte: wer wo steht, wie die Kapsel aussieht ----------
 function buehne(sofort = false) {
   const brandl = bewohner.find((x) => x.c.id === 'brandl')!, o = BRANDL_ORTE[geschichte.brandlOrt];
-  stelleFigur(brandl, o.ort, o.blick);
+  stelleFigur(brandl, o.ort, o.blick); geschichte.brandlStand = geschichte.brandlOrt;
   // Wird die Kapsel mit allen geöffnet, stehen die sieben im Halbkreis dahinter
   const [kx, , kz] = PUNKTE.kapsel;
   SEITEN.forEach((a, i) => {
@@ -429,27 +436,33 @@ function buehne(sofort = false) {
     if (geschichte.alleAmDach) { const [x, z] = DACHRUNDE[i]; stelleFigur(f, [x, DACH_Y, z], Math.atan2(kx - x, kz - z) + Math.PI); } else stelleFigur(f);
   });
   kapsel.siegel([...SEITEN].sort((p, q) => p.stelle - q.stelle).map((a) => stand.siegel.includes(a.id)));
-  if (sofort) kapsel.setze(stand.kapsel && !!stand.entscheidung && !stand.beitrag, true);
+  if (sofort) kapsel.setze(stand.kapsel && !!stand.entscheidung && !geschichte.fertig, true);
 }
 
-/** Kamera an der Kapsel: 'schloss' = nah davor, 'rund' = langsamer Halbkreis. */
-let kapselSicht: 'schloss' | 'rund' | null = null, kapselZeit = 0;
+/** Kamera an der Kapsel, siehe Kapselsicht in spiel/geschichte.ts */
+let kapselSicht: Kapselsicht | null = null, kapselZeit = 0;
 const regie = {
-  kapselKamera: (art: 'schloss' | 'rund' | null) => {
-    if (art === 'rund' && kapselSicht !== 'rund') {
+  kapselKamera: (art: Kapselsicht | null) => {
+    if (art === 'rund' && (!kapselSicht || kapselSicht === 'schloss')) {
       kapselZeit = 0;
       // Die Figur steht seitlich vor der Kapsel, nie zwischen Kamera und Kapsel
       const [x, y, z] = PUNKTE.kapsel;
       spieler.versetze([x - 1.25, y + 0.05, z + 1.15], Math.atan2(-1.25, 1.15));
     }
     // Danach steht die Kamera wieder hinter der Figur und schaut zur Kapsel
-    if (!art && kapselSicht === 'rund') { const [x, y, z] = PUNKTE.kapsel; spieler.versetze([x - 1.25, y + 0.05, z + 1.15], Math.atan2(-1.25, 1.15)); }
+    if (!art && kapselSicht && kapselSicht !== 'schloss') { const [x, y, z] = PUNKTE.kapsel; spieler.versetze([x - 1.25, y + 0.05, z + 1.15], Math.atan2(-1.25, 1.15)); }
     kapselSicht = art;
     spieler.steuerbar = !art; spieler.kameraFrei = !!art;
     document.body.classList.toggle('an-der-kapsel', !!art);
     if (!art) spieler.neigung = 0.2;
   },
   deckel: (offen: boolean) => kapsel.setze(offen),
+  ding: (d: Ding | null) => kapsel.inhalt.zeige(d),
+  spricht: (id: string) => { gespraech = bewohner.find((b) => b.c.id === id)?.c ?? null; },
+  zuBrandl: (f: () => void) => {
+    warten = true; eingabeRegeln();
+    regie.blende(() => { const { ort: [x, y, z], blick } = BRANDL_ORTE[geschichte.brandlOrt]; spieler.versetze([x - Math.sin(blick) * 1.5, y + 0.05, z - Math.cos(blick) * 1.5], blick + Math.PI); warten = false; eingabeRegeln(); f(); });
+  },
   stelle: () => buehne(),
   blende: (f: () => void) => {
     $('blende').classList.add('an');
@@ -647,12 +660,17 @@ function freieKamera(dt: number, zeit: number) {
     if (kapselSicht === 'schloss') {
       const d = 1.9, halbB = d * Math.tan(THREE.MathUtils.degToRad(fov / 2)) * kamera.aspect, seite = hoch ? 0 : halbB * 0.42;
       kZiel.set(x + seite, y + 1.75, z + d); kBlick.set(x + seite, y + (hoch ? 1.05 : 1.38), z);
+    } else if (kapselSicht === 'ding') {
+      kZiel.set(x + 0.12, y + 1.98, z + (hoch ? 1.75 : 1.6)); kBlick.set(x, y + (hoch ? 1.45 : 1.56), z + 0.1);
+    } else if (kapselSicht === 'sprecher') {
+      const f = bewohner.find((b) => b.c === gespraech) ?? bewohner.find((b) => b.c.id === 'brandl')!;
+      kZiel.set(f.pos.x * 0.65, f.pos.y + 1.62, f.pos.z + (hoch ? 2.4 : 2.0)); kBlick.set(f.pos.x, f.pos.y + (hoch ? 1.15 : 1.36), f.pos.z);
     } else {
       const w = 0.85 - 1.5 * (stand.einst.ruhig ? 0.5 : Math.min(1, kapselZeit / 26)), r = hoch ? 4.2 : 3.5;
       kZiel.set(x + Math.sin(w) * r, y + 1.95, z + Math.cos(w) * r); kBlick.set(x, y + (hoch ? 1.0 : 1.3), z);
     }
     spieler.figur.gruppe.visible = kapselSicht === 'rund';
-    schnell = 3;
+    schnell = kapselSicht === 'sprecher' ? 60 : 3; // zwischen Leuten wird geschnitten, nicht geschwenkt
   } else if (gespraech) {
     // Über die Schulter, Figur am Bildrand, das Gegenüber im rechten Drittel
     const c = new THREE.Vector3(...gespraech.ort), p = spieler.position, hin = c.clone().sub(p).setY(0).normalize(), quer = new THREE.Vector3(-hin.z, 0, hin.x);

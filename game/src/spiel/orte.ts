@@ -55,7 +55,7 @@ export const istInnen = imHaus;
 
 /** Plätze, die in der Aufgabentabelle in der Spalte „ort“ stehen können. */
 export const PLAETZE: Record<string, P3> = {
-  'vorplatz-1': [-5.2, 0, -9.5], 'vorplatz-2': [7.4, 0, -12.4], 'vorplatz-3': [-12.6, 0, -8.6],
+  'vorplatz-1': [5.1, 0, -7.6], 'vorplatz-2': [7.4, 0, -12.4], 'vorplatz-3': [-12.6, 0, -8.6],
   'aula-1': [-4.6, BODEN, 4.8], 'aula-2': [-3.6, GRUBE, 24], 'aula-3': [5, BODEN, 35.6], 'aula-4': [4.6, BODEN, 4.8], 'aula-5': [3.8, GRUBE, 25.5],
   'bibliothek-1': [15.34, BODEN, 12.2], 'bibliothek-2': [17.87, BODEN, 13.3], 'bibliothek-3': [20.26, BODEN, 12.8], 'bibliothek-4': [15.55, BODEN, 19.2],
   'klasse-1': [14.63, BODEN, 25.3], 'klasse-2': [20.54, BODEN, 25.6], 'klasse-3': [20.26, BODEN, 33.4], 'klasse-4': [18.29, BODEN, 33.2],
@@ -108,10 +108,10 @@ export const PUNKTE = {
 export interface Fundstueck { id: string; ort: P3; name: Zweisprachig; text: Zweisprachig }
 export const FUNDE: Fundstueck[] = [
   { id: 'schilling', ort: [13.4, 0, -4.8], name: { de: 'Schilling mit Loch', en: 'Schilling with a hole' }, text: { de: 'Jemand hat ein Loch hineingebohrt und die Münze an einer Schnur getragen.', en: 'Someone drilled a hole in it and wore the coin on a string.' } },
-  { id: 'murmel', ort: [-6.5, BODEN, 7.4], name: { de: 'Glasmurmel', en: 'Glass marble' }, text: { de: 'Blau mit einer weißen Schliere. Sie ist ganz zerkratzt vom Spielen.', en: 'Blue with a white swirl. It is scratched all over from being played with.' } },
+  { id: 'murmel', ort: [-6.5, BODEN, 7.4], name: { de: 'Glasmurmel', en: 'Glass marble' }, text: { de: 'Blau mit einer weißen Schliere. Sie ist ganz zerkratzt vom Spielen.', en: 'Blue with a white swirl. It’s scratched all over from being played with.' } },
   { id: 'fahrschein', ort: [0, GRUBE, 16], name: { de: 'Fahrschein', en: 'Tram ticket' }, text: { de: 'Ein gelochter Fahrschein. Auf der Rückseite hat jemand Kästchen gezeichnet und Schiffe versenkt.', en: 'A punched ticket. Someone drew a grid on the back and played battleships.' } },
-  { id: 'lesezeichen', ort: [17.87, BODEN, 11.1], name: { de: 'Lesezeichen', en: 'Bookmark' }, text: { de: 'Aus Karton geschnitten und mit Buntstift bemalt. Am Rand steht: bis Seite 73.', en: 'Cut from cardboard and coloured in with pencil. On the edge it says: up to page 73.' } },
-  { id: 'zettel', ort: [20.68, BODEN, 30.6], name: { de: 'Schummelzettel', en: 'Crib sheet' }, text: { de: 'Winzige Schrift, sehr ordentlich. Wer so sauber schreibt, hätte ihn wohl gar nicht gebraucht.', en: 'Tiny writing, very neat. Whoever wrote this carefully probably did not need it.' } },
+  { id: 'lesezeichen', ort: [17.87, BODEN, 11.1], name: { de: 'Lesezeichen', en: 'Bookmark' }, text: { de: 'Aus Karton geschnitten und mit Buntstift bemalt. Am Rand steht: bis Seite 73.', en: 'Cut from cardboard and coloured in with pencil. Along the edge it says: up to page 73.' } },
+  { id: 'zettel', ort: [20.68, BODEN, 30.6], name: { de: 'Schummelzettel', en: 'Crib sheet' }, text: { de: 'Winzige Schrift, sehr ordentlich. Wer so sauber schreibt, hätte ihn wohl gar nicht gebraucht.', en: 'Tiny writing, very neat. Anyone who writes this neatly probably didn’t need it.' } },
   { id: 'kappe', ort: [-20.68, BODEN, 16], name: { de: 'Kappe einer Füllfeder', en: 'Fountain pen cap' }, text: { de: 'Dunkelgrün, mit Bissspuren am Ende. Die Feder dazu fehlt.', en: 'Dark green, with bite marks at the end. The pen itself is missing.' } },
   { id: 'kassette', ort: [-15.9, BODEN + 0.15, 36], name: { de: 'Musikkassette', en: 'Cassette tape' }, text: { de: 'Auf dem Etikett steht mit Kugelschreiber: Für später.', en: 'The label says in ballpoint pen: For later.' } },
   { id: 'knopf', ort: [0, BODEN, 51], name: { de: 'Mantelknopf', en: 'Coat button' }, text: { de: 'Groß und braun, mit einem Rest Faden. Irgendein Mantel ist seither offen.', en: 'Big and brown, with a bit of thread left. Some coat has been open ever since.' } },

@@ -1,7 +1,7 @@
 // Zeigt eine Aufgabe als Fenster über der Spielwelt und prüft die Antwort.
 // Wird auch von der Aufgaben-Werkstatt als Vorschau benutzt.
 
-import { t } from '../i18n';
+import { fachName, t } from '../i18n';
 import { klang, spieleNoten } from '../kern/ton';
 import { el, oeffneFenster, symbol } from '../ui/dom';
 import { gespraechAus, medienUrl, type Aufgabe, type DialogSchritt } from './daten';
@@ -222,8 +222,8 @@ function zahl(a: Aufgabe): Pruefer {
 }
 
 function bildKlick(a: Aufgabe): Pruefer {
-  // richtig: "x,y,r" in Prozent der Bildbreite/-höhe (r in Prozent der Breite)
-  const [x, y, r] = (a.richtig[0] ?? '50,50,10').split(',').map((s) => parseFloat(s));
+  // richtig: "x,y,r" in Prozent der Bildbreite/-höhe (r in Prozent der Breite) oder "x,y,rx,ry,winkel" für eine gedrehte Ellipse
+  const [x, y, r, ry = r, winkel = 0] = (a.richtig[0] ?? '50,50,10').split(',').map((s) => parseFloat(s));
   const box = el('div', 'bildklick', el('p', 'hilfe', t().bildHilfe));
   const rahmen = el('div', 'bildrahmen');
   const img = el('img');
@@ -264,7 +264,8 @@ function bildKlick(a: Aufgabe): Pruefer {
       if (ohneBild) return true;
       if (!wahl) return false;
       const seitenverh = img.naturalHeight / Math.max(1, img.naturalWidth);
-      fest = Math.hypot(wahl[0] - x, (wahl[1] - y) * seitenverh) <= r;
+      const dx = wahl[0] - x, dy = (wahl[1] - y) * seitenverh, w = (winkel * Math.PI) / 180;
+      fest = Math.hypot((dx * Math.cos(w) + dy * Math.sin(w)) / r, (dy * Math.cos(w) - dx * Math.sin(w)) / ry) <= 1;
       return fest;
     },
     loese: () => { setze(x, y); fest = true; },
@@ -274,7 +275,7 @@ function bildKlick(a: Aufgabe): Pruefer {
 
 // ---------- Fenster ----------
 
-const unterzeile = (a: Aufgabe) => [a.fach, a.titel ? a.figur : ''].filter(Boolean).join(' · ');
+const unterzeile = (a: Aufgabe) => [fachName(a.fach), a.titel ? a.figur : ''].filter(Boolean).join(' · ');
 
 function wissenKasten(text: string): HTMLElement {
   return el('div', 'wissen', el('strong', '', t().gutZuWissen), el('p', '', text));

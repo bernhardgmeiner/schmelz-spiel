@@ -1,9 +1,11 @@
 {
  "id": "am",
  "ziele": {
-  "expression/units/caucasian/mouth-corner-puller": 0.4,
+  "expression/units/caucasian/mouth-corner-puller": 0.7,
   "expression/units/caucasian/eyebrows-left-up": 0.3,
-  "expression/units/caucasian/eyebrows-right-up": 0.3
+  "expression/units/caucasian/eyebrows-right-up": 0.3,
+  "expression/units/caucasian/eyebrows-left-extern-up": 0.25,
+  "expression/units/caucasian/eyebrows-right-extern-up": 0.25
  },
  "schuhe": "shoes01",
  "augen": "brown",
@@ -30,5 +32,6 @@
  "haut": "old_caucasian_male/old_caucasian_male.mhmat",
  "kleid": [
   "male_casualsuit03"
- ]
+ ],
+ "glatt": 7
 }

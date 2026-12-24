@@ -16,7 +16,7 @@ const HALBE_HOEHE = 0.5; // Zylinderteil der Kapsel
 const GEHEN = 3.4;
 const LAUFEN = 7.0;
 /** Tempo und Kamera im freien Spiel: drinnen ruhiger als draußen */
-const FREI = { gehInnen: 2.9, laufInnen: 4.8, gehAussen: 3.5, laufAussen: 6.2, sprung: 5.2, schulter: 0.38, folgt: 0.9, folgtMax: 1.1, abstandInnen: 3.0, abstand: 3.8 };
+const FREI = { gehInnen: 2.2, laufInnen: 4.8, gehAussen: 2.6, laufAussen: 6.2, sprung: 5.2, schulter: 0.38, folgt: 0.9, folgtMax: 1.1, abstandInnen: 3.0, abstand: 3.8 };
 const wickel = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const SCHWERKRAFT = -20;
 

@@ -142,8 +142,9 @@ export function stelleFigur(b: Bewohner, ort: P3 = b.daheim.ort, blick = b.dahei
   b.c.ort = [...ort] as P3; b.c.blick = blick;
   b.pos.set(...ort); b.f.gruppe.position.copy(b.pos); b.f.gruppe.rotation.y = blick; b.gruss = 0;
 }
-/** Plätze der sieben rund um die Kapsel, wenn sie gemeinsam geöffnet wird. */
-export const DACHRUNDE: [number, number][] = [[-2.7, 15.1], [-2.6, 14.0], [-2.0, 13.2], [-0.8, 13.1], [0.8, 13.1], [2.3, 13.2], [2.9, 14.9]];
+/** Plätze der sieben rund um die Kapsel, wenn sie gemeinsam geöffnet wird: ein weiter Bogen mit Lücke hinter der Kapsel
+ *  und hinter Frau Brandl, damit vom Glasdach her niemand verdeckt ist. */
+export const DACHRUNDE: [number, number][] = [[-3.3, 15.0], [-2.9, 14.0], [-2.1, 13.3], [-1.15, 13.0], [1.0, 13.0], [2.75, 13.5], [3.25, 14.8]];
 
 export function animiereCharaktere(liste: Bewohner[], zeit: number, pos: THREE.Vector3, ruft: (id: string) => boolean, imGespraech: string | null, zeigt: (p: THREE.Vector3) => boolean) {
   liste.forEach((b, i) => {

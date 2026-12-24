@@ -17,15 +17,16 @@ export const WEGE: Weg[] = [
   { punkte: [[-11.4, 10.8], [-11.4, 35.2], [-10.8, 35.2], [-10.8, 10.8]], y: BODEN, tempo: 1.2 },
   { punkte: [[-18, 41.4], [18, 41.4], [18, 39.6], [-18, 39.6]], y: BODEN, tempo: 1.3 },
   { punkte: [[49.2, 4], [49.2, 76], [48.3, 76], [48.3, 4]], y: 0, tempo: 1.4 },
-  { punkte: [[11, 10.8], [-11, 10.8], [-11, 10.2], [11, 10.2]], y: BODEN, tempo: 1.1 },
-  { punkte: [[-11.9, 11], [-11.9, 34.6], [-11.4, 34.6], [-11.4, 11]], y: GALERIE, tempo: 1.1 },
+  { punkte: [[11, 10.8], [-11, 10.8], [-11, 10.2], [11, 10.2]], y: BODEN, tempo: 1.2 },
+  { punkte: [[-11.9, 11], [-11.9, 34.6], [-11.4, 34.6], [-11.4, 11]], y: GALERIE, tempo: 1.2 },
   { punkte: [[11.4, 34], [11.4, 11.4], [10.9, 11.4], [10.9, 34]], y: OG2, tempo: 1.2 },
-  { punkte: [[-8, 87], [9, 87], [9, 85.8], [-8, 85.8]], y: 0, tempo: 1.1 },
+  { punkte: [[-8, 87], [9, 87], [9, 85.8], [-8, 85.8]], y: 0, tempo: 1.2 },
 ];
 /** Sitzende und stehende Figuren: x, y, z, Blick, sitzt */
 export const RUHEND: [number, number, number, number, boolean][] = [
-  [-6.85, GRUBE + 0.75, 17.6, -Math.PI / 2, true], [-6.85, GRUBE + 0.75, 18.4, -Math.PI / 2 - 0.25, true], [6.85, GRUBE + 0.75, 20.4, Math.PI / 2, true], [1.8, GRUBE + 0.75, 29.35, 0, true], [2.6, GRUBE + 0.75, 29.35, 0.3, true], [-9.6, BODEN, 21, -Math.PI / 2, false],
-  [-10.4, 0.5, -12, 0, true], [17.4, BODEN, 20.2, 0, false], [-6.2, BODEN, 66, 0.5, false], [17, 0.02, -100, -Math.PI / 2, false], [-9.4, GALERIE, 20, -Math.PI / 2, false], [-9.4, GALERIE, 21, -Math.PI / 2 - 0.6, false],
+  // Sitzplätze auf den Atriumstufen: nahe der Stufenkante (die Stufe ist 0,9 m tief), direkt auf dem Holz
+  [-6.62, GRUBE + 0.71, 17.6, -Math.PI / 2, true], [-6.62, GRUBE + 0.71, 18.4, -Math.PI / 2 - 0.25, true], [6.62, GRUBE + 0.71, 20.4, Math.PI / 2, true], [1.8, GRUBE + 0.71, 29.12, 0, true], [2.53, GRUBE + 0.71, 29.13, 0.3, true], [-9.6, BODEN, 21, -Math.PI / 2, false],
+  [-10.4, 0.5, -12.1, 0, true], [17.4, BODEN, 20.2, 0, false], [-6.2, BODEN, 66, 0.5, false], [17, 0.02, -100, -Math.PI / 2, false], [-9.4, GALERIE, 20, -Math.PI / 2, false], [-9.4, GALERIE, 21, -Math.PI / 2 - 0.6, false],
 ];
 
 export class Leben {
@@ -56,7 +57,7 @@ export class Leben {
     for (const [x, y, z, d, sitzt] of RUHEND) {
       const f = person();
       f.gruppe.position.set(x, sitzt ? y - SITZ : y, z); f.gruppe.rotation.y = d;
-      if (sitzt) sitze(f);
+      if (sitzt) sitze(f, 0, y < BODEN ? 0.35 : 0.47);
       szene.add(f.gruppe); this.ruhende.push(f);
     }
     this.strasse = new THREE.CatmullRomCurve3(HAUPTSTRASSE.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'catmullrom', 0.12);
@@ -94,7 +95,7 @@ export class Leben {
       const [, y, , , sitzt] = RUHEND[i];
       f.gruppe.visible = f.gruppe.position.distanceToSquared(spieler) < (y > 0.6 || y < 0 ? 40 * 40 : 70 * 70) && zeigt(f.gruppe.position);
       if (!f.gruppe.visible) return;
-      if (sitzt) sitze(f, zeit); else bewege(f, 0, 0, zeit);
+      if (sitzt) sitze(f, zeit, y < BODEN ? 0.35 : 0.47); else bewege(f, 0, 0, zeit);
       f.kopf.rotation.y = Math.sin(zeit * 0.5 + i * 2) * 0.3;
     });
     // Zwei Busse, je einer pro Fahrtrichtung, rechts der Mitte

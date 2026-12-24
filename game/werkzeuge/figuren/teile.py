@@ -209,7 +209,7 @@ def rucksack(G, koerper, H):
             d = Vector((0, math.cos(w), math.sin(w)))
             p, n = treffer(mitte + d * 0.6, -d)
             if p and p.z > z_vorn - 0.03 * k:
-                pfad.append((p + n * 0.004, n))
+                pfad.append((p + n * 0.006, n))
         unten = Vector((0, G['spine_02'].y, z_unten + 0.07 * k))
         for i in range(1, 9):  # waagrechter Bogen: vorn -> Seite -> hinten
             w = math.radians(i * 180 / 9)  # 0 = vorn, 90 = Seite, 180 = hinten
@@ -217,13 +217,13 @@ def rucksack(G, koerper, H):
             hz = z_vorn + (unten.z - z_vorn) * min(1, i / 5)
             p, n = treffer(Vector((0, unten.y, hz)) + d * 0.7, -d)
             if p and abs(p.x) < schulter * 1.02:
-                pfad.append((p + n * 0.004, n))
+                pfad.append((p + n * 0.006, n))
         pfad.append((Vector((s * b * 0.42, yr + 0.01, z_unten + 0.05 * k)), Vector((s * 0.5, 0.5, 0)).normalized()))
         pfad.insert(0, (Vector((s * b * 0.2, yr + 0.012, z_oben - 0.03 * k)), Vector((0, -0.3, 1)).normalized()))
         # glätten
         for _ in range(2):
             pfad = [pfad[0]] + [((a[0] + b_[0] * 2 + c[0]) / 4, (a[1] + b_[1] * 2 + c[1]).normalized()) for a, b_, c in zip(pfad, pfad[1:], pfad[2:])] + [pfad[-1]]
-        _streifen(bm, pfad, 0.042 * k, 0.009 * k, 1)
+        _streifen(bm, pfad, 0.027 * k, 0.006 * k, 1)
     bm.normal_update()
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     me = bpy.data.meshes.new('rucksack')
@@ -263,4 +263,303 @@ def rucksack(G, koerper, H):
         for i, w in l:
             g.add([i], w, 'REPLACE')
     bm.free(); bmk.free()
+    return o
+
+
+# ---------------------------------------------------------------- Stoffteile aus Ringen: Kopftuch, Kittel
+def _huelle(r, th):
+    """Radien r an den Winkeln th: auf die konvexe Hülle des Rings legen (überbrückt Ohren, Beine, Falten nach innen)."""
+    pts = sorted(set((round(r[i] * math.sin(th[i]), 6), round(r[i] * math.cos(th[i]), 6)) for i in range(len(r))))
+    if len(pts) < 3:
+        return list(r)
+    kreuz = lambda o, a, b: (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    unten, oben = [], []
+    for p in pts:
+        while len(unten) >= 2 and kreuz(unten[-2], unten[-1], p) <= 0:
+            unten.pop()
+        unten.append(p)
+    for p in reversed(pts):
+        while len(oben) >= 2 and kreuz(oben[-2], oben[-1], p) <= 0:
+            oben.pop()
+        oben.append(p)
+    h = unten[:-1] + oben[:-1]
+    aus = []
+    for i in range(len(r)):
+        dx, dy = math.sin(th[i]), math.cos(th[i]); best = r[i]
+        for a, b in zip(h, h[1:] + h[:1]):
+            ex, ey = b[0] - a[0], b[1] - a[1]
+            det = ex * dy - ey * dx
+            if abs(det) < 1e-9:
+                continue
+            t = (ex * a[1] - ey * a[0]) / det      # Strahl t*(dx,dy) trifft Kante a + s*e
+            s = (dx * a[1] - dy * a[0]) / det
+            if t > 0 and -1e-6 <= s <= 1 + 1e-6:
+                best = max(best, t)
+        aus.append(best)
+    return aus
+
+
+def _gewichte(o, bm, quellen, G, fest=None, nachbarn=5):
+    """Gewichte aus den nächsten Punkten der Quellnetze (gemittelt, damit nichts reißt)."""
+    daten = []
+    for q in quellen:
+        namen = [g.name for g in q.vertex_groups]
+        for v in q.data.vertices:
+            gw = [(namen[g.group], g.weight) for g in v.groups if namen[g.group] in G and g.weight > 0.01]
+            if gw:
+                daten.append((v.co.copy(), gw))
+    kd = KDTree(len(daten))
+    for i, (c, _) in enumerate(daten):
+        kd.insert(c, i)
+    kd.balance()
+    gruppen = {}
+    for v in bm.verts:
+        summe = {}
+        for _c, i, d in kd.find_n(v.co, nachbarn):
+            for n, w in daten[i][1]:
+                if fest and not fest(n):
+                    continue
+                summe[n] = summe.get(n, 0) + w / (d + 0.002)
+        beste = sorted(summe.items(), key=lambda x: -x[1])[:4] or [('spine_03', 1.0)]
+        ges = sum(w for _, w in beste)
+        for n, w in beste:
+            gruppen.setdefault(n, []).append((v.index, w / ges))
+    for n, l in gruppen.items():
+        g = o.vertex_groups.new(name=n)
+        for i, w in l:
+            g.add([i], w, 'REPLACE')
+
+
+def _fertig(bm, name, glaetten=2):
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+    for _ in range(glaetten):
+        bmesh.ops.smooth_vert(bm, verts=[v for v in bm.verts if not v.is_boundary], factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    o = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(o)
+    bm.verts.ensure_lookup_table()
+    return o
+
+
+def kopftuch(G, basis, kleid, aug, H):
+    """Kopftuch als eigenes Netz: liegt weich über Kopf, Ohren und Hals, fällt bis über das Schlüsselbein, Gesicht frei mit sauberer Kante."""
+    haut, b1 = _baum([basis]); alles, b2 = _baum([basis] + kleid)
+    k = H / 1.7; Hk = H - aug.z
+    N = 30
+
+    def radius(baum, achse, th, z, weit=0.6):
+        d = Vector((math.sin(th), -math.cos(th), 0))
+        p, _n, _i, _d = baum.ray_cast(Vector((achse.x, achse.y, z)) + d * weit * k, -d)
+        return (p - Vector((achse.x, achse.y, z))).dot(d) if p else 0.0
+
+    vorn = radius(haut, Vector((0, 0, 0)), 0, aug.z); hinten = radius(haut, Vector((0, 0, 0)), math.pi, aug.z)
+    achse = Vector((0, (hinten - vorn) / 2, 0))
+    # Kinn: dort springt das Profil nach hinten
+    mund = radius(haut, achse, 0, aug.z - 0.6 * Hk); z_kinn = aug.z - 0.8 * Hk
+    while z_kinn > aug.z - 1.5 * Hk and radius(haut, achse, 0, z_kinn) > 0.78 * mund:
+        z_kinn -= 0.01 * Hk
+    z_o, z_u = aug.z + 0.44 * Hk, z_kinn - 0.03 * Hk
+    z_ende = G['neck_01'].z - 0.07 * k
+    oben = H + 0.004 * k
+    zs = [aug.z + (oben - aug.z) * math.cos(math.radians(w)) for w in (14, 28, 42, 56)] + [z_o]
+    zs += [z_o + (z_u - z_o) * i / 9 for i in range(1, 10)]
+    zs += [z_u + (z_ende - z_u) * i / 6 for i in range(1, 7)]
+    zm, hh, phimax = (z_o + z_u) / 2, (z_o - z_u) / 2, math.radians(57)
+    bm = bmesh.new(); uvl = bm.loops.layers.uv.new('UVMap')
+    ringe = []; r_vor = None; r_kinn = None
+    for j, z in enumerate(zs):
+        e = max(0.0, 1 - ((z - zm) / hh) ** 2) if z_u < z < z_o else 0.0
+        phi = phimax * e ** 0.42
+        th = [phi + (2 * math.pi - 2 * phi) * i / N for i in range(N + 1)]
+        if z >= z_u:
+            r = [radius(haut, achse, t, z) + 0.011 * k for t in th]
+            r = _huelle(r, th)
+            # am Hinterkopf und über den Ohren etwas Fülle
+            fuelle = min(1.0, max(0.0, (oben - z) / (0.5 * Hk)))  # am Scheitel anliegend, darunter lockerer
+            r = [x + (0.004 + 0.012 * (0.5 - 0.5 * math.cos(t))) * k * fuelle for x, t in zip(r, th)]
+            if z < aug.z - 0.35 * Hk and r_vor:  # seitlich und hinten fällt der Stoff von der breitesten Stelle herab, statt dem Hals zu folgen
+                r = [max(x, v * 0.996) if 1.25 < t < 2 * math.pi - 1.25 else x for x, v, t in zip(r, r_vor, th)]
+            r_kinn = r
+        else:
+            t_ab = (z_u - z) / (z_u - z_ende)
+            grenze = max(r_kinn) + (z_u - z) * 0.95
+            roh = [radius(alles, achse, t, z) for t in th]
+            r = [min(x + 0.03 * k, grenze) for x in roh]
+            r = [max(x, v * 0.992) for x, v in zip(r, r_vor)]  # fällt vom Kinn und Hinterkopf gerade herab
+            r = _huelle(r, th)
+            r = [(r[(i - 2) % N] + 2 * r[(i - 1) % N] + 3 * r[i % N] + 2 * r[(i + 1) % N] + r[(i + 2) % N]) / 9 for i in range(N + 1)]  # ruhiger Saum
+            r = [max(x, min(v + 0.014 * k, grenze + 0.02 * k)) for x, v in zip(r, roh)]  # nach dem Glätten nirgends unter Schulter oder Kittel
+            # weiche Falten, nach unten stärker
+            r = [x + 0.005 * k * t_ab * math.sin(t * 7 + 0.6) + 0.010 * k * t_ab for x, t in zip(r, th)]
+        r_vor = r
+        zz = [z + (0.006 * k * math.sin(t * 5) - 0.035 * k * (0.5 + 0.5 * math.cos(t)) if j == len(zs) - 1 else 0) for t in th]  # vorne etwas länger
+        ring = [bm.verts.new((achse.x + math.sin(t) * x, achse.y - math.cos(t) * x, q)) for t, x, q in zip(th, r, zz)]
+        if phi > 0:  # Kante: ein schmaler Umschlag nach innen zur Haut, damit der Stoff Dicke zeigt
+            for s, i in ((-1, 0), (1, N)):
+                t = th[i] + s * 0.05
+                x = radius(haut, achse, t, z) + 0.002 * k
+                ring.append(bm.verts.new((achse.x + math.sin(t) * x, achse.y - math.cos(t) * x, z)))
+            ring = [ring[N + 1]] + ring[:N + 1] + [ring[N + 2]]
+        else:
+            ring = [ring[0]] + ring + [ring[N]]
+        ringe.append((ring, [th[0]] + th + [th[N]], z))
+    pol = bm.verts.new((achse.x, achse.y - 0.01 * k, oben + 0.006 * k))
+    uv = lambda t, z: (min(0.99, max(0.01, t / (2 * math.pi))), min(0.99, max(0.01, (z - z_ende) / (oben - z_ende + 0.02))))
+    for i in range(1, N + 1):
+        a, b = ringe[0][0][i], ringe[0][0][i + 1]
+        if a is not b:
+            f = bm.faces.new((pol, b, a))
+            for l, (t, z) in zip(f.loops, ((0.5 * 2 * math.pi, oben), (ringe[0][1][i + 1], zs[0]), (ringe[0][1][i], zs[0]))):
+                l[uvl].uv = uv(t, z)
+    for (ra, ta, za), (rb, tb, zb) in zip(ringe, ringe[1:]):
+        for i in range(N + 2):
+            ecken = [ra[i], ra[i + 1], rb[i + 1], rb[i]]; wink = [(ta[i], za), (ta[i + 1], za), (tb[i + 1], zb), (tb[i], zb)]
+            eind = []; w2 = []
+            for e, w in zip(ecken, wink):
+                if e not in eind:
+                    eind.append(e); w2.append(w)
+            if len(eind) < 3:
+                continue
+            try:
+                f = bm.faces.new(eind)
+            except ValueError:
+                continue
+            for l, (t, z) in zip(f.loops, w2):
+                l[uvl].uv = uv(t, z)
+    o = _fertig(bm, 'tuch', 2)
+    _gewichte(o, bm, [basis], G, fest=lambda n: n in ('head', 'neck_01', 'spine_03', 'clavicle_l', 'clavicle_r'))
+    bm.free(); b1.free(); b2.free()
+    return o
+
+
+def unter_tuch(tuch, mantel, H):
+    """Zieht den Kittel dort, wo das Tuch darüber fällt, knapp unter den Stoff, damit nichts Weißes durchsticht."""
+    k = H / 1.7
+    baum, bm = _baum([tuch])
+    zs = [v.co.z for v in tuch.data.vertices]; z0, z1 = min(zs), max(zs)
+    oben = [v.co for v in tuch.data.vertices if v.co.z > z1 - 0.1 * (z1 - z0)]
+    ax = sum(c.x for c in oben) / len(oben); ay = sum(c.y for c in oben) / len(oben)
+    n = 0
+    for v in mantel.data.vertices:
+        if v.co.z < z0 - 0.02 * k:
+            continue
+        m = Vector((ax, ay, v.co.z)); d = v.co - m; r = d.length
+        if r < 1e-5:
+            continue
+        d /= r
+        p, _n, _i, _d = baum.ray_cast(m + d * 0.6 * k, -d)
+        if p is None:
+            continue
+        rt = (p - m).dot(d)
+        if rt - 0.007 * k < r < rt + 0.022 * k:
+            v.co = m + d * max(0.0, rt - 0.009 * k); n += 1
+    ab = Vector((0, 0, -1))
+    for v in mantel.data.vertices:  # auf der Schulter liegt der Stoff flach: dort nach unten statt nach innen
+        p, _n, _i, dist = baum.ray_cast(v.co + Vector((0, 0, 0.0005)), ab, 0.035 * k)
+        if p is not None:
+            v.co.z = p.z - 0.008 * k; n += 1
+        else:
+            p, _n, _i, dist = baum.ray_cast(v.co, -ab, 0.006 * k)
+            if p is not None:
+                v.co.z = p.z - 0.008 * k; n += 1
+    bm.free()
+    return n
+
+
+def kittel(G, basis, kleid, H):
+    """Laborkittel: knielang, lange Ärmel, vorne V-Ausschnitt mit Knopfleiste. Rumpf und Ärmel aus Ringen um den bekleideten Körper."""
+    alles, b1 = _baum([basis] + kleid)
+    k = H / 1.7; N = 36
+    xs = abs(G['upperarm_l'].x)
+    achse = Vector((0, G['spine_02'].y, 0))
+    z_arm = G['upperarm_l'].z
+    z_kragen = G['neck_01'].z + 0.012 * k
+    z_saum = G['calf_l'].z + 0.07 * k
+    z_taille = G['spine_01'].z
+
+    def radius(th, z):
+        d = Vector((math.sin(th), -math.cos(th), 0))
+        p, _n, _i, _d = alles.ray_cast(Vector((achse.x, achse.y, z)) + d * 0.7 * k, -d)
+        return (p - Vector((achse.x, achse.y, z))).dot(d) if p else 0.0
+
+    zs = [z_kragen + (z_arm + 0.06 * k - z_kragen) * i / 2 for i in range(3)] + [z_arm, z_arm - 0.07 * k]
+    zs += [z_arm - 0.07 * k + (z_saum - z_arm + 0.07 * k) * i / 13 for i in range(1, 14)]
+    th = [2 * math.pi * i / N for i in range(N + 1)]
+    bm = bmesh.new(); uvl = bm.loops.layers.uv.new('UVMap')
+    ringe = []; r_vor = None
+    for j, z in enumerate(zs):
+        r = [radius(t, z) + 0.024 * k for t in th]
+        if z > z_arm - 0.11 * k:  # in Armhöhe nur bis zur Schulter
+            r = [min(x, (xs * 1.03) / max(abs(math.sin(t)), 0.25)) for x, t in zip(r, th)]
+        r = _huelle(r, th)
+        if z < z_taille:  # fällt gerade, wird nach unten nicht enger
+            t_ab = (z_taille - z) / (z_taille - z_saum)
+            r = [max(x, v) + 0.0015 * k for x, v in zip(r, r_vor)]
+            r = [x + 0.004 * k * t_ab * math.sin(t * 6) for x, t in zip(r, th)]
+        r_vor = r
+        ring = []
+        for t, x in zip(th, r):
+            zz = z
+            if j < 4:  # V-Ausschnitt vorne: die oberen Ringe vorne nach unten zusammenschieben
+                vorne = max(0.0, 1 - min(t, 2 * math.pi - t) / 0.5) ** 1.5
+                zz = zs[4] + (z - zs[4]) * (1 - 0.3 * vorne)
+            ring.append(bm.verts.new((achse.x + math.sin(t) * x, achse.y - math.cos(t) * x, zz)))
+        ring[N] = ring[0]
+        ringe.append(ring)
+    hoch = zs[0] - zs[-1]
+    for j, (ra, rb) in enumerate(zip(ringe, ringe[1:])):
+        for i in range(N):
+            f = bm.faces.new((ra[i], ra[i + 1], rb[i + 1], rb[i]))
+            for l, (t, z) in zip(f.loops, ((th[i], zs[j]), (th[i + 1], zs[j]), (th[i + 1], zs[j + 1]), (th[i], zs[j + 1]))):
+                l[uvl].uv = (0.02 + 0.6 * t / (2 * math.pi), 0.02 + 0.96 * (z - zs[-1]) / hoch)
+    # Ärmel
+    M = 12
+    for s in (-1, 1):
+        n = 'l' if s > 0 else 'r'
+        a0, a1 = G['upperarm_' + n], G['hand_' + n]
+        if (a0.x > 0) != (s > 0):
+            a0, a1 = G['upperarm_' + ('r' if n == 'l' else 'l')], G['hand_' + ('r' if n == 'l' else 'l')]
+        ax = (a1 - a0).normalized(); u = Vector((0, 0, 1)); u = (u - ax * u.dot(ax)).normalized(); w = ax.cross(u)
+        ts = [-0.06, 0.06, 0.2, 0.36, 0.52, 0.68, 0.82, 0.93]
+        vor = None
+        for jt, t in enumerate(ts):
+            c = a0 + (a1 - a0) * t
+            ring = []
+            for i in range(M + 1):
+                wi = 2 * math.pi * i / M; d = u * math.cos(wi) + w * math.sin(wi)
+                p, _n, _i, _d = alles.ray_cast(c + d * 0.16 * k, -d)
+                x = (p - c).dot(d) if p else 0.04 * k
+                x = min(max(x, 0.03 * k), 0.085 * k) + (0.017 + 0.004 * (jt == len(ts) - 1)) * k
+                ring.append(bm.verts.new(c + d * x))
+            ring[M] = ring[0]
+            if vor:
+                for i in range(M):
+                    f = bm.faces.new((vor[i], vor[i + 1], ring[i + 1], ring[i]))
+                    for l, (a, b) in zip(f.loops, ((i, jt - 1), (i + 1, jt - 1), (i + 1, jt), (i, jt))):
+                        l[uvl].uv = (0.66 + 0.3 * a / M, 0.05 + 0.9 * b / len(ts))
+            vor = ring
+    # Knopfleiste: schmaler Streifen vorne, leicht erhaben
+    leiste = [(Vector((0.012 * k, ringe[j][0].co.y - 0.003 * k, ringe[j][0].co.z)), Vector((0, -1, 0))) for j in range(2, len(ringe))]
+    _streifen(bm, leiste, 0.03 * k, 0.003 * k, 0)
+    o = _fertig(bm, 'kittel', 1)
+    _gewichte(o, bm, [basis] + kleid, G, nachbarn=6)
+    # Schoß: hängt am Becken und folgt den Beinen nur halb, sonst reißt er zwischen den Beinen
+    z_schritt = G['thigh_l'].z - 0.04 * k
+    lr = ('thigh_l', 'thigh_r') if G['thigh_l'].x > 0 else ('thigh_r', 'thigh_l')
+    for g in list(o.vertex_groups):
+        pass
+    for v in o.data.vertices:
+        if v.co.z < z_schritt:
+            t = min(1.0, (z_schritt - v.co.z) / (0.06 * k))
+            sl = min(1.0, max(0.0, 0.5 + v.co.x / (0.14 * k))); sl = sl * sl * (3 - 2 * sl)
+            alt = [(o.vertex_groups[g.group].name, g.weight * (1 - t)) for g in v.groups]
+            for g in o.vertex_groups:
+                g.remove([v.index])
+            for n, w in alt + [('pelvis', 0.3 * t), (lr[0], 0.7 * t * sl), (lr[1], 0.7 * t * (1 - sl))]:
+                if w > 0.001:
+                    (o.vertex_groups.get(n) or o.vertex_groups.new(name=n)).add([v.index], w, 'ADD')
+    bm.free(); b1.free()
     return o

@@ -240,13 +240,13 @@ def uv_inseln(o, flaechen):
     return list(gr.values())
 
 
-def bereich(name, o, flaechen, quelle, art, dichte, ao=None, alpha=False, teilen=True):
+def bereich(name, o, flaechen, quelle, art, dichte, ao=None, alpha=False, teilen=True, glatt=0):
     """dichte: Zahl oder Funktion(Flächenliste) -> Zahl"""
     if not len(flaechen):
         return
     for f in (uv_inseln(o, flaechen) if teilen else [list(flaechen)]):
         d = dichte(f) if callable(dichte) else dichte
-        bereiche.append(dict(name=name, o=o, f=np.array(sorted(f)), quelle=quelle, art=art, dichte=d, ao=ao, alpha=alpha, gruppe=(o.name, name)))
+        bereiche.append(dict(name=name, o=o, f=np.array(sorted(f)), quelle=quelle, art=art, dichte=d, ao=ao, alpha=alpha, gruppe=(o.name, name), glatt=glatt))
 
 
 def mitten(o):
@@ -291,15 +291,23 @@ for o, k in zip(kleid, SPEC['kleid']):
     bild(m['diffuseTexture'], info.get('flecken'))
     c = mitten(o); nr, n = inseln(o)
     grenze = G['pelvis'].z + info.get('bund', 0.03) * hoehe_roh
-    gruppen = {}
+    stuecke = []
     for i in range(n):
         f = np.where(nr == i)[0]
+        if c[f, 2].min() < grenze - 0.12 * hoehe_roh and c[f, 2].max() > grenze + 0.12 * hoehe_roh:
+            stuecke += uv_inseln(o, f)  # Hemd und Hose hängen zusammen: nach Schnittteilen trennen
+        else:
+            stuecke.append(f)
+    grenze = G['pelvis'].z + info.get('bund', 0.03) * hoehe_roh
+    gruppen = {}
+    for i, f in enumerate(stuecke):
+        f = np.array(sorted(f))
         z = np.average(c[f, 2], weights=[o.data.polygons[j].area for j in f])
         name = info.get('alles') or ('jacke' if z > grenze else 'hose')
         gruppen.setdefault(name, []).extend(f)
         log('  Insel', k, i, len(f), 'Flächen, Höhe', round(z, 2), '->', name)
     for name, f in gruppen.items():
-        bereich(name, o, f, m['diffuseTexture'], info.get('art', 'grau'), 1.55 if name == 'jacke' else 1.3, m.get('aomapTexture'))
+        bereich(name, o, f, m['diffuseTexture'], info.get('art', 'grau'), 1.55 if name == 'jacke' else 1.3, m.get('aomapTexture'), glatt=SPEC.get('glatt', 0) if name == 'jacke' else 0)
 
 m = mhmat(os.path.join(MH, 'clothes', SPEC['schuhe'], SPEC['schuhe'] + '.mhmat'))
 bereich('schuhe', schuhe, range(len(schuhe.data.polygons)), m['diffuseTexture'], teile.SCHUHE.get(SPEC['schuhe'], 'grau'), 0.8)
@@ -308,6 +316,18 @@ bereich('haar', brauen, range(len(brauen.data.polygons)), mhmat(f"{MH}/eyebrows/
 bereich('fest', wimpern, range(len(wimpern.data.polygons)), mhmat(f"{MH}/eyelashes/{SPEC['wimpern']}/{SPEC['wimpern']}.mhmat")['diffuseTexture'], 'wimper', 4.5, alpha=True, teilen=False)
 
 # Rucksack: eigenes Netz, liegt im selben Atlas
+augmitte = sum((v.co for v in augen.data.vertices), Vector()) / len(augen.data.vertices)
+augen_radius = max(v.co.z for v in augen.data.vertices) - min(v.co.z for v in augen.data.vertices)
+augen_orte = [list(sum((v.co for v in augen.data.vertices if (v.co.x > 0) == li), Vector()) / max(1, sum(1 for v in augen.data.vertices if (v.co.x > 0) == li))) for li in (True, False)]
+kittel = None
+if SPEC.get('kittel'):
+    kittel = teile.kittel(G, basis, kleid, hoehe_roh)
+    kittel.parent = rig; kittel.modifiers.new('Armature', 'ARMATURE').object = rig
+    bereich('kittel', kittel, range(len(kittel.data.polygons)), QUELLEN + '/polyhaven/cotton_jersey/Diffuse.jpg', 'stoff', 0.55, teilen=False)
+haare['tuch'] = teile.kopftuch(G, basis, kleid + ([kittel] if kittel else []), augmitte, hoehe_roh)  # das Tuch liegt über dem Kittel
+if kittel:
+    print('Kittel unter dem Tuch angepasst:', teile.unter_tuch(haare['tuch'], kittel, hoehe_roh), 'Punkte')
+haare['tuch'].parent = rig; haare['tuch'].modifiers.new('Armature', 'ARMATURE').object = rig
 rucksack = teile.rucksack(G, kleid + [basis], hoehe_roh)
 rucksack.parent = rig
 rucksack.modifiers.new('Armature', 'ARMATURE').object = rig
@@ -349,6 +369,15 @@ for b, x, y, w, h in lage:  # Ausschnitte holen
         ao = ao[np.clip(iy * ao.shape[0] // H, 0, ao.shape[0] - 1)][:, np.clip(ix * ao.shape[1] // W, 0, ao.shape[1] - 1)]
         aus[..., :3] *= 0.5 + 0.5 * ao[..., :1]
     aus = skaliere(aus, w, h)
+    if b.get('glatt'):  # Muster (Streifen) herausmitteln: sie verzerren sich auf dem bewegten Körper
+        rr = int(b['glatt'])
+        for _ in range(3):
+            for achse in (0, 1):
+                p = np.pad(aus[..., :3], [(rr, rr) if a == achse else (0, 0) for a in range(3)], mode='edge')
+                c = np.cumsum(p, axis=achse)
+                c = np.concatenate([np.zeros_like(np.take(c, [0], axis=achse)), c], axis=achse)
+                n = aus.shape[achse]
+                aus[..., :3] = (np.take(c, range(2 * rr + 1, 2 * rr + 1 + n), axis=achse) - np.take(c, range(0, n), axis=achse)) / (2 * rr + 1)
     b['rgb'], b['a'] = lin(aus[..., :3]), aus[..., 3:4]
 bezug = {}
 for b in bereiche:  # eine Bezugshelligkeit je Kleidungsstück, nicht je Insel
@@ -368,6 +397,9 @@ for b, x, y, w, h in lage:
         if art == 'stoff':
             hell = 1 + (hell - 1) * 1.6
         rgb = np.repeat(np.clip(hell, 0, 1.6) * 0.6, 3, -1)
+    if b['name'] == 'auge':  # Iris ruhiger: weniger Sättigung, etwas dunkler
+        grau = (rgb * HELL).sum(-1, keepdims=True)
+        rgb = grau + (rgb - grau) * 0.45
     if art in ('braue', 'wimper'):
         a = np.clip(a * (2.4 if art == 'braue' else 1.25), 0, 1)  # feine Härchen sonst unter der Alphaschwelle
     aus = np.concatenate([np.clip(srgb(np.clip(rgb, 0, 1)), 0, 1), a if b['alpha'] else np.ones_like(a)], -1)
@@ -380,48 +412,6 @@ for b, x, y, w, h in lage:
 log('Atlas:', len(lage), 'Stücke')
 teile.speichere(atlas, os.path.join(AUS, SPEC['id'] + '.png'))
 log('Atlas geschrieben', round(time.time() - t0, 1))
-
-# ---------------------------------------------------------------- Kopftuch: aus der Kopfhaut, etwas abgehoben, Gesicht frei
-augmitte = sum((v.co for v in augen.data.vertices), Vector()) / len(augen.data.vertices)
-augen_orte = [list(sum((v.co for v in augen.data.vertices if (v.co.x > 0) == li), Vector()) / max(1, sum(1 for v in augen.data.vertices if (v.co.x > 0) == li))) for li in (True, False)]
-
-
-def kopftuch():
-    bpy.ops.object.select_all(action='DESELECT'); basis.select_set(True); bpy.context.view_layer.objects.active = basis
-    bpy.ops.object.duplicate()
-    o = bpy.context.view_layer.objects.active; o.name = 'tuch'
-    kno = gewicht_knochen(o)
-    Hk = hoehe_roh - augmitte.z  # Auge bis Scheitel, etwa eine halbe Kopfhöhe
-    cz = augmitte.z - 0.36 * Hk
-
-    def frei(c):  # im Gesichtsoval?
-        return c.y < augmitte.y + 0.50 * Hk and (c.x / (0.66 * Hk)) ** 2 + ((c.z - cz) / (0.80 * Hk)) ** 2 < 1
-
-    bm = bmesh.new(); bm.from_mesh(o.data)
-    unten = G['neck_01'].z + 0.02 * Hk
-    weg = [f for f in bm.faces if not all(kno[v.index] in ('head', 'neck_01', 'spine_03', 'clavicle_l', 'clavicle_r') for v in f.verts) or f.calc_center_median().z < unten or frei(f.calc_center_median())]
-    bmesh.ops.delete(bm, geom=weg, context='FACES')
-    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
-    # Ohren und Nacken glätten, dann abheben
-    for _ in range(14):
-        bmesh.ops.smooth_vert(bm, verts=[v for v in bm.verts if not v.is_boundary], factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
-    bm.normal_update()
-    mitte = Vector((0, G['head'].y, augmitte.z))
-    for v in bm.verts:
-        hals = max(0.0, min(1.0, (augmitte.z - 0.9 * Hk - v.co.z) / (0.5 * Hk)))  # am Hals weiter, fällt locker
-        v.co += v.normal * hoehe_roh * (0.011 + 0.012 * hals)
-        if abs(v.co.x) > 0.5 * Hk and v.co.z > augmitte.z - 0.6 * Hk:  # Ohren nicht abzeichnen
-            v.co.x *= 0.97
-    uvl = bm.loops.layers.uv.verify()
-    for f in bm.faces:
-        for l in f.loops:
-            d = l.vert.co - mitte
-            l[uvl].uv = ((math.atan2(d.x, -d.y) / math.pi * 0.5 + 0.5) * 0.98 + 0.01, max(0.01, min(0.99, (d.z / Hk + 1.6) / 2.7)))
-    bm.to_mesh(o.data); bm.free(); o.data.update()
-    return o
-
-
-haare['tuch'] = kopftuch()
 
 # ---------------------------------------------------------------- Ausdünnen, Zusammenfügen
 ZIEL = SPEC.get('dreiecke', {})
@@ -461,6 +451,8 @@ def fuege(liste, name):
 
 koerper = fuege([basis] + kleid + [schuhe, augen, brauen, wimpern], 'koerper')
 rucksack = fuege([rucksack], 'rucksack')
+if kittel:
+    kittel = fuege([kittel], 'kittel')
 for h, o in haare.items():
     fuege([o], 'haar_' + h)
     # Haar-UV in den gemeinsamen Haaratlas legen
@@ -481,6 +473,8 @@ def fern(o, ziel, ohne_alpha=False):
 
 fern(koerper, ZIEL.get('fern', 2300))
 fern(rucksack, 160)
+if kittel:
+    fern(kittel, 420)
 for h in haare:
     fern(bpy.data.objects['haar_' + h], HAARE['stile'][h].get('fern', 260))
 
@@ -493,7 +487,7 @@ for o in bpy.data.objects:
 bpy.ops.object.select_all(action='SELECT')
 bpy.ops.export_scene.gltf(filepath=os.path.join(AUS, SPEC['id'] + '.roh.glb'), export_format='GLB', export_animations=False, export_skins=True, export_yup=True,
                           export_apply=False, export_all_influences=False, export_morph=False, export_materials='PLACEHOLDER', export_texcoords=True, export_normals=True)
-json.dump(dict(id=SPEC['id'], bereiche=tafel, hoehe_roh=hoehe_roh, groesse=SPEC.get('groesse', 1.7), art=SPEC.get('art'), alter=SPEC.get('alter'), augen=[[a[0], a[2], -a[1]] for a in augen_orte]), open(os.path.join(AUS, SPEC['id'] + '.json'), 'w'), indent=1)
+json.dump(dict(id=SPEC['id'], bereiche=tafel, hoehe_roh=hoehe_roh, groesse=SPEC.get('groesse', 1.7), art=SPEC.get('art'), alter=SPEC.get('alter'), augen=[[a[0], a[2], -a[1]] for a in augen_orte], augenradius=augen_radius / 2), open(os.path.join(AUS, SPEC['id'] + '.json'), 'w'), indent=1)
 if os.environ.get('BLEND'):
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(AUS, SPEC['id'] + '.blend'))
 log('fertig', round(time.time() - t0, 1), 's')

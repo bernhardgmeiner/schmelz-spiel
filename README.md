@@ -9,7 +9,7 @@
 | [AUFGABEN-ANLEITUNG.md](AUFGABEN-ANLEITUNG.md) | wie Lehrkräfte ihr eigenes Material ins Spiel bringen, dahinter die Tabelle |
 | [HANDOFF.md](HANDOFF.md) | Ausgangslage und 3D-Modell |
 
-## Stand: Version 3.0
+## Stand: Version 3.1
 
 **„Sieben Seiten“** (Start ohne Paket): Auf dem Schuldach steht seit 1973 eine Zeitkapsel, die 1998 geöffnet hätte werden sollen. Aus dem Kapselbuch fehlen sieben Seiten. Wer die Stationen löst und mit den Leuten im Haus redet, setzt das Buch wieder zusammen und erfährt, warum.
 
@@ -17,12 +17,13 @@
 - Drei Stockwerke: Erdgeschoß rund ums Atrium, 1. Stock mit Galerie, Sekretariat, Direktion und Lehrer:innenzimmer, 2. Stock mit Klassen rund ums Dach
 - Umgebung aus amtlichen Karten: echte Häuser, Wege, Bäume und Gärten rund um die Schule
 - Bild wie in einem heutigen Spiel: fotografierte Materialien, vorberechnetes Raumlicht, Kontaktschatten, Spiegelungen, Belichtung, die sich wie ein Auge anpasst
-- Menschen verschiedenen Alters mit Skelett und aufgenommenen Bewegungen
+- Menschen verschiedenen Alters mit Skelett und aufgenommenen Bewegungen; Geschlecht und Alter der eigenen Figur wählt man vor dem ersten Start, alles Weitere im Figureneditor
+- Sportplätze neben der Schule nach echten Aufnahmen gestaltet
 - 38 Aufgaben aus vielen Fächern, dazu eigenes Material der Lehrkräfte als Quest: einfügen, benennen, als Link, QR-Code oder Datei weitergeben (ohne Konto, ohne Server)
 - 3 Minispiele: Freiwürfe, Uni-Runde, Klavier-Echo
 - 12 Fundstücke, 12 Wissenstafeln mit Lexikon
 - Karte mit Schnellreise, Kapselbuch, Wegweiser auf Wunsch (Taste H), Figureneditor, Fotomodus, Tages- und Jahreszeiten
-- Deutsch und Englisch, Tastatur, Maus und Touch, eigene Anordnung für das Handy im Hoch- und Querformat
+- Deutsch und Englisch, Tastatur, Maus, Controller und Touch (fester Joystick unten rechts oder links), eigene Anordnung für das Handy im Hoch- und Querformat
 - Rückmeldung bis zur einzelnen Lücke, Tippfehler kosten keinen Versuch, gelöste Stationen lassen sich ansehen und nochmal üben
 - Barrierefreiheit: große Schrift, hoher Kontrast, weniger Bewegung, Aufgaben vorlesen (nur mit Stimmen, die am Gerät liegen), Hör-Aufgaben mit Text
 - Spielstand mitnehmen: als Code oder Datei auf einem anderen Gerät weiterspielen

@@ -166,6 +166,12 @@ Auslöser war Bernhards Urteil über 2.0: zu schlecht und zu verspielt. Leitlini
 - **Schärfe vor Bildrate:** Die Automatik hält etwa 30 Bilder pro Sekunde und rechnet erst dann kleiner.
 - **Aufgaben, Tabelle, Codes und Prüfseite** sind unverändert; alte Codes und Pakete gelten weiter.
 
+## Umbau 3.1 (Dezember 2026)
+
+- **Bildrate:** Am PC startet das Spiel auf „hoch“ und wechselt selbst auf „mittel“, wenn der Rechner es nicht schafft. Unsichtbares kostet nichts (`welt/matrizen.ts`), die Zeichenfläche ist auf großen Schirmen begrenzt.
+- **Handy:** Der Joystick steht fest in der Ecke, damit der Daumen die Figur nicht verdeckt. Der Rest des Bildes dreht den Blick.
+- **Räume und Raumplan** bleiben erfunden, bis Aufnahmen aus dem Haus vorliegen.
+
 ## Geschichte 3.1
 
 - **Anfang:** Die erste Station steht neben Frau Brandl, der Wegweiser zeigt bis zur ersten gelösten Aufgabe von selbst. Ist das Deckblatt ganz, erklärt sie Siegel und Leute und schickt zu Ms Novak.

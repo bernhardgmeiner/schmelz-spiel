@@ -134,7 +134,7 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
     if (!e) { e = { ziel: new THREE.WebGLCubeRenderTarget(192, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), stand: 0 }; bilder.set(n, e); }
     e.stand = lichtStand;
     const p = sp.uKPos.value, an = new Set(sichtVon(n, p)), alt = gemeinsam.uSpiegelAn.value, sch = renderer.shadowMap.needsUpdate;
-    zeige(an); leben.gruppe.visible = false; gemeinsam.uSpiegelAn.value = 0; renderer.shadowMap.needsUpdate = false;
+    zeige(an); leben.gruppe.visible = false; gemeinsam.uSpiegelAn.value = 0; renderer.shadowMap.needsUpdate = false; sp.uWuerfel.value = null; // sonst läse der Raum aus dem Bild, in das er gerade gezeichnet wird
     const kam = new THREE.CubeCamera(0.1, 400, e.ziel); kam.position.copy(p); szene.add(kam); kam.update(renderer, szene); szene.remove(kam);
     gemeinsam.uSpiegelAn.value = alt; renderer.shadowMap.needsUpdate = sch; leben.gruppe.visible = true; zeige(sichtbar);
     sp.uWuerfel.value = e.ziel.texture;

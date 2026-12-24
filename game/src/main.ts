@@ -80,19 +80,24 @@ let stufe = 1;
 /** Automatik: Anteil der Auflösung, passt sich laufend der Bildrate an */
 let dichte = 1;
 function setzeStufe(n: number) {
+  schonBis = performance.now() + 3000;
   stufe = n; setzeFigurenStufe(n); nach.stufe = n;
   setzeDichte(1);
   welt?.spiegelung(n > 0);
   welt?.himmel.schatten(STUFEN[n].schatten);
 }
-/** Mit zeitlicher Glättung ändert die Automatik nur, wie groß die Szene gerechnet wird: Das Bild selbst behält seine Größe, den Wechsel sieht man nicht. */
+/**
+ * Mit zeitlicher Glättung ändert die Automatik zuerst nur, wie groß die Szene gerechnet wird: Das Bild selbst behält seine Größe,
+ * den Wechsel sieht man nicht. Reicht das nicht (unter 0,8), wird auch die Zeichenfläche in groben Schritten kleiner: Auf schwachen
+ * Grafikkarten kostet jeder Durchgang über das volle Bild mehrere Millisekunden, die sich nur so sparen lassen.
+ */
 function setzeDichte(d: number) {
   dichte = d;
-  const hoch = nach.moeglich && stufe > 0, px = Math.min(devicePixelRatio, STUFEN[stufe].px) * (hoch ? 1 : d);
-  nach.massstab = hoch ? MASSSTAB[stufe] * d : 1; nach.schaerfe = hoch ? 0.42 + (1 - nach.massstab) * 0.7 : 0.28 + (1 - d) * 0.9;
+  const hoch = nach.moeglich && stufe > 0, flaeche = hoch ? Math.min(1, Math.max(0.75, Math.round((d / 0.8) * 20) / 20)) : d, px = Math.min(devicePixelRatio, STUFEN[stufe].px) * flaeche;
+  nach.massstab = hoch ? MASSSTAB[stufe] * Math.max(d, 0.8) : 1; nach.schaerfe = hoch ? 0.42 + (1 - nach.massstab) * 0.7 : 0.28 + (1 - d) * 0.9;
   if (Math.abs(gesetztPx - px) > 1e-3) { gesetztPx = px; renderer.setPixelRatio(px); groesse(); }
 }
-let gesetztPx = -1;
+let gesetztPx = -1, schonBis = 0;
 function groesse() {
   renderer.setSize(innerWidth, innerHeight);
   kamera.aspect = innerWidth / innerHeight;
@@ -703,24 +708,35 @@ function schleife() {
   messe(roh);
   bild(Math.min(roh, 1 / 20));
 }
-/** Automatische Qualität: Ein scharfes Bild mit ruhigen 30 Bildern zählt mehr als ein weiches mit 60. Erst etwas kleiner rechnen, dann eine Stufe herunter. */
+/**
+ * Automatische Qualität: Ein scharfes Bild mit ruhigen 30 Bildern zählt mehr als ein weiches mit 60. Erst kleiner rechnen, dann eine Stufe herunter.
+ * Läuft es lange ruhig und schnell, geht es auch wieder hinauf (höchstens zweimal je Sitzung, damit es nicht pendelt).
+ * Nach dem Start, einem Stufenwechsel und jedem Stocken (Laden, Ortswechsel) wird ein paar Sekunden nicht gemessen.
+ */
 function messe(dt: number) {
-  if (stand.einst.qualitaet !== 'auto' || document.hidden || !gestartet || dt > 0.5) return;
+  if (stand.einst.qualitaet !== 'auto' || document.hidden || !gestartet) return;
+  const jetzt = performance.now();
+  if (dt > 0.25) { schonBis = Math.max(schonBis, jetzt + 2500); bilder = messung = 0; return; }
+  if (jetzt < schonBis) { bilder = messung = 0; return; }
   bilder++; messung += dt;
   if (messung < 0.8) return;
   const fps = bilder / messung, dauer = messung;
   bilder = messung = 0;
-  const kleinste = [0.6, 0.72, 0.8][stufe]; // mit zeitlicher Glättung fällt kleineres Rechnen kaum auf
+  const kleinste = 0.6;
+  schnelleZeit = fps > 38 ? schnelleZeit + dauer : fps < 36 ? 0 : schnelleZeit;
   if (fps < 29 && dichte > kleinste) {
     if (ruhigeZeit < 6) dichteMax = Math.max(kleinste, dichte - 0.05); // Diese Auflösung war zu viel
-    ruhigeZeit = 0; setzeDichte(Math.max(kleinste, dichte * THREE.MathUtils.clamp(Math.sqrt(fps / 34), 0.8, 0.95)));
+    ruhigeZeit = schnelleZeit = 0; setzeDichte(Math.max(kleinste, dichte * THREE.MathUtils.clamp(Math.sqrt(fps / 34), 0.8, 0.95)));
   } else if (fps > 42) {
     ruhigeZeit += dauer;
     if (ruhigeZeit > 5 && dichte < dichteMax - 0.01) { ruhigeZeit = 0; setzeDichte(Math.min(dichteMax, dichte + 0.08)); }
+    else if (ruhigeZeit > 40 && dichteMax < 1) { ruhigeZeit = 0; dichteMax = Math.min(1, dichteMax + 0.1); } // vielleicht war es nur fremde Last
   }
+  if (schnelleZeit > 30 && dichte > 0.99 && stufe < wunschStufe() && hinauf < 2) { hinauf++; schnelleZeit = 0; dichteMax = 1; setzeStufe(stufe + 1); }
   traege = fps < 26 && dichte <= kleinste + 0.01 ? traege + 1 : 0;
-  if (traege >= 3 && stufe > 0) { traege = 0; dichteMax = 1; setzeStufe(stufe - 1); }
+  if (traege >= 3 && stufe > 0) { traege = 0; dichteMax = 1; schnelleZeit = 0; setzeStufe(stufe - 1); }
 }
+let schnelleZeit = 0, hinauf = 0;
 
 function bild(dt: number) {
   zeit += dt;

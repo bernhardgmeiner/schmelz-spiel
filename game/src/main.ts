@@ -166,6 +166,8 @@ async function laden() {
   await questDa;
   if (quest) standFuerQuest(quest.paket);
   welt = w;
+  // Programme der Welt schon jetzt anmelden: Die Grafikkarte übersetzt sie, während Figuren und Stationen entstehen
+  setzeStufe(wunschStufe()); nach.bereite(szene, kamera);
   balken(0.8);
   let ladetext = t().bereit;
   if (quest) aufgaben = quest.aufgaben;

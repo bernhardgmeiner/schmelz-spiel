@@ -77,7 +77,15 @@ void main(){ vec4 a=texture2D(muster,vUv);
 async function baueStapel(renderer: THREE.WebGLRenderer): Promise<[THREE.Texture, THREE.Texture]> {
   // Handys und Tablets bekommen die halbe Kantenlänge
   const px = matchMedia('(pointer: coarse)').matches ? 512 : 1024;
-  const lader = new THREE.TextureLoader(), hol = (n: string) => lader.loadAsync(`${import.meta.env.BASE_URL}stoffe/${n}.webp`).then((t) => { t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 1; return t; });
+  // Bilder abseits des Hauptfadens auspacken (createImageBitmap), sonst hält jedes den Aufbau beim Hochladen auf
+  const lader = new THREE.TextureLoader(), wickle = (t: THREE.Texture) => { t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 1; t.needsUpdate = true; return t; };
+  const hol = async (n: string): Promise<THREE.Texture> => {
+    const adr = `${import.meta.env.BASE_URL}stoffe/${n}.webp`;
+    try {
+      const a = await fetch(adr); if (!a.ok) throw new Error(String(a.status));
+      return wickle(new THREE.Texture(await createImageBitmap(await a.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }) as unknown as HTMLImageElement));
+    } catch { return wickle(await lader.loadAsync(adr)); }
+  };
   const fotos = new Map<number, Promise<[THREE.Texture, THREE.Texture] | null>>(FOTOS.map((s) => [stoffNr(s), Promise.all([hol(`${s}-f`), hol(`${s}-n`)]).catch(() => null)]));
   const flach = { depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter } as const;
   const rohZiel = new THREE.WebGLRenderTarget(px, px, { ...flach, type: THREE.HalfFloatType, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping }), ziel = new THREE.WebGLRenderTarget(px, px, flach);

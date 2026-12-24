@@ -40,8 +40,11 @@ export const HAUPTSTRASSE: P2[] = [[-190, -200], [-190.5, -120], [-191, -59], [-
 
 export interface Draussen { gruppe: THREE.Group; update: (p: THREE.Vector3) => void }
 
-export async function baueUmgebung(b: Bauer, physik: RAPIER.World, himmel: Himmel, renderer: THREE.WebGLRenderer): Promise<Draussen> {
-  const [karte, luft] = await Promise.all([ladeKarte(), ladeBild('daten/boden.jpg')]);
+/** Karte und Luftbild schon beim Start anfordern. */
+export const ladeDraussen = () => Promise.all([ladeKarte(), ladeBild('daten/boden.jpg')]);
+
+export async function baueUmgebung(b: Bauer, physik: RAPIER.World, himmel: Himmel, renderer: THREE.WebGLRenderer, daten = ladeDraussen()): Promise<Draussen> {
+  const [karte, luft] = await daten;
   const zeit = jahreszeit(), winter = zeit === 'winter', zufall = pseudoZufall(15), gruppe = new THREE.Group(), lagen = new Lagen(), maske = new Maske();
   bodenPhysik(physik);
   karte.huetten = karte.huetten.filter(([x, z]) => Math.abs(x) > 19 || z < 82 || z > 116); // Dort liegt im Spiel der Schulgarten

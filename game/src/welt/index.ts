@@ -7,7 +7,7 @@ import { baueDachhof } from './dachhof';
 import { Himmel } from './himmel';
 import { baueGebaeude } from './gebaeude';
 import { baueInnen } from './innen';
-import { baueUmgebung } from './umgebung';
+import { baueUmgebung, ladeDraussen } from './umgebung';
 import { Leben } from './leben';
 import { Raumlicht } from './licht';
 import { imDachhof, imHaus, stockwerk } from './masse';
@@ -68,12 +68,18 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
   const raumlicht = new Raumlicht();
   const bauer = new Bauer(szene, physik);
   const himmel = new Himmel(szene, bauer, renderer);
-  laden(0.1); await raumlicht.lade(); laden(0.35);
+  // Raumlicht, Karte und Luftbild laden nebenher, gebaut wird sofort
+  const lichtDa = raumlicht.lade(), draussenDa = ladeDraussen();
+  const pause = () => new Promise((r) => setTimeout(r, 0)); // der Ladebalken soll sich bewegen
+  laden(0.1); await pause();
   baueGebaeude(bauer);
+  laden(0.25); await pause();
   const schilder = baueInnen(bauer, szene);
   let oberlicht!: THREE.Mesh;
   bauer.in('dachhof', 'matt', () => { oberlicht = baueDachhof(bauer, himmel); });
-  const draussen = await baueUmgebung(bauer, physik, himmel, renderer);
+  laden(0.55); await pause();
+  const draussen = await baueUmgebung(bauer, physik, himmel, renderer, draussenDa);
+  await lichtDa;
   laden(0.85);
   const zonen = bauer.fertig();
   zonen.get('dachhof')!.add(oberlicht);

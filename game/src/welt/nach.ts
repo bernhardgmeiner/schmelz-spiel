@@ -294,8 +294,11 @@ export class Nach {
   bereite(szene: THREE.Object3D, kamera: THREE.Camera) {
     const r = this.r;
     if (!this.an) { r.compile(szene, kamera); return; }
-    r.setRenderTarget(this.ziel); r.compile(szene, kamera); r.setRenderTarget(null);
-    for (const m of [this.mTief, this.mAo, this.mWeich, this.mHell, this.mKlein, this.mMess, this.mBel, this.mSumme, ...this.mZeit, ...this.mEnde, this.mEndeZ]) { this.netz.material = m; r.compile(this.s, this.k); }
+    r.setRenderTarget(this.ziel); r.compile(szene, kamera);
+    // Die Schritte genau so anmelden, wie sie laufen (in ein Zwischenbild oder auf den Schirm), sonst entstehen sie im ersten Bild noch einmal
+    for (const m of [this.mTief, this.mAo, this.mWeich, this.mHell, this.mKlein, this.mMess, this.mBel, this.mSumme, ...this.mZeit]) { this.netz.material = m; r.compile(this.s, this.k); }
+    r.setRenderTarget(null);
+    for (const m of this.vereint ? this.mEnde : [...this.mEnde, this.mEndeZ]) { this.netz.material = m; r.compile(this.s, this.k); }
   }
 
   render(szene: THREE.Object3D, kamera: THREE.Camera) {

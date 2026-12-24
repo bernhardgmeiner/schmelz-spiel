@@ -6,7 +6,7 @@ import '@fontsource/atkinson-hyperlegible/700.css';
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { zeigeAufgabe } from './aufgaben/ansicht';
-import { aufgabenFuerPaket, ladeAufgaben, ladeDialoge, ladeEinstellungen, type Aufgabe, type DialogSchritt } from './aufgaben/daten';
+import { aufgabenFuerPaket, ladeAufgaben, ladeDialoge, ladeEinstellungen, ladeEntwurf, leseAufgaben, PROBE, type Aufgabe, type DialogSchritt } from './aufgaben/daten';
 import { Eingabe } from './eingabe';
 import { Fortschritt } from './fortschritt';
 import { beiSprachwechsel, l, setzeSprache, sprache, t } from './i18n';
@@ -111,7 +111,7 @@ async function laden() {
     baueWelt(szene, physik, (a) => balken(0.1 + a * 0.6)),
     (async () => {
       const e = await ladeEinstellungen();
-      const [a, d] = await Promise.all([ladeAufgaben(e.aufgabenQuelle), ladeDialoge(e.dialogQuelle)]);
+      const [a, d] = await Promise.all([paket === PROBE ? leseAufgaben(ladeEntwurf().map((z) => ({ ...z, paket: PROBE }))) : ladeAufgaben(e.aufgabenQuelle), ladeDialoge(e.dialogQuelle)]);
       return { ...a, dialoge: d };
     })().catch((err) => { console.error(err); return null; }),
   ]);
@@ -497,17 +497,20 @@ function freieKamera(dt: number, zeit: number) {
   if (figurAnsicht) {
     const g = spieler.figur.gruppe, r = g.rotation.y;
     const vorn = new THREE.Vector3(-Math.sin(r), 0, -Math.cos(r)), quer = new THREE.Vector3(vorn.z, 0, -vorn.x);
-    const schmal = innerWidth < 800;
+    const schmal = innerWidth <= 760;
+    // Figur in die freie Fläche links vom Fenster rücken
+    const f = document.querySelector('.fenster')?.getBoundingClientRect(), anteil = f ? f.width / innerWidth : 0.35;
+    const halb = 2.7 * Math.tan(THREE.MathUtils.degToRad(kamera.fov / 2)) * kamera.aspect;
     kZiel.copy(g.position).addScaledVector(vorn, schmal ? 3.4 : 2.7).add(new THREE.Vector3(0, 1.35, 0));
-    kBlick.copy(g.position).add(new THREE.Vector3(0, schmal ? 0.1 : 0.95, 0)).addScaledVector(quer, schmal ? 0 : -0.8);
+    kBlick.copy(g.position).add(new THREE.Vector3(0, schmal ? 0.1 : 0.95, 0)).addScaledVector(quer, schmal ? 0 : halb * anteil);
   } else if (gespraech) {
     const c = new THREE.Vector3(...gespraech.ort), p = spieler.position, r = p.clone().sub(c).setY(0).normalize();
     r.applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.5);
     kZiel.copy(c).addScaledVector(r, 2.1).add(new THREE.Vector3(0, 1.62, 0));
     kBlick.copy(c).add(new THREE.Vector3(0, 1.08, 0));
   } else if (!gestartet) {
-    const w = stand.einst.ruhig ? 0.35 : 0.35 + Math.sin(zeit * 0.05) * 0.5;
-    kZiel.set(Math.sin(w) * 34, 8.5, -30 - Math.cos(w) * 6);
+    const w = stand.einst.ruhig ? 0 : Math.sin(zeit * 0.06) * 0.35;
+    kZiel.set(Math.sin(w) * 22, 5.4, -20.5 - Math.cos(w) * 5);
     kBlick.set(innerWidth > 900 ? 9 : 0, innerWidth > 900 ? 5 : 1, 6);
     schnell = 1.2;
   } else return;
@@ -555,9 +558,9 @@ function bild(dt: number) {
   welt!.leben.update(dt, zeit, mitte);
   welt!.sichtbarkeit(kamera.position);
   animiere(stationen, zeit, mitte);
-  animiereCharaktere(bewohner, zeit, mitte, (id) => geschichte.ruft(id));
+  animiereCharaktere(bewohner, zeit, mitte, (id) => geschichte.ruft(id), gespraech?.id ?? null);
   tafeln.forEach((x, i) => { x.marke.rotation.y = zeit + i; x.marke.visible = !stand.tafeln.includes(x.id); });
-  punkte.forEach((p) => { if (p.raute) p.raute.rotation.y = zeit * 1.2; });
+  punkte.forEach((p) => { if (p.raute) { p.raute.rotation.y = zeit * 1.2; p.raute.parent!.visible = !mini.laeuft; } });
   kipferl.update(zeit);
   fest.update(dt);
   if (gestartet) {

@@ -3,16 +3,12 @@
 // gestaltet; Lage und Größe der Räume sind für das Spiel erfunden und zeigen
 // bewusst nicht den echten Plan des Hauses.
 
+import { ATRIUM, BODEN, FREIWURF_Z, GALERIE, GRUBE, STUFE } from './masse';
 import * as THREE from 'three';
 import { Bauer, bildflaeche, pseudoZufall, schild, SCHRIFT, type BauOpt } from './bauer';
 import { TUER_BREITE, TUER_HOEHE } from './gebaeude';
 import { jahreszeit } from '../kern/stand';
 
-export const BODEN = 0.3;
-export const STUFE = 0.35;
-export const GRUBE = BODEN - 4 * STUFE;
-export const GALERIE = 4.6;
-export const ATRIUM = { x0: -11, x1: 11, z0: 9, z1: 37 };
 const RH = 3.6; // Raumhöhe
 
 const WEISS = 0xf7f3ea, SOCKEL = 0x4b7fb8, BEIGE = 0xecc697, BLAU = 0x4f86bd, HOLZ = 0x6b4329, GELB = 0xf0cf62, ORANGE = 0xd97a3e;
@@ -378,7 +374,7 @@ function galerie(b: Bauer, haenge: Haenge) {
     ['1848', 'Märzgefallene', '35 Tote der Revolution werden hier begraben.'],
     ['bis 1918', 'Exerzierplatz', 'Soldaten üben, der Kaiser schaut zu.'],
     ['1920', 'Kleingärten', 'Nach dem Krieg wächst hier Gemüse gegen den Hunger.'],
-    ['ab 1910', 'Nibelungenviertel', 'Straßen heißen nach Figuren einer Sage.'],
+    ['um 1912', 'Nibelungenviertel', 'Straßen heißen nach Figuren einer Sage.'],
     ['1958', 'Stadthalle', 'Roland Rainers Halle, auf altem Friedhofsgrund.'],
     ['seit 1972/73', 'Unsere Schule', 'Das Gymnasium zieht auf die Schmelz.'],
   ];
@@ -628,7 +624,6 @@ function nordgang(b: Bauer, haenge: Haenge) {
 
 // ---------- Turnsaal ----------
 export const KORB = new THREE.Vector3(0, BODEN + 3.05, 80.6);
-export const FREIWURF_Z = 80.6 - 4.225;
 
 function turnsaal(b: Bauer, haenge: Haenge) {
   const X = 9.7, z0 = 57, z1 = 82.8, H = 6.1, POLSTER = 0x3d5c96;
@@ -690,3 +685,5 @@ function turnsaal(b: Bauer, haenge: Haenge) {
   haenge(schild(['Schulgarten →', 'Exit'], 1.8, 0.6, '#3f8f6a'), 0, BODEN + 4.2, z1 - 0.1, Math.PI);
 }
 
+
+export { ATRIUM, BODEN, FREIWURF_Z, GALERIE, GRUBE, STUFE };

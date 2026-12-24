@@ -48,6 +48,11 @@ export interface Einstellungen {
   dialogQuelle: string;
 }
 
+export type Zeile = Record<string, string>;
+export const SPALTEN = ['id', 'paket', 'fach', 'sprache', 'typ', 'ort', 'figur', 'titel', 'frage', 'antworten', 'richtig', 'medien', 'hinweis', 'wissen', 'punkte', 'quelle'];
+/** Entwurf aus der Aufgaben-Werkstatt, spielbar mit ?paket=probe */
+export const PROBE = 'probe', ENTWURF = 'schmelz:werkstatt';
+
 const TYPEN: AufgabenTyp[] = [
   'multiple_choice', 'wahr_falsch', 'lueckentext', 'zuordnen',
   'reihenfolge', 'zahl', 'bild_klick', 'dialog',
@@ -61,7 +66,11 @@ async function ladeCsv(url: string): Promise<Record<string, string>[]> {
   const antwort = await fetch(url, { cache: 'no-cache' });
   if (!antwort.ok) throw new Error(`${url}: ${antwort.status}`);
   const text = await antwort.text();
-  const erg = Papa.parse<Record<string, string>>(text, {
+  return leseCsv(text);
+}
+
+export function leseCsv(text: string): Zeile[] {
+  const erg = Papa.parse<Zeile>(text.replace(/^\uFEFF/, ''), {
     header: true,
     skipEmptyLines: 'greedy',
     transformHeader: (h) => h.trim().toLowerCase(),
@@ -90,7 +99,16 @@ export async function ladeEinstellungen(): Promise<Einstellungen> {
 }
 
 export async function ladeAufgaben(quelle: string): Promise<{ aufgaben: Aufgabe[]; warnungen: string[] }> {
-  const zeilen = await ladeCsv(basis(quelle));
+  return leseAufgaben(await ladeCsv(basis(quelle)));
+}
+
+export const ladeZeilen = (quelle: string): Promise<Zeile[]> => ladeCsv(basis(quelle));
+
+export function ladeEntwurf(): Zeile[] {
+  try { const z = JSON.parse(localStorage.getItem(ENTWURF) || '[]'); return Array.isArray(z) ? z : []; } catch { return []; }
+}
+
+export function leseAufgaben(zeilen: Zeile[]): { aufgaben: Aufgabe[]; warnungen: string[] } {
   const aufgaben: Aufgabe[] = [];
   const warnungen: string[] = [];
   const ids = new Set<string>();

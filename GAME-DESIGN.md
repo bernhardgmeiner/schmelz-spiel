@@ -141,3 +141,16 @@ Nicht im Prototyp: weitere Geschosse, Karte, Figurenauswahl, Video.
 - **Barrierefreiheit:** Schriftgröße, Kontraste, Untertitel für Audio. Ich plane Grundlagen von Anfang an mit.
 - **Credits:** Ersteller:in des 3D-Modells fragen, ob und wie genannt; Namensnennung für offene Geodaten.
 - **Titel des Spiels.**
+
+
+## 11. Ausbau 1.0 (24. Dezember 2026)
+
+Die Abschnitte oben sind das freigegebene Konzept. Der Ausbau hält sich daran und ergänzt Folgendes:
+
+- **Geschichte als Standard:** Ohne Paket startet „Das Rätsel der Zeitkapsel“. Pakete der Lehrkräfte bleiben die freie Lernlandschaft ohne Geschichte.
+- **Innenräume erfunden:** Statt des ganzen Hauses nach Fluchtwegplänen gibt es ausgewählte, frei erfundene Räume. Das Spiel ist öffentlich, ein echter Plan der Schule gehört deshalb nicht hinein.
+- **Mehr zu tun:** Minispiele, Kipferl, Wissenstafeln, Ränge, Fotomodus.
+- **Tages- und Jahreszeiten:** abweichend von „Tageszeit fix, kein Wetter“. Standard ist der Tag, die Jahreszeit folgt dem Datum, beides ist einstellbar.
+- **Aufgaben-Werkstatt:** Lehrkräfte brauchen die Rohtabelle nicht mehr anzugreifen.
+- **Ton:** Musik und Geräusche entstehen im Browser, getrennt regelbar.
+- **Ideen von Tiny Wien** (tinyvienna.at): verkleinerte Welt zum Herumgehen, kurze Wege, Sammeln, Schnellreise. Übernommen sind nur Ideen, kein Code und keine Dateien.

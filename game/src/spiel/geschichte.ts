@@ -102,7 +102,7 @@ export class Geschichte {
     const abst = (a: Auftrag) => { const o = figur(a.figur).ort; return Math.hypot(o[0] - pos.x, o[2] - pos.z) + Math.abs(o[1] - pos.y) * 4; };
     const a = offen.sort((x, y) => abst(x) - abst(y))[0];
     const z = this.zaehle(a.id);
-    if (!stand.gesprochen.includes(a.figur) || z.geloest >= z.noetig) return { text: t().reden(figur(a.figur).name), unter: bereichName(a.id), ort: figur(a.figur).ort, stand: [z.geloest, z.noetig] };
+    if (!stand.gesprochen.includes(a.figur) || z.geloest >= z.noetig) return { text: t().reden(figur(a.figur).name), unter: bereichName(a.id), ort: figur(a.figur).ort, stand: [Math.min(z.geloest, z.noetig), z.noetig] };
     const s = this.stationen().filter((x) => x.bereich === a.id && !this.istGeloest(x.aufgabe.id)).sort((x, y) => x.pos.distanceTo(pos as never) - y.pos.distanceTo(pos as never))[0];
     return { text: l(a.titel), unter: bereichName(a.id), ort: s ? (s.pos.toArray() as P3) : figur(a.figur).ort, stand: [Math.min(z.geloest, z.noetig), z.noetig] };
   }

@@ -1,8 +1,8 @@
 // Orte der Spielwelt: Bereiche, Stationsplätze, Figuren, Schnellreise, Fundstücke.
 // Koordinaten: x+ = Westen, z+ = Norden, y = oben.
 
-import { ATRIUM, BODEN, FREIWURF_Z, GALERIE, GRUBE } from '../welt/innen';
-import { DACH_Y, STADION } from '../welt/umgebung';
+import { ATRIUM, BODEN, FREIWURF_Z, GALERIE, GRUBE } from '../welt/masse';
+import { DACH_Y, STADION } from '../welt/masse';
 import type { FigurOpt } from '../welt/figur';
 
 export type P3 = [x: number, y: number, z: number];
@@ -27,17 +27,17 @@ export const BLICK = { N, S, W, O };
 export const BEREICHE: Bereich[] = [
   { id: 'vorplatz', name: { de: 'Vorplatz', en: 'Forecourt' }, kurz: { de: 'Vorplatz', en: 'Forecourt' }, farbe: '#d08a4e', flaeche: [-16, -22, 16, 0], stock: 0, reise: [0, 0.1, -14], blick: N, innen: false },
   { id: 'atrium', name: { de: 'Atrium', en: 'Atrium' }, kurz: { de: 'Atrium', en: 'Atrium' }, farbe: '#4f7cab', flaeche: [-11, 0, 11, 37], stock: 0, reise: [0, BODEN, 7.5], blick: N, innen: true },
-  { id: 'bibliothek', name: { de: 'Bibliothek', en: 'Library' }, kurz: { de: 'Bibliothek', en: 'Library' }, farbe: '#2f9c95', flaeche: [11.3, 10, 21.4, 22.5], stock: 0, reise: [12.6, BODEN, 16], blick: W, innen: true },
-  { id: 'klasse', name: { de: 'Klassenzimmer', en: 'Classroom' }, kurz: { de: 'Klasse', en: 'Class' }, farbe: '#3f77b5', flaeche: [11.3, 24, 21.4, 36.5], stock: 0, reise: [12.2, BODEN, 30], blick: W, innen: true },
-  { id: 'labor', name: { de: 'Labor', en: 'Laboratory' }, kurz: { de: 'Labor', en: 'Lab' }, farbe: '#8a5bb0', flaeche: [-21.4, 10, -11.3, 22.5], stock: 0, reise: [-12.4, BODEN, 16], blick: O, innen: true },
-  { id: 'musik', name: { de: 'Musiksaal', en: 'Music room' }, kurz: { de: 'Musik', en: 'Music' }, farbe: '#d94f70', flaeche: [-21.4, 24, -11.3, 36.5], stock: 0, reise: [-12.4, BODEN, 30], blick: O, innen: true },
+  { id: 'bibliothek', name: { de: 'Bibliothek', en: 'Library' }, kurz: { de: 'Bibliothek', en: 'Library' }, farbe: '#2f9c95', flaeche: [11.3, 10, 21.4, 22.5], stock: 0, reise: [15, BODEN, 16], blick: W, innen: true },
+  { id: 'klasse', name: { de: 'Klassenzimmer', en: 'Classroom' }, kurz: { de: 'Klasse', en: 'Class' }, farbe: '#3f77b5', flaeche: [11.3, 24, 21.4, 36.5], stock: 0, reise: [14.6, BODEN, 30], blick: W, innen: true },
+  { id: 'labor', name: { de: 'Labor', en: 'Laboratory' }, kurz: { de: 'Labor', en: 'Lab' }, farbe: '#8a5bb0', flaeche: [-21.4, 10, -11.3, 22.5], stock: 0, reise: [-14.8, BODEN, 16], blick: O, innen: true },
+  { id: 'musik', name: { de: 'Musiksaal', en: 'Music room' }, kurz: { de: 'Musik', en: 'Music' }, farbe: '#d94f70', flaeche: [-21.4, 24, -11.3, 36.5], stock: 0, reise: [-14.8, BODEN, 30], blick: O, innen: true },
   { id: 'gang', name: { de: 'Nordgang', en: 'North corridor' }, kurz: { de: 'Gang', en: 'Corridor' }, farbe: '#b08c5a', flaeche: [-21, 37.3, 21, 57], stock: 0, reise: [0, BODEN, 40.5], blick: N, innen: true },
-  { id: 'turnsaal', name: { de: 'Turnsaal', en: 'Gym' }, kurz: { de: 'Turnsaal', en: 'Gym' }, farbe: '#c98a10', flaeche: [-9.7, 57, 9.7, 83], stock: 0, reise: [0, BODEN, 59], blick: N, innen: true },
+  { id: 'turnsaal', name: { de: 'Turnsaal', en: 'Gym' }, kurz: { de: 'Turnsaal', en: 'Gym' }, farbe: '#c98a10', flaeche: [-9.7, 57, 9.7, 83], stock: 0, reise: [0, BODEN, 61.5], blick: N, innen: true },
   { id: 'garten', name: { de: 'Schulgarten', en: 'School garden' }, kurz: { de: 'Garten', en: 'Garden' }, farbe: '#3f8f6a', flaeche: [-17, 84, 17, 112.6], stock: 0, reise: [0, 0.1, 88.5], blick: N, innen: false },
   { id: 'galerie', name: { de: 'Galerie, 1. Stock', en: 'Gallery, 1st floor' }, kurz: { de: 'Galerie', en: 'Gallery' }, farbe: '#17324a', flaeche: [ATRIUM.x0, ATRIUM.z0, ATRIUM.x1, ATRIUM.z1], stock: 1, reise: [-3.6, GALERIE, 35.8], blick: O, innen: true },
-  { id: 'dach', name: { de: 'Dachgarten', en: 'Roof garden' }, kurz: { de: 'Dach', en: 'Roof' }, farbe: '#7a9a3a', flaeche: [-10.4, 9.6, 10.4, 17.4], stock: 2, reise: [-6.4, DACH_Y, 11.4], blick: W, innen: false },
+  { id: 'dach', name: { de: 'Dachgarten', en: 'Roof garden' }, kurz: { de: 'Dach', en: 'Roof' }, farbe: '#7a9a3a', flaeche: [-10.4, 11.3, 10.4, 17.4], stock: 2, reise: [-6.4, DACH_Y, 12.8], blick: W, innen: false },
   { id: 'stadion', name: { de: 'Stadion', en: 'Stadium' }, kurz: { de: 'Stadion', en: 'Stadium' }, farbe: '#c9573c', flaeche: [-45, -215, 45, -36], stock: 0, reise: [37, 0.1, STADION.zN + 2], blick: S, innen: false },
-  { id: 'kleingaerten', name: { de: 'Kleingärten', en: 'Allotments' }, kurz: { de: 'Kleingärten', en: 'Allotments' }, farbe: '#6a9a4a', flaeche: [54, -18, 160, 152], stock: 0, reise: [46, 0.1, 40], blick: W, innen: false },
+  { id: 'kleingaerten', name: { de: 'Kleingärten', en: 'Allotments' }, kurz: { de: 'Kleingärten', en: 'Allotments' }, farbe: '#6a9a4a', flaeche: [54, -18, 160, 152], stock: 0, reise: [46, -0.14, 40], blick: W, innen: false },
   { id: 'hartplatz', name: { de: 'Hartplatz', en: 'Hard court' }, kurz: { de: 'Hartplatz', en: 'Court' }, farbe: '#b5553f', flaeche: [-104, 30, -70, 74], stock: 0, reise: [-72, 0.1, 71], blick: O, innen: false },
 ];
 export const bereich = (id: string) => BEREICHE.find((b) => b.id === id)!;
@@ -90,7 +90,7 @@ export const CHARAKTERE: Charakter[] = [
 
 /** Aktionspunkte: Lift, Minispiele, Zeitkapsel */
 export const PUNKTE = {
-  lift: [[0, BODEN, 33.7], [0, GALERIE, 35.9], [-6.9, DACH_Y, 11]] as P3[],
+  lift: [[0, BODEN, 33.7], [0, GALERIE, 35.9], [-7.3, DACH_Y, 12.5]] as P3[],
   quiz: [0, GRUBE + 0.12, 21] as P3,
   klavier: [-15.2, BODEN, 31.7] as P3,
   freiwurf: [0, BODEN, FREIWURF_Z - 0.6] as P3,
@@ -103,7 +103,7 @@ export const PUNKTE = {
 export const KIPFERL: P3[] = [
   [14.4, 0, -5.5], [-14.4, 0, -14], [0, 0, -20.5], [-6.5, BODEN, 7.4], [6.5, BODEN, 1.4], [0, GRUBE, 16], [-5, GRUBE, 26.6], [9.4, BODEN, 23.6], [-9.6, BODEN, 34.6], [9.8, BODEN, 12.4],
   [16.8, BODEN, 11.1], [20.8, BODEN, 20], [20.8, BODEN, 30.6], [-20.8, BODEN, 16], [-14.6, BODEN, 21.8], [-20.7, BODEN, 25], [-14, BODEN + 0.15, 36], [18, BODEN, 38.4], [-18, BODEN, 38.4], [0, BODEN, 51],
-  [8.9, BODEN, 81.4], [-8.9, BODEN, 58], [14.6, 0, 99.5], [-15.6, 0, 99.5], [-10, GALERIE, 35.5], [10, GALERIE, 10], [0, DACH_Y, 10.9], [-37, 0, -125], [44, 0, 100], [-87, 0, 52],
+  [8.9, BODEN, 81.4], [-8.9, BODEN, 58], [14.6, 0, 99.5], [-15.6, 0, 99.5], [-10, GALERIE, 35.5], [10, GALERIE, 10], [2.6, DACH_Y, 14.8], [-37, 0, -125], [44, 0, 100], [-87, 0, 52],
 ];
 
 /** Wissenstafeln der Schmelz: id wie im Lexikon. */

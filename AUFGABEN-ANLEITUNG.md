@@ -1,5 +1,9 @@
 # Aufgaben anlegen
 
+**Am einfachsten geht es mit der Aufgaben-Werkstatt** (`werkstatt.html`, im Spiel unter Menü, Für Lehrkräfte): Formular ausfüllen, Vorschau ansehen, im Spiel ausprobieren, Tabelle herunterladen. Die Werkstatt prüft, ob etwas fehlt. Der Entwurf bleibt im Browser.
+
+Die heruntergeladene Datei ersetzt `game/public/daten/aufgaben.csv`. Lade dafür vorher „Aufgaben des Spiels laden“, damit die bestehenden Aufgaben erhalten bleiben. Oder du importierst sie in ein Google Sheet und trägst dessen CSV-Link in `game/public/daten/einstellungen.json` ein.
+
 Jede Zeile der Tabelle `game/public/daten/aufgaben.csv` ist eine Station im Spiel. Bearbeiten geht mit Excel, LibreOffice oder Google Sheets (als CSV speichern, Trennzeichen Komma, Kodierung UTF-8).
 
 ## Spalten
@@ -13,11 +17,13 @@ Jede Zeile der Tabelle `game/public/daten/aufgaben.csv` ist eine Station im Spie
 | `typ` | ja | siehe unten |
 | `ort` | nein | Stationsplatz (siehe unten); leer = automatisch |
 | `figur` | nein | erfundene Figur, die die Aufgabe stellt; dann steht dort eine Person statt eines Pults |
+| `titel` | nein | Überschrift im Aufgabenfenster |
 | `frage` | ja | Aufgabentext |
 | `antworten` | je nach Typ | Einträge mit `|` getrennt |
 | `richtig` | je nach Typ | richtige Lösung(en), mit `|` getrennt |
-| `medien` | nein | Dateiname in `public/medien/` (jpg, png, mp3, wav, mp4) |
+| `medien` | nein | Dateiname in `public/medien/` (jpg, png, svg, mp3, wav, mp4), eine https-Adresse oder Töne: `klang:C4,E4,G4` nacheinander, `klang:C4+E4+G4` gleichzeitig |
 | `hinweis` | nein | Tipp nach einem Fehlversuch |
+| `wissen` | nein | „Gut zu wissen“: Erklärung, die nach dem Lösen erscheint |
 | `punkte` | nein | Punkte im ersten Versuch (Standard 10; 2. Versuch: halb, danach ein Viertel) |
 | `quelle` | nein | Quelle und Lizenz von Text und Medien |
 
@@ -36,6 +42,8 @@ Jede Zeile der Tabelle `game/public/daten/aufgaben.csv` ist eine Station im Spie
 
 Lücken im Lückentext schreibt man mit drei Unterstrichen `___`. Groß- und Kleinschreibung und doppelte Leerzeichen sind egal.
 
+Nach drei Fehlversuchen kann man sich die Lösung zeigen lassen. Das zählt wie ein später Versuch.
+
 ## Dialoge (`dialoge.csv`)
 
 Eine Zeile pro Gesprächsschritt:
@@ -51,9 +59,19 @@ Eine Zeile pro Gesprächsschritt:
 
 Ein Schritt ohne Optionen beendet den Dialog: Die Aufgabe ist gelöst.
 
-## Stationsplätze im Prototyp
+## Stationsplätze
 
-`vorplatz-1`, `vorplatz-2`, `vorplatz-3`, `aula-1` bis `aula-5`. Mit jedem neuen Gebäudeteil kommen weitere dazu.
+| Ort | Plätze |
+|---|---|
+| Vorplatz | `vorplatz-1` bis `vorplatz-3` |
+| Atrium | `aula-1` bis `aula-5` |
+| Bibliothek, Klassenzimmer, Labor, Musiksaal | `bibliothek-1` bis `-4`, `klasse-1` bis `-4`, `labor-1` bis `-4`, `musik-1` bis `-4` |
+| Turnsaal, Schulgarten, Galerie | `turnsaal-1` bis `-4`, `garten-1` bis `-4`, `galerie-1` bis `-4` |
+| Dach, Stadion, Kleingärten, Hartplatz | `dach-1`, `stadion-1`, `kleingaerten-1`, `hartplatz-1` |
+
+Ein Paket hat damit höchstens 40 Stationen.
+
+Das Paket `abenteuer` gehört zur Geschichte: In jedem der sieben Siegel-Bereiche müssen mindestens drei Aufgaben stehen. Wer dort Aufgaben ersetzt, sollte die Plätze behalten.
 
 ## Paket an eine Klasse geben
 

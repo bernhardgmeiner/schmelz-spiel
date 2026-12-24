@@ -2,6 +2,7 @@
 // Hauptstraße, Nachbarhäuser, USZ, Dachgarten, Bäume. Nach Luftbildern in
 // groben Maßen und stilisiert. +z = Norden, +x = Westen.
 
+import { DACH_Y, STADION } from './masse';
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Bauer, GRUPPE_WAND, pseudoZufall, schild, type BauOpt } from './bauer';
@@ -15,10 +16,8 @@ const moebel: BauOpt = { moebel: true };
 
 type Baum = [x: number, z: number, g: number, art?: number];
 
-export const DACH_Y = 11.3;
 
 // ---------- Stadion ----------
-export const STADION = { r: 42, gerade: 90, zN: -80, zS: -170 };
 /** Punkt auf dem Stadionumfang mit Radius r; t von 0 bis 1 gegen den Uhrzeigersinn (von oben gesehen). */
 export function bahnPunkt(r: number, t: number): [number, number] {
   const { gerade, zN, zS } = STADION;
@@ -382,14 +381,15 @@ function laternen(b: Bauer, himmel: Himmel) {
 
 // ---------- Dachgarten ----------
 function dachgarten(b: Bauer) {
-  const y = DACH_Y, z0 = 9.6, z1 = 17.4, X = 10.4;
+  // Südlich von z = 11.2 steht die Brüstung des echten Modells
+  const y = DACH_Y, z0 = 11.3, z1 = 17.4, X = 10.4;
   b.box(0, y - 0.25, (z0 + z1) / 2, 2 * X, 0.25, z1 - z0, 0xc79a62, { verlauf: false });
   for (let x = -X + 0.4; x < X; x += 0.8) b.box(x, y, (z0 + z1) / 2, 0.04, 0.006, z1 - z0, 0xa97e4a, flach);
   // unsichtbare Grenzen und Geländer
   for (const s of [-1, 1]) { b.kollision(s * X, y + 1.5, (z0 + z1) / 2, 0.3, 3, z1 - z0); b.box(s * X, y, (z0 + z1) / 2, 0.08, 1.05, z1 - z0, 0xcfe8ee, { kollision: false, art: 'glas' }); b.box(s * X, y + 1.05, (z0 + z1) / 2, 0.1, 0.06, z1 - z0, 0xfaf6ec, deko); }
   for (const z of [z0, z1]) { b.kollision(0, y + 1.5, z, 2 * X, 3, 0.3); b.box(0, y, z, 2 * X, 1.05, 0.08, 0xcfe8ee, { kollision: false, art: 'glas' }); b.box(0, y + 1.05, z, 2 * X, 0.06, 0.1, 0xfaf6ec, deko); }
   // Liftausstieg
-  b.box(-8.6, y, 11, 1.9, 2.4, 1.9, 0xd9e0e1); b.box(-7.62, y, 11, 0.05, 2.1, 1.1, 0x3f77b5, deko);
+  b.box(-9.2, y, 12.5, 1.9, 2.4, 1.9, 0xd9e0e1); b.box(-8.22, y, 12.5, 0.05, 2.1, 1.1, 0x3f77b5, deko);
   // Gräserbeete mit Tonfiguren auf Stäben
   const r = pseudoZufall(21);
   for (const [x, z, w, t] of [[-4, 16.3, 7, 1.3], [5, 16.3, 7, 1.3], [8.9, 12.4, 1.8, 4.2]]) {
@@ -405,8 +405,8 @@ function dachgarten(b: Bauer) {
   // Sockel der Zeitkapsel
   b.zylinder(0, y, 13, 1.25, 1.4, 0.16, 0xf8d9a4, { seiten: 24, kollision: false }); b.zylinder(0, y + 0.16, 13, 0.45, 0.6, 0.62, 0xfaf6ec, { seiten: 16, kollision: true, moebel: false });
   // Hängematte, Lichterkette
-  for (const x of [-3.4, 3.4]) b.zylinder(x, y, 10.3, 0.06, 0.06, 2.6, 0x8a6a48, { kollision: true });
-  for (let i = 0; i <= 14; i++) { const t = i / 14; b.kugel(-3.4 + t * 6.8, y + 2.55 - Math.sin(t * Math.PI) * 0.5, 10.3, 0.075, [0xffe07a, 0xff9d7a, 0x9fe0ff][i % 3], { art: 'leucht' }); }
+  for (const x of [-3.4, 3.4]) b.zylinder(x, y, 11.6, 0.06, 0.06, 2.6, 0x8a6a48, { kollision: true });
+  for (let i = 0; i <= 14; i++) { const t = i / 14; b.kugel(-3.4 + t * 6.8, y + 2.55 - Math.sin(t * Math.PI) * 0.5, 11.6, 0.075, [0xffe07a, 0xff9d7a, 0x9fe0ff][i % 3], { art: 'leucht' }); }
 }
 
 // ---------- Bäume und Gras als Instanzen ----------
@@ -462,3 +462,5 @@ function grasNetze(szene: THREE.Scene, zufall: () => number, winter: boolean) {
   }
   szene.add(netz);
 }
+
+export { DACH_Y, STADION };

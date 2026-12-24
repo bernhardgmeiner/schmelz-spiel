@@ -161,12 +161,12 @@ export function baueCharaktere(szene: THREE.Scene): Bewohner[] {
   });
 }
 
-export function animiereCharaktere(liste: Bewohner[], zeit: number, pos: THREE.Vector3, ruft: (id: string) => boolean) {
+export function animiereCharaktere(liste: Bewohner[], zeit: number, pos: THREE.Vector3, ruft: (id: string) => boolean, imGespraech: string | null) {
   liste.forEach((b, i) => {
     const d = b.pos.distanceTo(pos), sichtbar = d < 70 && Math.abs(b.pos.y - pos.y) < 9;
     b.f.gruppe.visible = sichtbar;
-    b.schild.visible = sichtbar && d < 14;
-    const r = ruft(b.c.id);
+    b.schild.visible = sichtbar && d < 14 && !imGespraech;
+    const r = ruft(b.c.id) && !imGespraech;
     b.zeichen.visible = sichtbar && r;
     if (!sichtbar) return;
     b.zeichen.rotation.y = zeit * 1.6;

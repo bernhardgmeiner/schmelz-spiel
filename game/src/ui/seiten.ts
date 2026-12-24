@@ -31,14 +31,15 @@ export interface Spielsicht {
   foto: () => void;
 }
 
-export const paketName = (p: string) => (p === 'abenteuer' ? t().abenteuer : p === 'demo' ? t().demo : p);
+export const paketName = (p: string) => (p === 'abenteuer' ? t().abenteuer : p === 'demo' ? t().demo : p === 'probe' ? 'Probe' : p);
 
 // ---------- Karte ----------
 type Sicht = 'eg' | 'oben' | 'umgebung';
 const RAHMEN: Record<Sicht, [x: number, z: number, breite: number, hoehe: number]> = { eg: [-27, -27, 54, 142], oben: [-27, -2, 54, 46], umgebung: [-112, -222, 276, 384] };
 
-/** Weltkoordinaten zu Karte: Norden oben, Westen links. */
-const kx = (x: number) => -x, ky = (z: number) => -z;
+/** Weltkoordinaten zu Karte. Hochformat: Norden oben. Querformat: Norden rechts, dann ist der Plan viel größer. */
+let quer = true;
+const kx = (x: number, z: number) => (quer ? z : -x), ky = (x: number, z: number) => (quer ? -x : -z);
 const NS = 'http://www.w3.org/2000/svg';
 function s<K extends keyof SVGElementTagNameMap>(tag: K, attr: Record<string, string | number>, text = ''): SVGElementTagNameMap[K] {
   const e = document.createElementNS(NS, tag);
@@ -50,6 +51,7 @@ function s<K extends keyof SVGElementTagNameMap>(tag: K, attr: Record<string, st
 export function zeigeKarte(sp: Spielsicht) {
   const w = oeffneFenster({ titel: t().karte, unter: t().karteHilfe, klasse: 'weit karte-fenster' });
   const ort = sp.ort();
+  quer = innerWidth > 760;
   let sicht: Sicht = ort.y > 3.6 ? 'oben' : Math.abs(ort.x) < 26 && ort.z > -26 && ort.z < 114 ? 'eg' : 'umgebung';
   const reiter = el('div', 'reiter'), bild = el('div', 'karte-bild'), liste = el('div', 'karte-liste');
   reiter.setAttribute('role', 'tablist');
@@ -62,39 +64,41 @@ export function zeigeKarte(sp: Spielsicht) {
       return b;
     }));
     const [x0, z0, bw, bh] = RAHMEN[sicht];
-    // x läuft gespiegelt: der linke Rand ist der westlichste (größte) x-Wert
-    const svg = s('svg', { viewBox: `${-(x0 + bw)} ${-(z0 + bh)} ${bw} ${bh}`, class: 'plan' });
-    const e = bw / 100; // Größeneinheit
+    const [vb, vh] = quer ? [bh, bw] : [bw, bh], vx = quer ? z0 : -(x0 + bw), vy = quer ? -(x0 + bw) : -(z0 + bh);
+    const svg = s('svg', { viewBox: `${vx} ${vy} ${vb} ${vh}`, class: 'plan' });
+    const e = quer ? bw / 72 : bh / 105; // Größeneinheit
+    const rechteck = (ax: number, az: number, bx: number, bz: number) => ({ x: Math.min(kx(ax, az), kx(bx, bz)), y: Math.min(ky(ax, az), ky(bx, bz)), width: quer ? bz - az : bx - ax, height: quer ? bx - ax : bz - az });
     if (sicht === 'umgebung') {
-      svg.append(s('rect', { x: kx(22), y: ky(83), width: 44, height: 83, rx: 2, fill: '#e6bb8c' }));
-      svg.append(s('ellipse', { cx: 0, cy: ky(-125), rx: 36, ry: 80, fill: 'none', stroke: '#c9573c', 'stroke-width': 7, opacity: 0.8 }));
-      svg.append(s('text', { x: 0, y: ky(38), class: 'plan-text', 'font-size': e * 3.4, 'text-anchor': 'middle' }, l({ de: 'Schule', en: 'School' })));
+      svg.append(s('rect', { ...rechteck(-22, 0, 22, 83), rx: 2, fill: '#e6bb8c' }));
+      svg.append(s('ellipse', { cx: kx(0, -125), cy: ky(0, -125), rx: quer ? 80 : 36, ry: quer ? 36 : 80, fill: 'none', stroke: '#c9573c', 'stroke-width': 7, opacity: 0.8 }));
+      svg.append(s('text', { x: kx(0, 41), y: ky(0, 41) + e, class: 'plan-text', 'font-size': e * 3.4, 'text-anchor': 'middle' }, l({ de: 'Schule', en: 'School' })));
     }
     for (const b of BEREICHE.filter(inSicht)) {
       if (sicht === 'umgebung' && Math.abs(b.reise[0]) < 26 && b.id !== 'garten' && b.id !== 'stadion') continue;
       const [ax, az, bx, bz] = b.flaeche, g = s('g', { class: 'plan-ort', tabindex: -1 });
-      g.append(s('rect', { x: kx(bx), y: ky(bz), width: bx - ax, height: bz - az, rx: e * 1.2, fill: b.farbe, 'fill-opacity': b.id === 'dach' ? 0.75 : 0.26, stroke: b.farbe, 'stroke-width': e * 0.5 }));
-      const cx = kx((ax + bx) / 2), cy = b.id === 'galerie' ? ky(29) : b.id === 'gang' ? ky(41) : ky((az + bz) / 2);
-      g.append(s('text', { x: cx, y: cy, class: 'plan-text', 'font-size': e * 3.6, 'text-anchor': 'middle' }, l(b.kurz)));
+      g.append(s('rect', { ...rechteck(ax, az, bx, bz), rx: e * 1.2, fill: b.farbe, 'fill-opacity': b.id === 'dach' ? 0.75 : 0.26, stroke: b.farbe, 'stroke-width': e * 0.5 }));
+      const mx = (ax + bx) / 2, mz = b.id === 'galerie' ? 30 : b.id === 'gang' ? (quer ? 47 : 41) : (az + bz) / 2;
+      const cx = kx(mx, mz), cy = ky(mx, mz);
+      g.append(s('text', { x: cx, y: cy, class: 'plan-text', 'font-size': e * 3, 'text-anchor': 'middle' }, l(b.kurz)));
       const z = sp.stationen.filter((x) => x.bereich === b.id);
-      if (z.length) g.append(s('text', { x: cx, y: cy + e * 4.4, class: 'plan-zahl', 'font-size': e * 2.9, 'text-anchor': 'middle' }, `${z.filter((x) => sp.fortschritt.istGeloest(x.aufgabe.id)).length}/${z.length}`));
+      if (z.length) g.append(s('text', { x: cx, y: cy + e * 3, class: 'plan-zahl', 'font-size': e * 2.4, 'text-anchor': 'middle' }, `${z.filter((x) => sp.fortschritt.istGeloest(x.aufgabe.id)).length}/${z.length}`));
       g.addEventListener('click', () => reise(b));
       svg.append(g);
     }
     const stockPasst = (y: number) => (sicht === 'oben' ? y > 3.6 : y < 3.6);
     for (const st of sp.stationen) {
       if (!stockPasst(st.pos.y)) continue;
-      const r = e * 1.15, x = kx(st.pos.x), y = ky(st.pos.z);
+      const r = e * 0.95, x = kx(st.pos.x, st.pos.z), y = ky(st.pos.x, st.pos.z);
       svg.append(s('path', { d: `M${x} ${y - r}L${x + r} ${y}L${x} ${y + r}L${x - r} ${y}Z`, fill: sp.fortschritt.istGeloest(st.aufgabe.id) ? '#3fae72' : '#ffa62b', stroke: '#17324a', 'stroke-width': e * 0.25, 'pointer-events': 'none' }));
     }
     const ziel = sp.geschichte.ziel(ort).ort;
-    if (ziel && stockPasst(ziel[1])) svg.append(s('circle', { cx: kx(ziel[0]), cy: ky(ziel[2]), r: e * 2.3, fill: 'none', stroke: '#e0483b', 'stroke-width': e * 0.6, class: 'plan-ziel' }));
+    if (ziel && stockPasst(ziel[1])) svg.append(s('circle', { cx: kx(ziel[0], ziel[2]), cy: ky(ziel[0], ziel[2]), r: e * 2.1, fill: 'none', stroke: '#e0483b', 'stroke-width': e * 0.6, class: 'plan-ziel' }));
     if (stockPasst(ort.y)) {
       // Figur schaut bei blick 0 nach Süden (-z), auf der Karte also nach unten
-      const grad = 180 - (ort.blick * 180) / Math.PI;
-      svg.append(s('path', { d: `M0 ${-e * 2.4}L${e * 1.7} ${e * 1.8}L0 ${e * 0.9}L${-e * 1.7} ${e * 1.8}Z`, fill: '#17324a', stroke: '#fdf8ee', 'stroke-width': e * 0.45, transform: `translate(${kx(ort.x)} ${ky(ort.z)}) rotate(${grad})`, 'pointer-events': 'none' }));
+      const grad = (quer ? 270 : 180) - (ort.blick * 180) / Math.PI;
+      svg.append(s('path', { d: `M0 ${-e * 2.4}L${e * 1.7} ${e * 1.8}L0 ${e * 0.9}L${-e * 1.7} ${e * 1.8}Z`, fill: '#17324a', stroke: '#fdf8ee', 'stroke-width': e * 0.45, transform: `translate(${kx(ort.x, ort.z)} ${ky(ort.x, ort.z)}) rotate(${grad})`, 'pointer-events': 'none' }));
     }
-    svg.append(s('text', { x: -(x0 + bw) + bw - e * 5, y: -(z0 + bh) + e * 6, class: 'plan-text', 'font-size': e * 4, 'text-anchor': 'middle' }, 'N'));
+    svg.append(s('text', { x: vx + vb - e * 2, y: vy + e * 4.5, class: 'plan-text', 'font-size': e * 3, 'text-anchor': 'end' }, l(quer ? { de: 'Norden →', en: 'North →' } : { de: '↑ Norden', en: '↑ North' })));
     bild.replaceChildren(svg);
     liste.replaceChildren(...BEREICHE.filter((b) => (sicht === 'umgebung' ? !inSichtEg(b) && b.stock === 0 : inSicht(b))).map((b) => {
       const k = knopf(l(b.name), 'ort-knopf', () => reise(b));

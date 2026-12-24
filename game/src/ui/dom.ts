@@ -127,6 +127,8 @@ export function meldung(text: string, unter = '', sym?: Symbolname) {
   if (!zeigt) naechsteMeldung();
 }
 function naechsteMeldung() {
+  // Offene Fenster nicht überdecken: Meldungen warten, bis man wieder spielt
+  if (stapel.length && wartend.length) { zeigt = true; setTimeout(naechsteMeldung, 300); return; }
   const m = wartend.shift();
   zeigt = !!m;
   if (!m) return;

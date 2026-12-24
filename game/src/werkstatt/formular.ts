@@ -46,12 +46,18 @@ export function textfeld(name: string, wert: string, f: (v: string) => void, o: 
   return el('label', o.klasse ?? '', el('span', '', name), i, o.hilfe ? el('small', 'hinweis-klein', o.hilfe) : null);
 }
 
+let offenesFormular: (() => boolean) | null = null;
+/** Steht in einem offenen Formular etwas, das noch nicht in der Liste ist? */
+export const formularGeaendert = () => !!offenesFormular?.();
+
 /** bilderFrei: Zeichen, die für Bilder dieser Quest noch übrig sind */
 export function bearbeite(alt: Zeile, neu: boolean, bilderFrei: number, fertig: (z: Zeile) => void) {
   const z = { ...alt }, typen = TYPNAMEN();
   let anfang = JSON.stringify(z), gespeichert = false;
-  const w = oeffneFenster({ titel: neu ? T('Neue Aufgabe', 'New task') : T('Aufgabe bearbeiten', 'Edit task'), klasse: 'weit formular-fenster', vorZu: () => {
-    if (gespeichert || JSON.stringify(z) === anfang) return true;
+  const merk = new Map<string, [string, string]>(), offen = () => !gespeichert && JSON.stringify(z) !== anfang;
+  offenesFormular = offen;
+  const w = oeffneFenster({ titel: neu ? T('Neue Aufgabe', 'New task') : T('Aufgabe bearbeiten', 'Edit task'), klasse: 'weit formular-fenster', beiZu: () => { if (offenesFormular === offen) offenesFormular = null; }, vorZu: () => {
+    if (!offen()) return true;
     frage(T('Änderungen verwerfen?', 'Discard changes?'), T('Was du hier geschrieben hast, ist noch nicht in der Liste.', 'What you have written here is not in the list yet.'), T('Verwerfen', 'Discard'), () => { gespeichert = true; w.schliessen(); });
     return false;
   } });
@@ -189,7 +195,10 @@ export function bearbeite(alt: Zeile, neu: boolean, bilderFrei: number, fertig: 
   function male() {
     form.replaceChildren(
       auswahl(T('Aufgabenart', 'Task type'), z.typ, Object.entries(typen), (v) => {
-        z.typ = v; z.antworten = z.richtig = ''; male(); geaendert(); form.querySelector('select')?.focus();
+        // Zurückgewechselt sind die Antworten wieder da. Zwischen Auswahl und Reihenfolge kommen die Einträge mit.
+        merk.set(z.typ, [z.antworten, z.richtig]);
+        const da = merk.get(v), liste = ['multiple_choice', 'reihenfolge'], mit = liste.includes(v) && liste.includes(z.typ) ? z.antworten : '';
+        z.typ = v; [z.antworten, z.richtig] = da ?? [mit, '']; male(); geaendert(); form.querySelector('select')?.focus();
       }, 'halb'),
       textfeld(T('Titel (freiwillig)', 'Title (optional)'), z.titel, (v) => { z.titel = v; }, { klasse: 'halb', platzhalter: T('Steht über der Aufgabe', 'Shown above the task') }),
       textfeld(z.typ === 'dialog' ? T('Einleitung (freiwillig)', 'Introduction (optional)') : z.typ === 'wahr_falsch' ? T('Aussage', 'Statement') : T('Aufgabentext', 'Task text'), z.frage,

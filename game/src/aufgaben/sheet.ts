@@ -16,7 +16,7 @@ export async function ladeSheet(adresse: string, fehlen?: (h: Hinweis[]) => void
   try {
     const r = await fetch(url, { cache: 'no-cache', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout?.(15000) });
     if (!r.ok || !r.body) throw new QuestFehler('tabelle');
-    const g = liesTabelle(await leseBegrenzt(r.body, GRENZEN.tabelle)), ernst = g.hinweise.filter((h) => h.ernst);
+    const g = liesTabelle(await leseBegrenzt(r.body, GRENZEN.tabelle)), ernst = [...g.hinweise.filter((h) => h.ernst), ...[...g.unsicher].map(([i, s]) => ({ zeile: g.von[i], text: s.join(' '), ernst: true }))];
     if (ernst.length) fehlen?.(ernst);
     return bereinigeZeilen(g.zeilen);
   } catch (e) { throw e instanceof QuestFehler ? e : new QuestFehler('tabelle'); }

@@ -10,7 +10,7 @@ import { bodenPhysik, Lagen, wiese } from './boden';
 import { baueHaeuser } from './haeuser';
 import type { Himmel } from './himmel';
 import { ladeBild, ladeKarte, Maske, type Karte, type P2 } from './karte';
-import { LAMPEN } from './stoffe';
+import { gemeinsam, LAMPEN } from './stoffe';
 import { HARTPLATZ, STADION } from './masse';
 import { korb, sportplatz, sportplatzBaeume } from './sportplatz';
 import { christbaum, blumen } from './schmuck';
@@ -54,6 +54,7 @@ export async function baueUmgebung(b: Bauer, physik: RAPIER.World, himmel: Himme
   });
   gruppe.add(lagen.fertig());
   const liste = sportplatzBaeume(baumliste(karte), zeit), baeume = new Baeume(renderer, physik, liste, zeit), gras = new Gras(maske, zeit, liste);
+  gemeinsam.uMaske.value = maske.textur();
   gruppe.add(baeume.gruppe, gras.gruppe); huegel(gruppe, winter);
   return { gruppe, update: (p) => { baeume.update(p); gras.update(p); } };
 }

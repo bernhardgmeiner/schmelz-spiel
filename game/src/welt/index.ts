@@ -130,12 +130,12 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
       draussen.update(k); letzteKamera.copy(k);
       raum = raumBei(k.x, k.y, k.z);
       const neu = new Set(sichtVon(raum, k));
-      if (neu.size !== sichtbar.size || [...neu].some((n) => !sichtbar.has(n))) { sichtbar = neu; zeige(neu); }
+      if (neu.size !== sichtbar.size || [...neu].some((n) => !sichtbar.has(n))) { sichtbar = neu; zeige(neu); himmel.schattenNeu = true; }
       schatten = neu.has('aussen') || neu.has('dachhof');
       // Von drinnen sieht man durch die Türen nur einen Streifen, vom Vorplatz aus nichts hinter dem Haus
       const drin = raum !== 'aussen' && raum !== 'dachhof', vorne = !drin && k.z < 1 && Math.abs(k.x) < 26 && k.y < 11, streifen = drin ? (raum === 'turnsaal' ? 2 : 1) : vorne ? 3 : 0;
       if (streifen !== letzter) {
-        letzter = streifen;
+        letzter = streifen; himmel.schattenNeu = true;
         for (const [m, bb] of kacheln) m.visible = streifen === 0 || (streifen === 1 ? bb.min.z < 3 : streifen === 2 ? bb.max.z > 82 : bb.min.z < 84 || bb.min.x < -30 || bb.max.x > 30);
       }
     },

@@ -2,6 +2,8 @@
 // Quelle und Umrechnung: tools/karte.mjs. © OpenStreetMap-Mitwirkende (ODbL),
 // Datenquelle Baumkataster: Stadt Wien – data.wien.gv.at, Luftbild: basemap.at (CC BY 4.0).
 
+import * as THREE from 'three';
+
 export type P2 = [number, number];
 export interface Karte {
   haeuser: { g: P2[]; l: P2[][]; st: number; art: 'wohn' | 'zweck'; id: number; n?: string }[];
@@ -39,6 +41,12 @@ export class Maske {
   flaeche(g: P2[]) { this.g.beginPath(); g.forEach(([x, z], i) => (i ? this.g.lineTo(x, z) : this.g.moveTo(x, z))); this.g.closePath(); this.g.fill(); }
   band(g: P2[], b: number) { this.g.lineWidth = b; this.g.beginPath(); g.forEach(([x, z], i) => (i ? this.g.lineTo(x, z) : this.g.moveTo(x, z))); this.g.stroke(); }
   rechteck(x0: number, z0: number, x1: number, z1: number) { this.g.fillRect(x0, z0, x1 - x0, z1 - z0); }
+  /** Die Maske als Bild für die Grafikkarte: Wege fransen damit zum Rasen hin aus, der Rasen ist am Wegrand abgetreten */
+  textur(): THREE.CanvasTexture {
+    // weichgezeichnet (rund 1,5 m), damit es einen Übergang gibt; ohne Canvas-Filter, den nicht jeder Browser kann
+    const k = document.createElement('canvas'), n = this.px / 2; k.width = k.height = n; const g = k.getContext('2d')!; let i = 0;
+    for (const [x, y] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) { g.globalAlpha = 1 / ++i; g.drawImage(this.c, x, y, n, n); }
+    const t = new THREE.CanvasTexture(k); t.flipY = false; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; return t; }
   frei(x: number, z: number): boolean {
     this.d ??= this.g.getImageData(0, 0, this.px, this.px).data;
     const i = Math.floor((x + LUFT) * MPX), k = Math.floor((z + LUFT) * MPX);

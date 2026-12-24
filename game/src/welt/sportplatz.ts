@@ -167,8 +167,8 @@ function moebel(b: Bauer) {
 // ---------- Bäume und Sträucher aus dem Video ----------
 const SORTEN: [number, number, number, number, number?][] = [ // x, z, Art, Herbstfarbe, Höhe
   [-62.9, 18.7, 0, 0xc9a02c, 20], [-61.6, 27.7, 0, 0xc8982c, 18], [-62.7, 33.4, 0, 0xa3a03c, 15], [-62.5, 42.8, 0, 0xb08f36, 13],
-  [-78.8, 68.7, 1, 0], [-71.9, 69.5, 1, 0], [-66.1, 73.5, 1, 0], [-74.7, 76.2, 1, 0], [-65.1, 78.7, 1, 0],
-  [-115.1, 28.5, 1, 0], [-119.3, 32.2, 1, 0], [-114.8, 38.2, 1, 0], [-107.6, 28.5, 0, 0xd0a030, 15], [-103, 41.8, 0, 0x8f8f34], [-106.1, 51.8, 0, 0x8d8a36],
+  [-78.8, 68.7, 3, 0], [-71.9, 69.5, 3, 0], [-66.1, 73.5, 3, 0], [-74.7, 76.2, 3, 0], [-65.1, 78.7, 3, 0],
+  [-115.1, 28.5, 3, 0], [-119.3, 32.2, 3, 0], [-114.8, 38.2, 3, 0], [-107.6, 28.5, 0, 0xd0a030, 15], [-103, 41.8, 0, 0x8f8f34], [-106.1, 51.8, 0, 0x8d8a36],
   [-106.1, 10, 0, 0x6e2f28], [-105.8, 20.2, 0, 0xc79a34], [-97.8, -2.5, 0, 0xcf8f2c],
 ];
 /** Im Video ist das Laub überwiegend gelbgrün bis ocker, kaum rot */
@@ -177,6 +177,8 @@ const GELB = [0xa89a3a, 0x8c9440, 0xc29c34, 0x9a8a38, 0xb88a34, 0x7f8c3e, 0xb073
 export function sportplatzBaeume(liste: Baum[], zeit: Jahreszeit): Baum[] {
   const herbst = zeit === 'herbst';
   const aus = liste.map((b): Baum => { const s = SORTEN.find(([x, z]) => Math.abs(x - b[0]) < 0.3 && Math.abs(z - b[1]) < 0.3); if (!s && herbst && b[3] === 0 && b[0] < -38 && b[0] > -135 && b[1] > -20 && b[1] < 100) return [b[0], b[1], b[2], 0, GELB[Math.abs(Math.round(b[0] * 7 + b[1] * 3)) % GELB.length]]; return s ? [b[0] === -62.7 ? -61.3 : b[0], b[1], s[4] ?? b[2], s[2], herbst && s[3] ? s[3] : undefined] : b; });
+  // Dichter Kiefernbestand im Westen, der im Kataster fehlt
+  for (const [x, z, h] of [[-104.6, 32.6, 14], [-110.8, 33.6, 16], [-108.6, 42.6, 15], [-112.6, 24.4, 14], [-104.8, 47.4, 13], [-113.4, 50.6, 16], [-107.2, 57, 14], [-118.6, 41.2, 15]]) aus.push([x, z, h, 3]);
   // Sträucher sind tief gesetzte kleine Kronen: x, z, Höhe, Herbstfarbe
   for (const [x, z, h, f] of [[-60.9, 20.6, 3, 0x5f7a32], [-61, 23, 2.7, 0x66803a], [-60.6, 25.3, 2.6, 0x7f8236], [-61.2, 26.9, 2.3, 0xb5642e], [-60.8, 31.6, 2.8, 0x5f7c36], [-61, 35.2, 2.4, 0xa89a3a], [-60.8, 37.2, 2.3, 0x9a8f3a], [-61.3, 40.8, 2.7, 0xd0a026], [-61, 43.6, 1.7, 0x7a8a3c], [-101.6, 43.6, 2, 0x7d8638], [-99.6, 68.4, 2.6, 0x8a9a3e], [-94, 69.2, 2.4, 0xa8923a], [-86, 69.6, 2.6, 0x657a36], [-69.5, 68.3, 2.2, 0x94983c]])
     aus.push([x, z, h * 1.5, 0, herbst ? f : undefined, h * 0.42]);

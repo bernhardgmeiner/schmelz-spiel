@@ -57,24 +57,25 @@ const nach = new Nach(renderer, zeichne);
 renderer.render = (s, k) => (s === szene && renderer.getRenderTarget() === null ? nach.render(s, k) : zeichne(s, k));
 
 const STUFEN = [{ px: 0.75, schatten: 0 }, { px: 1, schatten: 1024 }, { px: 1.6, schatten: 2048 }];
-/** Anteil der Auflösung, mit dem die Bildkette die Szene rechnet (je Kante). Sie glättet und schärft beim Vergrößern, das hält die Bildzeit auf dem alten Stand. */
-const MASSSTAB = [1, 0.85, 0.8];
+/** Anteil der Auflösung, mit dem die Bildkette die Szene rechnet (je Kante). Die zeitliche Glättung rechnet daraus über mehrere Bilder ein volles Bild hoch. */
+const MASSSTAB = [1, 0.8, 0.75];
 let stufe = 1;
 /** Automatik: Anteil der Auflösung, passt sich laufend der Bildrate an */
 let dichte = 1;
 function setzeStufe(n: number) {
-  stufe = n; setzeFigurenStufe(n); nach.stufe = n; nach.massstab = MASSSTAB[n];
+  stufe = n; setzeFigurenStufe(n); nach.stufe = n;
   setzeDichte(1);
   welt?.spiegelung(n > 0);
-  const s = welt?.himmel.sonne;
-  if (!s) return;
-  s.castShadow = STUFEN[n].schatten > 0;
-  if (s.castShadow && s.shadow.mapSize.x !== STUFEN[n].schatten) {
-    s.shadow.mapSize.setScalar(STUFEN[n].schatten);
-    s.shadow.map?.dispose(); s.shadow.map = null;
-  }
+  welt?.himmel.schatten(STUFEN[n].schatten);
 }
-function setzeDichte(d: number) { dichte = d; nach.schaerfe = 0.28 + (1 - d * nach.massstab) * 0.9; renderer.setPixelRatio(Math.min(devicePixelRatio, STUFEN[stufe].px) * d); groesse(); }
+/** Mit zeitlicher Glättung ändert die Automatik nur, wie groß die Szene gerechnet wird: Das Bild selbst behält seine Größe, den Wechsel sieht man nicht. */
+function setzeDichte(d: number) {
+  dichte = d;
+  const hoch = nach.moeglich && stufe > 0, px = Math.min(devicePixelRatio, STUFEN[stufe].px) * (hoch ? 1 : d);
+  nach.massstab = hoch ? MASSSTAB[stufe] * d : 1; nach.schaerfe = hoch ? 0.42 + (1 - nach.massstab) * 0.7 : 0.28 + (1 - d) * 0.9;
+  if (Math.abs(gesetztPx - px) > 1e-3) { gesetztPx = px; renderer.setPixelRatio(px); groesse(); }
+}
+let gesetztPx = -1;
 function groesse() {
   renderer.setSize(innerWidth, innerHeight);
   kamera.aspect = innerWidth / innerHeight;
@@ -692,7 +693,7 @@ function messe(dt: number) {
   if (messung < 0.8) return;
   const fps = bilder / messung, dauer = messung;
   bilder = messung = 0;
-  const kleinste = [0.6, 0.78, 0.88][stufe];
+  const kleinste = [0.6, 0.72, 0.8][stufe]; // mit zeitlicher Glättung fällt kleineres Rechnen kaum auf
   if (fps < 29 && dichte > kleinste) {
     if (ruhigeZeit < 6) dichteMax = Math.max(kleinste, dichte - 0.05); // Diese Auflösung war zu viel
     ruhigeZeit = 0; setzeDichte(Math.max(kleinste, dichte * THREE.MathUtils.clamp(Math.sqrt(fps / 34), 0.8, 0.95)));
@@ -731,8 +732,8 @@ function bild(dt: number) {
     minikarte(dt, pos);
     tipps(dt);
   }
-  // Schattenkarte: draußen jedes zweite Bild, drinnen selten
-  renderer.shadowMap.needsUpdate = ++bildNr % (innen ? 8 : 2) === 0 && welt!.schatten;
+  // Schattenbild in jedem Bild: Das Feste liegt bereit, neu gezeichnet wird nur das Bewegliche (siehe Himmel)
+  bildNr++; renderer.shadowMap.needsUpdate = welt!.schatten;
   welt!.licht();
   // Grundbelichtung: drinnen etwas offener als im Sonnenlicht, nachts weit offen. Den Rest führt die Bildkette nach.
   const bel = innen ? 1.1 + 0.5 * welt!.himmel.nacht : 0.8 + 0.25 * welt!.himmel.nacht;

@@ -218,7 +218,7 @@ const sicht: Spielsicht = {
   einstellungGeaendert: (k) => {
     if (k === 'qualitaet') setzeStufe(wunschStufe());
     if (k === 'zeit') welt!.himmel.setze();
-    if (k === 'schrift' || k === 'ruhig' || k === 'kontrast') lesbarkeit();
+    if (k === 'schrift' || k === 'ruhig' || k === 'kontrast' || k === 'stick') lesbarkeit();
   },
   // Die Übungspakete teilen sich den Stand mit dem Abenteuer: Dort fallen nur die Aufgaben des Pakets weg
   neustart: () => { if (quest || paket === 'abenteuer') neuesAbenteuer(); fortschritt.zuruecksetzen(); location.reload(); },
@@ -237,6 +237,7 @@ function lesbarkeit() {
   document.documentElement.style.fontSize = `${stand.einst.schrift * 100}%`;
   document.body.classList.toggle('ruhig', stand.einst.ruhig);
   document.body.classList.toggle('kontrast', stand.einst.kontrast);
+  document.body.classList.toggle('stick-links', stand.einst.stick === 'links');
   document.body.classList.toggle('grosse-schrift', stand.einst.schrift >= 1.2);
 }
 lesbarkeit();
@@ -328,7 +329,7 @@ function tipps(dt: number) {
   const e = $('tipp');
   if (tippNr < 0 || !spielBereit() || mini.laeuft) { e.hidden = true; return; }
   const T = eingabe.touch
-    ? [{ de: 'Linker Daumen auf den Bildschirm: gehen', en: 'Left thumb on the screen: walk' }, { de: 'Rechter Daumen: umsehen', en: 'Right thumb: look around' }, { de: 'Tipp aufs Ziel links oben: Weg zeigen', en: 'Tap the goal at the top left: show the way' }]
+    ? [{ de: 'Mit dem Joystick gehst du', en: 'Use the joystick to walk' }, { de: 'Zieh am Bildschirm, um dich umzusehen', en: 'Drag on the screen to look around' }, { de: 'Tipp aufs Ziel links oben: Weg zeigen', en: 'Tap the goal at the top left: show the way' }]
     : [{ de: 'Gehen mit W A S D, laufen mit Umschalt', en: 'Walk with W A S D, run with Shift' }, { de: 'Zieh mit der Maus, um dich umzusehen', en: 'Drag the mouse to look around' }, { de: 'H zeigt dir den Weg', en: 'Press H to see the way' }];
   if (tippNr === 2 && tippWeg > 7) { tippNr = -1; return; }
   if (tippNr === 0 && tippWeg === 0) tippStart.copy(spieler.position);

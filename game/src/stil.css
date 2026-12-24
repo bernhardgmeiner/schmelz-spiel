@@ -88,12 +88,17 @@ body:has(.seitlich) #hud, .minispiel #hud, .foto-an #hud, .foto-an #aktion, .fot
 .fenster-offen #aktion { opacity: 0; pointer-events: none; }
 kbd { display: inline-grid; place-items: center; min-width: 1.75em; height: 1.75em; padding: 0 .4em; border-radius: 6px; background: var(--tinte); color: #fff; font: 700 .95rem var(--titel); }
 #sprung { display: none; }
-#stick { position: fixed; width: 124px; height: 124px; margin: -62px 0 0 -62px; border-radius: 50%; background: rgba(251, 246, 236, .28); border: 3px solid rgba(251, 246, 236, .8); opacity: 0; pointer-events: none; }
+#stick { display: none; position: fixed; right: calc(18px + var(--rechts)); bottom: calc(20px + var(--unten)); width: 128px; height: 128px; border-radius: 50%; background: rgba(12, 20, 30, .3); border: 2px solid rgba(255, 255, 255, .7); box-shadow: 0 0 0 1px rgba(12, 20, 30, .35); opacity: .75; pointer-events: none; transition: opacity .15s; }
 #stick.an { opacity: 1; }
+.touch:not(.im-start):not(.fenster-offen):not(.im-gespraech):not(.foto-an) #stick { display: block; }
+.touch.minispiel:not(.mini-lauf) #stick, body:has(.seitlich) #stick { display: none !important; }
+.stick-links #stick { right: auto; left: calc(18px + var(--links)); }
 #stick div { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; background: var(--papier); box-shadow: 0 3px 10px rgba(15, 32, 48, .35); }
-.touch #aktion { left: auto; right: calc(20px + var(--rechts)); bottom: calc(24px + var(--unten)); transform: none; padding: .95rem 1.2rem; max-width: 52vw; font-size: 1.05rem; }
+.touch #aktion { left: calc(18px + var(--links)); right: auto; bottom: calc(24px + var(--unten)); transform: none; padding: .95rem 1.2rem; max-width: min(52vw, 100vw - 186px); font-size: 1.05rem; }
+.touch.stick-links #aktion { left: auto; right: calc(18px + var(--rechts)); }
 .touch #aktion kbd { display: none; }
-.touch:not(.im-start) #sprung { display: grid; place-items: center; position: fixed; right: calc(20px + var(--rechts)); bottom: calc(98px + var(--unten)); width: 62px; height: 62px; border-radius: 50%; border: 0; background: rgba(251, 246, 236, .88); box-shadow: 0 4px 14px rgba(15, 32, 48, .3); touch-action: none; }
+.touch:not(.im-start) #sprung { display: grid; place-items: center; position: fixed; left: calc(18px + var(--links)); bottom: calc(98px + var(--unten)); width: 62px; height: 62px; border-radius: 50%; border: 0; background: rgba(251, 246, 236, .88); box-shadow: 0 4px 14px rgba(15, 32, 48, .3); touch-action: none; }
+.touch.stick-links:not(.im-start) #sprung { left: auto; right: calc(18px + var(--rechts)); }
 .minispiel #sprung { display: none !important; }
 .touch.minispiel #aktion { opacity: 1; pointer-events: auto; width: 96px; height: 96px; border-radius: 50%; padding: 0; }
 .touch.minispiel.fenster-offen #aktion { opacity: 0; pointer-events: none; }

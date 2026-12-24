@@ -30,6 +30,8 @@ export interface Einstellungen {
   kameraFolgt: boolean;
   /** Anzeigen in der Welt mit deckendem Grund und kräftigen Rändern */
   kontrast: boolean;
+  /** Seite des Joysticks am Touchgerät, die Knöpfe stehen gegenüber */
+  stick: 'rechts' | 'links';
   /** Vorlese-Knopf in den Aufgaben (nur mit Stimmen, die auf dem Gerät liegen) */
   vorlesen: boolean;
   /** Hör-Aufgaben zeigen ihren Text oder ihre Noten von selbst */
@@ -75,6 +77,7 @@ export const STANDARD_EINST: Einstellungen = {
   qualitaet: 'auto', zeit: 'tag', jahreszeit: 'auto', schrift: 1,
   ruhig: typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches,
   hilfe: 'bedarf', minikarte: false, kameraFolgt: true,
+  stick: 'rechts',
   kontrast: typeof matchMedia !== 'undefined' && matchMedia('(prefers-contrast: more)').matches,
   vorlesen: false, hoertext: false,
 };

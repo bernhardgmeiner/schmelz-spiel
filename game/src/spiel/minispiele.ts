@@ -86,7 +86,7 @@ export class Minispiele {
     this.id = id;
     if (id === 'klavier') { klavierEcho((n) => this.ergebnis(n)); return; }
     this.u.eingabe.loslassen();
-    document.body.classList.add('minispiel');
+    document.body.classList.add('minispiel'); document.body.classList.toggle('mini-lauf', id === 'lauf');
     document.getElementById('mini-titel')!.textContent = l(SPIELNAMEN[id]);
     zeigeBalken(null); unten().textContent = '';
     document.getElementById('aktion')!.lastElementChild!.textContent = id === 'freiwurf' ? t().werfen : t().sprint;

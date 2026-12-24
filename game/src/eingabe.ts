@@ -73,24 +73,37 @@ export class Eingabe {
     if (e.pointerType !== 'mouse' && !this.touch) { this.touch = true; document.body.classList.add('touch'); }
     if (e.pointerType === 'mouse' && e.button === 0) this.zeiger = true;
     if (e.pointerType === 'mouse' && stand.einst.mausFangen && !document.pointerLockElement) { this.flaeche.requestPointerLock?.(); return; }
-    if (e.pointerType !== 'mouse' && e.clientX < innerWidth * 0.42 && !this.stick) {
-      this.stick = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
-      this.stickEl.style.left = `${e.clientX}px`; this.stickEl.style.top = `${e.clientY}px`;
+    const mitte = e.pointerType !== 'mouse' && !this.stick ? this.stickMitte(e) : null;
+    if (mitte) {
+      this.stick = { id: e.pointerId, x: mitte.x, y: mitte.y, dx: 0, dy: 0 };
       this.stickEl.classList.add('an');
+      this.lenke(e);
     } else if (!this.ziehen) this.ziehen = { id: e.pointerId, x: e.clientX, y: e.clientY };
     try { this.flaeche.setPointerCapture(e.pointerId); } catch { /* Zeiger schon weg */ }
   }
 
+  /** Der Joystick steht fest in der Ecke. Greifen kann man ihn auch knapp daneben, überall sonst dreht der Finger den Blick. */
+  private stickMitte(e: PointerEvent): { x: number; y: number } | null {
+    const r = this.stickEl.getBoundingClientRect();
+    if (!r.width) return null; // ausgeblendet
+    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+    return Math.hypot(e.clientX - x, e.clientY - y) < r.width / 2 + 30 ? { x, y } : null;
+  }
+
+  private lenke(e: PointerEvent) {
+    const s = this.stick!, max = 50;
+    let dx = e.clientX - s.x, dy = e.clientY - s.y;
+    const l = Math.hypot(dx, dy);
+    if (l > max) { dx *= max / l; dy *= max / l; }
+    (this.stickEl.firstElementChild as HTMLElement).style.transform = `translate(${dx}px, ${dy}px)`;
+    const ruhe = l < 7; // genau in der Mitte bleibt die Figur stehen
+    s.dx = ruhe ? 0 : dx / max; s.dy = ruhe ? 0 : dy / max;
+  }
+
   private bewegt(e: PointerEvent) {
     if (document.pointerLockElement && this.aktiv) { this.sX += e.movementX * 0.0025; this.sY += e.movementY * 0.0025; return; }
-    if (this.stick && e.pointerId === this.stick.id) {
-      const max = 52;
-      let dx = e.clientX - this.stick.x, dy = e.clientY - this.stick.y;
-      const l = Math.hypot(dx, dy);
-      if (l > max) { dx *= max / l; dy *= max / l; }
-      this.stick.dx = dx / max; this.stick.dy = dy / max;
-      (this.stickEl.firstElementChild as HTMLElement).style.transform = `translate(${dx}px, ${dy}px)`;
-    } else if (this.ziehen && e.pointerId === this.ziehen.id) {
+    if (this.stick && e.pointerId === this.stick.id) this.lenke(e);
+    else if (this.ziehen && e.pointerId === this.ziehen.id) {
       const f = e.pointerType === 'mouse' ? 0.005 : 0.0065;
       this.sX += (e.clientX - this.ziehen.x) * f; this.sY += (e.clientY - this.ziehen.y) * f;
       this.ziehen.x = e.clientX; this.ziehen.y = e.clientY;

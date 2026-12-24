@@ -7,10 +7,10 @@ import { BODEN, RH } from './masse';
 
 export const F = {
   // Farben im Bereich echter Oberflächen (kein reines Weiß, wenig Sättigung). Das Schulblau ist der einzige Akzent.
-  WEISS: 0xebe8e0, BETON: 0xcfcbc1, SOCKEL: 0x3c6590, BLAU: 0x345c88, CREME: 0xdccdb0, STUFE: 0xd6c2a2, HOLZ: 0x5a3a28, GELB: 0xdcc890, ORANGE: 0xb8693f,
+  WEISS: 0xebe8e0, BETON: 0xcfcbc1, SOCKEL: 0x3b5d86, BLAU: 0x3a5a80, CREME: 0xdccdb0, STUFE: 0xd6c2a2, HOLZ: 0x5a3a28, GELB: 0xdcc890, ORANGE: 0xb8693f,
   DECKE: 0xeeebe4, GRAU: 0x9aa3a8, STAHL: 0x4b535a, ERLE: 0xc79a62, BUCHE: 0xd4b07e, OCKER: 0xb3956a, ALU: 0xc4cacd, SCHWARZ: 0x26292e, ROTBRAUN: 0x8d5d4a, GRUEN: 0x4a7d58,
   /** Einlagen im blauen Boden, Ton in Ton */
-  EINLAGE: 0x456a92,
+  EINLAGE: 0x30527a,
 } as const;
 
 export const deko: BauOpt = { kollision: false };

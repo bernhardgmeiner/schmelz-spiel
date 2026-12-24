@@ -36,7 +36,7 @@ export function baueInnen(b: Bauer, szene: THREE.Scene): Schilder {
   return schilder;
 }
 
-/** Rauten als Einlagen im blauen Boden: Ton in Ton und alle gleich gedreht, damit sie als Belag lesbar sind und nicht wie verlorene Blätter aussehen */
+/** Rauten als Einlagen im Boden der Grube: Ton in Ton und alle gleich gedreht, damit sie als Belag lesbar sind und nicht wie verlorene Blätter aussehen */
 function streue(b: Bauer, y: number, saat: number, felder: [number, number, number, number][], dichte: number, farbe: number = F.EINLAGE) {
   const r = pseudoZufall(saat), gesetzt: [number, number][] = [];
   for (const [ax, az, bx, bz] of felder) for (let i = 0, n = Math.round((bx - ax) * (bz - az) * dichte * 0.6); i < n; i++) {
@@ -91,7 +91,6 @@ function notausgang(b: Bauer, haenge: Haenge, x: number, y: number, z: number, d
 function halle(b: Bauer, haenge: Haenge) {
   const hx = 7, a0 = 0.3, a1 = z0;
   b.box(0, 0, a1 / 2, 2 * hx, BODEN, a1, F.BLAU, { stoff: 'lino' });
-  streue(b, BODEN, 11, [[-6.9, 3, 6.9, 9]], 0.32);
   b.box(0, BODEN, 1.55, 4.8, 0.012, 2.2, 0x33373b, { ...deko, stoff: 'gewebe' }); // Schmutzfangmatte
   const s = hx - TUER_BREITE / 2;
   for (const k of [-1, 1]) {
@@ -115,7 +114,6 @@ function halle(b: Bauer, haenge: Haenge) {
 // ---------- Atrium, Erdgeschoß ----------
 const GRUND = { x: 5.5, z0: 14, z1: 28 }; // blaue Fläche unten
 const TIEFE = 0.9; // Auftritt der Sitzstufen
-const RAND = { x: GRUND.x + 3 * TIEFE, z0: GRUND.z0 - 3 * TIEFE, z1: GRUND.z1 + 3 * TIEFE };
 const TREPPE_X = 8.05, TREPPE = { zu: 31.4, zo: 25.4, podest: 23.9 };
 
 function atrium(b: Bauer, haenge: Haenge) {
@@ -137,7 +135,6 @@ function atrium(b: Bauer, haenge: Haenge) {
     for (const s of [-1, 1]) for (let z = i0 + 1.2 + r() * 1.5; z < i1 - 1.4; z += 2.6 + r() * 2.6) if (r() < 0.8) b.box(s * (ix + 0.42), y + h, z, 0.5, 0.05, 0.5 + r() * 0.5, r() < 0.75 ? 0x3c6590 : F.CREME, { ...deko, stoff: 'gewebe', rund: 0.02 });
     for (const [z, d] of [[i0, -1], [i1, 1]]) for (let x = -ix + 1 + r() * 1.5; x < ix - 1; x += 2.4 + r() * 2.6) if (r() < 0.8) b.box(x, y + h, z + d * 0.42, 0.5 + r() * 0.5, 0.05, 0.5, r() < 0.75 ? 0x3c6590 : F.CREME, { ...deko, stoff: 'gewebe', rund: 0.02 });
   }
-  streue(b, BODEN, 33, [[x0, z0, x1, RAND.z0], [x0, RAND.z1, x1, z1], [x0, RAND.z0, -RAND.x, RAND.z1], [RAND.x, RAND.z0, x1, RAND.z1]], 0.3);
   // Kleine Bühne für das Blitzquiz
   b.zylinder(0, GRUBE, 21, 1.55, 1.6, 0.12, F.ERLE, { seiten: 40, stoff: 'parkett' });
 

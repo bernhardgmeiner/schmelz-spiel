@@ -121,6 +121,8 @@ export class Nach {
   belichtung = 1;
   /** Schärfung: mehr, wenn das Bild kleiner gerechnet und dann vergrößert wird */
   schaerfe = 0.3;
+  /** Die Szene wird um diesen Faktor kleiner gerechnet und im letzten Schritt auf volle Größe gebracht: Das bezahlt die Kette. */
+  massstab = 1;
   private glatt: boolean;
   private ziel!: Ziel; private z!: Ziel; private ao!: Ziel; private ao2!: Ziel; private b: Ziel[] = []; private mess!: Ziel; private bel: Ziel[] = [];
   private k = new THREE.Camera(); private s = new THREE.Scene(); private netz!: THREE.Mesh;
@@ -187,7 +189,7 @@ export class Nach {
     if (!this.an) { r.toneMappingExposure = this.belichtung; this.zeichne(szene, kamera); return; }
     const jetzt = performance.now(), dt = Math.min(0.1, (jetzt - this.uhr) / 1000); this.uhr = jetzt;
     const st = this.stufe, k = kamera as THREE.PerspectiveCamera;
-    r.getDrawingBufferSize(this.gr); const w = this.gr.x, h = this.gr.y, w2 = Math.ceil(w / 2), h2 = Math.ceil(h / 2);
+    r.getDrawingBufferSize(this.gr); const w = Math.max(2, Math.round(this.gr.x * this.massstab)), h = Math.max(2, Math.round(this.gr.y * this.massstab)), w2 = Math.ceil(w / 2), h2 = Math.ceil(h / 2);
     if (this.ziel.width !== w || this.ziel.height !== h) {
       this.ziel.setSize(w, h); this.z.setSize(w2, h2); this.ao.setSize(w2, h2); this.ao2.setSize(w2, h2);
       this.b.forEach((b, i) => b.setSize(Math.max(1, w2 >> (i + 1)), Math.max(1, h2 >> (i + 1))));

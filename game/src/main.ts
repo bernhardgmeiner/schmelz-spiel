@@ -53,11 +53,13 @@ const nach = new Nach(renderer, zeichne);
 renderer.render = (s, k) => (s === szene && renderer.getRenderTarget() === null ? nach.render(s, k) : zeichne(s, k));
 
 const STUFEN = [{ px: 0.75, schatten: 0 }, { px: 1, schatten: 1024 }, { px: 1.6, schatten: 2048 }];
+/** Anteil der Auflösung, mit dem die Bildkette die Szene rechnet (je Kante). Sie glättet und schärft beim Vergrößern, das hält die Bildzeit auf dem alten Stand. */
+const MASSSTAB = [1, 0.9, 0.86];
 let stufe = 1;
 /** Automatik: Anteil der Auflösung, passt sich laufend der Bildrate an */
 let dichte = 1;
 function setzeStufe(n: number) {
-  stufe = n; nach.stufe = n;
+  stufe = n; nach.stufe = n; nach.massstab = MASSSTAB[n];
   setzeDichte(1);
   welt?.spiegelung(n > 0);
   const s = welt?.himmel.sonne;
@@ -68,7 +70,7 @@ function setzeStufe(n: number) {
     s.shadow.map?.dispose(); s.shadow.map = null;
   }
 }
-function setzeDichte(d: number) { dichte = d; nach.schaerfe = 0.28 + (1 - d) * 0.9; renderer.setPixelRatio(Math.min(devicePixelRatio, STUFEN[stufe].px) * d); groesse(); }
+function setzeDichte(d: number) { dichte = d; nach.schaerfe = 0.28 + (1 - d * nach.massstab) * 0.9; renderer.setPixelRatio(Math.min(devicePixelRatio, STUFEN[stufe].px) * d); groesse(); }
 function groesse() {
   renderer.setSize(innerWidth, innerHeight);
   kamera.aspect = innerWidth / innerHeight;
@@ -695,7 +697,7 @@ laden().catch((e) => {
 (window as unknown as { spiel: unknown }).spiel = {
   get spieler() { return spieler; }, get stationen() { return stationen; }, get fortschritt() { return fortschritt; }, get geschichte() { return geschichte; },
   get mini() { return mini; }, get stufe() { return stufe; }, get nahe() { return nahe?.id ?? null; }, get physik() { return physik; }, get info() { return renderer.info.render; },
-  get welt() { return welt; }, renderer, szene, kamera,
+  get welt() { return welt; }, get nach() { return nach; }, renderer, szene, kamera,
   stand, eingabe, oeffne, starte, reise,
   anhalten: (a: boolean) => { angehalten = a; },
   tick: (n: number, dt = 1 / 60) => { for (let i = 0; i < n; i++) bild(dt); },

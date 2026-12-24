@@ -195,12 +195,15 @@ export function schattenFilter() {
 
 export interface Spiegel { uWuerfel: { value: THREE.Texture | null }; uKMin: { value: THREE.Vector3 }; uKMax: { value: THREE.Vector3 }; uKPos: { value: THREE.Vector3 } }
 
-const KOPF_F = /* glsl */ `
-precision highp sampler3D; precision highp sampler2DArray;
-uniform sampler2DArray uFarbe, uStapel; const float uKachel[${EBENEN}]=float[](${KACHEL.map((k) => k.toFixed(3)).join(',')}); uniform sampler3D uL0, uL1; uniform sampler2D uBoden, uMaske; uniform vec3 uGMin, uGGr, uHimmelF, uSonneR, uSonneF; uniform float uSpiegelAn, uNacht; uniform vec4 uLampen[8];
+export const LATERNEN_GLSL = /* glsl */ `
+uniform vec4 uLampen[8];
 // Warmes Licht der Laternen
 vec3 laternen(vec3 p, vec3 n){ float s=0.; for(int i=0;i<8;i++){ vec4 l=uLampen[i]; if(l.w<.01) continue; vec3 d=l.xyz-p; float q=dot(d,d), r=l.w>1.5?9000.:l.w>1.2?1700.:260.; if(q>r) continue; float f=1.-q/r; s+=l.w*max(dot(n,d)/sqrt(q)*.8+.2,0.)*f*f/(1.+q*(l.w>1.5?.0006:l.w>1.2?.008:.05)); } return vec3(1.,.70,.40)*s; }
-#ifdef SPIEGEL
+`;
+const KOPF_F = /* glsl */ `
+precision highp sampler3D; precision highp sampler2DArray;
+uniform sampler2DArray uFarbe, uStapel; const float uKachel[${EBENEN}]=float[](${KACHEL.map((k) => k.toFixed(3)).join(',')}); uniform sampler3D uL0, uL1; uniform sampler2D uBoden, uMaske; uniform vec3 uGMin, uGGr, uHimmelF, uSonneR, uSonneF; uniform float uSpiegelAn, uNacht;
+${LATERNEN_GLSL}#ifdef SPIEGEL
 uniform samplerCube uWuerfel; uniform vec3 uKMin, uKMax, uKPos;
 #endif
 varying vec3 vWP; varying vec3 vWN; varying vec2 vS; flat varying float vStoff; varying float vDrin;

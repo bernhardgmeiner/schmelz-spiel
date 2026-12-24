@@ -183,7 +183,7 @@ export class Himmel {
     if (Math.abs(stunde() - this.letzteStunde) > 0.05) this.setze();
     if (this.nacht > 0.05 && ++this.lampenUhr % 12 === 0) naechsteLampen(pos);
     // Die Schattenkamera bleibt stehen, bis man sich ein Stück entfernt hat (siehe schattenTeilen), und rastet im Texelraster ein
-    if (this.schattenNeu || Math.hypot(pos.x - this.schattenMitte.x, pos.z - this.schattenMitte.z) > WEITE - 44 || Math.abs(pos.y - this.schattenMitte.y) > 6) {
+    if (this.schattenNeu || Math.hypot(pos.x - this.schattenMitte.x, pos.z - this.schattenMitte.z) > WEITE - 40 || Math.abs(pos.y - this.schattenMitte.y) > 6) {
       this.schattenMitte.copy(pos); this.schattenNeu = true;
       const r = this.richtung, q = new THREE.Vector3(0, 1, 0).cross(r).normalize(), o = r.clone().cross(q), T = (2 * WEITE) / this.sonne.shadow.mapSize.x * 8;
       const a = Math.round(pos.dot(q) / T) * T, b = Math.round(pos.dot(o) / T) * T, c = Math.round(pos.dot(r) / 4) * 4;

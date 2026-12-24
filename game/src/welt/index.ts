@@ -27,6 +27,8 @@ export interface Welt {
   bereiteSpiegel: (k: THREE.Camera) => Promise<void>;
   /** Könnte man etwas an dieser Stelle gerade sehen? (für Figuren und Stationen) */
   zeigt: (p: THREE.Vector3) => boolean;
+  /** Gehört diese Stelle zu einem Raum, der gerade gezeichnet wird? (für Tafeln und andere feste Dinge) */
+  offen: (p: THREE.Vector3) => boolean;
   /** Ist Sonnenlicht im Bild, braucht es also eine Schattenkarte? */
   readonly schatten: boolean;
 }
@@ -144,6 +146,7 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
   return {
     himmel, leben, zonen,
     get schatten() { return schatten; },
+    offen: (p) => { const n = raumBei(p.x, p.y + 0.6, p.z); return n === raum || sichtbar.has(n); },
     zeigt: (p) => {
       const n = raumBei(p.x, p.y + 0.6, p.z);
       if (n === raum) return true;

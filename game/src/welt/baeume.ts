@@ -8,7 +8,7 @@ import { pseudoZufall } from './bauer';
 import { RAND } from './boden';
 import type { Maske } from './karte';
 import type { Jahreszeit } from './jahr';
-import { belege, gemeinsam } from './stoffe';
+import { belege, gemeinsam, LATERNEN_GLSL } from './stoffe';
 
 /** x, z, Höhe in Metern, Art (0 Laub, 1 Nadel, 2 Birke, 3 Schwarzkiefer), eigene Farbe, Versatz nach unten (Sträucher) */
 export type Baum = [number, number, number, number, number?, number?];
@@ -125,13 +125,15 @@ function stamm(art: number): THREE.BufferGeometry {
 /** Blätter wiegen sich leicht im Wind. */
 function wind(m: THREE.Material, staerke: number, duckt = false, schnee = false) {
   m.onBeforeCompile = (s) => {
-    s.uniforms.uZeit = gemeinsam.uZeit;
-    s.vertexShader = 'uniform float uZeit; varying float vSchnee;\n' + s.vertexShader.replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
+    s.uniforms.uZeit = gemeinsam.uZeit; s.uniforms.uLampen = gemeinsam.uLampen; s.uniforms.uNacht = gemeinsam.uNacht;
+    s.vertexShader = 'uniform float uZeit; varying float vSchnee; varying vec3 vWP;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vWP=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;').replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
       vSchnee=normal.y;
       { vec3 o=(instanceMatrix*vec4(0.,0.,0.,1.)).xyz; float p=uZeit*1.3+o.x*.23+o.z*.31; float a=${staerke.toFixed(3)}*position.y; transformed.x+=a*(sin(p)+.4*sin(p*2.7+position.z*20.)); transformed.z+=a*(cos(p*.8)+.4*sin(p*3.1+position.x*20.));
         ${duckt ? /* von steil oben sähe man nur Striche: dort ducken sich die Halme weg, der Rasen selbst trägt das Bild */ 'vec3 zu=cameraPosition-o; transformed.y*=1.-smoothstep(.4,.74,zu.y/length(zu));' : ''} }`);
     // Licht scheint durch die Blätter: beide Seiten gleich hell
     // Schnee liegt auf allem, was nach oben schaut
+    // Laternen beleuchten auch Laub und Halme, sonst stehen nachts helle Stämme unter schwarzen Kronen
+    s.fragmentShader = LATERNEN_GLSL + 'uniform float uNacht; varying vec3 vWP;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `if(uNacht>.05) outgoingLight+=diffuseColor.rgb*laternen(vWP,vec3(0.,${duckt ? '1.' : '0.'},0.))*uNacht*${duckt ? '1.25' : '2.6'};\n#include <opaque_fragment>`);
     if (schnee) s.fragmentShader = 'varying float vSchnee;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.9,.93,.97),smoothstep(.28,.7,vSchnee)*.8);');
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal=normalize(vNormal);').replace('#include <alphatest_fragment>', 'diffuseColor.a=clamp((diffuseColor.a-.42)/max(fwidth(diffuseColor.a),.0001)+.5,0.,1.);\n#include <alphatest_fragment>');
   };

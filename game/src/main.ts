@@ -26,6 +26,7 @@ import { el, fensterOffen, knopf, meldung, oeffneFenster, setzeFensterWechsel, s
 import { Fotomodus } from './ui/foto';
 import { setzeGespraechKamera } from './ui/gespraech';
 import { figurOffen, paketName, zeigeCode, zeigeEinstellungen, zeigeFigur, zeigeHilfe, zeigeJournal, zeigeKarte, zeigeLehrkraefte, zeigeMenue, zeigeMitnehmen, zeigeTafel, type Spielsicht } from './ui/seiten';
+import { FILTER_KAMERA } from './welt/bauer';
 import { baueWelt, type Welt } from './welt';
 import { DACH_Y, stockwerk } from './welt/masse';
 import { bildketteMoeglich, bildtonEinrichten, Nach } from './welt/nach';
@@ -680,7 +681,7 @@ let gSeite = 0;
 /** Gesprächskamera: Abstand hinter der Figur, seitlich, Höhe */
 const G_QUER = [[1.0, 0.86, 1.66], [0.62, 0.66, 1.76], [0.28, 0.5, 1.88]], G_HOCH = [[1.25, 0.42, 1.72], [0.7, 0.36, 1.8], [0.3, 0.3, 1.9]];
 addEventListener('resize', () => { gSeite = 0; }); // nach dem Drehen des Geräts neu einrichten
-const frei = (von: THREE.Vector3, nach: THREE.Vector3) => { const r = nach.clone().sub(von), l = r.length(); return !physik.castRay(new RAPIER.Ray(von, r.normalize()), l + 0.25, true); };
+const frei = (von: THREE.Vector3, nach: THREE.Vector3) => { const r = nach.clone().sub(von), l = r.length(); return !physik.castRay(new RAPIER.Ray(von, r.normalize()), l + 0.25, true, undefined, FILTER_KAMERA); };
 const kZiel = new THREE.Vector3(), kBlick = new THREE.Vector3(), kBlickAkt = new THREE.Vector3(); let ersterBlick = true;
 function freieKamera(dt: number, zeit: number) {
   let schnell = 5;

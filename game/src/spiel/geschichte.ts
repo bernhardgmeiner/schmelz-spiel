@@ -197,7 +197,15 @@ const BRANDL = {
 };
 
 /** Personen, in deren Raum keine Station steht, haben die Seite schon beisammen. */
-const SEITE_DA = z('Die fehlende Seite habe ich gefunden und zusammengeklebt. Hier ist sie.', 'I found the missing page and taped it together. Here it is.');
+const SEITE_DA: Record<string, Zweisprachig> = {
+  bibliothek: z('Die Seite ist zwischen zwei Büchern gesteckt. Ich habe sie schon geklebt. Hier.', 'The page was stuck between two books. I have already taped it. Here.'),
+  labor: z('Die Seite habe ich beim Aufräumen gefunden und zusammengeklebt. Hier ist sie.', 'I found the page while tidying up and taped it together. Here it is.'),
+  klasse: z('Die Seite ist hinter der Tafel hervorgekommen. In drei Stücken, jetzt ist sie wieder ganz.', 'The page turned up behind the board. In three pieces, now it is whole again.'),
+  musik: z('Deine Seite habe ich schon. Sie war zwischen den Noten, und geklebt ist sie auch.', 'I already have your page. It was between the sheet music, and it is taped too.'),
+  galerie: z('Eine Seite davon habe ich gefunden und geklebt. Nimm sie bitte vorsichtig.', 'I found one page of it and taped it. Please take it carefully.'),
+  garten: z('Ich glaub, das hier. Ist im Gartenhaus gelegen, ich hab es zusammengeklebt.', 'This, I think. It was lying in the garden shed, I taped it together.'),
+  turnsaal: z('Ich habe die Seite schon. Sie war im Gerätekasten, jetzt ist sie wieder geklebt.', 'I already have the page. It was in the equipment locker, now it is taped again.'),
+};
 
 const BRIEF: Zweisprachig[] = [
   z('Schmelz, Juni 1973. An uns in 25 Jahren, und an alle, die beim Aufmachen dabei sind.', 'Schmelz, June 1973. To us in 25 years, and to everyone who is there for the opening.'),
@@ -363,7 +371,7 @@ export class Geschichte {
     // Übergabe: vorlesen, sagen, woher das Siegel kam, und auf die nächste Person zeigen
     const weiter = SEITEN.filter((s) => s.id !== a.id && !stand.siegel.includes(s.id) && !this.kennt(s.id))[0];
     const uebergabe = this.leer(a.id)
-      ? [...(neu ? [sagt(a.gruss[0])] : []), sagt(SEITE_DA), sagt(z(a.lesen.de.replace(/^Lass sehen\. /, ''), a.lesen.en.replace(/^Let me see\. /, '')))]
+      ? [...(neu ? [sagt(a.gruss[0])] : []), sagt(SEITE_DA[a.id]), sagt(z(a.lesen.de.replace(/^Lass sehen\. /, ''), a.lesen.en.replace(/^Let me see\. /, '')))]
       : [...(neu ? [sagt(a.gruss[0])] : []), sagt(a.lesen)];
     sprich(c, [...uebergabe, sagt(stand.wende ? a.spaeter : a.woher), ...(weiter ? [sagt(weiter.spur)] : [])], () => {
       stand.siegel.push(a.id);

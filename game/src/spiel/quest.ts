@@ -1,31 +1,16 @@
 // Findet heraus, ob eine Quest gespielt werden soll, und lädt sie: aus dem Link (#q1-…), aus einer
 // geöffneten Datei (?quest=…) oder aus der Werkstatt im selben Browser (?probe=…).
 
-import { leseAufgaben, type Aufgabe, type Zeile } from '../aufgaben/daten';
-import { liesTabelle } from '../aufgaben/lesen';
-import { entpacke, istQuestLink, leseBegrenzt, leseDatei, QuestFehler, type Ladefehler } from '../aufgaben/packen';
-import { maengel } from '../aufgaben/pruefen';
-import { bereinigeZeilen, fremdeServer, googleAdresse, GRENZEN, questPaket, type Quest } from '../aufgaben/quest';
+import type { Aufgabe } from '../aufgaben/daten';
+import { entpacke, istQuestLink, leseDatei, QuestFehler, type Ladefehler } from '../aufgaben/packen';
+import { fremdeServer, questPaket, type Quest } from '../aufgaben/quest';
+import { ladeSheet, spielbar } from '../aufgaben/sheet';
 import { hole, lege } from '../aufgaben/speicher';
 import { t } from '../i18n';
 import { el, knopf, oeffneFenster } from '../ui/dom';
 import { merkeTitel } from '../ui/seiten';
 
 export interface GeladeneQuest { quest: Quest; paket: string; aufgaben: Aufgabe[] }
-
-/** Aufgaben, die im Spiel funktionieren. Unvollständige fallen weg, damit niemand an ihnen hängen bleibt. */
-export const spielbar = (zeilen: Zeile[]): Aufgabe[] => leseAufgaben(zeilen.filter((z) => !maengel(z, { has: () => false }).length)).aufgaben;
-
-/** Lädt ein veröffentlichtes Google Sheet. Die Adresse wird hier noch einmal geprüft. */
-export async function ladeSheet(adresse: string): Promise<Zeile[]> {
-  const url = googleAdresse(adresse);
-  if (!url) throw new QuestFehler('tabelle');
-  try {
-    const r = await fetch(url, { cache: 'no-cache', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout?.(15000) });
-    if (!r.ok || !r.body) throw new QuestFehler('tabelle');
-    return bereinigeZeilen(liesTabelle(await leseBegrenzt(r.body, GRENZEN.tabelle)).zeilen);
-  } catch (e) { throw e instanceof QuestFehler ? e : new QuestFehler('tabelle'); }
-}
 
 /** null: Es wurde keine Quest verlangt. Wirft QuestFehler, wenn sie sich nicht öffnen lässt. */
 export async function holeQuest(): Promise<GeladeneQuest | null> {

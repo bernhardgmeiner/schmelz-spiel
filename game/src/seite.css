@@ -14,36 +14,11 @@ body.seite { user-select: text; -webkit-user-select: text; min-height: 100vh; }
 .seite main button.klein { min-height: 2.4rem; padding: .3em .7em; border-color: var(--linie); font-size: .92rem; }
 .seite main button.warn { color: var(--schlecht); }
 .seite main button:disabled { opacity: .5; cursor: default; }
-.seite main :is(input:not([type="checkbox"]):not([type="range"]), select, textarea) { font: 1rem/1.4 var(--text); color: var(--tinte); background: #fff; border: 2px solid var(--linie); border-radius: 8px; padding: .5em .65em; width: 100%; min-height: 2.75rem; }
+.seite main :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea) { font: 1rem/1.4 var(--text); color: var(--tinte); background: #fff; border: 2px solid var(--linie); border-radius: 8px; padding: .5em .65em; width: 100%; min-height: 2.75rem; }
 .seite main textarea { resize: vertical; }
 .reihe { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin: .8rem 0; }
 .kasten { background: var(--papier); border-radius: 16px; padding: 1.2rem 1.3rem; }
 .hinweis-klein { font-size: .92rem; color: var(--leise); margin: .2rem 0 0; }
-
-.werkstatt { display: grid; grid-template-columns: 21rem minmax(0, 1fr); gap: 1.2rem; align-items: start; margin-top: 1.4rem; }
-.aufgaben-liste { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: .35rem; max-height: 60vh; overflow: auto; }
-.seite main .aufgaben-liste button { width: 100%; display: grid; gap: 0; justify-items: start; text-align: left; border-color: transparent; }
-.seite main .aufgaben-liste button.an { border-color: var(--tinte); }
-.aufgaben-liste small { font: .88rem var(--text); color: var(--leise); }
-.aufgaben-liste .fehler small { color: var(--schlecht); }
-.formular { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .9rem 1rem; }
-.formular > label, .formular > div { grid-column: span 2; display: block; }
-.formular > .breit { grid-column: 1 / -1; }
-.formular > .halb { grid-column: span 3; }
-.formular label > span, .formular .name { display: block; font: 600 .95rem var(--titel); margin-bottom: .25rem; }
-.eintraege { display: grid; gap: .45rem; margin-bottom: .6rem; }
-.eintrag-zeile { display: grid; grid-template-columns: 1fr auto; gap: .5rem; align-items: center; }
-.eintrag-zeile.haken { grid-template-columns: auto 1fr auto; }
-.eintrag-zeile.paarung { grid-template-columns: 1fr 1fr auto; }
-.eintrag-zeile input[type="checkbox"] { width: 1.4rem; height: 1.4rem; accent-color: var(--gut); }
-.klickbild { position: relative; display: block; max-width: 34rem; cursor: crosshair; }
-.klickbild img { width: 100%; display: block; border-radius: 10px; background: #fff; }
-.klickbild i { position: absolute; border: 3px solid var(--schlecht); background: rgba(179, 55, 42, .22); border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; }
-.maengel { margin: 1rem 0 0; padding: .8rem 1rem .8rem 2rem; background: #f9e3df; color: #7d2118; border-radius: 10px; }
-.maengel:empty { display: none; }
-.passt { margin: 1rem 0 0; color: var(--gut); font-weight: 700; }
-@media (max-width: 900px) { .werkstatt { grid-template-columns: minmax(0, 1fr); } .aufgaben-liste { max-height: 34vh; } .formular > label, .formular > div { grid-column: span 3; } .formular > .breit { grid-column: 1 / -1; } }
-@media (max-width: 520px) { .formular > label, .formular > div, .formular > .halb { grid-column: 1 / -1; } }
 
 .tabelle-wrap { overflow-x: auto; background: var(--papier); border-radius: 16px; margin-top: 1rem; }
 .seite table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
@@ -58,3 +33,6 @@ body.seite { user-select: text; -webkit-user-select: text; min-height: 100vh; }
 .uebersicht div { display: grid; }
 .uebersicht b { font-size: 1.7rem; line-height: 1.1; }
 #code-eingabe { min-height: 9rem; font-family: ui-monospace, Consolas, monospace; font-size: .92rem; }
+
+.seite main button.nur-text, .fenster button.nur-text { background: none; border: 0; padding: 0; min-height: 0; font: inherit; color: #1d5a94; text-decoration: underline; cursor: pointer; }
+.seite nav button.nur-text { margin-left: auto; font: 600 1rem var(--titel); }

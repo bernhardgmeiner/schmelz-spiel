@@ -364,7 +364,7 @@ function laternen(b: Bauer, himmel: Himmel) {
   const inst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.19, 10, 8), mat, kugeln.length);
   for (const [x, y, z] of kugeln) LAMPEN.push(new THREE.Vector4(x, y, z, 1));
   for (const x of [-2.5, 2.5]) LAMPEN.push(new THREE.Vector4(x, 3, -1.8, 0.8)); // Licht aus der Eingangshalle
-  LAMPEN.push(new THREE.Vector4(0, 2.9, 85.5, 0.8), new THREE.Vector4(-4, 11.2, 14.5, 0.7), new THREE.Vector4(4, 11.2, 14.5, 0.7));
+  LAMPEN.push(new THREE.Vector4(0, 2.9, 85.5, 0.8), new THREE.Vector4(-4, 11.2, 14.5, 0.2), new THREE.Vector4(4, 11.2, 14.5, 0.2));
   const m = new THREE.Matrix4();
   kugeln.forEach(([x, y, z], i) => { inst.setMatrixAt(i, m.makeTranslation(x, y, z)); });
   inst.frustumCulled = false;

@@ -717,7 +717,8 @@ function bild(dt: number) {
   renderer.shadowMap.needsUpdate = ++bildNr % (innen ? 8 : 2) === 0 && welt!.schatten;
   welt!.licht();
   // Grundbelichtung: drinnen etwas offener als im Sonnenlicht, nachts weit offen. Den Rest führt die Bildkette nach.
-  const bel = innen ? 1.1 + 0.5 * welt!.himmel.nacht : 0.8 + 1.1 * welt!.himmel.nacht;
+  const bel = innen ? 1.1 + 0.5 * welt!.himmel.nacht : 0.8 + 0.25 * welt!.himmel.nacht;
+  nach.hoechstens = innen ? 2.1 : 2.1 - 1.1 * welt!.himmel.nacht;
   nach.belichtung += (bel - nach.belichtung) * Math.min(1, dt * 2.5);
   renderer.render(szene, kamera);
 }

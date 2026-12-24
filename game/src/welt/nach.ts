@@ -74,9 +74,9 @@ void main(){ vec3 c=texture2D(tBild,vUv).rgb*4.; c+=texture2D(tBild,vUv+uPx*vec2
 const MESS_FS = KOPF + /* glsl */ `uniform sampler2D tBild; uniform vec2 uPx;
 void main(){ float s=0.; for(int y=0;y<4;y++) for(int x=0;x<4;x++){ vec3 c=texture2D(tBild,vUv+(vec2(x,y)-1.5)*uPx).rgb; s+=log2(clamp(dot(c,vec3(.2126,.7152,.0722)),.004,6.)); } gl_FragColor=vec4(s/16.,0.,0.,1.); }`;
 /** Belichtung wie das Auge langsam nachführen. Gleicht nur einen Teil aus: Dunkle Räume bleiben dunkler als helle. */
-const BEL_FS = KOPF + /* glsl */ `uniform sampler2D tMess, tAlt; uniform float uBel, uRate, uNeu;
+const BEL_FS = KOPF + /* glsl */ `uniform sampler2D tMess, tAlt; uniform float uBel, uRate, uNeu, uMax;
 void main(){ float s=0., g=0.; for(int y=0;y<8;y++) for(int x=0;x<16;x++){ vec2 u=(vec2(x,y)+.5)/vec2(16.,8.); vec2 d=(u-vec2(.5,.45))*vec2(1.,.8); float w=1.-.75*smoothstep(.1,.5,length(d)); s+=texture2D(tMess,u).r*w; g+=w; }
-  float mittel=exp2(s/g)*uBel; float ziel=clamp(pow(.25/max(mittel,1e-4),.62),.62,2.1); float alt=texture2D(tAlt,vec2(.5)).r;
+  float mittel=exp2(s/g)*uBel; float ziel=clamp(pow(.25/max(mittel,1e-4),.62),.62,uMax); float alt=texture2D(tAlt,vec2(.5)).r;
   float r=uRate*(abs(log2(ziel/max(alt,1e-3)))>.8?4.:1.); gl_FragColor=vec4(uNeu>.5?ziel:mix(alt,ziel,clamp(r,0.,1.)),0.,0.,1.); }`;
 /**
  * Letzter Schritt, alles in einem Durchgang über das volle Bild: Kantenglättung (FXAA, gerechnet auf
@@ -119,6 +119,8 @@ export class Nach {
   stufe = 2;
   /** Grundbelichtung: stellt das Spiel je nach Ort und Tageszeit ein */
   belichtung = 1;
+  /** Wie weit die Automatik ein dunkles Bild höchstens aufhellt (nachts im Freien wenig, sonst wird die Nacht zum Tag) */
+  hoechstens = 2.1;
   /** Schärfung: mehr, wenn das Bild kleiner gerechnet und dann vergrößert wird */
   schaerfe = 0.3;
   /** Die Szene wird um diesen Faktor kleiner gerechnet und im letzten Schritt auf volle Größe gebracht: Das bezahlt die Kette. */
@@ -167,7 +169,7 @@ export class Nach {
     this.mHell = m(HELL_FS, { tBild: null, tBel: null, uPx: new THREE.Vector2(), uBel: 1 }, {}, VS_BEL);
     this.mKlein = m(KLEIN_FS, { tBild: null, uPx: new THREE.Vector2() });
     this.mMess = m(MESS_FS, { tBild: null, uPx: new THREE.Vector2() });
-    this.mBel = m(BEL_FS, { tMess: null, tAlt: null, uBel: 1, uRate: 0, uNeu: 1 });
+    this.mBel = m(BEL_FS, { tMess: null, tAlt: null, uBel: 1, uRate: 0, uNeu: 1, uMax: 2.1 });
     // drei Fassungen: nur Tonwert · mit Lichthöfen · mit Lichthöfen und Kontaktschatten
     this.mEnde = [{}, { MIT_BLOOM: '' }, { MIT_BLOOM: '', MIT_AO: '' }].map((d) => m(ENDE_FS, { tBild: null, tAo: null, tB1: null, tB2: null, tB3: null, tBel: null, uPx: new THREE.Vector2(), uAo: 1, uBloom: 0.16, uBel: 1, uVig: 0.1, uScharf: 0.3 }, d, VS_BEL));
     this.netz = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mAo); this.netz.frustumCulled = false; this.s.add(this.netz);
@@ -199,7 +201,7 @@ export class Nach {
     const bild = this.ziel.texture;
     // Belichtung messen und nachführen
     this.mMess.uniforms.tBild.value = bild; this.mMess.uniforms.uPx.value.set(1 / 64, 1 / 32); this.lauf(this.mMess, this.mess);
-    const u = this.mBel.uniforms; u.tMess.value = this.mess.texture; u.tAlt.value = this.bel[0].texture; u.uBel.value = this.belichtung; u.uRate.value = 1 - Math.exp(-dt / 0.55); u.uNeu.value = this.neu ? 1 : 0; this.neu = false;
+    const u = this.mBel.uniforms; u.tMess.value = this.mess.texture; u.tAlt.value = this.bel[0].texture; u.uBel.value = this.belichtung; u.uMax.value = this.hoechstens; u.uRate.value = 1 - Math.exp(-dt / 0.55); u.uNeu.value = this.neu ? 1 : 0; this.neu = false;
     this.lauf(this.mBel, this.bel[1]); this.bel.reverse();
     const bel = this.bel[0].texture;
     if (st > 1 && k.isPerspectiveCamera) {

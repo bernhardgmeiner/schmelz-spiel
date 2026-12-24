@@ -1,5 +1,5 @@
-// Oberflächen: Beton, Linoleum, Holz, Akustikdecke, Rasen ... Alle Muster rechnet
-// die Grafikkarte beim Laden selbst aus (keine Bilddateien). Dazu kommt das
+// Oberflächen: Beton, Linoleum, Holz, Akustikdecke, Rasen ... Grundmuster rechnet
+// die Grafikkarte beim Laden selbst aus, Fotomaterialien aus public/stoffe ersetzen sie. Dazu kommt das
 // vorberechnete Raumlicht (siehe licht.ts) und die Spiegelung in glatten Böden.
 
 import * as THREE from 'three';
@@ -7,12 +7,15 @@ import * as THREE from 'three';
 /** Nummer = Ebene im Texturstapel. Zweiter Wert: Kachelgröße in Metern. */
 export const STOFFE = {
   glatt: [0, 1.5], beton: [1, 2.4], lino: [2, 3], holz: [3, 1.2], akustik: [4, 1.6], raster: [5, 1.24], putz: [6, 2],
-  gewebe: [7, 0.5], gras: [8, 3], tartan: [9, 1.6], pflaster: [10, 2], metall: [11, 0.8], rinde: [12, 1], erde: [13, 2], parkett: [14, 1.6], fliesen: [15, 1.2],
+  gewebe: [7, 0.5], gras: [8, 3], tartan: [9, 1.6], pflaster: [10, 2], metall: [11, 0.8], rinde: [12, 1], erde: [13, 2], parkett: [14, 2], fliesen: [15, 1.2],
+  asphalt: [16, 3], kies: [17, 1.5], ziegel: [18, 3],
 } as const;
 export type Stoff = keyof typeof STOFFE;
 export const stoffNr = (s: Stoff) => STOFFE[s][0];
 const KACHEL = Object.values(STOFFE).map((s) => s[1]);
 const EBENEN = KACHEL.length;
+/** Für diese Stoffe gibt es Fotos (gebaut mit werkzeuge/material/packe.cjs). */
+const FOTOS: Stoff[] = ['beton', 'holz', 'putz', 'gewebe', 'gras', 'pflaster', 'metall', 'rinde', 'erde', 'parkett', 'asphalt', 'kies', 'ziegel'];
 
 const MUSTER = /* glsl */ `
 precision highp float; precision highp int;
@@ -44,6 +47,7 @@ vec3 m(vec2 u){
   else if(art==12){ float s=r(vec2(u.x*18.+n*5.,u.y*4.),64.); h=s; c=.22+.42*s; g=0.; }
   else if(art==13){ float k=fbm(u,24.); h=k; c=.3+.34*k+.12*fleck(u,40.,.35,.3); g=0.; }
   else if(art==14){ float y=u.y*16., i=floor(y); float xo=u.x*2.+z(vec2(i,4.)); float br=z(vec2(mod(floor(xo),2.),i)); float ma=r(vec2(u.x*5.+br*30.,u.y*120.),256.); float fu=max(smoothstep(.47,.5,abs(fract(y)-.5)),smoothstep(.494,.5,abs(fract(xo)-.5))); h=.5+.08*ma-.25*fu; c=.38+.13*br+.1*ma-.16*fu; g=.5; }
+  else if(art>15){ float k=r(u*180.,180.); h=k; c=.4+.18*k+.06*(n-.5); }
   else { vec2 q=u*8.; float fu=max(smoothstep(.47,.49,abs(fract(q.x)-.5)),smoothstep(.47,.49,abs(fract(q.y)-.5))); h=.6-.4*fu; c=.49+.03*z(mod(floor(q),8.))-.12*fu; g=.7*(1.-fu); }
   return vec3(h,c,g);
 }
@@ -63,28 +67,48 @@ export async function programmeFertig(renderer: THREE.WebGLRenderer, melde?: (an
   }
 }
 
-async function baueStapel(renderer: THREE.WebGLRenderer): Promise<THREE.DataArrayTexture> {
-  const px = 512, daten = new Uint8Array(px * px * 4 * EBENEN);
-  const ziel = new THREE.WebGLRenderTarget(px, px, { depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
-  const rohZiel = new THREE.WebGLRenderTarget(px, px, { depthBuffer: false, type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping });
-  const uniforms = { art: { value: 0 }, px: { value: px }, roh: { value: rohZiel.texture } }, fest = { uniforms, vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }', depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false };
+/** Legt ein Bild in den Stapel. teil 0 = Farbe, 1 = Neigung und Glanz. Bei Beton und Pflaster bleiben Ankerlöcher und Fugen des Grundmusters sichtbar. */
+const LEGEN = /* glsl */ `varying vec2 vUv; uniform int teil; uniform float foto, misch; uniform sampler2D muster, bild;
+void main(){ vec4 a=texture2D(muster,vUv);
+  if(teil==0){ vec3 g=sqrt(vec3(a.r*.5)); if(foto>.5){ vec3 f=texture2D(bild,vUv).rgb; g=f*mix(1.,sqrt(a.r/.47),misch); } gl_FragColor=vec4(g,1.); }
+  else { vec4 g=a; if(foto>.5){ vec3 f=texture2D(bild,vUv).rgb; g=vec4(0.,f.rg+(a.gb-.5)*misch,f.b); } gl_FragColor=g; } }`;
+
+/** Zwei Bildstapel im Grafikspeicher: Farbe (Verhältnis zum Mittel, v = sqrt(x / 4)) und Neigung mit Glanz. */
+async function baueStapel(renderer: THREE.WebGLRenderer): Promise<[THREE.Texture, THREE.Texture]> {
+  // Handys und Tablets bekommen die halbe Kantenlänge
+  const px = matchMedia('(pointer: coarse)').matches ? 512 : 1024;
+  const lader = new THREE.TextureLoader(), hol = (n: string) => lader.loadAsync(`${import.meta.env.BASE_URL}stoffe/${n}.webp`).then((t) => { t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 1; return t; });
+  const fotos = new Map<number, Promise<[THREE.Texture, THREE.Texture] | null>>(FOTOS.map((s) => [stoffNr(s), Promise.all([hol(`${s}-f`), hol(`${s}-n`)]).catch(() => null)]));
+  const flach = { depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter } as const;
+  const rohZiel = new THREE.WebGLRenderTarget(px, px, { ...flach, type: THREE.HalfFloatType, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping }), ziel = new THREE.WebGLRenderTarget(px, px, flach);
+  const stapel = [0, 1].map(() => {
+    const s = new THREE.WebGLArrayRenderTarget(px, px, EBENEN, { depthBuffer: false }), t = s.texture;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.generateMipmaps = false;
+    return s;
+  });
+  const uniforms = { art: { value: 0 }, px: { value: px }, roh: { value: rohZiel.texture }, muster: { value: ziel.texture }, bild: { value: null as THREE.Texture | null }, teil: { value: 0 }, foto: { value: 0 }, misch: { value: 0 } };
+  const fest = { uniforms, vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }', depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false };
   const flaeche = new THREE.PlaneGeometry(2, 2), k = new THREE.Camera();
   const szeneMit = (fragmentShader: string) => { const n = new THREE.Mesh(flaeche, new THREE.ShaderMaterial({ ...fest, fragmentShader })), s = new THREE.Scene(); n.frustumCulled = false; s.add(n); return { s, mat: n.material }; };
-  const eins = szeneMit(MUSTER), zwei = szeneMit(NEIGUNG), vorher = renderer.getRenderTarget();
-  renderer.setRenderTarget(rohZiel); renderer.compile(eins.s, k); renderer.setRenderTarget(ziel); renderer.compile(zwei.s, k); renderer.setRenderTarget(vorher);
+  const eins = szeneMit(MUSTER), zwei = szeneMit(NEIGUNG), drei = szeneMit(LEGEN), vorher = renderer.getRenderTarget();
+  renderer.setRenderTarget(rohZiel); renderer.compile(eins.s, k); renderer.setRenderTarget(ziel); renderer.compile(zwei.s, k); renderer.compile(drei.s, k); renderer.setRenderTarget(vorher);
   await programmeFertig(renderer);
   for (let i = 0; i < EBENEN; i++) {
-    uniforms.art.value = i;
+    const f = await fotos.get(i);
+    uniforms.art.value = i; uniforms.foto.value = f ? 1 : 0; uniforms.misch.value = i === stoffNr('beton') ? 0.8 : i === stoffNr('pflaster') ? 1 : 0;
+    const davor = renderer.getRenderTarget();
     renderer.setRenderTarget(rohZiel); renderer.render(eins.s, k);
     renderer.setRenderTarget(ziel); renderer.render(zwei.s, k);
-    renderer.readRenderTargetPixels(ziel, 0, 0, px, px, daten.subarray(i * px * px * 4, (i + 1) * px * px * 4));
+    stapel.forEach((s, teil) => {
+      uniforms.teil.value = teil; uniforms.bild.value = f ? f[teil] : null;
+      if (i === EBENEN - 1) s.texture.generateMipmaps = true; // erst wenn alle Ebenen liegen
+      renderer.setRenderTarget(s, i); renderer.render(drei.s, k);
+    });
+    renderer.setRenderTarget(davor);
+    f?.forEach((t) => t.dispose());
   }
-  renderer.setRenderTarget(vorher);
-  ziel.dispose(); rohZiel.dispose(); eins.mat.dispose(); zwei.mat.dispose(); flaeche.dispose();
-  const t = new THREE.DataArrayTexture(daten, px, px, EBENEN);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
-  t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
-  return t;
+  ziel.dispose(); rohZiel.dispose(); [eins, zwei, drei].forEach((x) => x.mat.dispose()); flaeche.dispose();
+  return [stapel[0].texture, stapel[1].texture];
 }
 
 // ---------- Gemeinsame Werte für alle Materialien ----------
@@ -93,7 +117,8 @@ export const GITTER = { min: new THREE.Vector3(-22, -1.6, -0.4), zelle: 0.4, nx:
 const leer3d = () => { const t = new THREE.Data3DTexture(new Uint8Array([150, 150, 150, 255]), 1, 1, 1); t.needsUpdate = true; return t; };
 const leer2d = () => { const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); t.needsUpdate = true; return t; };
 export const gemeinsam = {
-  uStapel: { value: null as THREE.DataArrayTexture | null },
+  uFarbe: { value: null as THREE.Texture | null },
+  uStapel: { value: null as THREE.Texture | null },
   uKachel: { value: KACHEL },
   uL0: { value: leer3d() as THREE.Data3DTexture },
   uL1: { value: leer3d() as THREE.Data3DTexture },
@@ -121,7 +146,7 @@ export function naechsteLampen(p: THREE.Vector3) {
   const grenze = l.length > ziel.length ? ab(l[ziel.length]) : 1e9; // die fernste blendet weich aus
   ziel.forEach((z, i) => { if (l[i]) z.copy(l[i]).setW(l[i].w * THREE.MathUtils.clamp((grenze - ab(l[i])) / 9, 0, 1)); else z.set(0, -99, 0, 0); });
 }
-export async function ladeStoffe(renderer: THREE.WebGLRenderer) { gemeinsam.uStapel.value = await baueStapel(renderer); }
+export async function ladeStoffe(renderer: THREE.WebGLRenderer) { [gemeinsam.uFarbe.value, gemeinsam.uStapel.value] = await baueStapel(renderer); }
 
 /** Günstigerer weicher Schatten: Nur an Schattenkanten wird voll gefiltert, abgewandte Flächen gar nicht. */
 export function schattenFilter() {
@@ -134,14 +159,14 @@ export interface Spiegel { uWuerfel: { value: THREE.Texture | null }; uKMin: { v
 
 const KOPF_F = /* glsl */ `
 precision highp sampler3D; precision highp sampler2DArray;
-uniform sampler2DArray uStapel; uniform float uKachel[${EBENEN}]; uniform sampler3D uL0, uL1; uniform sampler2D uBoden; uniform vec3 uGMin, uGGr, uHimmelF, uSonneR, uSonneF; uniform float uSpiegelAn, uNacht; uniform vec4 uLampen[8];
+uniform sampler2DArray uFarbe, uStapel; uniform float uKachel[${EBENEN}]; uniform sampler3D uL0, uL1; uniform sampler2D uBoden; uniform vec3 uGMin, uGGr, uHimmelF, uSonneR, uSonneF; uniform float uSpiegelAn, uNacht; uniform vec4 uLampen[8];
 // Warmes Licht der Laternen
 vec3 laternen(vec3 p, vec3 n){ float s=0.; for(int i=0;i<8;i++){ vec4 l=uLampen[i]; if(l.w<.01) continue; vec3 d=l.xyz-p; float q=dot(d,d), r=l.w>1.5?9000.:260.; if(q>r) continue; float f=1.-q/r; s+=l.w*max(dot(n,d)/sqrt(q)*.8+.2,0.)*f*f/(1.+q*(l.w>1.5?.0006:.05)); } return vec3(1.,.70,.40)*s; }
 #ifdef SPIEGEL
 uniform samplerCube uWuerfel; uniform vec3 uKMin, uKMax, uKPos;
 #endif
 varying vec3 vWP; varying vec3 vWN; varying vec2 vS; flat varying float vStoff; varying float vDrin;
-vec4 gTex; vec3 gN;
+vec4 gTex; vec3 gN, gFarbe;
 vec3 raumlicht(vec3 p, vec3 n){ vec3 q=(p+n*.24-uGMin)/uGGr; vec3 a=texture(uL0,q).rgb; a*=a*3.; vec3 d=texture(uL1,q).rgb*2.-1.; a*=max(.12,1.+1.7*dot(d,n)); return pow(a+.004,vec3(.70))*1.42; } // Kurve wie das Auge: dunkle Ecken bleiben lesbar
 float rk(float v,float a,float b,float w){ return smoothstep(a-w,a+w,v)*(1.-smoothstep(b-w,b+w,v)); }
 // Trifft die Sonne diesen Punkt durch ein Fenster? (Fensterlagen wie in innen.ts und moebel.ts)
@@ -162,11 +187,11 @@ float sonnenfleck(vec3 p, vec3 n){
   return s*nl; }
 void stoffLesen(){
   gN=normalize(vWN);
-  if(vStoff<-.5){ gTex=vec4(.5,.5,.5,0.); return; }
+  if(vStoff<-.5){ gTex=vec4(.5,.5,.5,0.); gFarbe=vec3(1.); return; }
   int i=int(vStoff+.5); vec2 u=vS/uKachel[i];
   gTex=texture(uStapel,vec3(u,float(i)));
-  float gross=texture(uStapel,vec3(u*.137+.31,float(i))).r;
-  gTex.r=clamp(gTex.r+(gross-.46)*.55,.0,1.);
+  gFarbe=texture(uFarbe,vec3(u,float(i))).rgb; gFarbe*=gFarbe*4.;
+  float gross=texture(uFarbe,vec3(u*.137+.31,float(i))).g; gFarbe*=mix(1.,gross*gross*4.,.45); // große Flecken gegen sichtbare Wiederholung
   vec3 dx=dFdx(vWP), dy=dFdy(vWP); vec2 ux=dFdx(vS), uy=dFdy(vS);
   float det=ux.x*uy.y-ux.y*uy.x;
   if(abs(det)>1e-12){ vec3 T=normalize((dx*uy.y-dy*ux.y)*sign(det)), B=normalize((dy*ux.x-dx*uy.x)*sign(det)); vec2 nn=(gTex.gb-.5)*1.5; gN=normalize(gN+T*nn.x+B*nn.y); }
@@ -198,7 +223,7 @@ export function belege<T extends THREE.MeshBasicMaterial | THREE.MeshLambertMate
       ${fest === null ? 'vStoff=stoff; vS=uv;' : `vStoff=float(${fest}); { vec3 a=abs(vWN); vS=a.y>a.x&&a.y>a.z?vWP.xz:a.x>a.z?vWP.zy:vWP.xy; }`}
       vec3 mi=mm[3].xyz; ${o.welt ? 'mi=vWP;' : ''} vDrin=drin(mi); }`);
     s.fragmentShader = KOPF_F + '\n' + s.fragmentShader
-      .replace('#include <color_fragment>', '#include <color_fragment>\n stoffLesen(); diffuseColor.rgb*=gTex.r*2.; diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.6,.1))),diffuseColor.rgb,.86);')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n stoffLesen(); diffuseColor.rgb*=gFarbe; diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.6,.1))),diffuseColor.rgb,.86);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal=normalize((viewMatrix*vec4(gN,0.)).xyz)*(gl_FrontFacing?1.:-1.);')
       .replace(/vec3 outgoingLight = [^;]+;/, (alt) => /* glsl */ `${lambert ? alt : 'vec3 outgoingLight = vec3(0.);'}
         ${o.art === 'innen' ? '' : 'if(uNacht>.05) outgoingLight+=diffuseColor.rgb*laternen(vWP,gl_FrontFacing?gN:-gN)*uNacht*1.25;'}

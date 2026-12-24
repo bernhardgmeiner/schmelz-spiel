@@ -9,6 +9,8 @@ export class Eingabe {
   springen = false;
   /** gedrückte Aktion (für Minispiele): wahr, solange gehalten */
   halten = false;
+  /** wie halten, aber ohne Maustaste: Die dreht in der Uni-Runde den Blick */
+  haltenOhneMaus = false;
   blickX = 0;
   blickY = 0;
   zoom = 0;
@@ -38,7 +40,8 @@ export class Eingabe {
       const aufKnopf = e.target instanceof HTMLButtonElement;
       if (aufKnopf && (e.code === 'Enter' || e.code === 'Space' || e.code === 'Tab')) return;
       if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        if (e.code === 'KeyE' || e.code === 'Enter') this.beiAktion();
+        // preventDefault: Sonst landet das „e“ im ersten Feld der Aufgabe, die gerade aufgeht
+        if (e.code === 'KeyE' || e.code === 'Enter') { e.preventDefault(); this.beiAktion(); }
         else this.beiTaste(e.code);
         if (e.code === 'Space') this.sprungWunsch = true;
       }
@@ -59,6 +62,8 @@ export class Eingabe {
       for (const n of ['pointerup', 'pointercancel', 'pointerleave']) k.addEventListener(n, () => f(false));
     };
     knopf('aktion', (an) => { this.knopfHalten = an; if (an) this.beiAktion(); });
+    // mit der Tastatur ausgelöst (Enter oder Leertaste auf dem Knopf)
+    document.getElementById('aktion')!.addEventListener('click', (e) => { if (e.detail === 0 && this.aktiv) this.beiAktion(); });
     knopf('sprung', (an) => { if (an) this.sprungWunsch = true; });
   }
 
@@ -141,7 +146,8 @@ export class Eingabe {
     this.seite = an ? begrenzt(seite) : 0;
     this.laufen = laufen;
     this.springen = an && this.sprungWunsch;
-    this.halten = an && (k('KeyE', 'Space', 'Enter') || this.knopfHalten || pad.hold || this.zeiger);
+    this.haltenOhneMaus = an && (k('KeyE', 'Space', 'Enter') || this.knopfHalten || pad.hold);
+    this.halten = this.haltenOhneMaus || (an && this.zeiger);
     this.blickX = an ? this.sX : 0; this.blickY = an ? this.sY : 0; this.zoom = an ? this.sZoom : 0;
     this.sX = this.sY = this.sZoom = 0;
     this.sprungWunsch = false;

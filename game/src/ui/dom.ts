@@ -40,6 +40,7 @@ const PFADE = {
   pokal: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 5H4.500c0 3 1.200 4.500 3.700 4.800M16 5h3.500c0 3-1.200 4.500-3.700 4.800M12 13v4M8.500 20h7M10 17h4"/>',
   lehr: '<path d="M3 9.5 12 5l9 4.5L12 14zM7 11.5V16c3 2.3 7 2.3 10 0v-4.500M21 9.500V15"/>',
   kipferl: '<path d="M4 15.5C3.500 9 8 5 12 5s8.500 4 8 10.500c-1.500.8-3 .3-3.700-1-.7-2-2.300-3.300-4.300-3.300s-3.600 1.300-4.300 3.300c-.7 1.300-2.200 1.800-3.700 1zM9.300 5.800l1 5.500M14.700 5.800l-1 5.500"/>',
+  mitnehmen: '<path d="M5 12v8h14v-8M12 15V4M8 7.500 12 3.500l4 4"/>',
   raute: '<path d="M12 3l8 9-8 9-8-9z"/>',
   buch: '<path d="M12 6.5C10 5 7 4.500 3.500 4.800v13c3.500-.3 6.500.2 8.500 1.700 2-1.500 5-2 8.500-1.700v-13C17 4.500 14 5 12 6.500zM12 6.500v13"/>',
 };
@@ -62,14 +63,18 @@ const stapel: { schliessen: () => void; wurzel: HTMLElement; zubar: boolean }[] 
 let beiWechsel: (offen: boolean) => void = () => {};
 export const setzeFensterWechsel = (f: (offen: boolean) => void) => { beiWechsel = f; };
 export const fensterOffen = () => stapel.length > 0;
+/** Ist dieses Fenster das oberste? */
+export const istOben = (f: Fenster) => stapel[stapel.length - 1]?.wurzel.parentElement === f.wurzel;
 
 document.addEventListener('keydown', (e) => {
   const f = stapel[stapel.length - 1];
   if (!f) return;
+  // Eine gehaltene Taste löst keinen Knopf aus, der gerade erst unter ihr aufgegangen ist
+  if (e.repeat && (e.key === 'Enter' || e.key === ' ') && e.target instanceof HTMLButtonElement) { e.preventDefault(); return; }
   if (e.key === 'Escape' && f.zubar) { e.stopPropagation(); e.preventDefault(); f.schliessen(); return; }
   if (e.key !== 'Tab') return;
-  const ziele = [...f.wurzel.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], [tabindex="0"]')]
-    .filter((x) => !(x as HTMLButtonElement).disabled && x.offsetParent !== null);
+  const ziele = [...f.wurzel.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], summary, audio[controls], video[controls], [tabindex="0"]')]
+    .filter((x) => !(x as HTMLButtonElement).disabled && x.offsetParent !== null && (x.tagName === 'SUMMARY' || !x.closest('details:not([open])')));
   if (!ziele.length) return;
   const erste = ziele[0], letzte = ziele[ziele.length - 1], jetzt = document.activeElement as HTMLElement;
   if (!f.wurzel.contains(jetzt) || jetzt === f.wurzel) { (e.shiftKey ? letzte : erste).focus(); e.preventDefault(); }
@@ -92,7 +97,8 @@ export function oeffneFenster(o: { titel: string; unter?: string; klasse?: strin
     hinter.remove();
     stapel.splice(stapel.findIndex((x) => x.wurzel === f), 1);
     beiWechsel(stapel.length > 0);
-    if (stapel.length && zurueck?.isConnected) zurueck.focus();
+    // Im Spiel bleibt der Fokus frei, damit E und Leertaste wirken; am Startbildschirm geht er zurück auf den Knopf
+    if ((stapel.length || zurueck?.closest('#start')) && zurueck?.isConnected) zurueck.focus();
     o.beiZu?.();
   };
   const kopf = el('div', 'fenster-kopf', titel);
@@ -103,6 +109,8 @@ export function oeffneFenster(o: { titel: string; unter?: string; klasse?: strin
   }
   f.append(kopf, inhalt, fuss);
   hinter.append(f);
+  // Ein Klick daneben nimmt dem Fenster nicht den Fokus
+  hinter.addEventListener('mousedown', (e) => { if (e.target === hinter) e.preventDefault(); });
   document.body.append(hinter);
   stapel.push({ schliessen, wurzel: f, zubar: o.zubar !== false });
   beiWechsel(true);

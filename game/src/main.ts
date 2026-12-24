@@ -6,11 +6,13 @@ import '@fontsource/atkinson-hyperlegible/700.css';
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { zeigeAufgabe } from './aufgaben/ansicht';
-import { aufgabenFuerPaket, ladeAufgaben, ladeDialoge, ladeEinstellungen, ladeEntwurf, leseAufgaben, PROBE, type Aufgabe, type DialogSchritt } from './aufgaben/daten';
+import { aufgabenFuerPaket, ladeAufgaben, ladeDialoge, ladeEinstellungen, ladeEntwurf, PROBE, type Aufgabe, type DialogSchritt } from './aufgaben/daten';
+import { spielbar } from './aufgaben/sheet';
 import { Eingabe } from './eingabe';
 import { Fortschritt } from './fortschritt';
+import { liesSpielCode, spielCode, uebernimmStand } from './mitnehmen';
 import { beiSprachwechsel, l, setzeSprache, sprache, t } from './i18n';
-import { neuesAbenteuer, speichere, stand, standFuerQuest } from './kern/stand';
+import { neuesAbenteuer, setzeSpeicherFehler, speichere, speicherGeht, stand, standFuerQuest, uebernimmTab } from './kern/stand';
 import { klang, setzeInnen, setzeRaum, tonStart } from './kern/ton';
 import { Geschichte, SEITEN } from './spiel/geschichte';
 import { questFertig, questStart, questLaden, type GeladeneQuest } from './spiel/quest';
@@ -22,7 +24,7 @@ import { Spieler } from './spieler';
 import { el, fensterOffen, knopf, meldung, oeffneFenster, setzeFensterWechsel, symbol } from './ui/dom';
 import { Fotomodus } from './ui/foto';
 import { setzeGespraechKamera } from './ui/gespraech';
-import { paketName, zeigeCode, zeigeEinstellungen, zeigeFigur, zeigeHilfe, zeigeJournal, zeigeKarte, zeigeLehrkraefte, zeigeMenue, zeigeTafel, type Spielsicht } from './ui/seiten';
+import { paketName, zeigeCode, zeigeEinstellungen, zeigeFigur, zeigeHilfe, zeigeJournal, zeigeKarte, zeigeLehrkraefte, zeigeMenue, zeigeMitnehmen, zeigeTafel, type Spielsicht } from './ui/seiten';
 import { baueWelt, type Welt } from './welt';
 import { DACH_Y, stockwerk } from './welt/masse';
 import { bildketteMoeglich, bildtonEinrichten, Nach } from './welt/nach';
@@ -127,6 +129,12 @@ function balken(a: number) {
   b.setAttribute('aria-valuenow', String(Math.round(a * 100)));
 }
 
+/** Entwurf aus der Werkstatt: Unfertige Aufgaben wären unlösbare Stationen und bleiben weg. */
+function probe() {
+  const zeilen = ladeEntwurf(), fertig = spielbar(zeilen.map((z) => ({ ...z, paket: PROBE }))), n = zeilen.length - fertig.length;
+  return { aufgaben: fertig, warnungen: n > 0 ? [t().probeAusgelassen(n)] : [] };
+}
+
 async function laden() {
   figurenVorladen();
   const questDa = questLaden().then((q) => { quest = q; if (q) paket = q.paket; startTexte(); });
@@ -137,12 +145,13 @@ async function laden() {
     baueWelt(szene, physik, renderer, (a) => balken(0.1 + a * 0.6)),
     (async () => {
       const e = await ladeEinstellungen();
-      const [a, d] = await Promise.all([paket === PROBE ? leseAufgaben(ladeEntwurf().map((z) => ({ ...z, paket: PROBE }))) : ladeAufgaben(e.aufgabenQuelle), ladeDialoge(e.dialogQuelle)]);
+      const [a, d] = await Promise.all([paket === PROBE ? probe() : ladeAufgaben(e.aufgabenQuelle), ladeDialoge(e.dialogQuelle)]);
       return { ...a, dialoge: d };
     })().catch((err) => { console.error(err); return null; }),
   ]);
   await questDa;
   if (quest) standFuerQuest(quest.paket);
+  uebernimmTab();
   welt = w;
   balken(0.8);
   let ladetext = t().bereit;
@@ -162,6 +171,9 @@ async function laden() {
   warnungen.forEach((x) => console.warn('[Stationen]', x));
   aufgaben = zuteilung.map(([a]) => a);
   fortschritt = new Fortschritt(paket, aufgaben);
+  // Ohne Speicher reist ein mitgebrachter Spielstand in der Adresse mit
+  const mit = new URLSearchParams(location.search).get('stand');
+  if (mit && !speicherGeht()) { const m = liesSpielCode(mit, paket, aufgaben); if (typeof m === 'object') uebernimmStand(m, fortschritt); }
   stationen = baueStationen(szene, zuteilung);
   stationen.forEach((s) => setzeStatus(s, fortschritt.istGeloest(s.aufgabe.id)));
   bewohner = baueCharaktere(szene);
@@ -205,9 +217,17 @@ const sicht: Spielsicht = {
   einstellungGeaendert: (k) => {
     if (k === 'qualitaet') setzeStufe(wunschStufe());
     if (k === 'zeit') welt!.himmel.setze();
-    if (k === 'schrift' || k === 'ruhig') lesbarkeit();
+    if (k === 'schrift' || k === 'ruhig' || k === 'kontrast') lesbarkeit();
   },
-  neustart: () => { neuesAbenteuer(); fortschritt.zuruecksetzen(); location.reload(); },
+  // Die Übungspakete teilen sich den Stand mit dem Abenteuer: Dort fallen nur die Aufgaben des Pakets weg
+  neustart: () => { if (quest || paket === 'abenteuer') neuesAbenteuer(); fortschritt.zuruecksetzen(); location.reload(); },
+  uebernimm: (m) => {
+    uebernimmStand(m, fortschritt);
+    const u = new URL(location.href);
+    u.searchParams.delete('stand');
+    if (!speicherGeht()) u.searchParams.set('stand', spielCode(paket, aufgaben, fortschritt));
+    if (u.href === location.href) location.reload(); else location.href = u.href;
+  },
   foto: () => starteFoto(),
 };
 let figurAnsicht = false;
@@ -215,8 +235,26 @@ let figurAnsicht = false;
 function lesbarkeit() {
   document.documentElement.style.fontSize = `${stand.einst.schrift * 100}%`;
   document.body.classList.toggle('ruhig', stand.einst.ruhig);
+  document.body.classList.toggle('kontrast', stand.einst.kontrast);
 }
 lesbarkeit();
+
+// ---------- Speicher: gesperrt, voll oder von einem anderen Fenster übernommen ----------
+let gewarnt = false;
+function warneSpeicher() {
+  if (gewarnt) return;
+  gewarnt = true;
+  const x = t(), w = oeffneFenster({ titel: x.speicherVoll, klasse: 'schmal' });
+  w.inhalt.append(el('p', '', x.speicherVollText));
+  w.fuss.append(knopf(x.mitnehmen, '', () => { w.schliessen(); zeigeMitnehmen(sicht); }, 'mitnehmen'), knopf(x.weiterOhne, 'haupt', w.schliessen));
+}
+setzeSpeicherFehler((art) => {
+  if (art === 'voll') { if (gestartet) warneSpeicher(); return; }
+  const x = t(), w = oeffneFenster({ titel: x.andererTab, klasse: 'schmal', zubar: false });
+  const b = knopf(x.hierWeiter, 'haupt', () => location.reload());
+  w.inhalt.append(el('p', '', x.andererTabText)); w.fuss.append(b);
+  b.focus();
+});
 
 function startTexte() {
   const abenteuer = paket === 'abenteuer';
@@ -243,7 +281,11 @@ function baueStart() {
   $('start-neben').replaceChildren(
     knopf(t().sprache, 'still', () => setzeSprache(sprache() === 'de' ? 'en' : 'de'), 'sprache'),
     knopf(t().einstellungen, 'still', () => zeigeEinstellungen(sicht), 'regler'),
-    knopf(t().hilfe, 'still', () => zeigeHilfe(sicht), 'hilfe'));
+    knopf(t().hilfe, 'still', () => zeigeHilfe(sicht), 'hilfe'),
+    knopf(t().mitnehmenKurz, 'still', () => zeigeMitnehmen(sicht), 'mitnehmen'));
+  const ohne = !speicherGeht(), warnung = $('start-warnung');
+  if (warnung.hidden === ohne) warnung.hidden = !ohne;
+  if (ohne) warnung.textContent = `${t().speicherVoll}. ${t().speicherVollText}`;
   // Eine Zeile zum Wiedereinstieg: Stand und letzter Ort
   // (auch nach einem Sprachwechsel, dann steht hier noch der Satz in der anderen Sprache)
   startBereit ||= $('start-meldung').textContent === t().bereit;
@@ -269,6 +311,7 @@ function starte() {
   eingabeRegeln();
   hud();
   if (!stand.einfuehrung) { stand.einfuehrung = true; speichere(); tippNr = 0; }
+  if (!speicherGeht()) warneSpeicher();
 }
 
 // ---------- Einführung: drei kurze Tipps ----------
@@ -301,6 +344,8 @@ function baueHud() {
   $('sprung').replaceChildren(symbol('sprung'));
   $('hud-ziel').onclick = () => { if (spielBereit()) { klang.klick(); zeigeWeg(); } };
 }
+// Meldungen und Tipps stehen am Touchgerät immer unter dem Ziel, egal wie viele Zeilen es hat
+new ResizeObserver(() => { const z = $('hud-ziel'); document.body.style.setProperty('--ziel-unten', `${z.offsetTop + z.offsetHeight}px`); }).observe($('hud-ziel'));
 function hud() {
   if (!gestartet) return;
   zielNeu = 0;
@@ -545,7 +590,8 @@ function anker(an: boolean, pos: THREE.Vector3) {
 async function oeffne(s: Station) {
   const vorher = fortschritt.istGeloest(s.aufgabe.id);
   inspekt = s; spieler.kameraFrei = true; spieler.figur.gruppe.visible = false;
-  const erg = await zeigeAufgabe(s.aufgabe, dialoge, vorher);
+  const id = s.aufgabe.id;
+  const erg = await zeigeAufgabe(s.aufgabe, dialoge, vorher, { fehler: fortschritt.fehlversuche(id), beiFehler: (n) => fortschritt.merkeFehler(id, n), loesung: vorher ? fortschritt.geloest[id] : undefined });
   inspekt = null; spieler.kameraFrei = false; spieler.figur.gruppe.visible = true;
   if (!erg.geloest || vorher) return;
   const p = fortschritt.loese(s.aufgabe, erg.versuche);

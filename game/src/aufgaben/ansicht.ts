@@ -1,27 +1,44 @@
 // Zeigt eine Aufgabe als Fenster über der Spielwelt und prüft die Antwort.
 // Wird auch von der Aufgaben-Werkstatt als Vorschau benutzt.
 
-import { t } from '../i18n';
+import { sprache, t } from '../i18n';
+import { stand } from '../kern/stand';
 import { klang, spieleNoten } from '../kern/ton';
-import { el, oeffneFenster, symbol } from '../ui/dom';
+import { beiStimmen, kannVorlesen, liesVor, stopp } from '../kern/vorlesen';
+import { el, knopf, oeffneFenster, symbol, type Fenster } from '../ui/dom';
+import { norm, notenNamen, pruefeWort, pruefeZahl } from './antwort';
 import { gespraechAus, medienUrl, type Aufgabe, type DialogSchritt } from './daten';
 
 export interface Ergebnis {
   geloest: boolean;
   versuche: number;
 }
-
-interface Pruefer {
-  el: HTMLElement;
-  pruefe: () => boolean;
-  /** trägt die richtige Antwort ein (nach mehreren Fehlversuchen) */
-  loese: () => void;
-  /** wurde schon etwas eingegeben? */
-  bereit: () => boolean;
+/** Was das Spiel über frühere Besuche an dieser Station weiß */
+export interface Lage {
+  /** Fehlversuche, bevor das Fenster geschlossen wurde */
+  fehler?: number;
+  beiFehler?: (n: number) => void;
+  /** Ergebnis der gelösten Aufgabe */
+  loesung?: { punkte: number; versuche: number };
 }
 
-function norm(s: string): string {
-  return s.trim().toLowerCase().replace(/\s+/g, ' ').replace(/[’‘`´]/g, "'").replace(/∣/g, '|');
+interface Urteil {
+  ok: boolean;
+  /** Knapp daneben oder nicht lesbar: ein Hinweis, der keinen Versuch kostet */
+  frei?: string;
+  /** Was genau stimmt oder fehlt */
+  genauer?: string;
+}
+interface Pruefer {
+  el: HTMLElement;
+  /** Prüft und kennzeichnet jeden Teil der Antwort. */
+  pruefe: () => Urteil;
+  /** trägt die richtige Antwort ein */
+  loese: () => void;
+  /** Kennzeichnet leere Felder und gibt sie zurück. */
+  leere: () => HTMLElement[];
+  /** Text zum Vorlesen, zusätzlich zur Frage */
+  text: () => string[];
 }
 
 function mischen<T>(a: T[]): T[] {
@@ -40,6 +57,32 @@ function mischenAnders<T>(a: T[]): T[] {
   return b;
 }
 
+const rollen = (e: Element, block: ScrollLogicalPosition = 'nearest') => e.scrollIntoView({ block, behavior: stand.einst.ruhig ? 'auto' : 'smooth' });
+
+// ---------- Kennzeichen an den Teilen einer Antwort: Zeichen, Rand und Text, nie nur Farbe ----------
+type Marke = 'richtig' | 'falsch' | 'fast' | 'leer';
+const MARKENTEXT = () => ({ richtig: t().markeRichtig, falsch: t().markeFalsch, fast: t().markeFast, leer: t().markeLeer });
+function markiere(teil: HTMLElement, marke: Marke | null, feld?: HTMLElement) {
+  teil.querySelector(':scope > .marke')?.remove();
+  if (!marke) { delete teil.dataset.marke; feld?.removeAttribute('aria-invalid'); return; }
+  teil.dataset.marke = marke;
+  if (feld) { if (marke === 'richtig') feld.removeAttribute('aria-invalid'); else feld.setAttribute('aria-invalid', 'true'); }
+  const m = el('span', 'marke', marke === 'richtig' ? symbol('haken') : marke === 'falsch' ? symbol('zu') : el('i', '', marke === 'fast' ? '≈' : '?'), el('span', 'nur-ton', MARKENTEXT()[marke]));
+  m.lang = sprache();
+  m.querySelector('i')?.setAttribute('aria-hidden', 'true');
+  teil.append(m);
+}
+const hilfe = (text: string) => { const p = el('p', 'hilfe', text); p.lang = sprache(); return p; };
+
+// ---------- Bild, Ton, Video ----------
+/** Knopf, der einen Text zum Hören ein- und ausblendet. */
+function textAlternative(name: string, inhalt: HTMLElement): HTMLElement[] {
+  inhalt.hidden = !stand.einst.hoertext;
+  const b = knopf(name, 'still', () => { inhalt.hidden = !inhalt.hidden; b.setAttribute('aria-expanded', String(!inhalt.hidden)); });
+  b.setAttribute('aria-expanded', String(!inhalt.hidden));
+  return [b, inhalt];
+}
+
 function medium(datei: string): HTMLElement | null {
   if (!datei) return null;
   if (datei.startsWith('klang:')) {
@@ -47,62 +90,86 @@ function medium(datei: string): HTMLElement | null {
     const b = el('button', 'klang-knopf', symbol('ton'), el('span', '', t().anhoeren));
     b.type = 'button';
     b.onclick = () => spieleNoten(datei.slice(6));
-    return b;
+    const n = notenNamen(datei.slice(6), sprache() === 'de'), kasten = el('div', 'klang', b, ...textAlternative(t().noten, el('p', 'noten', n.zugleich ? t().notenZugleich(n.text) : t().notenFolge(n.text))));
+    kasten.lang = sprache();
+    return kasten;
   }
   const url = medienUrl(datei);
   const endung = datei.startsWith('data:') ? '' : datei.replace(/[?#].*$/, '').split('.').pop()?.toLowerCase() ?? '';
-  if (['mp3', 'ogg', 'wav', 'm4a'].includes(endung)) {
-    const a = el('audio', 'medium');
-    a.controls = true; a.preload = 'metadata'; a.src = url;
-    return a;
-  }
-  if (['mp4', 'webm'].includes(endung)) {
-    const v = el('video', 'medium');
-    v.controls = true; v.preload = 'metadata'; v.playsInline = true; v.src = url;
-    return v;
+  const film = ['mp4', 'webm'].includes(endung);
+  if (film || ['mp3', 'ogg', 'wav', 'm4a'].includes(endung)) {
+    const m = film ? el('video', 'medium') : el('audio', 'medium');
+    m.controls = true; m.preload = 'metadata'; m.src = url;
+    if (m instanceof HTMLVideoElement) m.playsInline = true;
+    const kasten = el('div', 'klang', m);
+    // Liegt neben der Datei ein gleichnamiger Text (durchsage.wav, durchsage.txt), gibt es ihn auf Wunsch zu lesen
+    if (!/^https?:/.test(datei)) void fetch(url.replace(/\.\w+$/, '.txt')).then(async (r) => {
+      if (!r.ok || !r.headers.get('content-type')?.startsWith('text/plain')) return;
+      kasten.append(...textAlternative(t().hoertext, el('p', 'hoertext', (await r.text()).trim())));
+    }).catch(() => { /* ohne Text bleibt nur der Ton */ });
+    return kasten;
   }
   const i = el('img', 'medium');
   i.referrerPolicy = 'no-referrer'; i.alt = t().bildZurAufgabe; i.src = url;
-  i.onerror = () => i.replaceWith(el('p', 'hilfe', t().bildFehlt));
+  i.onerror = () => i.replaceWith(hilfe(t().bildFehlt));
   return i;
 }
 
 // ---------- einzelne Aufgabentypen ----------
 
 function optionen(name: string, art: 'radio' | 'checkbox', werte: [string, string][], box: HTMLElement): HTMLInputElement[] {
+  const alle: HTMLElement[] = [];
   return werte.map(([wert, text]) => {
     const inp = el('input');
     inp.type = art; inp.name = name; inp.value = wert;
-    box.append(el('label', 'option', inp, el('span', '', text)));
+    const zeile = el('label', 'option', inp, el('span', '', text));
+    alle.push(zeile);
+    // Bei einer einzigen Lösung bleibt sichtbar, was schon ausgeschlossen ist
+    inp.addEventListener('change', () => { markiere(zeile, null, inp); if (art === 'radio') alle.forEach((z) => { if (z.dataset.marke === 'leer') markiere(z, null); }); });
+    box.append(zeile);
     return inp;
   });
 }
+const zeileVon = (i: HTMLInputElement) => i.parentElement as HTMLElement;
+const leereAuswahl = (inputs: HTMLInputElement[]) => (inputs.some((i) => i.checked) ? [] : [inputs[0]]);
 
 function multipleChoice(a: Aufgabe): Pruefer {
   const mehrere = a.richtig.length > 1;
   const box = el('div', 'optionen');
-  if (mehrere) box.append(el('p', 'hilfe', t().mehrere));
+  if (mehrere) box.append(hilfe(t().mehrere));
   const inputs = optionen(`mc-${a.id}`, mehrere ? 'checkbox' : 'radio', mischen(a.antworten).map((o) => [o, o]), box);
   // Steht die Lösung wörtlich in der Liste, zählt auch die Großschreibung („das“ und „Das“ sind dann zwei Antworten)
   const genau = a.richtig.every((r) => a.antworten.includes(r)), soll = genau ? a.richtig : a.richtig.map(norm);
   const stimmt = (v: string) => soll.includes(genau ? v : norm(v));
   return {
     el: box,
-    pruefe: () => inputs.every((i) => i.checked === stimmt(i.value)),
-    loese: () => inputs.forEach((i) => { i.checked = stimmt(i.value); }),
-    bereit: () => inputs.some((i) => i.checked),
+    pruefe: () => {
+      const gewaehlt = inputs.filter((i) => i.checked), gut = gewaehlt.filter((i) => stimmt(i.value)).length, fehlen = inputs.filter((i) => stimmt(i.value)).length - gut;
+      for (const i of inputs) if (i.checked) markiere(zeileVon(i), stimmt(i.value) ? 'richtig' : 'falsch', i);
+      const ok = !fehlen && gut === gewaehlt.length;
+      return { ok, genauer: mehrere && !ok ? [t().teilsRichtig(gut, gewaehlt.length), fehlen ? t().nochRichtige(fehlen) : ''].join(' ').trim() : '' };
+    },
+    loese: () => inputs.forEach((i) => { i.checked = stimmt(i.value); markiere(zeileVon(i), i.checked ? 'richtig' : null, i); }),
+    leere: () => leereAuswahl(inputs),
+    text: () => inputs.map((i) => i.value),
   };
 }
 
 function wahrFalsch(a: Aufgabe): Pruefer {
   const box = el('div', 'optionen reihe');
   const inputs = optionen(`wf-${a.id}`, 'radio', [['wahr', t().wahr], ['falsch', t().falschAntwort]], box);
+  box.lang = sprache();
   const soll = ['wahr', 'true', 'richtig', 'ja', 'yes'].includes(norm(a.richtig[0] ?? '')) ? 'wahr' : 'falsch';
   return {
     el: box,
-    pruefe: () => inputs.find((i) => i.checked)?.value === soll,
-    loese: () => inputs.forEach((i) => { i.checked = i.value === soll; }),
-    bereit: () => inputs.some((i) => i.checked),
+    pruefe: () => {
+      const i = inputs.find((x) => x.checked)!, ok = i.value === soll;
+      markiere(zeileVon(i), ok ? 'richtig' : 'falsch', i);
+      return { ok };
+    },
+    loese: () => inputs.forEach((i) => { i.checked = i.value === soll; markiere(zeileVon(i), i.checked ? 'richtig' : null, i); }),
+    leere: () => leereAuswahl(inputs),
+    text: () => [],
   };
 }
 
@@ -114,32 +181,52 @@ function auswahl(werte: string[], name: string): HTMLSelectElement {
   return s;
 }
 
+type Feld = HTMLInputElement | HTMLSelectElement;
+function leereFelder(felder: Feld[], teil: (f: Feld) => HTMLElement): HTMLElement[] {
+  const leer = felder.filter((f) => f.value.trim() === '');
+  leer.forEach((f) => markiere(teil(f), 'leer', f));
+  return leer;
+}
+/** Zusammenfassung mehrerer Teile. Ist alles richtig oder nur vertippt, kostet das keinen Versuch. */
+function zusammen(teile: Marke[]): Urteil {
+  const gut = teile.filter((x) => x === 'richtig').length, ok = gut === teile.length;
+  if (!ok && !teile.includes('falsch')) return { ok, frei: t().fastSchrift };
+  return { ok, genauer: ok || teile.length < 2 ? '' : t().teilsRichtig(gut, teile.length) };
+}
+
 function lueckentext(a: Aufgabe): Pruefer {
   // Lücken im Fragetext: ___ (drei oder mehr Unterstriche)
   const box = el('div', 'lueckentext');
-  const teile = a.frage.split(/_{3,}/);
-  const felder: (HTMLInputElement | HTMLSelectElement)[] = [];
-  teile.forEach((teil, i) => {
-    box.append(document.createTextNode(teil));
+  const teile = a.frage.replace(/\n\s*\n/g, '\n').split(/_{3,}/);
+  const felder: Feld[] = [];
+  const teil = (f: Feld) => f.parentElement as HTMLElement;
+  teile.forEach((text, i) => {
+    box.append(document.createTextNode(text));
     if (i === teile.length - 1) return;
-    let f: HTMLInputElement | HTMLSelectElement;
-    if (a.antworten.length) f = auswahl(mischen(a.antworten), String(i + 1));
+    let f: Feld;
+    if (a.antworten.length) f = auswahl(mischen(a.antworten), t().luecke(i + 1));
     else {
       f = el('input');
       f.type = 'text'; f.autocomplete = 'off'; f.spellcheck = false;
-      f.setAttribute('autocapitalize', 'off');
-      f.setAttribute('aria-label', String(i + 1));
+      f.setAttribute('autocapitalize', 'off'); f.setAttribute('autocorrect', 'off');
+      f.setAttribute('aria-label', t().luecke(i + 1));
       f.size = Math.max(4, (a.richtig[i] ?? '').split('/')[0].length + 2);
     }
     f.classList.add('luecke');
     felder.push(f);
-    box.append(f);
+    f.addEventListener('input', () => markiere(teil(f), null, f));
+    box.append(el('span', 'luecke-box', f));
   });
+  const urteil = (f: Feld, i: number): Marke => {
+    const u = pruefeWort(f.value, a.richtig[i] ?? '');
+    return u === 'fast' && f instanceof HTMLSelectElement ? 'falsch' : u; // aus einer Liste kann man sich nicht vertippen
+  };
   return {
     el: box,
-    pruefe: () => felder.every((f, i) => [...(a.richtig[i] ?? '').split('/'), a.richtig[i] ?? ''].map(norm).includes(norm(f.value))),
-    loese: () => felder.forEach((f, i) => { f.value = (a.richtig[i] ?? '').split('/')[0].trim(); }),
-    bereit: () => felder.every((f) => f.value.trim() !== ''),
+    pruefe: () => zusammen(felder.map((f, i) => { const m = urteil(f, i); markiere(teil(f), m, f); return m; })),
+    loese: () => felder.forEach((f, i) => { f.value = (a.richtig[i] ?? '').split('/')[0].trim(); markiere(teil(f), 'richtig', f); }),
+    leere: () => leereFelder(felder, teil),
+    text: () => [teile.map((x, i) => x + (i < felder.length ? ` ${felder[i].value || t().vorleseLuecke} ` : '')).join(''), ...(a.antworten.length ? [a.antworten.join(', ')] : [])],
   };
 }
 
@@ -150,24 +237,29 @@ function zuordnen(a: Aufgabe): Pruefer {
     return [links.trim(), r.join('=').trim()] as [string, string];
   });
   const rechts = mischen([...new Set(paare.map((p) => p[1]))]);
-  const box = el('div', 'zuordnen', el('p', 'hilfe', t().zuordnenHilfe));
+  const box = el('div', 'zuordnen', hilfe(t().zuordnenHilfe));
+  const teil = (f: Feld) => f.parentElement as HTMLElement;
   const selects = paare.map(([links]) => {
     const s = auswahl(rechts, links);
+    s.addEventListener('change', () => markiere(teil(s), null, s));
     box.append(el('div', 'paar', el('span', 'links', links), s));
     return s;
   });
   return {
     el: box,
-    pruefe: () => selects.every((s, i) => s.value === paare[i][1]),
-    loese: () => selects.forEach((s, i) => { s.value = paare[i][1]; }),
-    bereit: () => selects.every((s) => s.value !== ''),
+    pruefe: () => zusammen(selects.map((s, i) => { const m = s.value === paare[i][1] ? 'richtig' : 'falsch'; markiere(teil(s), m, s); return m; })),
+    loese: () => selects.forEach((s, i) => { s.value = paare[i][1]; markiere(teil(s), 'richtig', s); }),
+    leere: () => leereFelder(selects, teil),
+    text: () => [paare.map((p) => p[0]).join('. '), rechts.join('. ')],
   };
 }
 
 function reihenfolge(a: Aufgabe): Pruefer {
-  const box = el('div', 'reihenfolge', el('p', 'hilfe', t().reihenfolgeHilfe));
+  const box = el('div', 'reihenfolge', hilfe(t().reihenfolgeHilfe));
   const liste = el('ol');
   let ordnung = mischenAnders(a.antworten);
+  /** Kennzeichen je Platz; wer verschoben wird, verliert seines */
+  let marken: (Marke | null)[] = ordnung.map(() => null);
   const pfeil = (i: number, d: -1 | 1) => {
     const b = el('button', 'klein', symbol(d < 0 ? 'hoch' : 'runter'));
     b.type = 'button';
@@ -175,81 +267,84 @@ function reihenfolge(a: Aufgabe): Pruefer {
     b.setAttribute('aria-label', `${ordnung[i]}: ${d < 0 ? t().hoch : t().runter}`);
     b.onclick = () => {
       [ordnung[i], ordnung[i + d]] = [ordnung[i + d], ordnung[i]];
+      marken[i] = marken[i + d] = null;
       klang.klick();
       zeichne();
-      const kn = liste.children[i + d].querySelectorAll('button');
-      (kn[d < 0 ? 0 : 1].disabled ? kn[d < 0 ? 1 : 0] : kn[d < 0 ? 0 : 1]).focus();
+      const kn = liste.children[i + d].querySelectorAll('button'), ziel = kn[d < 0 ? 0 : 1].disabled ? kn[d < 0 ? 1 : 0] : kn[d < 0 ? 0 : 1];
+      ziel.focus();
     };
     return b;
   };
-  const zeichne = () => liste.replaceChildren(...ordnung.map((e, i) => el('li', '', el('span', 'eintrag', e), pfeil(i, -1), pfeil(i, 1))));
+  const zeichne = () => liste.replaceChildren(...ordnung.map((e, i) => {
+    const li = el('li', '', el('span', 'eintrag', e), pfeil(i, -1), pfeil(i, 1));
+    markiere(li, marken[i]);
+    return li;
+  }));
   zeichne();
   box.append(liste);
   return {
     el: box,
-    pruefe: () => ordnung.every((x, i) => x === a.antworten[i]),
-    loese: () => { ordnung = [...a.antworten]; zeichne(); },
-    bereit: () => true,
+    pruefe: () => { marken = ordnung.map((x, i) => (x === a.antworten[i] ? 'richtig' : 'falsch')); zeichne(); return zusammen(marken as Marke[]); },
+    loese: () => { ordnung = [...a.antworten]; marken = ordnung.map(() => 'richtig'); zeichne(); },
+    leere: () => [],
+    text: () => ordnung,
   };
 }
 
 function zahl(a: Aufgabe): Pruefer {
-  // richtig: "42" oder "42±2" oder "42+-2"
-  const [wertS, tolS] = (a.richtig[0] ?? '0').replace('+-', '±').split('±');
-  const zahlAus = (s: string) => {
-    let z = s.replace(/[\s'’]/g, '');
-    // 1.344 und 1.344,5 sind deutsche Schreibweise mit Tausenderpunkt
-    if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(z)) z = z.replace(/\./g, '');
-    return parseFloat(z.replace(',', '.'));
-  };
-  const soll = parseFloat(wertS.replace(/\s/g, '').replace(',', '.'));
-  const toleranz = (tolS ? Math.abs(parseFloat(tolS.replace(',', '.'))) : 0) + 1e-9;
   const inp = el('input');
   inp.type = 'text'; inp.inputMode = 'decimal'; inp.autocomplete = 'off';
+  // Die Zifferntastatur am iPhone hat kein Minus
+  if (/^\s*[-−]/.test(a.richtig[0] ?? '')) inp.inputMode = 'text';
   inp.setAttribute('aria-label', a.frage);
+  const box = el('div', 'zahl', inp);
+  inp.addEventListener('input', () => markiere(box, null, inp));
   return {
-    el: el('div', 'zahl', inp),
+    el: box,
     pruefe: () => {
-      // „1.344“ kann auch 1,344 heißen: beide Lesarten zählen
-      const lesarten = [zahlAus(inp.value), parseFloat(inp.value.replace(/\s/g, '').replace(',', '.'))];
-      return lesarten.some((v) => Number.isFinite(v) && Math.abs(v - soll) <= toleranz);
+      const u = pruefeZahl(inp.value, a.richtig[0] ?? '0', a.sprache);
+      markiere(box, u === 'richtig' ? 'richtig' : u === 'keine' ? 'fast' : 'falsch', inp);
+      return { ok: u === 'richtig', frei: u === 'keine' ? t().keineZahl : undefined, genauer: u === 'komma' ? t().kommaPruefen : u === 'klein' ? t().zuKlein : u === 'gross' ? t().zuGross : '' };
     },
-    loese: () => { inp.value = wertS.trim().replace('.', ','); },
-    bereit: () => inp.value.trim() !== '',
+    loese: () => { inp.value = (a.richtig[0] ?? '').replace('+-', '±').split('±')[0].trim().replace('.', sprache() === 'de' ? ',' : '.'); markiere(box, 'richtig', inp); },
+    leere: () => leereFelder([inp], () => box),
+    text: () => [],
   };
 }
 
 function bildKlick(a: Aufgabe): Pruefer {
   // richtig: "x,y,r" in Prozent der Bildbreite/-höhe (r in Prozent der Breite)
   const [x, y, r] = (a.richtig[0] ?? '50,50,10').split(',').map((s) => parseFloat(s));
-  const box = el('div', 'bildklick', el('p', 'hilfe', t().bildHilfe));
+  const box = el('div', 'bildklick', hilfe(t().bildHilfe));
   const rahmen = el('div', 'bildrahmen');
   const img = el('img');
   img.referrerPolicy = 'no-referrer'; img.src = medienUrl(a.medien); img.alt = t().bildZurAufgabe; img.draggable = false;
   // Ohne Bild lässt sich nichts anklicken: Dann zählt die Aufgabe nicht als Hürde
   let ohneBild = false;
-  img.onerror = () => { ohneBild = true; rahmen.replaceChildren(el('p', 'hilfe', `${t().bildFehlt} ${t().bildUeberspringen}`)); };
+  img.onerror = () => { ohneBild = true; rahmen.replaceChildren(hilfe(`${t().bildFehlt} ${t().bildUeberspringen}`)); };
   const punkt = el('div', 'markierung');
   punkt.hidden = true;
   let wahl: [number, number] | null = null;
   let fest = false;
   const setze = (px: number, py: number) => {
     wahl = [Math.max(0, Math.min(100, px)), Math.max(0, Math.min(100, py))];
+    markiere(punkt, null); markiere(rahmen, null);
     punkt.hidden = false;
     punkt.style.left = `${wahl[0]}%`;
     punkt.style.top = `${wahl[1]}%`;
+    rahmen.dispatchEvent(new Event('input', { bubbles: true }));
   };
   rahmen.addEventListener('click', (e) => {
     if (fest) return;
     const b = img.getBoundingClientRect();
     setze(((e.clientX - b.left) / b.width) * 100, ((e.clientY - b.top) / b.height) * 100);
   });
-  // auch mit der Tastatur bedienbar: Pfeiltasten bewegen die Markierung
+  // auch mit der Tastatur bedienbar: Pfeiltasten bewegen die Markierung, mit Umschalt in feinen Schritten
   rahmen.tabIndex = 0;
   rahmen.setAttribute('role', 'application');
   rahmen.setAttribute('aria-label', t().bildHilfe);
   rahmen.addEventListener('keydown', (e) => {
-    const d = ({ ArrowLeft: [-2, 0], ArrowRight: [2, 0], ArrowUp: [0, -2], ArrowDown: [0, 2] } as Record<string, number[]>)[e.key];
+    const n = e.shiftKey ? 0.5 : 2, d = ({ ArrowLeft: [-n, 0], ArrowRight: [n, 0], ArrowUp: [0, -n], ArrowDown: [0, n] } as Record<string, number[]>)[e.key];
     if (!d || fest) return;
     e.preventDefault();
     setze((wahl?.[0] ?? 50) + d[0], (wahl?.[1] ?? 50) + d[1]);
@@ -259,14 +354,17 @@ function bildKlick(a: Aufgabe): Pruefer {
   return {
     el: box,
     pruefe: () => {
-      if (ohneBild) return true;
-      if (!wahl) return false;
-      const seitenverh = img.naturalHeight / Math.max(1, img.naturalWidth);
-      fest = Math.hypot(wahl[0] - x, (wahl[1] - y) * seitenverh) <= r;
-      return fest;
+      if (ohneBild) return { ok: true };
+      if (!wahl) return { ok: false };
+      const seitenverh = img.naturalHeight / Math.max(1, img.naturalWidth), d = Math.hypot(wahl[0] - x, (wahl[1] - y) * seitenverh);
+      fest = d <= r;
+      const knapp = !fest && d <= r * 1.35;
+      markiere(punkt, fest ? 'richtig' : knapp ? 'fast' : 'falsch');
+      return { ok: fest, frei: knapp ? t().fastBild : undefined };
     },
-    loese: () => { setze(x, y); fest = true; },
-    bereit: () => wahl !== null || ohneBild,
+    loese: () => { if (!ohneBild) { setze(x, y); markiere(punkt, 'richtig'); } fest = true; },
+    leere: () => { if (wahl || ohneBild) return []; markiere(rahmen, 'leer'); return [rahmen]; },
+    text: () => [],
   };
 }
 
@@ -274,9 +372,7 @@ function bildKlick(a: Aufgabe): Pruefer {
 
 const unterzeile = (a: Aufgabe) => [a.fach, a.titel ? a.figur : ''].filter(Boolean).join(' · ');
 
-function wissenKasten(text: string): HTMLElement {
-  return el('div', 'wissen', el('strong', '', t().gutZuWissen), el('p', '', text));
-}
+const wissenKasten = (text: string) => el('div', 'wissen', el('strong', '', t().gutZuWissen), el('p', '', text));
 
 function wackle(e: HTMLElement) {
   e.classList.remove('wackeln');
@@ -284,124 +380,229 @@ function wackle(e: HTMLElement) {
   e.classList.add('wackeln');
 }
 
-export function zeigeAufgabe(a: Aufgabe, dialoge: Map<string, DialogSchritt[]>, schonGeloest: boolean): Promise<Ergebnis> {
-  if (a.typ === 'dialog') return zeigeDialog(a, a.antworten.length ? gespraechAus(a) : dialoge.get(a.frage) ?? [], schonGeloest);
+/** Rückmeldung im Fuß. Der Hinweis steht darunter, damit das Wichtigste zuerst kommt. */
+function melde(text: HTMLElement, art: '' | 'gut' | 'schlecht' | 'frei', ...saetze: (string | undefined)[]) {
+  text.className = art ? `rueckmeldung ${art}` : 'rueckmeldung';
+  text.textContent = saetze.filter(Boolean).join(' ');
+}
+
+/** Knopf im Kopf des Fensters, der den Inhalt vorliest. Erscheint nur, wenn es am Gerät eine passende Stimme gibt. */
+function vorleser(w: Fenster, a: Aufgabe, saetze: () => string[]): () => void {
+  if (!stand.einst.vorlesen) return () => {};
+  const sp = a.sprache || sprache();
+  let an = false;
+  const b = el('button', 'vorlesen', symbol('ton'), el('span', '', t().vorlesen));
+  b.type = 'button';
+  const setze = (x: boolean) => { an = x; b.setAttribute('aria-pressed', String(x)); b.lastElementChild!.textContent = x ? t().vorlesenStopp : t().vorlesen; };
+  b.onclick = () => { if (an) { stopp(); setze(false); return; } setze(true); liesVor(saetze(), sp, () => setze(false)); };
+  const zeige = () => { b.hidden = !kannVorlesen(sp); };
+  const weg = beiStimmen(zeige);
+  zeige(); setze(false);
+  w.wurzel.querySelector('.fenster-kopf')!.insertBefore(b, w.wurzel.querySelector('.zu'));
+  return () => { weg(); stopp(); };
+}
+
+/** Knöpfe unter einer gelösten Aufgabe */
+function fussGeloest(w: Fenster, a: Aufgabe, lage: Lage, ueben: () => void) {
+  const text = el('div', 'rueckmeldung gut', lage.loesung ? t().deinErgebnis(lage.loesung.punkte, lage.loesung.versuche) : t().soGehtEs);
+  const zu = knopf(t().weiter, 'haupt', w.schliessen);
+  w.fuss.replaceChildren(text, knopf(t().nochmalUeben, '', ueben, 'neu'), zu);
+  if (a.wissen) w.inhalt.querySelector('.aufgabe-antwort')!.append(wissenKasten(a.wissen));
+  if (a.quelle) w.inhalt.querySelector('.aufgabe-antwort')!.append(el('p', 'quelle', `${t().quelle}: ${a.quelle}`));
+  zu.focus({ preventScroll: true });
+}
+
+export function zeigeAufgabe(a: Aufgabe, dialoge: Map<string, DialogSchritt[]>, schonGeloest: boolean, lage: Lage = {}): Promise<Ergebnis> {
+  if (a.typ === 'dialog') return zeigeDialog(a, a.antworten.length ? gespraechAus(a) : dialoge.get(a.frage) ?? [], schonGeloest, lage);
 
   return new Promise((fertig) => {
-    let versuche = 0;
+    let versuche = lage.fehler ?? 0;
     let geloest = false;
-    const { inhalt, fuss, schliessen } = oeffneFenster({ titel: a.titel || t().station, unter: unterzeile(a), klasse: 'akte', beiZu: () => fertig({ geloest, versuche }) });
+    let lies: () => string[] = () => [], ruhe = () => {};
+    const w = oeffneFenster({ titel: a.titel || t().station, unter: unterzeile(a), klasse: 'akte', beiZu: () => { ruhe(); fertig({ geloest, versuche }); } });
+    const { inhalt, fuss, schliessen } = w;
     if (a.sprache) inhalt.lang = a.sprache;
-    if (a.typ !== 'lueckentext') inhalt.append(el('p', 'frage', a.frage));
-    if (a.typ !== 'bild_klick') {
-      const m = medium(a.medien);
-      if (m) inhalt.append(m);
-    }
-    const p: Pruefer = {
-      multiple_choice: multipleChoice, wahr_falsch: wahrFalsch, lueckentext, zuordnen, reihenfolge, zahl, bild_klick: bildKlick,
-    }[a.typ as Exclude<typeof a.typ, 'dialog'>](a);
-    inhalt.append(p.el);
+    let pruefe = () => {};
 
-    const text = el('div', 'rueckmeldung', schonGeloest ? t().schonGeloest : '');
-    text.setAttribute('aria-live', 'polite');
-    const loesung = el('button', '', t().aufloesen);
-    loesung.type = 'button'; loesung.hidden = true;
-    const weiter = el('button', 'haupt', t().pruefen);
-    weiter.type = 'button';
-    fuss.append(text, loesung, weiter);
+    const baue = (modus: 'neu' | 'geloest' | 'uebung') => {
+      stopp();
+      const links = el('div', 'aufgabe-text'), rechts = el('div', 'aufgabe-antwort');
+      if (a.typ !== 'lueckentext') links.append(el('p', 'frage', a.frage));
+      const m = a.typ === 'bild_klick' ? null : medium(a.medien);
+      if (m) links.append(m);
+      const p: Pruefer = {
+        multiple_choice: multipleChoice, wahr_falsch: wahrFalsch, lueckentext, zuordnen, reihenfolge, zahl, bild_klick: bildKlick,
+      }[a.typ as Exclude<typeof a.typ, 'dialog'>](a);
+      rechts.append(p.el);
+      inhalt.replaceChildren(...(links.childNodes.length ? [links] : []), rechts);
+      inhalt.scrollTo({ top: 0 });
+      let zuEnde = modus === 'geloest';
+      lies = () => (zuEnde && a.wissen ? [a.typ === 'lueckentext' ? '' : a.frage, ...p.text(), a.wissen] : [a.typ === 'lueckentext' ? '' : a.frage, ...p.text()]);
+      const sperre = () => {
+        rechts.querySelectorAll('input, select, button').forEach((x) => { (x as HTMLInputElement).disabled = true; });
+        p.el.classList.add('geloest');
+      };
+      if (modus === 'geloest') {
+        p.loese(); sperre();
+        pruefe = schliessen;
+        fussGeloest(w, a, lage, () => baue('uebung'));
+        return;
+      }
 
-    const abschliessen = (nachricht: string) => {
-      geloest = true;
-      text.className = 'rueckmeldung gut';
-      text.textContent = nachricht;
-      weiter.textContent = t().weiter;
-      loesung.hidden = true;
-      inhalt.querySelectorAll('input, select, button:not(.klang-knopf)').forEach((x) => { (x as HTMLInputElement).disabled = true; });
-      p.el.classList.add('geloest');
-      if (a.wissen) inhalt.append(wissenKasten(a.wissen));
-      if (a.quelle) inhalt.append(el('p', 'quelle', `${t().quelle}: ${a.quelle}`));
-      inhalt.scrollTo({ top: inhalt.scrollHeight, behavior: 'smooth' });
-      weiter.focus();
+      const uebung = modus === 'uebung';
+      let n = uebung ? 0 : versuche, geaendert = true;
+      const text = el('div', 'rueckmeldung', uebung ? t().uebung : '');
+      text.setAttribute('aria-live', 'polite');
+      const loesung = el('button', '', t().aufloesen);
+      loesung.type = 'button'; loesung.hidden = n < 3;
+      const weiter = el('button', 'haupt', t().pruefen);
+      weiter.type = 'button';
+      fuss.replaceChildren(text, loesung, weiter);
+      for (const e of ['input', 'change']) p.el.addEventListener(e, () => { geaendert = true; });
+      p.el.addEventListener('click', (e) => { if ((e.target as Element).closest('button')) geaendert = true; });
+
+      const abschliessen = (nachricht: string) => {
+        zuEnde = true;
+        if (!uebung) { geloest = true; versuche = n; }
+        melde(text, 'gut', nachricht);
+        weiter.textContent = t().weiter;
+        loesung.hidden = true;
+        sperre();
+        if (a.wissen) rechts.append(wissenKasten(a.wissen));
+        if (a.quelle) rechts.append(el('p', 'quelle', `${t().quelle}: ${a.quelle}`));
+        if (rechts.lastElementChild !== p.el) rollen(rechts.querySelector('.wissen') ?? rechts.lastElementChild!);
+        weiter.focus({ preventScroll: true });
+      };
+      pruefe = () => {
+        if (zuEnde) { schliessen(); return; }
+        const leer = p.leere(), hinweis = a.hinweis ? `${t().hinweis}: ${a.hinweis}` : '';
+        if (leer.length) {
+          melde(text, 'frei', leer[0].matches('.luecke, .paar select') ? t().fehltNoch(leer.length) : t().fehltNochWas);
+          wackle(p.el); leer[0].focus(); rollen(leer[0]);
+          return;
+        }
+        if (!geaendert) { melde(text, 'schlecht', t().erstAendern, hinweis); wackle(p.el); return; }
+        const u = p.pruefe();
+        geaendert = false;
+        if (u.ok) { n++; klang.richtig(); abschliessen(t().richtig); return; }
+        if (u.frei) { klang.klick(); melde(text, 'frei', u.frei, t().zaehltNicht); (p.el.querySelector('[data-marke="fast"] :is(input, select)') as HTMLElement | null)?.focus(); return; }
+        n++;
+        if (!uebung) { versuche = n; lage.beiFehler?.(n); }
+        klang.falsch();
+        wackle(p.el);
+        melde(text, 'schlecht', t().falsch, u.genauer, hinweis);
+        if (n >= 3) loesung.hidden = false;
+        const falsch = p.el.querySelector('[data-marke="falsch"]');
+        if (falsch) rollen(falsch);
+      };
+      weiter.onclick = () => pruefe();
+      // Aufgelöste Aufgaben zählen wie viele Fehlversuche und geben nur ein Viertel der Punkte
+      loesung.onclick = () => { n = Math.max(n, 4); p.loese(); abschliessen(t().aufgeloest); };
+      if (uebung || matchMedia('(pointer: fine)').matches) (inhalt.querySelector(uebung ? 'input, select, .reihenfolge button:not(:disabled), .bildrahmen' : 'input[type="text"]') as HTMLElement | null)?.focus({ preventScroll: true });
     };
-    const pruefe = () => {
-      if (geloest) { schliessen(); return; }
-      if (!p.bereit()) { wackle(p.el); return; }
-      versuche++;
-      if (p.pruefe()) { klang.richtig(); abschliessen(t().richtig); return; }
-      klang.falsch();
-      wackle(p.el);
-      text.className = 'rueckmeldung schlecht';
-      text.textContent = `${t().falsch}${a.hinweis ? ` ${t().hinweis}: ${a.hinweis}` : ''}`;
-      if (versuche >= 3) loesung.hidden = false;
-    };
-    weiter.onclick = pruefe;
-    // Aufgelöste Aufgaben zählen wie viele Fehlversuche und geben nur ein Viertel der Punkte
-    loesung.onclick = () => { versuche = Math.max(versuche, 4); p.loese(); abschliessen(t().aufgeloest); };
     inhalt.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && e.target instanceof HTMLInputElement) { e.preventDefault(); pruefe(); }
+      if (e.key === 'Enter' && !e.repeat && (e.target instanceof HTMLInputElement || (e.target as HTMLElement).classList.contains('bildrahmen'))) { e.preventDefault(); pruefe(); }
     });
-    if (matchMedia('(pointer: fine)').matches) (inhalt.querySelector('input[type="text"]') as HTMLElement | null)?.focus();
+    baue(schonGeloest ? 'geloest' : 'neu');
+    ruhe = vorleser(w, a, () => lies());
   });
 }
 
-function zeigeDialog(a: Aufgabe, schritte: DialogSchritt[], schonGeloest: boolean): Promise<Ergebnis> {
+function zeigeDialog(a: Aufgabe, schritte: DialogSchritt[], schonGeloest: boolean, lage: Lage): Promise<Ergebnis> {
   return new Promise((fertig) => {
-    let versuche = 1;
+    let versuche = 1 + (lage.fehler ?? 0);
     let geloest = false;
-    const { inhalt, fuss, schliessen } = oeffneFenster({ titel: a.titel || a.figur || t().station, unter: unterzeile(a), klasse: 'akte', beiZu: () => fertig({ geloest, versuche }) });
+    let ruhe = () => {}, lies: () => string[] = () => [];
+    const w = oeffneFenster({ titel: a.titel || a.figur || t().station, unter: unterzeile(a), klasse: 'akte', beiZu: () => { ruhe(); fertig({ geloest, versuche }); } });
+    const { inhalt, fuss, schliessen } = w;
     if (a.sprache) inhalt.lang = a.sprache;
-    const text = el('div', 'rueckmeldung', schonGeloest ? t().schonGeloest : '');
-    text.setAttribute('aria-live', 'polite');
-    fuss.append(text);
-    const verlauf = el('div', 'dialog-verlauf');
-    const wahl = el('div', 'dialog-optionen');
-    if (!schritte.length) verlauf.append(el('p', 'fehler', `Dialog "${a.frage}" fehlt in der Dialogtabelle.`));
-    const m = medium(a.medien);
-    if (m) inhalt.append(m);
-    if (a.antworten.length && a.frage) inhalt.append(el('p', 'frage', a.frage));
-    inhalt.append(verlauf, wahl);
+    let tasten: HTMLButtonElement[] = [];
 
-    const sprechblase = (wer: string, was: string, eigen = false) => {
-      verlauf.append(el('div', eigen ? 'blase eigen' : 'blase', wer ? el('div', 'sprecher', wer) : null, el('div', '', was)));
-      inhalt.scrollTo({ top: inhalt.scrollHeight, behavior: 'smooth' });
-    };
-    const zeige = (id: string) => {
-      const s = schritte.find((x) => x.schritt === id);
-      wahl.replaceChildren();
-      if (!s && !schritte.length) return;
-      if (s) sprechblase(s.sprecher, s.text);
-      if (s?.danach) { zeige(s.danach); return; }
-      if (!s?.optionen.length) {
-        geloest = true;
-        klang.richtig();
-        text.className = 'rueckmeldung gut';
-        text.textContent = t().richtig;
-        if (a.wissen) wahl.append(wissenKasten(a.wissen));
-        const w = el('button', 'haupt', t().weiter);
-        w.type = 'button'; w.onclick = schliessen;
-        fuss.append(w); w.focus();
+    const baue = (modus: 'neu' | 'geloest' | 'uebung') => {
+      stopp();
+      const uebung = modus === 'uebung';
+      const text = el('div', 'rueckmeldung', uebung ? t().uebung : '');
+      text.setAttribute('aria-live', 'polite');
+      fuss.replaceChildren(text);
+      const verlauf = el('div', 'dialog-verlauf'), wahl = el('div', 'dialog-optionen'), kasten = el('div', 'aufgabe-antwort', verlauf, wahl);
+      verlauf.setAttribute('role', 'log'); // neue Sätze werden vorgelesen, die alten nicht noch einmal
+      if (!schritte.length) { const f = el('p', 'fehler', t().dialogFehlt); f.lang = sprache(); verlauf.append(f); }
+      inhalt.replaceChildren();
+      const m = medium(a.medien);
+      if (m) inhalt.append(m);
+      if (a.antworten.length && a.frage) inhalt.append(el('p', 'frage', a.frage));
+      inhalt.append(kasten);
+      const sprechblase = (wer: string, was: string, eigen = false) => {
+        const b = el('div', eigen ? 'blase eigen' : 'blase', wer ? el('div', 'sprecher', wer) : null, el('div', '', was));
+        verlauf.append(b);
+        return b;
+      };
+      if (modus === 'geloest') {
+        for (let s = schritte[0] as DialogSchritt | undefined, i = 0; s && i <= schritte.length; i++) {
+          sprechblase(s.sprecher, s.text);
+          const o = s.optionen.find((x) => x.richtig), weiter = o ? o.weiter : s.danach;
+          if (o) markiere(sprechblase('', o.text, true), 'richtig');
+          s = weiter ? schritte.find((x) => x.schritt === weiter) : undefined;
+        }
+        lies = () => [...verlauf.querySelectorAll('.blase > div:not(.sprecher)')].map((x) => x.textContent ?? '');
+        fussGeloest(w, a, lage, () => baue('uebung'));
+        inhalt.scrollTo({ top: 0 });
         return;
       }
-      for (const o of mischen(s.optionen)) {
-        const b = el('button', 'antwort', o.text);
-        b.type = 'button';
-        b.onclick = () => {
-          if (o.richtig) {
-            klang.klick();
-            text.textContent = ''; text.className = 'rueckmeldung';
-            sprechblase('', o.text, true);
-            zeige(o.weiter);
-          } else {
-            versuche++;
-            klang.falsch();
-            b.disabled = true;
-            text.className = 'rueckmeldung schlecht';
-            text.textContent = `${t().falsch}${s.hinweis ? ` ${t().hinweis}: ${s.hinweis}` : ''}`;
-          }
-        };
-        wahl.append(b);
-      }
+      const ende = () => {
+        if (!uebung) geloest = true;
+        klang.richtig();
+        melde(text, 'gut', t().richtig);
+        if (a.wissen) wahl.append(wissenKasten(a.wissen));
+        const b = el('button', 'haupt', t().weiter);
+        b.type = 'button'; b.onclick = schliessen;
+        fuss.append(b); b.focus({ preventScroll: true });
+        inhalt.scrollTo({ top: inhalt.scrollHeight, behavior: stand.einst.ruhig ? 'auto' : 'smooth' });
+      };
+      const zeige = (id: string, erster = false) => {
+        const s = schritte.find((x) => x.schritt === id);
+        wahl.replaceChildren(); tasten = [];
+        if (!schritte.length) return;
+        if (s) sprechblase(s.sprecher, s.text);
+        // Endet eine richtige Antwort ohne nächsten Schritt, ist das Gespräch geschafft
+        if (!s) { ende(); return; }
+        if (s.danach) { zeige(s.danach, erster); return; }
+        if (!s.optionen.length) { ende(); return; }
+        for (const o of mischen(s.optionen)) {
+          const b = el('button', 'antwort', el('span', '', o.text));
+          b.type = 'button';
+          b.onclick = () => {
+            if (o.richtig) {
+              klang.klick();
+              melde(text, '');
+              sprechblase('', o.text, true);
+              zeige(o.weiter);
+            } else {
+              if (!uebung) { lage.beiFehler?.(versuche); versuche++; }
+              klang.falsch();
+              markiere(b, 'falsch');
+              b.disabled = true;
+              melde(text, 'schlecht', t().falsch, s.hinweis ? `${t().hinweis}: ${s.hinweis}` : '');
+              tasten.find((x) => !x.disabled)?.focus();
+            }
+          };
+          tasten.push(b);
+          wahl.append(b);
+        }
+        tasten.forEach((b, i) => { b.dataset.nr = String(i + 1); });
+        const letzter = s;
+        lies = () => [letzter.text, ...tasten.filter((b) => !b.disabled).map((b) => b.firstElementChild!.textContent ?? '')];
+        rollen(wahl);
+        // Beim Öffnen bleibt der Fokus am Fenster, sonst löst dieselbe Taste gleich eine Antwort aus
+        if (!erster) tasten[0]?.focus({ preventScroll: true });
+      };
+      zeige(schritte[0]?.schritt ?? '', !uebung);
     };
-    zeige(schritte[0]?.schritt ?? '');
+    w.wurzel.addEventListener('keydown', (e) => {
+      const n = parseInt(e.key, 10);
+      if (n >= 1 && n <= tasten.length && !e.repeat && !tasten[n - 1].disabled) { e.preventDefault(); tasten[n - 1].click(); }
+    });
+    baue(schonGeloest ? 'geloest' : 'neu');
+    ruhe = vorleser(w, a, () => lies());
   });
 }

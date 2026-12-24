@@ -260,7 +260,7 @@ export class Geschichte {
   zaehle(id: string): { geloest: number; noetig: number; gesamt: number } {
     const s = this.stationen().filter((x) => x.bereich === id);
     // Beim eigenen Material zählt nur das Material, ein Minispiel ersetzt keine Aufgabe
-    const spiel = !this.eigenes && SPIEL_SPUR[id] && stand.best[SPIEL_SPUR[id]] !== undefined ? 1 : 0;
+    const spiel = !this.eigenes && SPIEL_SPUR[id] && (stand.best[SPIEL_SPUR[id]] !== undefined || stand.gespielt.includes(SPIEL_SPUR[id])) ? 1 : 0;
     return { geloest: s.filter((x) => this.istGeloest(x.aufgabe.id)).length + spiel, noetig: Math.min(3, s.length), gesamt: s.length };
   }
   /** Wie viele Drittel einer Seite im Buch sind (0 bis 3). */
@@ -393,7 +393,7 @@ export class Geschichte {
 
   private redeBrandl(c: Charakter, merke: () => void) {
     if (!stand.gesprochen.includes('brandl')) {
-      sprich(c, this.leer('vorplatz') ? [...BRANDL.intro.slice(0, -1), sagt(BRANDL.introGanz)] : BRANDL.intro, () => { merke(); meldung(t().buchErhalten, t().buchTaste, 'journal'); });
+      sprich(c, this.leer('vorplatz') ? [...BRANDL.intro.slice(0, -1), sagt(BRANDL.introGanz)] : BRANDL.intro, () => { merke(); meldung(t().buchErhalten, document.body.classList.contains('touch') ? t().buchTouch : t().buchTaste, 'journal'); });
       return;
     }
     if (stand.kapsel) { if (stand.beitrag) sprich(c, [sagt(BRANDL.ende)]); else this.finale(); return; }

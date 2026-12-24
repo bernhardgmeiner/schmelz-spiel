@@ -7,7 +7,7 @@ import '@fontsource/atkinson-hyperlegible/700.css';
 import './stil.css';
 import './seite.css';
 import Papa from 'papaparse';
-import { leseCode } from './code';
+import { findeCodes, leseCode } from './code';
 import { ladeEinstellungen, ladeAufgaben, type Aufgabe } from './aufgaben/daten';
 import { istQuestPaket, questPaket } from './aufgaben/quest';
 import { spielbar } from './aufgaben/sheet';
@@ -42,9 +42,7 @@ function texte() {
 
 async function pruefe() {
   await bereit;
-  // Teams und Mails brechen lange Codes gern um: Zeilen, die nur aus Codezeichen bestehen, wieder anhängen
-  const text = ($('code-eingabe') as HTMLTextAreaElement).value.replace(/(SCHMELZ-[0-9A-Z]{6}-)\s+/g, '$1').replace(/([A-Za-z0-9_-]{40,})[ \t]*\r?\n[ \t]*(?!SCHMELZ-)(?=[A-Za-z0-9_-]{20,}\s*(?:\n|\r|$))/g, '$1');
-  const codes = [...new Set(text.match(/SCHMELZ-[0-9A-Z]{6}-[A-Za-z0-9_-]+/g) ?? [])];
+  const codes = findeCodes(($('code-eingabe') as HTMLTextAreaElement).value);
   const body = $('tabelle').querySelector('tbody')!;
   body.replaceChildren();
   export_ = [];

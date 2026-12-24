@@ -28,6 +28,12 @@ export interface Einstellungen {
   hilfe: 'immer' | 'bedarf' | 'aus';
   minikarte: boolean;
   kameraFolgt: boolean;
+  /** Anzeigen in der Welt mit deckendem Grund und kräftigen Rändern */
+  kontrast: boolean;
+  /** Vorlese-Knopf in den Aufgaben (nur mit Stimmen, die auf dem Gerät liegen) */
+  vorlesen: boolean;
+  /** Hör-Aufgaben zeigen ihren Text oder ihre Noten von selbst */
+  hoertext: boolean;
 }
 
 export interface SpielStand {
@@ -51,6 +57,8 @@ export interface SpielStand {
   v: number;
   besucht: string[];
   best: Record<string, number>;
+  /** Minispiele, die einmal zu Ende gespielt wurden, auch mit null Punkten */
+  gespielt: string[];
   figur: FigurWahl;
   einst: Einstellungen;
   einfuehrung: boolean;
@@ -65,11 +73,13 @@ export const STANDARD_EINST: Einstellungen = {
   qualitaet: 'auto', zeit: 'tag', jahreszeit: 'auto', schrift: 1,
   ruhig: typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches,
   hilfe: 'bedarf', minikarte: false, kameraFolgt: true,
+  kontrast: typeof matchMedia !== 'undefined' && matchMedia('(prefers-contrast: more)').matches,
+  vorlesen: false, hoertext: false,
 };
 
 function neu(): SpielStand {
   return {
-    siegel: [], gesprochen: [], kapsel: false, kipferl: [], tafeln: [], fund: [], fundFertig: false, wende: false, entscheidung: '', spuren: [], beitrag: '', v: 3, besucht: [], best: {},
+    siegel: [], gesprochen: [], kapsel: false, kipferl: [], tafeln: [], fund: [], fundFertig: false, wende: false, entscheidung: '', spuren: [], beitrag: '', v: 3, besucht: [], best: {}, gespielt: [],
     figur: { haut: 1, haar: 1, frisur: 'kurz', jacke: 0, hose: 0, rucksack: 0, hut: 'keiner' },
     einst: { ...STANDARD_EINST }, einfuehrung: false, ort: null,
   };
@@ -98,6 +108,37 @@ function uebernimm(s: SpielStand, roh: Partial<SpielStand>): SpielStand {
   return s;
 }
 
+// ---------- Speichern: Fehler melden, nur ein offener Tab schreibt ----------
+/** 'voll': Der Browser speichert nicht. 'tab': Das Spiel läuft inzwischen in einem anderen Fenster. */
+export type Speicherfehler = 'voll' | 'tab';
+let beiFehler: (art: Speicherfehler) => void = () => {};
+export const setzeSpeicherFehler = (f: (art: Speicherfehler) => void) => { beiFehler = f; };
+const ICH = Math.random().toString(36).slice(2);
+let besitz = '', gesperrt = false, gemeldet = false;
+const verloren = () => { try { const wer = localStorage.getItem(besitz); return !!wer && wer !== ICH; } catch { return false; } };
+function sperre() { if (!gesperrt) { gesperrt = true; beiFehler('tab'); } }
+
+/** Geht das Speichern überhaupt? (gesperrte Websitedaten, voller Speicher) */
+export function speicherGeht(): boolean {
+  try { localStorage.setItem('schmelz:probe', '1'); localStorage.removeItem('schmelz:probe'); return true; } catch { return false; }
+}
+/** Dieser Tab übernimmt den Spielstand. Ältere Tabs mit demselben Stand schreiben ab jetzt nicht mehr. */
+export function uebernimmTab() {
+  besitz = `schmelz:tab${quest && `:${quest}`}`;
+  try { localStorage.setItem(besitz, ICH); } catch { return; }
+  addEventListener('storage', (e) => { if ((e.key === besitz || e.key === null) && verloren()) sperre(); });
+  // Safari holt Seiten manchmal aus dem Verlauf zurück, ohne sie neu zu laden
+  addEventListener('pageshow', () => { if (verloren()) sperre(); });
+}
+/** Einziger Weg in den Speicher für Spielstand und Fortschritt. */
+export function schreibe(schluessel: string, wert: string): boolean {
+  if (gesperrt || (besitz && verloren())) { sperre(); return false; }
+  try { localStorage.setItem(schluessel, wert); return true; } catch {
+    if (!gemeldet) { gemeldet = true; beiFehler('voll'); }
+    return false;
+  }
+}
+
 export const stand: SpielStand = lade();
 
 /** Kennung der laufenden Quest. Jede Quest hat ihren eigenen Stand der Geschichte, Figur und Einstellungen gelten für alle. */
@@ -109,12 +150,9 @@ export function standFuerQuest(kennung: string) {
 }
 
 export function speichere() {
-  try {
-    if (!quest) { localStorage.setItem(SCHLUESSEL, JSON.stringify(stand)); return; }
-    const { figur, einst, ...rest } = stand;
-    localStorage.setItem(`${SCHLUESSEL}:${quest}`, JSON.stringify(rest));
-    localStorage.setItem(SCHLUESSEL, JSON.stringify({ ...lade(), figur, einst }));
-  } catch { /* egal */ }
+  if (!quest) { schreibe(SCHLUESSEL, JSON.stringify(stand)); return; }
+  const { figur, einst, ...rest } = stand;
+  if (schreibe(`${SCHLUESSEL}:${quest}`, JSON.stringify(rest))) schreibe(SCHLUESSEL, JSON.stringify({ ...lade(), figur, einst }));
 }
 
 /** Löscht den Abenteuer-Fortschritt, behält Figur und Einstellungen. */

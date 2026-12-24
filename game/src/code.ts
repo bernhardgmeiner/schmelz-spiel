@@ -39,6 +39,28 @@ export function erzeugeCode(i: CodeInhalt): string {
   return `SCHMELZ-${fnv(SALZ + daten)}-${daten}`;
 }
 
+/** Findet alle Codes in einem eingefügten Text. Mails und Chats brechen lange Codes um, setzen „> “ davor oder
+ *  streuen unsichtbare Zeichen ein: Ab jedem Anfang wird so lange angehängt, bis die Prüfsumme stimmt. */
+export function findeCodes(roh: string): string[] {
+  const text = roh.replace(/[\u00AD\u200B-\u200F\u2060\uFEFF]/g, '').replace(/^[ \t]*(?:>[ \t]*)+/gm, '');
+  const anfang = new RegExp(`${[...'SCHMELZ'].join('\\s*')}\\s*-\\s*((?:[0-9A-Z]\\s*){6})-`, 'g');
+  const treffer = [...text.matchAll(anfang)], codes: string[] = [];
+  treffer.forEach((m, i) => {
+    const kopf = m[0].replace(/\s+/g, ''), stuecke = text.slice(m.index! + m[0].length, treffer[i + 1]?.index).trim().split(/\s+/).slice(0, 2000);
+    let code = kopf, bester = '';
+    for (const s of stuecke) {
+      const teil = /^[A-Za-z0-9_-]*/.exec(s)![0];
+      code += teil;
+      const r = teil ? leseCode(code) : null;
+      if (r) bester = code;
+      if (r?.echt || teil !== s) break;
+    }
+    // Nichts Lesbares: Das erste Stück genügt, um den Code in der Tabelle wiederzuerkennen
+    codes.push(bester || kopf + (/^[A-Za-z0-9_-]*/.exec(stuecke[0] ?? '')![0]));
+  });
+  return [...new Set(codes)];
+}
+
 export function leseCode(code: string): { inhalt: CodeInhalt; echt: boolean } | null {
   const sauber = code.replace(/\s+/g, '');
   const m = /^SCHMELZ-([0-9A-Z]{6})-([A-Za-z0-9_-]+)$/.exec(sauber);
@@ -46,6 +68,9 @@ export function leseCode(code: string): { inhalt: CodeInhalt; echt: boolean } | 
   try {
     const arr = JSON.parse(vonBase64Url(m[2]));
     if (!Array.isArray(arr) || arr[0] !== 1) return null;
+    // Gebastelte Codes mit falschem Aufbau sind nicht lesbar, sie halten die Auswertung der Klasse nicht auf
+    if (![arr[1], arr[2], arr[3]].every((x) => typeof x === 'string') || !Array.isArray(arr[4])
+      || !arr[4].every((x) => Array.isArray(x) && typeof x[0] === 'string' && Number.isFinite(x[1]) && Number.isFinite(x[2]))) return null;
     return {
       inhalt: { paket: arr[1], kuerzel: arr[2], datum: arr[3], loesungen: arr[4] },
       echt: fnv(SALZ + m[2]) === m[1],

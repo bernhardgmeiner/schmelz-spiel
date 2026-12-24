@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import type { Eingabe } from '../eingabe';
 import type { Spieler } from '../spieler';
 import { l, sprache, t } from '../i18n';
-import { bestwert, stand } from '../kern/stand';
+import { bestwert, speichere, stand } from '../kern/stand';
 import { klang, klavier, tonStart } from '../kern/ton';
 import { el, knopf, oeffneFenster } from '../ui/dom';
 import { BODEN, FREIWURF_Z, STADION } from '../welt/masse';
@@ -89,6 +89,7 @@ export class Minispiele {
     document.body.classList.add('minispiel');
     document.getElementById('mini-titel')!.textContent = l(SPIELNAMEN[id]);
     zeigeBalken(null); unten().textContent = '';
+    document.getElementById('aktion')!.lastElementChild!.textContent = id === 'freiwurf' ? t().werfen : t().sprint;
     this.lauf = { freiwurf, lauf: stadion }[id as 'freiwurf' | 'lauf'](this.u);
   }
 
@@ -110,15 +111,19 @@ export class Minispiele {
 
   private ergebnis(wert: number) {
     const id = this.id, rekord = wert > 0 && bestwert(id, wert, HOCH[id]);
+    // Ein Durchgang zählt in der Geschichte auch mit null Punkten
+    if (!stand.gespielt.includes(id)) { stand.gespielt.push(id); speichere(); }
     klang.stufe();
     this.u.nachher();
     const w = oeffneFenster({ titel: rekord ? t().rekord : l(SPIELNAMEN[id]), unter: rekord ? l(SPIELNAMEN[id]) : undefined, klasse: 'schmal' });
     w.inhalt.append(el('p', 'ergebnis-zahl', wertText(id, wert)));
     if (stand.best[id] !== undefined) w.inhalt.append(el('p', 'bestwert', `${t().bestwert}: ${wertText(id, stand.best[id])}`));
-    const nochmal = knopf(t().nochmal, '', () => { w.schliessen(); this.starte(id); }, 'neu');
-    const fertig = knopf(t().fertig, 'haupt', w.schliessen);
+    // Wer beim Zieleinlauf noch die Leertaste oder den Knopf drückt, soll das Ergebnis nicht gleich wegklicken
+    const seit = performance.now(), erst = (f: () => void) => () => { if (performance.now() - seit > 500) f(); };
+    const nochmal = knopf(t().nochmal, '', erst(() => { w.schliessen(); this.starte(id); }), 'neu');
+    const fertig = knopf(t().fertig, 'haupt', erst(w.schliessen));
     w.fuss.append(nochmal, fertig);
-    setTimeout(() => fertig.focus(), 30);
+    setTimeout(() => { if (w.wurzel.isConnected) fertig.focus(); }, 520);
   }
 }
 
@@ -139,8 +144,11 @@ function freiwurf({ szene, kamera, spieler, eingabe }: Umfeld): Lauf {
   text();
   return {
     update(dt) {
+      // Am Handy im Querformat ist der Korb sonst nur ein paar Pixel groß
+      const flach = innerHeight < 520 && innerWidth > innerHeight, fov = flach ? 40 : spieler.sichtfeld;
+      if (Math.abs(kamera.fov - fov) > 0.01) { kamera.fov = fov; kamera.updateProjectionMatrix(); }
       kamera.position.set(0.95, BODEN + 2.25, FREIWURF_Z - 2.6);
-      kamera.lookAt(-0.1, BODEN + 2.35, KORB.z);
+      kamera.lookAt(-0.1, BODEN + (flach ? 2.65 : 2.35), KORB.z);
       const { arme: arm, ellbogen } = spieler.figur;
       arm[0].rotation.set(2.45, 0, 0.12); arm[1].rotation.set(2.55, 0, -0.05); ellbogen[0].rotation.set(0.5, 0, 0); ellbogen[1].rotation.set(0.35, 0, 0);
       pause = Math.max(0, pause - dt);
@@ -224,8 +232,9 @@ function stadion({ szene, spieler, eingabe }: Umfeld): Lauf {
         return null;
       }
       zeitlauf += dt;
-      const sprint = eingabe.halten && ausdauer > 0.02;
-      ausdauer = THREE.MathUtils.clamp(ausdauer + (sprint ? -0.2 : 0.085) * dt, 0, 1);
+      const sprint = eingabe.haltenOhneMaus && ausdauer > 0.02;
+      // Im Stand kostet der Sprint nichts
+      ausdauer = THREE.MathUtils.clamp(ausdauer + (sprint && spieler.geschwindigkeit > 0.5 ? -0.2 : 0.085) * dt, 0, 1);
       eingabe.laufen = true; eingabe.springen = false; // die Leertaste ist hier der Sprint
       spieler.tempoFaktor = sprint ? 1.62 : 1.18;
       const p = spieler.position, ziel = tore[n].position;
@@ -244,10 +253,12 @@ const NOTEN = ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5'];
 const NAMEN = { de: ['C', 'D', 'E', 'F', 'G', 'A', 'H', 'C'], en: ['C', 'D', 'E', 'F', 'G', 'A', 'B', 'C'] };
 
 function klavierEcho(fertig: (n: number) => void) {
-  let folge: number[] = [], stelle = 0, dran = false, runde = 0, vorbei = false;
+  let folge: number[] = [], stelle = 0, dran = false, runde = 0, vorbei = false, gemeldet = false;
+  /** Das Ergebnis kommt genau einmal, egal ob man wartet oder das Fenster gleich schließt */
+  const melde = () => { if (!gemeldet && (vorbei || runde > 0)) { gemeldet = true; fertig(runde); } };
   const uhren: number[] = [];
   const spaeter = (f: () => void, ms: number) => { uhren.push(window.setTimeout(f, ms)); };
-  const w = oeffneFenster({ titel: l(SPIELNAMEN.klavier), klasse: 'klavier', beiZu: () => { uhren.forEach(clearTimeout); removeEventListener('keydown', taste); if (!vorbei && runde > 0) fertig(runde); } });
+  const w = oeffneFenster({ titel: l(SPIELNAMEN.klavier), klasse: 'klavier', beiZu: () => { uhren.forEach(clearTimeout); removeEventListener('keydown', taste); melde(); } });
   const text = el('p', 'klavier-text'); text.setAttribute('aria-live', 'polite');
   const tasten = NOTEN.map((_, i) => {
     const b = el('button', 'taste', el('span', '', NAMEN[sprache()][i]));
@@ -275,7 +286,7 @@ function klavierEcho(fertig: (n: number) => void) {
       dran = false; vorbei = true; klang.falsch();
       tasten[folge[stelle]].classList.add('richtig');
       text.textContent = l({ de: `Es wäre das ${NAMEN.de[folge[stelle]]} gewesen.`, en: `It should have been ${NAMEN.en[folge[stelle]]}.` });
-      spaeter(() => { w.schliessen(); fertig(runde); }, 1500);
+      spaeter(w.schliessen, 1500);
       return;
     }
     if (++stelle === folge.length) { dran = false; runde = folge.length; spaeter(vorspielen, 650); }

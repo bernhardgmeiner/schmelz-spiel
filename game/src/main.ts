@@ -24,6 +24,7 @@ import { hutName, paketName, zeigeEinstellungen, zeigeFigur, zeigeHilfe, zeigeJo
 import { HUETE } from './welt/figur';
 import { baueWelt, type Welt } from './welt';
 import { stockwerk } from './welt/masse';
+import { bildtonEinrichten, Nach } from './welt/nach';
 import { programmeFertig, schattenFilter } from './welt/stoffe';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -32,7 +33,8 @@ const paket = (new URLSearchParams(location.search).get('paket') || 'abenteuer')
 // ---------- Grafik ----------
 let renderer: THREE.WebGLRenderer;
 try {
-  renderer = new THREE.WebGLRenderer({ canvas: $<HTMLCanvasElement>('welt'), antialias: true, powerPreference: 'high-performance' });
+  // Kanten glättet die Bildkette selbst. Nur wer in der niedrigen Stufe startet (direktes Zeichnen), bekommt die eingebaute Glättung.
+  renderer = new THREE.WebGLRenderer({ canvas: $<HTMLCanvasElement>('welt'), antialias: stand.einst.qualitaet === 'niedrig', powerPreference: 'high-performance' });
 } catch (e) {
   $('start-meldung').textContent = t().fehlerGrafik;
   throw e;
@@ -42,16 +44,20 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.needsUpdate = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.NeutralToneMapping;
+bildtonEinrichten(renderer);
 const szene = new THREE.Scene();
 const kamera = new THREE.PerspectiveCamera(62, 1, 0.1, 1000);
+// Alles, was die Szene auf den Bildschirm zeichnet (auch der Fotomodus), läuft durch die Bildkette
+const zeichne = renderer.render.bind(renderer);
+const nach = new Nach(renderer, zeichne);
+renderer.render = (s, k) => (s === szene && renderer.getRenderTarget() === null ? nach.render(s, k) : zeichne(s, k));
 
 const STUFEN = [{ px: 0.75, schatten: 0 }, { px: 1, schatten: 1024 }, { px: 1.6, schatten: 2048 }];
 let stufe = 1;
 /** Automatik: Anteil der Auflösung, passt sich laufend der Bildrate an */
 let dichte = 1;
 function setzeStufe(n: number) {
-  stufe = n;
+  stufe = n; nach.stufe = n;
   setzeDichte(1);
   welt?.spiegelung(n > 0);
   const s = welt?.himmel.sonne;
@@ -159,7 +165,7 @@ async function laden() {
   physik.step();
   welt.sichtbarkeit(kamera.position);
   // Alle Grafikprogramme auf einmal anmelden, die Grafikkarte übersetzt sie gleichzeitig
-  renderer.compile(szene, kamera);
+  nach.bereite(szene, kamera);
   await programmeFertig(renderer, (a) => balken(0.8 + a * 0.19));
   welt.licht(true);
   balken(1);

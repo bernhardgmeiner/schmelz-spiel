@@ -174,6 +174,7 @@ export function schattenFilter() {
 				shadow = 0.0; w += 0.6;
 				for ( int i = 0; i < 6; i ++ ) { float a = w + float( i ) * 2.39996; shadow += texture2DCompare( shadowMap, uv + vec2( cos( a ), sin( a ) ) * sqrt( ( float( i ) + 0.5 ) / 6.0 ) * e * 1.25, shadowCoord.z ); }
 				shadow = ( shadow + ecken * 0.4 ) / 8.0; }
+			vec2 zumRand = abs( uv - 0.5 ) * 2.0; shadow = mix( shadow, 1.0, smoothstep( 0.9, 1.0, max( zumRand.x, zumRand.y ) ) );
 `;
   // Ohne Ableitungen lesen (das Schattenbild hat keine Verkleinerungen): Mit texture2D darf Direct3D die Verzweigungen nicht überspringen
   // und liest für jeden Bildpunkt immer alle 22 Proben. Das war fast die halbe Zeit der Szene.
@@ -184,17 +185,21 @@ export function schattenFilter() {
   const alt = /directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap\[ i \][^;]*;/;
   if (alt.test(C.lights_fragment_begin)) C.lights_fragment_begin = C.lights_fragment_begin.replace(alt, /* glsl */ `
 		#if UNROLLED_LOOP_INDEX == 0
-		if ( directLight.visible && receiveShadow && dot( geometryNormal, directLight.direction ) > 0.0 ) {
+		// Schatten haben eine Sichtweite um die Kamera und blenden davor weich aus. Sonst steht der Rand des Schattenbilds als scharfe Kante auf Häusern und
+		// wandert beim Gehen mit. Gemessen quer zur Sonne (so weit reicht das Bild, siehe WEITE in himmel.ts) und in gerader Linie
+		vec3 schQuer = geometryPosition - directLight.direction * dot( geometryPosition, directLight.direction );
+		float schFern = max( smoothstep( 30.0, 41.0, length( schQuer ) ), smoothstep( 48.0, 66.0, length( geometryPosition ) ) );
+		if ( directLight.visible && receiveShadow && schFern < 1.0 && dot( geometryNormal, directLight.direction ) > 0.0 ) {
 			float sch = getShadow( directionalShadowMap[ 0 ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ 0 ] );
 			#if NUM_DIR_LIGHT_SHADOWS > 1
 			sch = min( sch, getShadow( directionalShadowMap[ 1 ], directionalLightShadows[ 1 ].shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ 1 ] ) );
 			#endif
-			directLight.color *= sch;
+			directLight.color *= mix( sch, 1.0, schFern );
 		}
 		#endif`);
 }
 
-export interface Spiegel { uWuerfel: { value: THREE.Texture | null }; uKMin: { value: THREE.Vector3 }; uKMax: { value: THREE.Vector3 }; uKPos: { value: THREE.Vector3 } }
+export interface Spiegel { /** 0 = wie berechnet, darüber mehr Unterschied zwischen hellen und dunklen Stellen */ uKontrast: { value: number }; uWuerfel: { value: THREE.Texture | null }; uKMin: { value: THREE.Vector3 }; uKMax: { value: THREE.Vector3 }; uKPos: { value: THREE.Vector3 } }
 
 export const LATERNEN_GLSL = /* glsl */ `
 uniform vec4 uLampen[8];
@@ -205,7 +210,7 @@ const KOPF_F = /* glsl */ `
 precision highp sampler3D; precision highp sampler2DArray;
 uniform sampler2DArray uFarbe, uStapel; const float uKachel[${EBENEN}]=float[](${KACHEL.map((k) => k.toFixed(3)).join(',')}); uniform sampler3D uL0, uL1; uniform sampler2D uBoden, uMaske; uniform vec3 uGMin, uGGr, uHimmelF, uSonneR, uSonneF; uniform float uSpiegelAn, uNacht;
 ${LATERNEN_GLSL}#ifdef SPIEGEL
-uniform samplerCube uWuerfel; uniform vec3 uKMin, uKMax, uKPos;
+uniform samplerCube uWuerfel; uniform vec3 uKMin, uKMax, uKPos; uniform float uKontrast;
 #endif
 varying vec3 vWP; varying vec3 vWN; varying vec2 vS; flat varying float vStoff; varying float vDrin;
 vec4 gTex; vec3 gN, gFarbe;
@@ -286,7 +291,10 @@ export function belege<T extends THREE.MeshBasicMaterial | THREE.MeshLambertMate
         ${o.art === 'aussen' ? '' : `${o.art === 'beide' ? 'if(vDrin>.5)' : ''} {
           vec3 nr=gl_FrontFacing?gN:-gN; vec3 li=raumlicht(vWP,nr);
           float ao=1.;
-          ${o.art === 'innen' ? 'if(vWN.y>.9&&vWP.y<.45&&vWP.y>-1.3){ ao=texture(uBoden,(vWP.xz-vec2(-22.,0.))/vec2(44.,84.)).r; }' : ''}
+          ${o.art === 'innen' ? 'if(vWN.y>.9&&vWP.y>-1.3){ vec3 bk=texture(uBoden,(vWP.xz-vec2(-22.,0.))/vec2(44.,84.)).rgb; ao=vWP.y<.45?bk.r:abs(vWP.y-4.3)<.06?bk.g:abs(vWP.y-8.3)<.06?bk.b:1.; }' : ''}
+          #ifdef SPIEGEL
+          if(uKontrast>0.) li=pow(li/.95,vec3(1.+uKontrast))*.95;
+          #endif
           li+=uSonneF*sonnenfleck(vWP,nr);
           outgoingLight=diffuseColor.rgb*li*mix(1.,ao,.92) ${lambert ? '+totalEmissiveRadiance' : ''};
           #ifdef SPIEGEL
@@ -300,6 +308,18 @@ export function belege<T extends THREE.MeshBasicMaterial | THREE.MeshLambertMate
   if (o.rand) m.defines = { ...(m.defines ?? {}), RAND: '' };
   if (o.trampel) m.defines = { ...(m.defines ?? {}), TRAMPEL: '' };
   m.customProgramCacheKey = () => `st-${o.art}-${fest}-${o.spiegel ? 1 : 0}-${o.welt ? 1 : 0}-${o.rand ? 1 : 0}${o.trampel ? 1 : 0}${o.rund ? 1 : 0}`;
+  return m;
+}
+
+/** Durchscheinende Flächen im Freien mit eigener Textur (Linien, Restschnee, Netze) bekommen dasselbe Laternenlicht wie der Belag darunter. */
+export function beleuchte<T extends THREE.MeshLambertMaterial>(m: T): T {
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uLampen = gemeinsam.uLampen; s.uniforms.uNacht = gemeinsam.uNacht;
+    s.vertexShader = 'varying vec3 vWP; varying vec3 vWN;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vWP=(modelMatrix*vec4(transformed,1.)).xyz; vWN=mat3(modelMatrix)*objectNormal;');
+    s.fragmentShader = `uniform float uNacht; varying vec3 vWP; varying vec3 vWN;${LATERNEN_GLSL}` + s.fragmentShader
+      .replace(/vec3 outgoingLight = [^;]+;/, (alt) => `${alt} if(uNacht>.05) outgoingLight+=diffuseColor.rgb*laternen(vWP,normalize(vWN)*(gl_FrontFacing?1.:-1.))*uNacht*1.25;`);
+  };
+  m.customProgramCacheKey = () => 'st-beleuchtet';
   return m;
 }
 
@@ -317,6 +337,13 @@ export function glasMaterial(): THREE.MeshBasicMaterial {
   m.customProgramCacheKey = () => 'st-glas';
   return m;
 }
+
+/** Kahler Baum vor dem Fenster: Der Stamm wird nach oben schmäler und teilt sich in Äste, darum ein Geflecht aus feinen Zweigen, das nach außen dünner wird */
+const KAHL = /* glsl */ `vec3 holz=vec3(.085,.068,.055)*licht*1.6; float w=max(t*.0015,.01), sx=x+.10*sin(Y*.9+k), hoch=clamp(Y/(h+1.6),0.,1.), m=0.;
+          m=smoothstep(w,-w,abs(sx)-mix(.17,.03,hoch))*step(0.,Y)*step(Y,h+1.5);
+          for(int i=0;i<6;i++){ float s=mod(float(i),2.)*2.-1., y0=h*(.42+.10*float(i))+.3*hz(vec2(k,float(i))), l=(Y-y0)*(1.15-.12*float(i)); float a=clamp(l/2.6,0.,1.); m=max(m,smoothstep(w,-w,abs(sx-s*(l*.75+.12*sin(l*2.6+k)))-mix(.055,.008,a))*step(0.,l)*step(l,2.6)); }
+          vec2 q=vec2(x/2.6,(Y-h-.2)/2.5); float r=length(q), g1=abs(rz(vec2(U*2.6+Y*1.1,Y*1.7-U*.7))-.5), g2=abs(rz(vec2(U*5.5-Y*2.,Y*4.+U*1.4))-.5); float zweig=max(smoothstep(.055,.02,g1),smoothstep(.09,.03,g2)*.8);
+          c=mix(c,holz,max(m,max(zweig,.30)*smoothstep(1.05,.6,r+(rz(vec2(U,Y)*1.4)-.5)*.5)*.85)*da);`;
 
 /**
  * Fenster der Innenräume: Draußen stehen nahe Bäume, eine Baumreihe und eine Häuserzeile, jede in ihrer wirklichen Entfernung.
@@ -339,20 +366,20 @@ export function fensterMaterial(): THREE.MeshBasicMaterial {
         { float t=75./vn, U=u0+vt*t+sa, Y=vWP.y+d.y*t, k=floor(U/19.), g=hz(vec2(k,3.)), H=12.+floor(g*3.)*3.3, w=max(t*.004,.04);
           vec3 f=mix(vec3(.62,.56,.44),vec3(.60,.60,.58),hz(vec2(k,7.))); f=mix(f,vec3(.62,.46,.36),step(.72,hz(vec2(k,11.))));
           vec2 z=vec2(U/2.9,Y/3.3), q=abs(fract(z)-.5); float fe=smoothstep(.24+w*.3,.24-w*.3,q.x)*smoothstep(.29+w*.3,.29-w*.3,q.y)*step(.6,Y)*step(Y,H-.4), an=step(.62,hz(floor(z)+sa))*uNacht;
-          vec3 h=mix(f*licht*2.1,vec3(.20,.24,.28)*licht*2.,fe*.75)+fe*an*vec3(.75,.52,.26);
-          float dach=smoothstep(H-w,H+w,Y); h=mix(h,vec3(.34,.20,.16)*licht*1.9,dach); h=mix(h,him,.30);
+          vec3 h=mix(f*licht*1.75,vec3(.20,.24,.28)*licht*2.,fe*.75)+fe*an*vec3(.75,.52,.26);
+          float dach=smoothstep(H-w,H+w,Y); h=mix(h,vec3(.34,.20,.16)*licht*1.9,dach); h=mix(h,him,${jz === 'winter' ? '.14' : '.22'});
           c=mix(c,h,smoothstep(H+2.8+w,H+2.8-w,Y)); }
         // Boden bis zu den Häusern
-        if(d.y<0.){ float t=-vWP.y/d.y; vec2 p=(vWP+d*t).xz; if(t*vn<75.){ vec3 b=vec3(${boden})*(.75+.5*rz(p*.35))*licht*mix(2.,.8,uNacht); c=mix(b,him,clamp(t*.004,0.,.3)); } }
+        if(d.y<0.){ float t=-vWP.y/d.y; vec2 p=(vWP+d*t).xz; if(t*vn<75.){ vec3 b=vec3(${boden})*(.75+.5*rz(p*.35))*licht*mix(2.,.8,uNacht); c=mix(b,him,clamp(t*.004,0.,${jz === 'winter' ? '.15' : '.3'})); } }
         // Baumreihe, 38 m
         { float t=38./vn, U=u0+vt*t+sa*3., Y=vWP.y+d.y*t, kr=3.5+7.*rz(vec2(U*.13,1.))+2.2*rz(vec2(U*.55,4.))+.9*rz(vec2(U*1.9,7.)); float rand=smoothstep(kr+.5,kr-.5,Y+(rz(vec2(U,Y)*1.6)-.5)*1.6)*step(0.,Y);
-          c=mix(c,mix(laubF(vec2(U,Y))*licht*2.*(.65+.35*clamp(Y/kr,0.,1.)),him,.16),rand*${jz === 'winter' ? '.62' : '1.'}); }
+          c=mix(c,mix(laubF(vec2(U,Y))*licht*2.*(.65+.35*clamp(Y/kr,0.,1.)),him,.16),rand*${jz === 'winter' ? '(.40+.34*rz(vec2(U*2.1,Y*1.1)))*mix(1.,.55,smoothstep(.55,1.,Y/kr))' : '1.'}); }
         // einzelne Bäume, 13 m
         { float t=13./vn, U=u0+vt*t+sa*5., Y=vWP.y+d.y*t, k=floor(U/8.5), da=step(.45,hz(vec2(k,17.))), x=(fract(U/8.5)-.5)*8.5-(hz(vec2(k,5.))-.5)*2.5, h=5.6+2.4*hz(vec2(k,9.));
-          float st=smoothstep(.20,.15,abs(x+.12*sin(Y*.9+k)))*step(0.,Y)*step(Y,h); c=mix(c,vec3(.20,.16,.12)*licht*1.6,st*da);
+          ${jz === 'winter' ? KAHL : `float st=smoothstep(.20,.15,abs(x+.12*sin(Y*.9+k)))*step(0.,Y)*step(Y,h); c=mix(c,vec3(.20,.16,.12)*licht*1.6,st*da);
           vec2 q=vec2(x/2.7,(Y-h)/2.3); float r=length(q)+(rz(vec2(U,Y)*1.5)-.5)*.65+(rz(vec2(U,Y)*4.5)-.5)*.35; float blatt=smoothstep(1.,.86,r)*smoothstep(.16,.30,rz(vec2(U,Y)*3.1+k));
-          c=mix(c,laubF(vec2(U,Y)*1.7)*licht*2.1*(.7+.45*clamp(q.y+.5,0.,1.)),blatt*da*${jz === 'winter' ? '.45' : '1.'}); }
-        if(vWN.y<-.5) c=uHimmelF*1.9; outgoingLight=c*2.3; } // der Himmel im Fenster ist das Hellste im Raum
+          c=mix(c,laubF(vec2(U,Y)*1.7)*licht*2.1*(.7+.45*clamp(q.y+.5,0.,1.)),blatt*da);`} }
+        if(vWN.y<-.5) c=uHimmelF*1.9; outgoingLight=c*1.8; } // der Himmel im Fenster bleibt das Hellste im Raum, aber Häuser und Bäume behalten Zeichnung
       #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'st-fenster' + jz;

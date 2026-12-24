@@ -76,7 +76,7 @@ export function baueDachhof(b: Bauer, himmel: Himmel) {
   b.zylinder(0, y + 0.015, 14.4, 1.15, 1.2, 0.1, 0xd9d4c8, { seiten: 40, stoff: 'beton' }); b.zylinder(0, y + 0.11, 14.4, 0.42, 0.52, 0.66, 0xe6e2d8, { seiten: 32, kollision: true, moebel: false, stoff: 'beton' });
   // Bank, Liegestühle, Lichterkette
   bank(b, -3.6, y, 13.0, 2.2, 0.42, 0xa87848); for (const s of [-0.9, 0.9]) b.box(-3.6 + s, y, 13.0, 0.06, 0.42, 0.38, 0x3b4147, deko);
-  for (const [x, c] of [[-5.1, 0xe0633c], [-4.2, 0x2f8f9a]] as number[][]) liegestuhl(b, x, y, 15.7, c);
+  if (!winter) for (const [x, c] of [[-5.1, 0xe0633c], [-4.2, 0x2f8f9a]] as number[][]) liegestuhl(b, x, y, 15.7, c);
   for (const [ax, bx] of [[-5.7, 5.7]]) for (let i = 0; i <= 24; i++) { const t = i / 24, px = ax + (bx - ax) * t, py = y + 2.95 - Math.sin(t * Math.PI) * 0.42; b.kugel(px, py, 12.95, 0.045, [0xfff0b0, 0xffd9a0][i % 2], { ...deko, art: 'leucht' }); if (i) { const u = (i - 1) / 24; b.stab([ax + (bx - ax) * u, y + 3.0 - Math.sin(u * Math.PI) * 0.42, 12.95], [px, py + 0.05, 12.95], 0.012, 0x2a2d31, { ...deko, schatten: false }); } }
   for (const x of [-5.7, 5.7]) b.stab([x, y, 12.95], [x, y + 3.05, 12.95], 0.05, 0x3b4147, deko);
   return glas;

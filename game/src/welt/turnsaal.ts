@@ -70,6 +70,6 @@ export function turnsaal(b: Bauer, haenge: Haenge) {
   b.box(0, BODEN + 3.6, z1 + 0.05, 19.78, 2.4, 0.2, 0xf1ede3);
   for (const y of [1.1]) b.box(-5.5, BODEN + y, z1 + 0.05, 8.9, 0.07, 0.14, 0xdfe4e5, deko), b.box(5.5, BODEN + y, z1 + 0.05, 8.9, 0.07, 0.14, 0xdfe4e5, deko);
   b.in('aussen', 'matt', () => { b.box(0, 0, 83.6, 4, BODEN, 1.2, 0xc9c3b8); b.box(0, 0, 84.4, 4, BODEN / 2, 0.5, 0xc9c3b8); });
-  haenge(schild(['Schulgarten →', 'Exit'], 1.8, 0.6, '#3f8f6a'), 0, BODEN + 4.2, z1 - 0.1, Math.PI);
+  haenge(schild(['Schulgarten →', 'Exit'], 1.8, 0.6, '#3f8f6a'), 3, BODEN + 4.2, z1 - 0.1, Math.PI); // neben dem Korbbrett, der Pfeil zeigt zur Tür
 }
 

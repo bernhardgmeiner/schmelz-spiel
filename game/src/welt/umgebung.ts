@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
-import { Bauer, bildflaeche, pseudoZufall, schild, SCHRIFT, type BauOpt } from './bauer';
+import { Bauer, bildflaeche, NICHT_DRAUF, pseudoZufall, schild, SCHRIFT, type BauOpt } from './bauer';
 import { Baeume, Gras, type Baum } from './baeume';
 import { bodenPhysik, Lagen, wiese } from './boden';
 import { baueHaeuser } from './haeuser';
@@ -14,6 +14,9 @@ import { gemeinsam, LAMPEN } from './stoffe';
 import { HARTPLATZ, STADION } from './masse';
 import { korb, sportplatz, sportplatzBaeume } from './sportplatz';
 import { christbaum, blumen } from './schmuck';
+import { linienNetz } from './linien';
+import { bepflanze, staude, topfpflanze } from './pflanzen';
+import type { Jahreszeit } from './jahr';
 import { jahreszeit } from '../kern/stand';
 
 const flach: BauOpt = { kollision: false, schatten: false, verlauf: false };
@@ -52,7 +55,7 @@ export async function baueUmgebung(b: Bauer, physik: RAPIER.World, himmel: Himme
   wegeUndPlaetze(lagen, maske, karte, winter);
   b.in('aussen', 'matt', () => {
     LAMPEN.length = 0; vorplatz(b, lagen, winter); universitaet(b, lagen, gruppe, winter); sportplatz(b, lagen, gruppe, zeit); sportplaetze(b, karte);
-    schulgarten(b, winter); kleingaerten(b, karte, zufall, winter); haltestelle(b); laternen(b, himmel);
+    schulgarten(b, zeit); kleingaerten(b, karte, zufall, winter); haltestelle(b); laternen(b, himmel);
     if (winter) christbaum(b, 11.5, 0, -14.5, 1.15);
   });
   gruppe.add(lagen.fertig());
@@ -126,7 +129,7 @@ function vorplatz(b: Bauer, l: Lagen, winter: boolean) {
     b.box(x, 0.72, -3.45, 0.05, 0.05, 0.95, 0xb8bcc0, deko);
     if (i % 3 !== 2) rad(x + 0.2, -3.45, [0xe0633c, 0x3f77b5, 0x2f9c95, 0xf0b63a][i % 4]);
   }
-  b.kollision(-12.2, 0.5, -3.45, 5.6, 1, 1.4, undefined, true);
+  b.kollision(-12.2, NICHT_DRAUF / 2, -3.45, 5.6, NICHT_DRAUF, 1.4, undefined, true);
   // Bänke
   for (const [x, z, d] of [[-10, -12, 0], [10, -9.5, 0], [-6.4, -16.6, Math.PI / 2], [6.4, -16.6, Math.PI / 2]] as number[][]) {
     b.box(x, 0.42, z, 2, 0.08, 0.5, 0xb07a45, { moebel: true, drehung: d, stoff: 'holz', rund: 0.02 });
@@ -155,21 +158,24 @@ function vorplatz(b: Bauer, l: Lagen, winter: boolean) {
 
 // ---------- Universität Schmelz: Laufbahn, Wiese, Tribüne ----------
 function universitaet(b: Bauer, l: Lagen, gruppe: THREE.Group, winter: boolean) {
-  const { r: R, zN, zS, x: SX } = STADION, W = winter ? 0x8fa6b2 : 0xf2efe6, ring = (r: number): P2[] => Array.from({ length: 128 }, (_, i) => bahnPunkt(r, i / 128));
+  const { r: R, zN, zS, x: SX } = STADION, ring = (r: number): P2[] => Array.from({ length: 128 }, (_, i) => bahnPunkt(r, i / 128));
   l.band(ring(R + 1.6), 3.2, winter ? 0xd9dfe2 : 0xb0a996, 'beton', 7, 0, true);
-  // Im Winter ist die Bahn geräumt, aber nicht blank: blasser, mit Restschnee vor allem an den Rändern
-  l.flaeche(ring(R), winter ? new THREE.Color(TARTAN).lerp(new THREE.Color(0xe6ebef), 0.5).getHex() : TARTAN, 'tartan', 8);
+  // Im Winter ist die Bahn geräumt und nass, also dunkler, mit Restschnee vor allem an den Rändern
+  l.flaeche(ring(R), winter ? 0x87594d : TARTAN, 'tartan', 8);
   if (winter) { const z = pseudoZufall(77); for (let i = 0; i < 320; i++) { const u = z() < 0.62 ? (z() < 0.5 ? z() * 0.16 : 1 - z() * 0.16) : z(), [x, y] = bahnPunkt(R - 10 * u, z()); l.schnee(x, y, 0.25 + z() * z() * 1.0, z); } }
   l.flaeche(ring(R - 10), winter ? 0xe6edf0 : 0x5f8c3c, winter ? 'putz' : 'gras', 9);
-  for (let k = 0; k <= 8; k++) l.band(ring(R - 10 + k * 1.25), 0.06, 0xf2ece0, 'putz', 11, 0, true);
   const fz = (zN + zS) / 2, fl = 100, fb = 58;
   if (!winter) for (let k = 0; k < 10; k += 2) l.rechteck(SX, fz - fl / 2 + (k + 0.5) * 10, fb, 10, 0x6d9a46, 'gras', 10);
-  const li = (x: number, z: number, w: number, t: number) => l.rechteck(SX + x, z, w, t, W, 'putz', 11);
-  li(0, fz + fl / 2, fb, 0.14); li(0, fz - fl / 2, fb, 0.14); li(fb / 2, fz, 0.14, fl); li(-fb / 2, fz, 0.14, fl); li(0, fz, fb, 0.14);
-  l.band(Array.from({ length: 48 }, (_, i): P2 => [SX + Math.cos(i * 0.1309) * 9.15, fz + Math.sin(i * 0.1309) * 9.15]), 0.14, W, 'putz', 11, 0, true);
+  // Bahn- und Feldlinien in einer Textur; im Winter liegt das Feld unter Schnee, dann sind nur die Bahnen zu sehen
+  gruppe.add(linienNetz(SX, fz, 2 * R + 0.2, 2 * R + zN - zS + 0.2, 0.05, 0xf0ebe0, ({ stil, li, bogen }) => {
+    const g = (zN - zS) / 2, P = Math.PI, tz = fl / 2;
+    stil(0.92, 0.07); for (let k = 0; k <= 8; k++) { const r = R - 10 + k * 1.25; li(r, 0, r, g); bogen(0, g, r, 0, P / 2); }
+    if (winter) return;
+    stil(0.95, 0.13); li(0, tz, fb / 2, tz); li(fb / 2, 0, fb / 2, tz); li(0, 0, fb / 2, 0); bogen(0, 0, 9.15);
+    li(0, tz - 16.5, 20, tz - 16.5); li(20, tz - 16.5, 20, tz); li(0, tz - 5.5, 9.15, tz - 5.5); li(9.15, tz - 5.5, 9.15, tz); bogen(0, tz - 11, 9.15, P * 1.205, P * 1.795); bogen(0, tz - 11, 0.06);
+  }));
   for (const s of [1, -1]) {
     const tz = fz + (s * fl) / 2;
-    li(0, tz - s * 16.5, 40, 0.14); for (const x of [-20, 20]) li(x, tz - s * 8.25, 0.14, 16.5); li(0, tz - s * 5.5, 18.3, 0.14); for (const x of [-9.15, 9.15]) li(x, tz - s * 2.75, 0.14, 5.5);
     tor(b, SX, tz, s, 7.32, 2.44, [0xf4f2ec, 0xf4f2ec], 0xffffff);
   }
   // Tribüne im Osten der Bahn, überdacht
@@ -194,6 +200,7 @@ function universitaet(b: Bauer, l: Lagen, gruppe: THREE.Group, winter: boolean) 
 function tor(b: Bauer, x: number, z: number, s: number, w: number, h: number, f: [number, number], netz: number, tiefe = 1.6) {
   const n = Math.round(h / 0.4), q = Math.round(w / 0.4);
   for (const e of [-1, 1]) { for (let i = 0; i < n; i++) b.zylinder(x + (e * w) / 2, (i * h) / n, z, 0.055, 0.055, h / n, f[i % 2], { ...deko, seiten: 12, verlauf: false }); b.kollision(x + (e * w) / 2, h / 2, z, 0.14, h, 0.14, undefined, true); b.stab([x + (e * w) / 2, h, z], [x + (e * w) / 2, 0.02, z + s * tiefe], 0.045, 0xd9dcdc, deko); b.stab([x + (e * w) / 2, 0.03, z], [x + (e * w) / 2, 0.03, z + s * tiefe], 0.045, 0xd9dcdc, deko); }
+  b.kollision(x, h / 2, z + s * tiefe * 0.62, w, h, tiefe * 0.38, undefined, true); for (const e of [-1, 1]) b.kollision(x + (e * w) / 2, h / 2, z + s * tiefe * 0.4, 0.1, h, tiefe * 0.8, undefined, true); // das Netz hält von hinten, von vorne und an den Seiten
   for (let i = 0; i < q; i++) b.stab([x - w / 2 + (i * w) / q, h, z], [x - w / 2 + ((i + 1) * w) / q, h, z], 0.11, f[i % 2], { ...deko, seiten: 12 });
   const O: BauOpt = { ...deko, schatten: false }, m = Math.round(w / 0.22);
   for (let i = 0; i <= m; i++) b.stab([x - w / 2 + (i * w) / m, h, z], [x - w / 2 + (i * w) / m, 0.02, z + s * tiefe], 0.012, netz, { ...O, seiten: 3 });
@@ -219,22 +226,15 @@ function sportplaetze(b: Bauer, k: Karte) {
 }
 
 // ---------- Schulgarten hinter dem Turnsaal ----------
-function schulgarten(b: Bauer, winter: boolean) {
-  const r = pseudoZufall(5);
+function schulgarten(b: Bauer, zeit: Jahreszeit) {
+  const r = pseudoZufall(5), winter = zeit === 'winter';
   // Hochbeete aus Paletten
   const beet = (x: number, z: number, art: number) => {
-    b.box(x, 0, z, 3.4, 0.62, 1.4, 0x7a5a38, { ...moebel, stoff: 'holz' });
+    b.box(x, 0, z, 3.36, 0.6, 1.36, 0x7a5a38, { ...deko, stoff: 'holz' }); for (const s of [-1, 1]) { b.box(x, 0.46, z + s * 0.69, 3.42, 0.24, 0.05, 0xa87f52, { ...deko, stoff: 'holz' }); b.box(x + s * 1.69, 0.46, z, 0.05, 0.24, 1.36, 0xa87f52, { ...deko, stoff: 'holz' }); } b.kollision(x, NICHT_DRAUF / 2, z, 3.4, NICHT_DRAUF, 1.4, undefined, true);
     for (let k = 0; k < 3; k++) b.box(x, 0.06 + k * 0.2, z, 3.46, 0.12, 1.46, k % 2 ? 0xa87f52 : 0xb58c5e, { ...deko, stoff: 'holz' });
     for (const [p, q] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.box(x + p * 1.7, 0, z + q * 0.7, 0.1, 0.72, 0.1, 0x8f6b43, { ...deko, stoff: 'holz' });
-    b.box(x, 0.6, z, 3.2, 0.05, 1.2, winter ? 0xf4f7f9 : 0x4a3524, { ...flach, stoff: 'erde' });
-    if (winter && art !== 1) return;
-    for (let i = 0; i < 5; i++) for (const s of [-0.3, 0.3]) {
-      const px = x - 1.3 + i * 0.65, pz = z + s;
-      if (art === 0) { b.kugel(px, 0.76, pz, 0.2, 0x5da24f, { sy: 0.7, fein: 0 }); b.kugel(px + 0.12, 0.72, pz - 0.12, 0.07, 0xe0373f); } // Erdbeeren
-      if (art === 1) { b.kugel(px, 0.8, pz, 0.24, i % 2 ? 0x7fc26a : 0x8e6bb0, { sy: 0.75, fein: 1 }); } // Kohl
-      if (art === 2) { b.box(px, 0.62, pz, 0.04, 1.1, 0.04, 0xc9a56a, deko); for (let k = 0; k < 3; k++) { b.kugel(px, 0.95 + k * 0.28, pz, 0.17, 0x4f9a48, { fein: 0 }); b.kugel(px + 0.13, 0.9 + k * 0.28, pz - 0.1, 0.065, k ? 0xe04a34 : 0xf0a03a); } } // Paradeiser
-      if (art === 3) { b.box(px, 0.62, pz, 0.03, 0.45 + r() * 0.4, 0.03, 0x5da24f, deko); b.kugel(px, 1.15 + r() * 0.3, pz, 0.12, [0xf4c542, 0xe85f7a, 0xb16bd0, 0xffffff][i % 4], { fein: 0 }); } // Blumen
-    }
+    b.box(x, 0.6, z, 3.34, 0.05, 1.34, winter ? 0xe9eef2 : 0x4a3524, { ...flach, stoff: winter ? 'putz' : 'erde' });
+    bepflanze(b, x, 0.64, z, art, zeit, Math.round(x * 2 + z));
   };
   [[-10.5, 94, 0], [-10.5, 97.6, 2], [-5.4, 97.6, 1], [10.5, 97.6, 3], [5.4, 97.6, 0], [10.5, 107.5, 2], [5.4, 107.5, 1], [-5.4, 107.5, 3]].forEach(([x, z, a]) => beet(x, z, a));
   // Gerätehütte
@@ -244,7 +244,7 @@ function schulgarten(b: Bauer, winter: boolean) {
   b.box(-12.4, 0, 105.5, 5, 0.4, 6, 0xc9c3b8); b.box(-12.4, 0.4, 105.5, 4.9, 2, 5.9, 0xd2f0ee, { art: 'glas' });
   for (const s of [-1, 1]) b.box(-12.4 + s * 1.28, 2.8, 105.5, 2.75, 0.05, 6.1, 0xd2f0ee, { kollision: false, art: 'glas', kippZ: -s * 0.38 });
   for (const x of [-14.8, -12.4, -10]) for (const z of [102.6, 105.5, 108.4]) b.box(x, 0.4, z, 0.08, x === -12.4 ? 2.95 : 2, 0.08, 0xfaf8f2, deko);
-  for (let i = 0; i < 12; i++) { b.zylinder(-14 + (i % 3) * 1.6, 0.4, 103.2 + Math.floor(i / 3) * 1.5, 0.16, 0.12, 0.24, 0xcf7a5e); b.kugel(-14 + (i % 3) * 1.6, 0.85, 103.2 + Math.floor(i / 3) * 1.5, 0.26, [0x5da24f, 0x7fc26a, 0x4c8f56][i % 3], { sy: 1.3, fein: 0 }); }
+  for (let i = 0; i < 12; i++) { b.zylinder(-14 + (i % 3) * 1.6, 0.4, 103.2 + Math.floor(i / 3) * 1.5, 0.16, 0.12, 0.24, 0xa8644a, { stoff: 'putz' }); b.zylinder(-14 + (i % 3) * 1.6, 0.635, 103.2 + Math.floor(i / 3) * 1.5, 0.145, 0.145, 0.008, 0x4a3524, { ...deko, stoff: 'erde' }); topfpflanze(b, -14 + (i % 3) * 1.6, 0.64, 103.2 + Math.floor(i / 3) * 1.5, zeit, i); }
   // Bienenstöcke
   for (let i = 0; i < 3; i++) { const x = 11 + i * 1.7; b.box(x, 0, 103.2, 0.8, 0.35, 0.7, 0x8a6a48, deko); b.box(x, 0.35, 103.2, 0.75, 0.75, 0.65, [0xf0c64a, 0x6fa9d6, 0xe88a5a][i], moebel); b.box(x, 1.1, 103.2, 0.9, 0.1, 0.8, 0xfaf6ec, deko); b.box(x, 0.45, 102.86, 0.4, 0.05, 0.05, 0x3a2f28, deko); }
   // Teich mit Steinen, Regentonne, Kompost
@@ -285,7 +285,7 @@ function kleingaerten(b: Bauer, k: Karte, zufall: () => number, winter: boolean)
     }
     if (x < 135 && zufall() < 0.8) { // Beete, Regentonne, Gartentisch
       const [px, pz] = P((zufall() - 0.5) * B, D / 2 + 2.6 + zufall() * 1.5);
-      for (let i = 0; i < 3; i++) { const [qx, qz] = [px + s * i * 1.1, pz + c * i * 1.1]; b.box(qx, 0, qz, 2.8, 0.16, 0.7, winter ? 0xe9eef1 : 0x5f4530, { ...deko, drehung: d, stoff: 'erde' }); if (!winter) for (let j = 0; j < 6; j++) b.kugel(qx + c * (j - 2.5) * 0.45, 0.24, qz - s * (j - 2.5) * 0.45, 0.13 + zufall() * 0.09, [0x5f8f3f, 0x7fa84a, 0xc9503a, 0xe0b040, 0x8a5fa0][(i * 2 + (j % 2) + Math.floor(zufall() * 2)) % 5], { ...deko, sy: 0.8, fein: 0, stoff: 'gras' }); }
+      for (let i = 0; i < 3; i++) { const [qx, qz] = [px + s * i * 1.1, pz + c * i * 1.1]; b.box(qx, 0, qz, 2.8, 0.16, 0.7, winter ? 0xe9eef1 : 0x5f4530, { ...deko, drehung: d, stoff: 'erde' }); if (!winter) for (let j = 0; j < 6; j++) staude(b, qx + c * (j - 2.5) * 0.45, 0.16, qz - s * (j - 2.5) * 0.45, 0.2 + zufall() * 0.12, [0x5f8f3f, 0x7f9a4a, 0x4f7a3a, 0x8a9a50, 0x6a6a58][(i * 2 + (j % 2) + Math.floor(zufall() * 2)) % 5], j * 1.3 + i); }
       const [tx, tz] = P(B / 2 + 0.5, -D / 4); b.zylinder(tx, 0, tz, 0.32, 0.29, 0.95, [0x2f6f4a, 0x2f5f96][Math.floor(zufall() * 2)], { ...deko, seiten: 16 });
     }
   }

@@ -8,6 +8,8 @@ import { pseudoZufall, type Bauer, type BauOpt } from './bauer';
 import type { Lagen } from './boden';
 import { HARTPLATZ } from './masse';
 import type { Jahreszeit } from './jahr';
+import { linienNetz } from './linien';
+import { beleuchte } from './stoffe';
 
 const deko: BauOpt = { kollision: false }, rohr = { ...deko, stoff: 'metall' as const };
 const ZINK = 0xa3a9a9, { x: HX, z: HZ, b: HB, l: HL } = HARTPLATZ;
@@ -29,7 +31,7 @@ class Netze {
     g.fillStyle = '#fff'; for (let i = 0; i < 8; i++) { g.fillRect(i * m, 0, this.draht, S); g.fillRect(0, i * m, S, this.draht); }
     const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2)); geo.computeVertexNormals();
-    const netz = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: this.farbe, alphaMap: t, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true })); netz.matrixAutoUpdate = false; netz.renderOrder = 3; return netz;
+    const netz = new THREE.Mesh(geo, beleuchte(new THREE.MeshLambertMaterial({ color: this.farbe, alphaMap: t, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }))); netz.matrixAutoUpdate = false; netz.renderOrder = 3; return netz;
   }
 }
 
@@ -52,12 +54,12 @@ export function sportplatz(b: Bauer, l: Lagen, gruppe: THREE.Group, zeit: Jahres
 // ---------- Belag und Linien ----------
 function boden(l: Lagen, zeit: Jahreszeit) {
   const winter = zeit === 'winter';
-  l.rechteck(HX, HZ, HB, HL, winter ? 0x9f807a : 0x6d3223, 'tartan', 8);
+  l.rechteck(HX, HZ, HB, HL, winter ? 0x76534a : 0x80463a, 'tartan', 8);
   if (winter) { // geräumt, aber mit Restschnee: dichter an den Rändern
     const z = pseudoZufall(63);
     for (let i = 0; i < 420; i++) { const x = (z() - 0.5) * HB, y = (z() - 0.5) * HL, rand = Math.min(HB / 2 - Math.abs(x), HL / 2 - Math.abs(y)); if (rand > 4 && z() > 0.3) continue; l.schnee(HX + x, HZ + y, Math.min(rand + 0.15, 0.2 + z() * z() * 0.95), z); }
   }
-  const r = pseudoZufall(41), FUGE = 0x4c2219;
+  const r = pseudoZufall(41), FUGE = winter ? 0x62453d : 0x612c20;
   // Nähte der Bahnen, dunkler nachgeklebt
   for (const x of [-11.7, 0.6, 11.9]) l.rechteck(HX + x, HZ, 0.05, HL, FUGE, 'tartan', 9);
   for (const z of [-19, 8.5]) l.rechteck(HX, HZ + z, HB, 0.04, FUGE, 'tartan', 9);
@@ -70,33 +72,23 @@ function boden(l: Lagen, zeit: Jahreszeit) {
   }
 }
 
-/** Alle Linien als Textur, damit sie in der Ferne ruhig bleiben. Der Platz ist in beide Richtungen
- *  spiegelgleich, gezeichnet wird daher nur das Viertel im Südosten (0,0 = Platzmitte). */
+/** Alle Linien, verwittert, aber lesbar. Gezeichnet ist das Viertel im Südosten (0,0 = Platzmitte). */
 function linien(): THREE.Mesh {
-  const B = 1024, H = 2048, c = document.createElement('canvas'); c.width = B; c.height = H; const g = c.getContext('2d')!, r = pseudoZufall(77);
-  g.scale(B / (HB / 2), H / (HL / 2)); g.lineCap = 'butt';
-  const stil = (hell: number, d = 0.055, strich: number[] = []) => { g.strokeStyle = `rgba(233,212,200,${hell})`; g.lineWidth = d; g.setLineDash(strich); };
-  const li = (x0: number, z0: number, x1: number, z1: number) => { g.beginPath(); g.moveTo(x0, z0); g.lineTo(x1, z1); g.stroke(); };
-  const bogen = (x: number, z: number, rad: number, w0 = 0, w1 = Math.PI * 2) => { g.beginPath(); g.arc(x, z, rad, w0, w1); g.stroke(); };
-  const P = Math.PI, gx = HB / 2 - 0.8, gz = HL / 2 - 1.1, kx = HB / 2 - 1.1;
-  // Großfeld längs
-  stil(0.6); li(gx, 0, gx, gz); li(0, gz, gx, gz); stil(0.42); li(0, 0, gx, 0); bogen(0, 0, 4); bogen(0, gz, 9, P, P * 2);
-  // Kleinfelder quer: das mittlere zur Hälfte, das südliche ganz; Torraum und gestrichelte Neunmeterlinie
-  for (const z of [0, HL / 3]) {
-    stil(0.72); for (const s of [-1, 1]) li(0, z + s * 9.6, kx, z + s * 9.6); li(kx, z - 9.6, kx, z + 9.6); li(0, z - 9.6, 0, z + 9.6);
-    bogen(kx, z - 1.5, 5, P, P * 1.5); bogen(kx, z + 1.5, 5, P / 2, P); li(kx - 5, z - 1.5, kx - 5, z + 1.5); stil(0.62, 0.055, [0.8, 0.6]); bogen(kx, z, 9, P * 0.56, P * 1.44); g.setLineDash([]);
-  }
-  // Basketballfelder quer mit der alten Trapezzone
-  const z = 5.5, i = kx - 5.8; stil(0.8); for (const e of [-1, 1]) li(kx, z + e * 3, i, z + e * 1.8); li(i, z - 1.8, i, z + 1.8); bogen(i, z, 1.8, P / 2, P * 1.5); stil(0.4); li(0, z + 5.2, kx, z + 5.2);
-  // Abrieb: viele kleine Lücken und einige große, fast blanke Stellen
-  g.globalCompositeOperation = 'destination-out';
-  for (let k = 0; k < 9000; k++) { g.fillStyle = `rgba(0,0,0,${0.15 + r() * 0.5})`; g.beginPath(); g.arc(r() * HB / 2, r() * HL / 2, 0.015 + r() * 0.045, 0, 7); g.fill(); }
-  for (let k = 0; k < 60; k++) { const x = r() * HB / 2, y = r() * HL / 2, q = 0.8 + r() * 2.4, v = g.createRadialGradient(x, y, 0, x, y, q); v.addColorStop(0, `rgba(0,0,0,${0.25 + r() * 0.4})`); v.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = v; g.fillRect(x - q, y - q, q * 2, q * 2); }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; t.flipY = false; t.premultiplyAlpha = true;
-  const geo = new THREE.PlaneGeometry(HB, HL).rotateX(-P / 2).translate(HX, 0.052, HZ), uv = geo.getAttribute('uv') as THREE.BufferAttribute, p = geo.getAttribute('position');
-  for (let k = 0; k < uv.count; k++) uv.setXY(k, (p.getX(k) - HX) / (HB / 2), (p.getZ(k) - HZ) / (HL / 2));
-  const m = new THREE.MeshLambertMaterial({ map: t, transparent: true, premultipliedAlpha: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -80 }), netz = new THREE.Mesh(geo, m);
-  netz.receiveShadow = true; netz.renderOrder = 1; netz.matrixAutoUpdate = false; return netz;
+  return linienNetz(HX, HZ, HB, HL, 0.052, 0xddd0c2, ({ g, stil, li, bogen }) => {
+    const r = pseudoZufall(77), P = Math.PI, gx = HB / 2 - 0.8, gz = HL / 2 - 1.1, kx = HB / 2 - 1.1, br = 0.075;
+    // Großfeld längs
+    stil(0.66, br); li(gx, 0, gx, gz); li(0, gz, gx, gz); stil(0.5, br); li(0, 0, gx, 0); bogen(0, 0, 4); bogen(0, gz, 9, P, P * 2);
+    // Kleinfelder quer: das mittlere zur Hälfte, das südliche ganz; Torraum und gestrichelte Neunmeterlinie
+    for (const z of [0, HL / 3]) {
+      stil(0.76, br); for (const s of [-1, 1]) li(0, z + s * 9.6, kx, z + s * 9.6); li(kx, z - 9.6, kx, z + 9.6); li(0, z - 9.6, 0, z + 9.6);
+      bogen(kx, z - 1.5, 5, P, P * 1.5); bogen(kx, z + 1.5, 5, P / 2, P); li(kx - 5, z - 1.5, kx - 5, z + 1.5); stil(0.66, br, [0.8, 0.6]); bogen(kx, z, 9, P * 0.56, P * 1.44); g.setLineDash([]);
+    }
+    // Basketballfelder quer mit der alten Trapezzone
+    const z = 5.5, i = kx - 5.8; stil(0.8, br); for (const e of [-1, 1]) li(kx, z + e * 3, i, z + e * 1.8); li(i, z - 1.8, i, z + 1.8); bogen(i, z, 1.8, P / 2, P * 1.5); stil(0.48, br); li(0, z + 5.2, kx, z + 5.2);
+    // Abrieb: viele kleine Lücken und einige große, blassere Stellen
+    for (let k = 0; k < 16000; k++) { g.fillStyle = `rgba(0,0,0,${0.15 + r() * 0.6})`; g.beginPath(); g.arc(r() * HB / 2, r() * HL / 2, 0.015 + r() * 0.045, 0, 7); g.fill(); }
+    for (let k = 0; k < 60; k++) { const x = r() * HB / 2, y = r() * HL / 2, q = 0.8 + r() * 2.4, v = g.createRadialGradient(x, y, 0, x, y, q); v.addColorStop(0, `rgba(0,0,0,${0.15 + r() * 0.3})`); v.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = v; g.fillRect(x - q, y - q, q * 2, q * 2); }
+  });
 }
 
 // ---------- Tore, Körbe, Zäune ----------
@@ -113,6 +105,7 @@ function tor(b: Bauer, x: number, z: number, s: number, netz: Netze) {
   for (let i = 0; i < 15; i++) b.box(x, h, z - B / 2 + 0.1 + i * 0.2, 0.08, 0.08, 0.2, i % 2 ? H : R, O);
   b.box(x, h, z - B / 2 - 0.04, 0.08, 0.08, 0.08, R, O); b.box(x, h, z + B / 2 + 0.04, 0.08, 0.08, 0.08, R, O);
   b.stab([x + s * u, 0.05, z - B / 2], [x + s * u, 0.05, z + B / 2], 0.05, ZINK, rohr);
+  b.kollision(x + s * 0.92, h / 2, z, 0.1, h, B, undefined, true); // auch das Netz hinten hält
   const a = z - B / 2, e = z + B / 2;
   netz.viereck([x + s * u, 0.05, a], [x + s * u, 0.05, e], [x + s * o, h, e], [x + s * o, h, a]); netz.viereck([x, h + 0.03, a], [x, h + 0.03, e], [x + s * o, h, e], [x + s * o, h, a]);
 }

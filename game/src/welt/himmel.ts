@@ -12,16 +12,22 @@ const WEITE = 52;
 interface Stimmung {
   h: number; oben: number; horizont: number; sonne: number; staerke: number;
   hemiOben: number; hemiUnten: number; hemi: number; nacht: number;
+  /** Dunst: Beginn und Ende in Metern, wenn dichter als sonst */
+  dunst?: [number, number];
 }
+const DUNST: [number, number] = [24, 640]; // beginnt schon nah: Die Ferne wird heller und blauer
 
 // Sonne zu Himmel am Tag etwa 4 : 1 auf besonnten Flächen: klare Schatten, die kühl bleiben, aber durchzeichnet sind
 const TABELLE: Stimmung[] = [
   { h: 0, oben: 0x050b20, horizont: 0x141f3e, sonne: 0x9db7ff, staerke: 0.34, hemiOben: 0x55689c, hemiUnten: 0x23283c, hemi: 0.5, nacht: 1 },
-  { h: 5.2, oben: 0x101d42, horizont: 0x4c527c, sonne: 0xa9b8f0, staerke: 0.34, hemiOben: 0x6176b2, hemiUnten: 0x2c3149, hemi: 0.55, nacht: 0.9 },
-  { h: 7, oben: 0x3b76ba, horizont: 0xf6cfa6, sonne: 0xffbd7c, staerke: 4.0, hemiOben: 0xb4cdf6, hemiUnten: 0x8f7a68, hemi: 1.25, nacht: 0.15 },
+  { h: 5.2, oben: 0x101d42, horizont: 0x4c527c, sonne: 0xa9b8f0, staerke: 0.34, hemiOben: 0x6176b2, hemiUnten: 0x2c3149, hemi: 0.55, nacht: 0.9, dunst: [16, 460] },
+  // Morgen: kühl und klar, blasse Sonne aus dem Osten, leichter Dunst über den Wiesen
+  { h: 7, oben: 0x5288bf, horizont: 0xdde2e4, sonne: 0xffe0bc, staerke: 3.7, hemiOben: 0xb2cef6, hemiUnten: 0x84888a, hemi: 1.4, nacht: 0.15, dunst: [6, 330] },
   { h: 9.5, oben: 0x2c70be, horizont: 0xc3dcec, sonne: 0xfff1da, staerke: 5.6, hemiOben: 0xd2def2, hemiUnten: 0xa39a88, hemi: 1.55, nacht: 0 },
   { h: 16, oben: 0x2b6cba, horizont: 0xc8deea, sonne: 0xffedcf, staerke: 5.5, hemiOben: 0xd2def2, hemiUnten: 0xa39a88, hemi: 1.55, nacht: 0 },
-  { h: 18.8, oben: 0x3a5f98, horizont: 0xf2bd8c, sonne: 0xffa662, staerke: 3.6, hemiOben: 0xa9b6d8, hemiUnten: 0x7e6c5e, hemi: 1.0, nacht: 0.45 },
+  // Abend: goldenes Licht aus dem Westen, erst nach Sonnenuntergang wird es violett
+  { h: 18.6, oben: 0x4a72a8, horizont: 0xf6bc72, sonne: 0xffa04a, staerke: 4.6, hemiOben: 0xbab8cc, hemiUnten: 0x927256, hemi: 1.1, nacht: 0.4 },
+  { h: 19.4, oben: 0x3a588f, horizont: 0xf0a052, sonne: 0xff8a34, staerke: 3.6, hemiOben: 0xa8a2c0, hemiUnten: 0x80604a, hemi: 0.95, nacht: 0.62 },
   { h: 20.5, oben: 0x121e44, horizont: 0x5f4a72, sonne: 0xa8a8e8, staerke: 0.4, hemiOben: 0x5f6cae, hemiUnten: 0x2c2a40, hemi: 0.52, nacht: 0.95 },
   { h: 24, oben: 0x050b20, horizont: 0x141f3e, sonne: 0x9db7ff, staerke: 0.34, hemiOben: 0x55689c, hemiUnten: 0x23283c, hemi: 0.5, nacht: 1 },
 ];
@@ -85,7 +91,7 @@ export class Himmel {
     );
     this.kuppel.renderOrder = 0.9; this.kuppel.frustumCulled = false; this.kuppel.name = 'himmel';
     szene.add(this.kuppel, this.hemi, this.sonne, this.sonne.target, this.sonne2, this.sonne2.target);
-    szene.fog = new THREE.Fog(0xffffff, 24, 640); // Dunst beginnt schon nah: Die Ferne wird heller und blauer
+    szene.fog = new THREE.Fog(0xffffff, ...DUNST);
     for (const s of [this.sonne, this.sonne2]) {
       // Das Bild fürs Bewegliche ist halb so groß und zeigt nur die Umgebung der Figur, bei gleicher Feinheit
       const w = s === this.sonne ? WEITE : WEITE / 2; s.castShadow = true; s.shadow.mapSize.setScalar(s === this.sonne ? 2048 : 1024);
@@ -159,7 +165,7 @@ export class Himmel {
     const u = this.kuppel.material.uniforms, hor = mix(a.horizont, b.horizont), oben = mix(a.oben, b.oben), sf = mix(a.sonne, b.sonne);
     u.oben.value.copy(oben); u.horizont.value.copy(hor); u.sonne.value.copy(sf);
     this.nacht = zahl(a.nacht, b.nacht); u.nacht.value = this.nacht;
-    (this.szene.fog as THREE.Fog).color.copy(hor).lerp(oben, 0.2);
+    const fog = this.szene.fog as THREE.Fog, da = a.dunst ?? DUNST, db = b.dunst ?? DUNST; fog.color.copy(hor).lerp(oben, 0.2); fog.near = zahl(da[0], db[0]); fog.far = zahl(da[1], db[1]);
     // Sonnenbahn: Osten (+x) über Süden (+z) nach Westen (-x); nachts steht der Mond im Süden
     const tag = h > 6 && h < 20, w = tag ? ((h - 6) / 14) * Math.PI : 1.15;
     // Im Herbst und Winter steht die Sonne tiefer: lange Schatten, wärmeres Licht

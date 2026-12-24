@@ -76,7 +76,7 @@ export class Leben {
       for (const s of [-1, 1]) { const fl = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.15).translate(s * 0.06, 0, 0).rotateX(-Math.PI / 2), m); g.add(fl); }
       g.position.set(-10 + r() * 20, 1, 92 + r() * 16); szene.add(g); this.falter.push(g);
     }
-    this.katze = katze(); this.katze.position.set(14.6, 0.62, -7.4); szene.add(this.katze);
+    this.katze = katze(); this.katze.position.set(14.05, 0.03, -7.5); szene.add(this.katze);
   }
 
   update(dt: number, zeit: number, spieler: THREE.Vector3, zeigt: (p: THREE.Vector3) => boolean = () => true) {

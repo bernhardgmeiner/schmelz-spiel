@@ -36,8 +36,19 @@ export interface SpielStand {
   kapsel: boolean;
   kipferl: number[];
   tafeln: string[];
+  /** Fundstücke von 1973 (ids aus spiel/orte.ts) */
   fund: string[];
   fundFertig: boolean;
+  /** Frau Brandl hat erzählt, was 1998 war */
+  wende: boolean;
+  /** Wie die Kapsel geöffnet wurde: zu zweit, mit allen sieben, oder Frau Brandl selbst */
+  entscheidung: '' | 'leise' | 'alle' | 'selbst';
+  /** Bereiche, zu denen jemand einen Hinweis gegeben hat */
+  spuren: string[];
+  /** Was die Spieler:in in die Kapsel gelegt hat */
+  beitrag: string;
+  /** Stand des Formats, für die Übernahme alter Spielstände */
+  v: number;
   besucht: string[];
   best: Record<string, number>;
   figur: FigurWahl;
@@ -58,7 +69,7 @@ export const STANDARD_EINST: Einstellungen = {
 
 function neu(): SpielStand {
   return {
-    siegel: [], gesprochen: [], kapsel: false, kipferl: [], tafeln: [], fund: [], fundFertig: false, besucht: [], best: {},
+    siegel: [], gesprochen: [], kapsel: false, kipferl: [], tafeln: [], fund: [], fundFertig: false, wende: false, entscheidung: '', spuren: [], beitrag: '', v: 3, besucht: [], best: {},
     figur: { haut: 1, haar: 1, frisur: 'kurz', jacke: 0, hose: 0, rucksack: 0, hut: 'keiner' },
     einst: { ...STANDARD_EINST }, einfuehrung: false, ort: null,
   };
@@ -70,10 +81,21 @@ function lade(): SpielStand {
     const roh = localStorage.getItem(SCHLUESSEL);
     if (roh) {
       const s = JSON.parse(roh);
-      return { ...n, ...s, figur: { ...n.figur, ...s.figur }, einst: { ...n.einst, ...s.einst } };
+      return uebernimm({ ...n, ...s, figur: { ...n.figur, ...s.figur }, einst: { ...n.einst, ...s.einst } }, s);
     }
   } catch { /* ohne Speicher gilt der Stand nur bis zum Neuladen */ }
   return n;
+}
+
+/** Spielstände aus Version 2 (ohne Feld v): Siegel, Gespräche, Tafeln, Bestwerte und der Ort bleiben.
+ *  Kipferl und Hüte gibt es nicht mehr. Wer die Kapsel schon offen hatte, kennt die Wende;
+ *  Entscheidung und Beitrag am Dach sind dann noch offen. */
+function uebernimm(s: SpielStand, roh: Partial<SpielStand>): SpielStand {
+  if (roh.v === 3) return s;
+  s.v = 3; s.figur.hut = 'keiner';
+  s.fund = []; s.spuren = []; s.entscheidung = ''; s.beitrag = '';
+  s.wende = !!s.kapsel;
+  return s;
 }
 
 export const stand: SpielStand = lade();

@@ -11,19 +11,18 @@ import { Eingabe } from './eingabe';
 import { Fortschritt } from './fortschritt';
 import { beiSprachwechsel, l, setzeSprache, sprache, t } from './i18n';
 import { neuesAbenteuer, speichere, stand } from './kern/stand';
-import { klang, setzeInnen, tonStart } from './kern/ton';
-import { Fest } from './spiel/fest';
-import { Geschichte, setzeGespraechKamera } from './spiel/geschichte';
+import { klang, setzeInnen, setzeRaum, tonStart } from './kern/ton';
+import { Geschichte, SEITEN } from './spiel/geschichte';
 import { Minispiele, SPIELNAMEN } from './spiel/minispiele';
-import { BEREICHE, bereichBei, istInnen, KIPFERL, PUNKTE, type Charakter, type P3 } from './spiel/orte';
-import { animiere, animiereCharaktere, baueCharaktere, bauePunkte, baueStationen, baueTafeln, Kipferl, setzeStatus, verteile, type Bewohner, type Punkt, type Station } from './spiel/stationen';
+import { BEREICHE, bereichBei, BRANDL_ORTE, istInnen, PUNKTE, type Charakter, type P3 } from './spiel/orte';
+import { animiere, animiereCharaktere, baueCharaktere, bauePunkte, baueStationen, baueTafeln, DACHRUNDE, Funde, Kapsel, setzeStatus, stelleFigur, verteile, type Bewohner, type Punkt, type Station } from './spiel/stationen';
 import { Spieler } from './spieler';
 import { el, fensterOffen, knopf, meldung, oeffneFenster, setzeFensterWechsel, symbol } from './ui/dom';
 import { Fotomodus } from './ui/foto';
-import { hutName, paketName, zeigeEinstellungen, zeigeFigur, zeigeHilfe, zeigeJournal, zeigeKarte, zeigeMenue, zeigeTafel, type Spielsicht } from './ui/seiten';
-import { HUETE } from './welt/figur';
+import { setzeGespraechKamera } from './ui/gespraech';
+import { paketName, zeigeCode, zeigeEinstellungen, zeigeFigur, zeigeHilfe, zeigeJournal, zeigeKarte, zeigeLehrkraefte, zeigeMenue, zeigeTafel, type Spielsicht } from './ui/seiten';
 import { baueWelt, type Welt } from './welt';
-import { stockwerk } from './welt/masse';
+import { DACH_Y, stockwerk } from './welt/masse';
 import { bildketteMoeglich, bildtonEinrichten, Nach } from './welt/nach';
 import { programmeFertig, schattenFilter } from './welt/stoffe';
 
@@ -92,8 +91,8 @@ let fortschritt: Fortschritt;
 let geschichte: Geschichte;
 let mini: Minispiele;
 let foto: Fotomodus;
-let fest: Fest;
-let kipferl: Kipferl;
+let funde: Funde;
+let kapsel: Kapsel;
 let stationen: Station[] = [];
 let bewohner: Bewohner[] = [];
 let tafeln: ReturnType<typeof baueTafeln> = [];
@@ -152,17 +151,15 @@ async function laden() {
   stationen.forEach((s) => setzeStatus(s, fortschritt.istGeloest(s.aufgabe.id)));
   bewohner = baueCharaktere(szene);
   tafeln = baueTafeln(szene);
-  punkte = bauePunkte(szene);
-  kipferl = new Kipferl(szene, () => stand.kipferl);
-  fest = new Fest(szene);
+  punkte = bauePunkte();
+  funde = new Funde(szene, () => stand.fund);
+  kapsel = new Kapsel(szene);
   spieler = new Spieler(szene, physik, kamera, BEREICHE[0].reise, BEREICHE[0].blick);
   spieler.sichtfeld = kamera.fov;
-  geschichte = new Geschichte(paket === 'abenteuer', () => stationen, fortschritt.istGeloest, () => { faerbeKapsel(); pruefeErfolge(); hud(); }, finale);
-  mini = new Minispiele({ szene, kamera, spieler, eingabe, nachher: () => { pruefeErfolge(); hud(); } });
+  geschichte = new Geschichte(paket === 'abenteuer', () => stationen, fortschritt.istGeloest, () => { buehne(); hud(); }, regie);
+  mini = new Minispiele({ szene, kamera, spieler, eingabe, nachher: () => { geschichte.pruefeSeiten(); hud(); } });
   foto = new Fotomodus(renderer, szene, kamera, spieler, eingabe, () => { document.body.classList.remove('foto-an'); eingabeRegeln(); });
-  bekannteAbzeichen = new Set(fortschritt.abzeichen().filter((a) => a.da).map((a) => a.id));
-  letzterRang = fortschritt.rang.nr;
-  faerbeKapsel();
+  buehne(true);
   setzeStufe(wunschStufe());
   physik.step();
   welt.sichtbarkeit(kamera.position);
@@ -208,17 +205,19 @@ lesbarkeit();
 function startTexte() {
   const abenteuer = paket === 'abenteuer';
   document.title = abenteuer ? `Schmelz: ${t().untertitel}` : 'Schmelz';
+  $('sprung').setAttribute('aria-label', l({ de: 'Springen', en: 'Jump' }));
   $('start-unter').textContent = abenteuer ? t().untertitel : t().untertitelFrei;
   $('start-vorspann').textContent = abenteuer ? t().vorspann : `${t().paket}: ${paketName(paket)}. ${t().vorspannFrei}`;
   $('start-credits').textContent = l({
-    de: 'Karten: © OpenStreetMap-Mitwirkende (ODbL), Stadt Wien – data.wien.gv.at, basemap.at (CC BY 4.0). Gebäudeform nach einem Modell aus dem 3D Warehouse. Raumplan, Geschichte und Figuren sind erfunden.',
-    en: 'Maps: © OpenStreetMap contributors (ODbL), City of Vienna – data.wien.gv.at, basemap.at (CC BY 4.0). Building shape based on a 3D Warehouse model. Floor plan, story and characters are made up.',
+    de: 'Karten: © OpenStreetMap-Mitwirkende (ODbL), Stadt Wien, data.wien.gv.at, basemap.at (CC BY 4.0). Gebäudeform nach einem Modell aus dem 3D Warehouse. Der Raumplan, die Geschichte, die Zeitkapsel und alle Personen sind erfunden.',
+    en: 'Maps: © OpenStreetMap contributors (ODbL), City of Vienna, data.wien.gv.at, basemap.at (CC BY 4.0). Building shape based on a 3D Warehouse model. The floor plan, the story, the time capsule and all characters are made up.',
   });
   $('mini-ende').textContent = t().abbrechen;
 }
 startTexte();
 $('start-meldung').textContent = t().laden;
 
+let startBereit = false;
 function baueStart() {
   startTexte();
   const schon = stand.einfuehrung;
@@ -227,14 +226,22 @@ function baueStart() {
   $('start-neben').replaceChildren(
     knopf(t().sprache, 'still', () => setzeSprache(sprache() === 'de' ? 'en' : 'de'), 'sprache'),
     knopf(t().einstellungen, 'still', () => zeigeEinstellungen(sicht), 'regler'),
-    knopf(t().hilfe, 'still', () => zeigeHilfe(sicht), 'hilfe'));
+    knopf(t().hilfe, 'still', () => zeigeHilfe(sicht), 'hilfe'),
+    knopf(t().lehrkraefte, 'still', () => zeigeLehrkraefte(sicht), 'lehr'));
+  // Eine Zeile zum Wiedereinstieg: Stand und letzter Ort
+  // (auch nach einem Sprachwechsel, dann steht hier noch der Satz in der anderen Sprache)
+  startBereit ||= $('start-meldung').textContent === t().bereit;
+  if (startBereit && !(schon && geschichte.aktiv)) $('start-meldung').textContent = t().bereit;
+  if (startBereit && schon && geschichte.aktiv) {
+    const b = stand.ort ? bereichBei(stand.ort[0], stand.ort[1], stand.ort[2]) : null;
+    $('start-meldung').textContent = t().zuletzt(stand.siegel.length, b ? l(b.name) : '');
+  }
   if (!eingabe.touch) los.focus({ preventScroll: true });
 }
 
 function starte() {
   if (gestartet) return;
   tonStart();
-  klang.gong();
   gestartet = true;
   $('start').hidden = true;
   $('hud').hidden = false;
@@ -273,7 +280,7 @@ function baueHud() {
     b.onclick = () => { klang.klick(); b.blur(); f(); };
     return b;
   };
-  $('hud-knoepfe').replaceChildren(...(eingabe.touch ? [rund(t().karte, 'karte', 'M', () => taste('KeyM'))] : []), rund(t().menue, 'menue', 'Esc', () => taste('Escape')));
+  $('hud-knoepfe').replaceChildren(...(eingabe.touch ? [rund(t().buch, 'journal', 'J', () => taste('KeyJ'))] : []), rund(t().menue, 'menue', 'Esc', () => taste('Escape')));
   $('sprung').replaceChildren(symbol('sprung'));
   $('hud-ziel').onclick = () => { if (spielBereit()) { klang.klick(); zeigeWeg(); } };
 }
@@ -300,14 +307,13 @@ function zielAnzeige(dt: number, pos: THREE.Vector3) {
   zielNeu -= dt;
   if (zielNeu <= 0) {
     zielNeu = 0.4;
-    ziel = geschichte.ziel(pos);
-    const neu = JSON.stringify([ziel.text, ziel.unter, ziel.stand]);
+    ziel = geschichte.ziel(pos, ortId);
+    const neu = JSON.stringify([ziel.text, ziel.unter]);
     if (neu !== zielText) {
       zielText = neu;
       const z = $('hud-ziel');
       z.querySelector('strong')!.textContent = ziel.text;
       z.querySelector('small')!.textContent = ziel.unter;
-      z.querySelector('.ziel-stand')!.textContent = ziel.stand ? `${ziel.stand[0]}/${ziel.stand[1]}` : '';
     }
   }
   const w = $('wegweiser');
@@ -359,10 +365,10 @@ function minikarte(dt: number, pos: THREE.Vector3) {
     g.globalAlpha = 0.28; g.fillStyle = b.farbe; g.fillRect(x0, z0, x1 - x0, z1 - z0); g.globalAlpha = 1;
     g.strokeStyle = '#17324a'; g.lineWidth = b.innen ? 0.5 : 0.2; g.strokeRect(x0, z0, x1 - x0, z1 - z0);
   }
-  const raute = (x: number, z: number, r: number, f: string) => { g.fillStyle = f; g.strokeStyle = '#17324a'; g.lineWidth = 0.25; g.beginPath(); g.moveTo(x, z - r); g.lineTo(x + r, z); g.lineTo(x, z + r); g.lineTo(x - r, z); g.closePath(); g.fill(); g.stroke(); };
+  const raute = (x: number, z: number, r: number, f: string) => { g.fillStyle = f; g.strokeStyle = '#17324a'; g.lineWidth = 0.25; g.beginPath(); g.arc(x, z, r * 0.7, 0, 7); g.fill(); g.stroke(); };
   const gleich = (y: number) => stockwerk(y) === stock;
-  for (const s of stationen) if (gleich(s.pos.y)) raute(s.pos.x, s.pos.z, 1.3, fortschritt.istGeloest(s.aufgabe.id) ? '#3fae72' : '#ffa62b');
-  if (geschichte.aktiv) for (const b of bewohner) if (gleich(b.pos.y) && geschichte.ruft(b.c.id)) raute(b.pos.x, b.pos.z, 1.7, '#e0483b');
+  for (const s of stationen) if (gleich(s.pos.y)) raute(s.pos.x, s.pos.z, 1.3, fortschritt.istGeloest(s.aufgabe.id) ? '#b9c2c8' : '#fdf8ee');
+  if (geschichte.aktiv) for (const b of bewohner) if (gleich(b.pos.y) && geschichte.ruft(b.c.id)) raute(b.pos.x, b.pos.z, 1.7, '#ffa62b');
   g.restore();
   g.save();
   g.translate(160, 160); g.rotate(spieler.gierwinkel - spieler.figur.gruppe.rotation.y);
@@ -391,46 +397,58 @@ function ortAnzeige(pos: THREE.Vector3) {
   e.classList.add('an');
   clearTimeout(ortTimer);
   ortTimer = window.setTimeout(() => e.classList.remove('an'), 2400);
+  setzeRaum(b.id);
   if (!stand.besucht.includes(b.id)) { stand.besucht.push(b.id); speichere(); }
 }
 
-// ---------- Belohnungen ----------
-let bekannteAbzeichen = new Set<string>(), letzterRang = 0;
-function pruefeErfolge() {
-  for (const a of fortschritt.abzeichen()) {
-    if (a.da && !bekannteAbzeichen.has(a.id)) { bekannteAbzeichen.add(a.id); meldung(l(a.name), t().abzeichenNeu, a.symbol); }
-  }
-  const r = fortschritt.rang;
-  if (r.nr > letzterRang) { letzterRang = r.nr; meldung(l(r.name), t().neuerRang, 'pokal'); klang.stufe(); }
+// ---------- Bühne der Geschichte: wer wo steht, wie die Kapsel aussieht ----------
+function buehne(sofort = false) {
+  const brandl = bewohner.find((x) => x.c.id === 'brandl')!, o = BRANDL_ORTE[geschichte.brandlOrt];
+  stelleFigur(brandl, o.ort, o.blick);
+  // Wird die Kapsel mit allen geöffnet, stehen die sieben im Halbkreis dahinter
+  const [kx, , kz] = PUNKTE.kapsel;
+  SEITEN.forEach((a, i) => {
+    const f = bewohner.find((x) => x.c.id === a.figur)!;
+    if (geschichte.alleAmDach) { const [x, z] = DACHRUNDE[i]; stelleFigur(f, [x, DACH_Y, z], Math.atan2(kx - x, kz - z) + Math.PI); } else stelleFigur(f);
+  });
+  kapsel.siegel([...SEITEN].sort((p, q) => p.stelle - q.stelle).map((a) => stand.siegel.includes(a.id)));
+  if (sofort) kapsel.setze(stand.kapsel && !!stand.entscheidung && !stand.beitrag, true);
 }
 
-function faerbeKapsel() {
-  const k = szene.getObjectByName('kapsel');
-  for (let i = 0; i < 7; i++) {
-    const m = k?.getObjectByName(`fassung${i}`) as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | undefined;
-    m?.material.color.setHex(i < stand.siegel.length ? 0xffa62b : 0x4a6076);
-  }
-}
+/** Kamera an der Kapsel: 'schloss' = nah davor, 'rund' = langsamer Halbkreis. */
+let kapselSicht: 'schloss' | 'rund' | null = null, kapselZeit = 0;
+const regie = {
+  kapselKamera: (art: 'schloss' | 'rund' | null) => {
+    if (art === 'rund' && kapselSicht !== 'rund') {
+      kapselZeit = 0;
+      // Die Figur steht seitlich vor der Kapsel, nie zwischen Kamera und Kapsel
+      const [x, y, z] = PUNKTE.kapsel;
+      spieler.versetze([x - 1.25, y + 0.05, z + 1.15], Math.atan2(-1.25, 1.15));
+    }
+    // Danach steht die Kamera wieder hinter der Figur und schaut zur Kapsel
+    if (!art && kapselSicht === 'rund') { const [x, y, z] = PUNKTE.kapsel; spieler.versetze([x - 1.25, y + 0.05, z + 1.15], Math.atan2(-1.25, 1.15)); }
+    kapselSicht = art;
+    spieler.steuerbar = !art; spieler.kameraFrei = !!art;
+    document.body.classList.toggle('an-der-kapsel', !!art);
+    if (!art) spieler.neigung = 0.2;
+  },
+  deckel: (offen: boolean) => kapsel.setze(offen),
+  stelle: () => buehne(),
+  blende: (f: () => void) => {
+    $('blende').classList.add('an');
+    setTimeout(() => { f(); setTimeout(() => $('blende').classList.remove('an'), 160); }, 280);
+  },
+  abschlusscode: () => zeigeCode(sicht),
+};
 
-function finale() {
-  const o = new THREE.Vector3(...PUNKTE.kapsel);
-  fest.wirfKonfetti(o, 260);
-  fest.feuerwerk(o, 14);
-  klang.gong();
-  spieler.gierwinkel = Math.atan2(spieler.position.x - o.x, spieler.position.z - o.z); spieler.neigung = 0.05;
-  meldung(l({ de: 'Die Zeitkapsel ist offen!', en: 'The time capsule is open!' }), '', 'raute');
-}
-
-function sammle(pos: THREE.Vector3) {
-  const i = kipferl.finde(pos);
-  if (i < 0) return;
-  stand.kipferl.push(i); speichere();
-  klang.kipferl();
-  const n = stand.kipferl.length;
-  meldung(t().kipferlFund(n, KIPFERL.length), '', 'kipferl');
-  const h = HUETE.find(([, ab]) => ab === n && ab > 0);
-  if (h) meldung(hutName(h[0]), t().neuerHut, 'figur');
-  pruefeErfolge(); hud();
+function hebeAuf(id: string) {
+  const f = funde.liste.find((x) => x.f.id === id);
+  if (!f || stand.fund.includes(id)) return;
+  stand.fund.push(id); speichere();
+  funde.zeige();
+  klang.fund();
+  meldung(`${t().fundNeu}: ${l(f.f.name)}`, l(f.f.text), 'buch');
+  hud();
 }
 
 // ---------- Was ist in Reichweite? ----------
@@ -447,13 +465,14 @@ function inReichweite(pos: THREE.Vector3): Nah | null {
     const wert = d * (1.6 - c) * (nahe?.id === id ? 0.85 : 1); // wer schon im Blick ist, bleibt es
     if (!best || wert < best.wert) best = { d, id, text: text(), f, p, h, wert };
   };
-  for (const s of stationen) pruefe(s.pos, 1.9, s.aufgabe.id, () => (s.figur ? l({ de: 'Ansprechen', en: 'Talk' }) : l({ de: 'Untersuchen', en: 'Examine' })), () => void oeffne(s), s.figur ? 1.72 : 1.3);
+  for (const s of stationen) pruefe(s.pos, 1.9, s.aufgabe.id, () => (s.figur ? t().ansprechen : t().untersuchen), () => void oeffne(s), s.figur ? 1.72 : 1.3);
+  for (const f of funde.offen) pruefe(f.pos, 1.5, `fund:${f.f.id}`, () => t().aufheben, () => hebeAuf(f.f.id), 0.3);
   for (const b of bewohner) pruefe(b.pos, 2.2, b.c.id, () => t().reden(b.c.name), () => geschichte.rede(b.c), 1.85);
   for (const x of tafeln) pruefe(x.pos, 1.7, x.id, () => t().lesen, () => liesTafel(x.id));
   for (const p of punkte) {
     if (p.id === 'lift') pruefe(p.pos, 1.8, 'lift', () => t().liftNehmen, lift);
-    else if (p.id === 'kapsel') pruefe(p.pos, 2.1, 'kapsel', () => l({ de: 'Zeitkapsel', en: 'Time capsule' }), () => { if (geschichte.aktiv || stand.kapsel) geschichte.kapsel(); else meldung(l({ de: 'Die Zeitkapsel gehört zum Paket Abenteuer.', en: 'The time capsule belongs to the Adventure pack.' })); });
-    else pruefe(p.pos, 1.7, p.id, () => l(SPIELNAMEN[p.id]), () => mini.oeffne(p.id));
+    else if (p.id === 'kapsel') pruefe(p.pos, 2.1, 'kapsel', () => t().kapsel, () => { if (geschichte.aktiv) geschichte.kapsel(); else meldung(t().kapselNurAbenteuer); });
+    else pruefe(p.pos, 1.7, p.id, () => t().spielen(l(SPIELNAMEN[p.id])), () => mini.oeffne(p.id));
   }
   return best;
 }
@@ -473,31 +492,36 @@ const punktEl: HTMLElement[] = [];
 const vAnker = new THREE.Vector3();
 function anker(an: boolean, pos: THREE.Vector3) {
   const k = $('aktion');
-  let n = 0;
-  const zeige = (p: THREE.Vector3, h: number, art: string, id: string) => {
+  let n = 0, amDing = false;
+  const zeige = (p: THREE.Vector3, h: number, art: string, id: string, weit = 11) => {
     if (Math.abs(p.y - pos.y) > 1.6) return;
     const d = Math.hypot(p.x - pos.x, p.z - pos.z);
-    if (d > 11 || (d > 6 && !welt!.zeigt(p))) return;
+    if (d > weit || (d > 6 && !welt!.zeigt(p))) return;
     vAnker.set(p.x, p.y + h, p.z).applyMatrix4(kamera.matrixWorldInverse);
     if (vAnker.z > -0.3) return;
     vAnker.applyMatrix4(kamera.projectionMatrix);
     if (Math.abs(vAnker.x) > 1 || Math.abs(vAnker.y) > 1) return;
     const x = ((vAnker.x + 1) / 2) * innerWidth, y = ((1 - vAnker.y) / 2) * innerHeight;
-    if (nahe?.id === id && !eingabe.touch) { k.classList.add('welt'); k.style.left = x + 'px'; k.style.top = y + 'px'; return; }
+    if (nahe?.id === id && !eingabe.touch) { amDing = true; k.classList.add('welt'); k.style.left = x + 'px'; k.style.top = y + 'px'; return; }
     let e = punktEl[n];
     if (!e) { e = el('i', 'ankerpunkt'); $('hud').append(e); punktEl.push(e); }
     n++;
     e.className = 'ankerpunkt ' + art + (nahe?.id === id ? ' nah' : '');
     e.style.transform = 'translate(' + x + 'px,' + y + 'px)';
-    e.style.opacity = String(Math.min(1, (11 - d) / 3.5));
+    e.style.opacity = String(Math.min(1, (weit - d) / (weit * 0.32)));
   };
   if (an) {
     for (const s of stationen) zeige(s.pos, s.figur ? 1.72 : 1.3, fortschritt.istGeloest(s.aufgabe.id) ? 'fertig' : 'offen', s.aufgabe.id);
     for (const b of bewohner) zeige(b.pos, 1.85, geschichte.ruft(b.c.id) ? 'ruft' : 'person', b.c.id);
     for (const x of tafeln) zeige(x.pos, 1.2, stand.tafeln.includes(x.id) ? 'fertig' : 'lesen', x.id);
-    for (const p of punkte) zeige(p.pos, 1.2, 'spiel', p.id);
+    for (const p of punkte) zeige(p.pos, p.id === 'kapsel' ? 1.6 : 1.2, 'spiel', p.id);
+    // Fundstücke zeigen sich erst aus der Nähe
+    for (const f of funde.offen) zeige(f.pos, 0.3, 'fund', `fund:${f.f.id}`, 3.6);
   }
-  if (!nahe || eingabe.touch) k.classList.remove('welt');
+  // Ohne Touch behält der Knopf immer sein Aussehen in der Welt, sonst blitzt beim Ausblenden die große Form auf.
+  // Ist das Ding gerade nicht im Bild, steht er unten in der Mitte.
+  if (eingabe.touch) { k.classList.remove('welt'); k.style.left = k.style.top = ''; }
+  else if (nahe && an && !amDing) { k.classList.add('welt'); k.style.left = '50%'; k.style.top = '80%'; }
   for (let i = n; i < punktEl.length; i++) punktEl[i].style.opacity = '0';
 }
 
@@ -510,11 +534,7 @@ async function oeffne(s: Station) {
   const p = fortschritt.loese(s.aufgabe, erg.versuche);
   setzeStatus(s, true);
   void p;
-  if (geschichte.aktiv && !stand.siegel.includes(s.bereich)) {
-    const z = geschichte.zaehle(s.bereich), c = bewohner.find((b) => b.c.bereich === s.bereich && b.c.id !== 'brandl');
-    if (c && z.geloest === z.noetig) meldung(t().reden(c.c.name), l({ de: 'Das Siegel ist bereit', en: 'The seal is ready' }), 'journal');
-  }
-  pruefeErfolge();
+  geschichte.pruefeSeiten();
   if (fortschritt.anzahlGeloest === aufgaben.length) meldung(t().alleGeloest, '', 'code');
   hud();
 }
@@ -522,8 +542,8 @@ async function oeffne(s: Station) {
 function liesTafel(id: string) {
   if (!stand.tafeln.includes(id)) {
     stand.tafeln.push(id); speichere();
-    meldung(t().tafelFund, `${stand.tafeln.length}/${tafeln.length}`, 'buch');
-    pruefeErfolge(); hud();
+    meldung(t().tafelFund, t().tafelFundUnter, 'buch');
+    hud();
   }
   zeigeTafel(id);
 }
@@ -558,8 +578,7 @@ function taste(c: string) {
   if (!spielBereit()) return;
   if (c === 'KeyM') zeigeKarte(sicht);
   if (c === 'KeyJ') zeigeJournal(sicht);
-  if (c === 'KeyP') starteFoto();
-  if (c === 'KeyH') zeigeWeg();
+    if (c === 'KeyH') zeigeWeg();
   if (c === 'Escape') zeigeMenue(sicht);
 }
 eingabe.beiTaste = taste;
@@ -570,7 +589,8 @@ beiSprachwechsel(() => { startTexte(); if (!spieler) return; baueStart(); baueHu
 // ---------- Gesprächskamera ----------
 let gespraech: Charakter | null = null;
 setzeGespraechKamera((c) => {
-  gespraech = c; spieler.kameraFrei = !!c; gSeite = 0;
+  gespraech = c; spieler.kameraFrei = !!c || !!kapselSicht; gSeite = 0;
+  if (!c) spieler.figur.gruppe.visible = true;
   document.body.classList.toggle('im-gespraech', !!c);
   if (c) spieler.figur.gruppe.rotation.y = Math.atan2(c.ort[0] - spieler.position.x, c.ort[2] - spieler.position.z) + Math.PI;
 });
@@ -599,6 +619,20 @@ function freieKamera(dt: number, zeit: number) {
     kBlick.copy(s.pos).add(new THREE.Vector3(0, kopf - (hoch ? halbH * 0.55 : 0), 0)).addScaledVector(quer, hoch ? 0 : -halbB * 0.42);
     kZiel.addScaledVector(quer, hoch ? 0 : -halbB * 0.42);
     schnell = 6;
+  } else if (kapselSicht) {
+    // Die Kapsel bleibt im Bild: beim Schloss links der Mitte, danach ein langsamer Halbkreis auf der Südseite
+    const [x, y, z] = PUNKTE.kapsel, hoch = innerWidth < 760 && innerHeight > innerWidth;
+    kapselZeit += dt;
+    const fov = hoch ? 52 : 40; if (Math.abs(kamera.fov - fov) > 0.01) { kamera.fov = fov; kamera.updateProjectionMatrix(); }
+    if (kapselSicht === 'schloss') {
+      const d = 1.9, halbB = d * Math.tan(THREE.MathUtils.degToRad(fov / 2)) * kamera.aspect, seite = hoch ? 0 : halbB * 0.42;
+      kZiel.set(x + seite, y + 1.75, z + d); kBlick.set(x + seite, y + (hoch ? 1.05 : 1.38), z);
+    } else {
+      const w = 0.85 - 1.5 * (stand.einst.ruhig ? 0.5 : Math.min(1, kapselZeit / 26)), r = hoch ? 4.2 : 3.5;
+      kZiel.set(x + Math.sin(w) * r, y + 1.95, z + Math.cos(w) * r); kBlick.set(x, y + (hoch ? 1.0 : 1.3), z);
+    }
+    spieler.figur.gruppe.visible = kapselSicht === 'rund';
+    schnell = 3;
   } else if (gespraech) {
     // Über die Schulter, Figur am Bildrand, das Gegenüber im rechten Drittel
     const c = new THREE.Vector3(...gespraech.ort), p = spieler.position, hin = c.clone().sub(p).setY(0).normalize(), quer = new THREE.Vector3(-hin.z, 0, hin.x);
@@ -654,7 +688,7 @@ function messe(dt: number) {
 function bild(dt: number) {
   zeit += dt;
   eingabe.lesen();
-  if (!gestartet || figurAnsicht || gespraech || inspekt) spieler.kameraFrei = true;
+  if (!gestartet || figurAnsicht || gespraech || inspekt || kapselSicht) spieler.kameraFrei = true;
   mini.update(dt, zeit);
   spieler.update(dt, eingabe, zeit);
   const pos = spieler.position;
@@ -668,11 +702,10 @@ function bild(dt: number) {
   welt!.sichtbarkeit(kamera.position);
   animiere(stationen, zeit, mitte, welt!.zeigt);
   animiereCharaktere(bewohner, zeit, mitte, (id) => geschichte.ruft(id), gespraech?.id ?? null, welt!.zeigt);
-  kipferl.update(zeit);
-  fest.update(dt);
+  kapsel.update(dt);
   if (gestartet) {
     const frei = spielBereit() && !mini.laeuft;
-    if (frei) { sammle(pos); ortAnzeige(pos); merkeOrt(dt, pos); }
+    if (frei) { ortAnzeige(pos); merkeOrt(dt, pos); }
     aktionsKnopf(frei ? inReichweite(pos) : null);
     anker(frei, pos);
     zielAnzeige(dt, pos);
@@ -698,6 +731,7 @@ laden().catch((e) => {
   get spieler() { return spieler; }, get stationen() { return stationen; }, get fortschritt() { return fortschritt; }, get geschichte() { return geschichte; },
   get mini() { return mini; }, get stufe() { return stufe; }, get nahe() { return nahe?.id ?? null; }, get physik() { return physik; }, get info() { return renderer.info.render; },
   get welt() { return welt; }, get nach() { return nach; }, renderer, szene, kamera,
+  get kapsel() { return kapsel; }, get bewohner() { return bewohner; },
   stand, eingabe, oeffne, starte, reise,
   anhalten: (a: boolean) => { angehalten = a; },
   tick: (n: number, dt = 1 / 60) => { for (let i = 0; i < n; i++) bild(dt); },

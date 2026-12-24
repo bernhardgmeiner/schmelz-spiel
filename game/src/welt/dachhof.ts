@@ -64,19 +64,18 @@ export function baueDachhof(b: Bauer, himmel: Himmel) {
     for (let i = 0; i < n; i++) { const x = ax + 0.15 + r() * (bx - ax - 0.3), z = az + 0.15 + r() * (bz - az - 0.3), g = 0.12 + r() * 0.3; b.kugel(x, y + 0.045, z, g, S[Math.floor(r() * 7)], { ...deko, sy: 0.22 + r() * 0.12, sz: 0.7 + r() * 0.6, fein: 0, stoff: 'gras', schatten: false }); }
   };
   for (const s of [-1, 1]) { const m = (a: number, e: number, za2: number, zb: number, n: number) => beet(Math.min(s * a, s * e), Math.max(s * a, s * e), za2, zb, n); m(4.1, 5.45, 17.7, 31.1, 70); m(7.15, 8.6, 13.1, 31.1, 105); }
-  // Gräserkästen mit Tonfiguren
+  // Gräserkästen
   for (const [x, z, w, t] of [[-3.4, 17.0, 3.6, 0.7], [3.6, 17.0, 3.2, 0.7], [-7.0, 13.2, 0.0, 0]] as number[][]) {
     if (!w) continue;
     b.box(x, y, z, w, 0.42, t, 0x8a5a3c, { moebel: true, stoff: 'holz' }); b.box(x, y + 0.4, z, w - 0.1, 0.03, t - 0.1, 0x4f3a28, { ...deko, stoff: 'erde' });
     for (let i = 0; i < 90; i++) { const px = x + (r() - 0.5) * (w - 0.2), pz = z + (r() - 0.5) * (t - 0.2), h = 0.35 + r() * 0.55; b.stab([px, y + 0.42, pz], [px + (r() - 0.5) * 0.25, y + 0.42 + h, pz + (r() - 0.5) * 0.25], 0.012, winter ? 0xcbb98a : [0xc9b45a, 0xa9b050, 0xdcc88a, 0x86a04c][i % 4], { ...deko, seiten: 3, schatten: false }); }
-    for (let i = 0; i < 3; i++) { const px = x - w / 3 + (i * w) / 3, c = [0xc4552f, 0x2f6fa8, 0xe0a92e][i]; b.stab([px, y + 0.4, z], [px, y + 1.4, z], 0.022, 0x6b4a30, deko); b.kugel(px, y + 1.42, z, 0.13, c, { ...deko, sy: 1.25, fein: 2 }); b.kugel(px, y + 1.64, z, 0.08, 0xd9a878, { ...deko, fein: 2 }); b.zylinder(px, y + 1.68, z, 0.012, 0.09, 0.14, c, deko); }
   }
   // Sockel der Zeitkapsel
   b.zylinder(0, y + 0.015, 14.4, 1.15, 1.2, 0.1, 0xd9d4c8, { seiten: 40, stoff: 'beton' }); b.zylinder(0, y + 0.11, 14.4, 0.42, 0.52, 0.66, 0xe6e2d8, { seiten: 32, kollision: true, moebel: false, stoff: 'beton' });
   // Bank, Liegestühle, Lichterkette
   b.box(-3.6, y + 0.4, 13.0, 2.2, 0.05, 0.42, 0xa87848, { moebel: true, stoff: 'holz', rund: 0.015 }); for (const s of [-0.9, 0.9]) b.box(-3.6 + s, y, 13.0, 0.06, 0.4, 0.38, 0x3b4147, deko);
   for (const [x, c] of [[-5.1, 0xe0633c], [-4.2, 0x2f8f9a]] as number[][]) { b.stab([x - 0.28, y, 16.2], [x - 0.28, y + 0.75, 15.2], 0.035, 0xc49a62, deko); b.stab([x + 0.28, y, 16.2], [x + 0.28, y + 0.75, 15.2], 0.035, 0xc49a62, deko); b.box(x, y + 0.36, 15.68, 0.52, 0.02, 1.15, c, { ...deko, kippX: 0.62, stoff: 'gewebe' }); b.kollision(x, y + 0.3, 15.7, 0.6, 0.6, 1, undefined, true); }
-  for (const [ax, bx] of [[-5.7, 0], [0, 5.7]]) for (let i = 0; i <= 12; i++) { const t = i / 12, px = ax + (bx - ax) * t, py = y + 2.95 - Math.sin(t * Math.PI) * 0.42; b.kugel(px, py, 12.95, 0.045, [0xfff0b0, 0xffd9a0][i % 2], { ...deko, art: 'leucht' }); if (i) { const u = (i - 1) / 12; b.stab([ax + (bx - ax) * u, y + 3.0 - Math.sin(u * Math.PI) * 0.42, 12.95], [px, py + 0.05, 12.95], 0.012, 0x2a2d31, { ...deko, schatten: false }); } }
-  for (const x of [-5.7, 0, 5.7]) b.stab([x, y, 12.95], [x, y + 3.05, 12.95], 0.05, 0x3b4147, deko);
+  for (const [ax, bx] of [[-5.7, 5.7]]) for (let i = 0; i <= 24; i++) { const t = i / 24, px = ax + (bx - ax) * t, py = y + 2.95 - Math.sin(t * Math.PI) * 0.42; b.kugel(px, py, 12.95, 0.045, [0xfff0b0, 0xffd9a0][i % 2], { ...deko, art: 'leucht' }); if (i) { const u = (i - 1) / 24; b.stab([ax + (bx - ax) * u, y + 3.0 - Math.sin(u * Math.PI) * 0.42, 12.95], [px, py + 0.05, 12.95], 0.012, 0x2a2d31, { ...deko, schatten: false }); } }
+  for (const x of [-5.7, 5.7]) b.stab([x, y, 12.95], [x, y + 3.05, 12.95], 0.05, 0x3b4147, deko);
   return glas;
 }

@@ -1,4 +1,4 @@
-// Die Seiten des Spiels: Karte, Journal, Menü, Einstellungen, Figur, Hilfe, Abschlusscode.
+// Die Seiten des Spiels: Karte, Kapselbuch, Menü, Einstellungen, Figur, Hilfe, Abschlusscode, Lehrkräfte.
 
 import { ladeKarte, type Karte } from '../welt/karte';
 import { STADION, stockwerk } from '../welt/masse';
@@ -8,11 +8,11 @@ import { erzeugeCode } from '../code';
 import type { Aufgabe } from '../aufgaben/daten';
 import { jahreszeit, speichere, stand, type Einstellungen } from '../kern/stand';
 import { lautstaerke, spieleNoten } from '../kern/ton';
-import { FRISUREN, HAAR, HAUT, HOSE, HUETE, JACKE, RUCKSACK } from '../welt/figur';
-import { auftragsListe, siegelLeiste, type Geschichte } from '../spiel/geschichte';
+import { FRISUREN, HAAR, HAUT, HOSE, JACKE, RUCKSACK } from '../welt/figur';
+import { kapselbuch, type Geschichte } from '../spiel/geschichte';
 import { LEXIKON } from '../spiel/lexikon';
 import { SPIELNAMEN, wertText } from '../spiel/minispiele';
-import { BEREICHE, KIPFERL, TAFELN, type Bereich, type P3 } from '../spiel/orte';
+import { BEREICHE, FUNDE, TAFELN, type Bereich, type P3 } from '../spiel/orte';
 import type { Station } from '../spiel/stationen';
 import { el, frage, knopf, oeffneFenster, symbol, type Symbolname } from './dom';
 
@@ -58,7 +58,9 @@ export function zeigeKarte(sp: Spielsicht) {
   let sicht: Sicht = hier === 2 ? 'og2' : hier === 1 ? 'og1' : Math.abs(ort.x) < 26 && ort.z > -26 && ort.z < 114 ? 'eg' : 'umgebung';
   const reiter = el('div', 'reiter'), bild = el('div', 'karte-bild'), liste = el('div', 'karte-liste');
   reiter.setAttribute('role', 'tablist');
-  const reise = (b: Bereich) => { w.schliessen(); sp.reise(b.reise, b.blick); };
+  // Schnellreise gibt es nur zu Orten, an denen man schon war
+  const war = (b: Bereich) => stand.besucht.includes(b.id);
+  const reise = (b: Bereich) => { if (!war(b)) return; w.schliessen(); sp.reise(b.reise, b.blick); };
   const inSicht = (b: Bereich) => (sicht === 'umgebung' ? b.stock === 0 : sicht === 'og1' ? b.stock === 1 : sicht === 'og2' ? b.stock === 2 : b.stock === 0 && b.flaeche[0] > -26 && b.flaeche[2] < 26 && b.flaeche[3] - b.flaeche[1] < 60);
   const zeichne = () => {
     quer = breit && sicht === 'eg';
@@ -90,24 +92,20 @@ export function zeigeKarte(sp: Spielsicht) {
     }
     for (const b of BEREICHE.filter(inSicht).sort((p, q) => groesse(q) - groesse(p))) {
       if (sicht === 'umgebung' && Math.abs(b.reise[0]) < 26 && b.id !== 'garten' && b.id !== 'stadion') continue;
-      const [ax, az, bx, bz] = b.flaeche, g = s('g', { class: 'plan-ort', tabindex: -1 });
+      const [ax, az, bx, bz] = b.flaeche, g = s('g', { class: war(b) ? 'plan-ort' : 'plan-ort fremd', tabindex: -1 });
       g.append(s('rect', { ...rechteck(ax, az, bx, bz), rx: e * 1.2, fill: b.farbe, 'fill-opacity': b.id === 'dach' ? 0.75 : 0.26, stroke: b.farbe, 'stroke-width': e * 0.5 }));
       const mx = (ax + bx) / 2, mz = b.id === 'galerie' || b.id === 'stock2' ? 34 : b.id === 'gang' ? (quer ? 47 : 41) : (az + bz) / 2;
       const cx = kx(mx, mz), cy = ky(mx, mz);
       g.append(s('text', { x: cx, y: cy, class: 'plan-text', 'font-size': sicht === 'og1' ? Math.min(e * 3, 13 / l(b.kurz).length) : e * 3, 'text-anchor': 'middle' }, l(b.kurz)));
-      const z = sp.stationen.filter((x) => x.bereich === b.id);
-      if (z.length) g.append(s('text', { x: cx, y: cy + e * 3, class: 'plan-zahl', 'font-size': e * 2.4, 'text-anchor': 'middle' }, `${z.filter((x) => sp.fortschritt.istGeloest(x.aufgabe.id)).length}/${z.length}`));
       g.addEventListener('click', () => reise(b));
       svg.append(g);
     }
     const stockPasst = (y: number) => stockwerk(y) === (sicht === 'og2' ? 2 : sicht === 'og1' ? 1 : 0);
     for (const st of sp.stationen) {
-      if (!stockPasst(st.pos.y)) continue;
+      if (!stockPasst(st.pos.y) || !stand.besucht.includes(st.bereich)) continue;
       const r = e * 0.95, x = kx(st.pos.x, st.pos.z), y = ky(st.pos.x, st.pos.z);
-      svg.append(s('path', { d: `M${x} ${y - r}L${x + r} ${y}L${x} ${y + r}L${x - r} ${y}Z`, fill: sp.fortschritt.istGeloest(st.aufgabe.id) ? '#3fae72' : '#ffa62b', stroke: '#17324a', 'stroke-width': e * 0.25, 'pointer-events': 'none' }));
+      svg.append(s('path', { d: `M${x} ${y - r}L${x + r} ${y}L${x} ${y + r}L${x - r} ${y}Z`, fill: sp.fortschritt.istGeloest(st.aufgabe.id) ? 'none' : '#fdf8ee', stroke: '#17324a', 'stroke-width': e * 0.25, 'pointer-events': 'none' }));
     }
-    const ziel = sp.geschichte.ziel(ort).ort;
-    if (ziel && stockPasst(ziel[1])) svg.append(s('circle', { cx: kx(ziel[0], ziel[2]), cy: ky(ziel[0], ziel[2]), r: e * 2.1, fill: 'none', stroke: '#e0483b', 'stroke-width': e * 0.6, class: 'plan-ziel' }));
     if (stockPasst(ort.y)) {
       // Figur schaut bei blick 0 nach Norden
       const grad = (quer ? -90 : 0) - (ort.blick * 180) / Math.PI;
@@ -117,7 +115,8 @@ export function zeigeKarte(sp: Spielsicht) {
     bild.replaceChildren(svg);
     liste.replaceChildren(...BEREICHE.filter((b) => (sicht === 'umgebung' ? !inSichtEg(b) && b.stock === 0 : inSicht(b))).map((b) => {
       const k = knopf(l(b.name), 'ort-knopf', () => reise(b));
-      k.style.setProperty('--farbe', b.farbe);
+      k.style.setProperty('--farbe', b.farbe); k.disabled = !war(b);
+      if (!war(b)) k.title = t().nochNichtDort;
       return k;
     }));
   };
@@ -127,13 +126,15 @@ export function zeigeKarte(sp: Spielsicht) {
   w.inhalt.append(reiter, el('div', 'karte-reihe', bild, liste), el('p', 'hilfe', l({ de: 'Die Räume sind für das Spiel erfunden und zeigen nicht den echten Plan der Schule.', en: 'The rooms are invented for the game and do not show the school’s real floor plan.' })));
 }
 
-// ---------- Journal ----------
-export function zeigeJournal(sp: Spielsicht, start: 'auftraege' | 'lexikon' | 'erfolge' = sp.geschichte.aktiv ? 'auftraege' : 'erfolge') {
-  const w = oeffneFenster({ titel: t().journal, klasse: 'weit' });
+// ---------- Kapselbuch ----------
+type Buchseite = 'buch' | 'lexikon' | 'funde' | 'stand';
+export const buchName = (sp: Spielsicht) => (sp.geschichte.aktiv ? t().buch : t().notizen);
+export function zeigeJournal(sp: Spielsicht, start: Buchseite = sp.geschichte.aktiv ? 'buch' : 'stand') {
+  const w = oeffneFenster({ titel: buchName(sp), klasse: 'weit' });
   const reiter = el('div', 'reiter'), seite = el('div', 'journal-seite');
   reiter.setAttribute('role', 'tablist');
-  const seiten = (sp.geschichte.aktiv ? ['auftraege', 'lexikon', 'erfolge'] : ['lexikon', 'erfolge']) as (typeof start)[];
-  const zeige = (x: typeof start, fokus = false) => {
+  const seiten = (sp.geschichte.aktiv ? ['buch', 'lexikon', 'funde', 'stand'] : ['lexikon', 'funde', 'stand']) as Buchseite[];
+  const zeige = (x: Buchseite, fokus = false) => {
     reiter.replaceChildren(...seiten.map((n) => {
       const b = knopf(t()[n], n === x ? 'an' : '', () => zeige(n, true));
       b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(n === x));
@@ -141,27 +142,32 @@ export function zeigeJournal(sp: Spielsicht, start: 'auftraege' | 'lexikon' | 'e
     }));
     if (fokus) (reiter.querySelector('.an') as HTMLElement).focus();
     seite.replaceChildren();
-    if (x === 'auftraege') seite.append(siegelLeiste(), auftragsListe(sp.geschichte));
+    if (x === 'buch') seite.append(kapselbuch(sp.geschichte));
     if (x === 'lexikon') {
-      seite.append(el('p', 'hilfe', l({ de: `Tafeln mit blauer Raute findest du drinnen und draußen: ${stand.tafeln.length} von ${TAFELN.length} gelesen.`, en: `You’ll find signs with a blue diamond indoors and outdoors: ${stand.tafeln.length} of ${TAFELN.length} read.` })));
+      seite.append(el('p', 'hilfe', t().tafelnStand(stand.tafeln.length, TAFELN.length)));
       for (const e of LEXIKON) {
         if (!stand.tafeln.includes(e.id)) { seite.append(el('div', 'lexikon zu', symbol('schloss'), el('span', '', t().nichtGefunden))); continue; }
         seite.append(el('details', 'lexikon', el('summary', '', l(e.titel)), el('p', '', l(e.text)), el('p', 'quelle', `${t().quelle}: ${e.quelle}`)));
       }
     }
-    if (x === 'erfolge') {
-      const r = sp.fortschritt.rang, e = sp.fortschritt.erfahrung;
-      const bal = el('div', 'rang-balken', el('i'));
-      (bal.firstElementChild as HTMLElement).style.width = `${r.bis === null ? 100 : ((e - r.von) / (r.bis - r.von)) * 100}%`;
+    if (x === 'funde') {
+      seite.append(el('p', 'hilfe', t().fundeStand(stand.fund.length, FUNDE.length)));
+      for (const f of FUNDE) {
+        if (!stand.fund.includes(f.id)) { seite.append(el('div', 'lexikon zu', symbol('schloss'), el('span', '', t().nichtGefunden))); continue; }
+        seite.append(el('div', 'lexikon fund', el('strong', '', l(f.name)), el('p', '', l(f.text))));
+      }
+    }
+    if (x === 'stand') {
+      const f = sp.fortschritt;
       seite.append(
-        el('div', 'rang', el('span', '', `${t().rang} ${r.nr + 1}`), el('strong', '', l(r.name)), bal, el('small', '', r.bis === null ? `${e}` : `${e} / ${r.bis}`)),
         el('div', 'zahlen',
-          zahl(sp.fortschritt.punkte, t().punkte), zahl(`${sp.fortschritt.anzahlGeloest}/${sp.aufgaben.length}`, t().stationen),
-          zahl(`${stand.kipferl.length}/${KIPFERL.length}`, t().kipferl), zahl(`${stand.tafeln.length}/${TAFELN.length}`, t().tafeln)),
+          zahl(f.punkte, t().punkte), zahl(`${f.anzahlGeloest}/${sp.aufgaben.length}`, t().stationen),
+          ...(sp.geschichte.aktiv ? [zahl(`${stand.siegel.length}/7`, t().siegel)] : []),
+          zahl(`${stand.fund.length}/${FUNDE.length}`, t().funde), zahl(`${stand.tafeln.length}/${TAFELN.length}`, t().tafeln)),
         el('h3', '', t().bestwert),
         el('div', 'bestliste', ...Object.keys(SPIELNAMEN).map((k) => el('div', '', el('span', '', l(SPIELNAMEN[k])), el('b', '', stand.best[k] === undefined ? '–' : wertText(k, stand.best[k]))))),
         el('h3', '', t().abzeichen),
-        el('div', 'abzeichen', ...sp.fortschritt.abzeichen().map((a) => el('div', a.da ? 'da' : '', symbol(a.symbol), el('span', '', l(a.name))))));
+        el('div', 'abzeichen', ...f.abzeichen().map((a) => el('div', a.da ? 'da' : '', symbol(a.symbol), el('span', '', l(a.name))))));
     }
   };
   zeige(start);
@@ -225,15 +231,10 @@ export function zeigeEinstellungen(sp: Spielsicht) {
 }
 
 // ---------- Figur ----------
-const HUTNAMEN: Record<string, { de: string; en: string }> = {
-  keiner: { de: 'Nichts', en: 'Nothing' }, haube: { de: 'Haube', en: 'Beanie' }, kappe: { de: 'Kappe', en: 'Cap' }, brille: { de: 'Brille', en: 'Glasses' },
-  kopfhoerer: { de: 'Kopfhörer', en: 'Headphones' }, kochhut: { de: 'Kochhaube', en: 'Chef’s hat' }, zylinder: { de: 'Zylinder', en: 'Top hat' }, krone: { de: 'Krone', en: 'Crown' },
-};
 const FRISURNAMEN: Record<string, { de: string; en: string }> = {
   kurz: { de: 'Kurz', en: 'Short' }, locken: { de: 'Locken', en: 'Curls' }, lang: { de: 'Lang', en: 'Long' }, dutt: { de: 'Dutt', en: 'Bun' },
   zopf: { de: 'Zopf', en: 'Ponytail' }, tuch: { de: 'Kopftuch', en: 'Headscarf' }, undercut: { de: 'Undercut', en: 'Undercut' }, glatze: { de: 'Glatze', en: 'Bald' },
 };
-export const hutName = (h: string) => l(HUTNAMEN[h]);
 
 export function zeigeFigur(sp: Spielsicht) {
   sp.figurKamera(true);
@@ -253,7 +254,7 @@ export function zeigeFigur(sp: Spielsicht) {
     male();
     return el('div', 'wahl', el('span', '', name), reihe);
   };
-  const karten = (name: string, k: 'frisur' | 'hut', werte: [string, string, boolean][]) => {
+  const karten = (name: string, k: 'frisur', werte: [string, string, boolean][]) => {
     const reihe = el('div', 'karten');
     reihe.setAttribute('role', 'group'); reihe.setAttribute('aria-label', name);
     const male = () => reihe.replaceChildren(...werte.map(([id, text, offen], i) => {
@@ -265,11 +266,10 @@ export function zeigeFigur(sp: Spielsicht) {
     male();
     return el('div', 'wahl', el('span', '', name), reihe);
   };
-  const x = t(), n = stand.kipferl.length;
+  const x = t();
   w.inhalt.append(
     farben(x.haut, 'haut', HAUT), karten(x.frisur, 'frisur', FRISUREN.map((h) => [h, l(FRISURNAMEN[h]), true])), farben(x.haar, 'haar', HAAR),
     farben(x.jacke, 'jacke', JACKE), farben(x.hose, 'hose', HOSE), farben(x.rucksack, 'rucksack', RUCKSACK),
-    karten(x.hut, 'hut', HUETE.map(([h, ab]) => [h, n >= ab ? hutName(h) : x.gesperrt(ab), n >= ab])),
   );
   w.fuss.append(
     knopf(l({ de: 'Zufall', en: 'Random' }), '', () => {
@@ -284,19 +284,17 @@ export function zeigeFigur(sp: Spielsicht) {
 export function zeigeHilfe(sp: Spielsicht) {
   const w = oeffneFenster({ titel: t().hilfe });
   const pc: [string, string][] = sprache() === 'de'
-    ? [['W A S D', 'Gehen (oder Pfeiltasten)'], ['Umschalt', 'Laufen'], ['Leertaste', 'Springen'], ['Maus ziehen', 'Umsehen'], ['Mausrad', 'Abstand'], ['E', 'Öffnen, reden, lesen'], ['M', 'Karte und Schnellreise'], ['J', 'Journal'], ['P', 'Fotomodus'], ['Esc', 'Menü']]
-    : [['W A S D', 'Walk (or arrow keys)'], ['Shift', 'Run'], ['Space', 'Jump'], ['Drag mouse', 'Look around'], ['Wheel', 'Distance'], ['E', 'Open, talk, read'], ['M', 'Map and fast travel'], ['J', 'Journal'], ['P', 'Photo mode'], ['Esc', 'Menu']];
+    ? [['W A S D', 'Gehen (oder Pfeiltasten)'], ['Umschalt', 'Laufen'], ['Leertaste', 'Springen'], ['Maus ziehen', 'Umsehen'], ['Mausrad', 'Abstand'], ['E', 'Untersuchen, ansprechen, lesen'], ['H', 'Weg zeigen'], ['M', 'Karte'], ['J', 'Kapselbuch'], ['Esc', 'Menü']]
+    : [['W A S D', 'Walk (or arrow keys)'], ['Shift', 'Run'], ['Space', 'Jump'], ['Drag mouse', 'Look around'], ['Wheel', 'Distance'], ['E', 'Examine, talk, read'], ['H', 'Show the way'], ['M', 'Map'], ['J', 'Capsule book'], ['Esc', 'Menu']];
   const touch: [string, string][] = sprache() === 'de'
-    ? [['Linker Daumen', 'Gehen, ganz außen laufen'], ['Rechter Daumen', 'Umsehen'], ['Orange Taste', 'Öffnen, reden, lesen'], ['Pfeil nach oben', 'Springen'], ['Karte', 'Schnellreise']]
-    : [['Left thumb', 'Walk, push to the edge to run'], ['Right thumb', 'Look around'], ['Orange button', 'Open, talk, read'], ['Up arrow', 'Jump'], ['Map', 'Fast travel']];
+    ? [['Linker Daumen', 'Gehen, ganz außen laufen'], ['Rechter Daumen', 'Umsehen'], ['Taste rechts unten', 'Untersuchen, ansprechen, lesen'], ['Pfeil nach oben', 'Springen'], ['Tipp aufs Ziel', 'Weg zeigen']]
+    : [['Left thumb', 'Walk, push to the edge to run'], ['Right thumb', 'Look around'], ['Button at the bottom right', 'Examine, talk, read'], ['Up arrow', 'Jump'], ['Tap the goal', 'Show the way']];
   w.inhalt.append(
     el('dl', 'tasten-liste', ...(sp.touch() ? touch : pc).flatMap(([a, b]) => [el('dt', '', a), el('dd', '', b)])),
     el('h3', '', l({ de: 'So funktioniert es', en: 'How it works' })),
-    el('p', '', sp.geschichte.aktiv
-      ? l({ de: 'Leuchtende Rauten sind Stationen mit einer Aufgabe. Löse in einem Bereich drei davon und rede dann mit der Person dort: Sie gibt dir ein Siegel. Mit sieben Siegeln öffnest du die Zeitkapsel am Dach.', en: 'Glowing diamonds are stations with a task. Solve three in one area, then talk to the person there to get a seal. With seven seals you can open the time capsule on the roof.' })
-      : l({ de: 'Leuchtende Rauten sind Stationen mit einer Aufgabe. Wenn du fertig bist, holst du dir im Menü den Abschlusscode.', en: 'Glowing diamonds are stations with a task. When you’re done, get your completion code from the menu.' })),
-    el('p', '', l({ de: 'Volle Punkte gibt es im ersten Versuch, die Hälfte im zweiten, danach ein Viertel. Rosa Rauten sind Minispiele, blaue Rauten Wissenstafeln.', en: 'You get full points on the first try, half on the second and a quarter after that. Pink diamonds are mini-games, blue diamonds are information signs.' })),
-    el('p', 'hilfe', l({ de: 'Dein Spielstand liegt nur in diesem Browser. Das Spiel sendet nichts und braucht kein Konto. Die Geschichte und alle Figuren sind erfunden, die Räume sind nicht der echte Plan der Schule.', en: 'Your progress is stored in this browser only. The game sends nothing and needs no account. The story and all characters are made up, and the rooms are not the school’s real floor plan.' })),
+    el('p', '', sp.geschichte.aktiv ? t().hilfeGeschichte : t().hilfeFrei),
+    el('p', '', t().hilfePunkte),
+    el('p', 'hilfe', t().hilfeDaten),
   );
   w.fuss.append(knopf(t().fertig, 'haupt', w.schliessen));
 }
@@ -332,20 +330,27 @@ export function zeigeMenue(sp: Spielsicht) {
   const w = oeffneFenster({ titel: t().menue, klasse: 'schmal' });
   const punkt = (name: string, sym: Symbolname, f: () => void) => knopf(name, 'menuepunkt', () => { w.schliessen(); f(); }, sym);
   const x = t();
+  w.inhalt.append(
+    el('div', 'menue-liste',
+      punkt(x.weiterspielen, 'raute', () => {}), punkt(buchName(sp), 'journal', () => zeigeJournal(sp)), punkt(x.karte, 'karte', () => zeigeKarte(sp)),
+      punkt(x.figur, 'figur', () => zeigeFigur(sp)), punkt(x.foto, 'foto', sp.foto), punkt(x.einstellungen, 'regler', () => zeigeEinstellungen(sp)),
+      punkt(x.abschluss, 'code', () => zeigeCode(sp)), punkt(x.hilfe, 'hilfe', () => zeigeHilfe(sp)),
+      punkt(x.sprache, 'sprache', () => setzeSprache(sprache() === 'de' ? 'en' : 'de')),
+      punkt(x.neustart, 'neu', () => frage(x.neustart, x.neustartFrage, x.neustart, sp.neustart))),
+  );
+}
+
+// ---------- Für Lehrkräfte (am Startbildschirm) ----------
+export function zeigeLehrkraefte(sp: Spielsicht) {
+  const x = t(), w = oeffneFenster({ titel: x.lehrkraefte, klasse: 'schmal' });
   const paket = el('select');
   sp.pakete.forEach((p) => paket.append(new Option(paketName(p), p)));
   paket.value = sp.paket;
   paket.onchange = () => { location.search = `?paket=${encodeURIComponent(paket.value)}`; };
   const link = (text: string, href: string) => { const a = el('a', '', text); a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a; };
   w.inhalt.append(
-    el('div', 'menue-liste',
-      punkt(x.weiterspielen, 'raute', () => {}), punkt(x.karte, 'karte', () => zeigeKarte(sp)), punkt(x.journal, 'journal', () => zeigeJournal(sp)),
-      punkt(x.figur, 'figur', () => zeigeFigur(sp)), punkt(x.foto, 'foto', sp.foto), punkt(x.einstellungen, 'regler', () => zeigeEinstellungen(sp)),
-      punkt(x.abschluss, 'code', () => zeigeCode(sp)), punkt(x.hilfe, 'hilfe', () => zeigeHilfe(sp)),
-      punkt(x.sprache, 'sprache', () => setzeSprache(sprache() === 'de' ? 'en' : 'de')),
-      punkt(x.neustart, 'neu', () => frage(x.neustart, x.neustartFrage, x.neustart, sp.neustart))),
-    el('h3', '', x.lehrkraefte),
+    el('p', '', x.lehrText),
     el('label', 'zeile', el('span', '', x.paket), paket),
-    el('p', 'verweise', link(x.werkstatt, 'werkstatt.html'), link(x.pruefseite, 'pruefung.html')),
-  );
+    el('p', 'verweise', link(x.werkstatt, 'werkstatt.html'), link(x.pruefseite, 'pruefung.html')));
+  w.fuss.append(knopf(x.fertig, 'haupt', w.schliessen));
 }

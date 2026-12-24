@@ -57,6 +57,9 @@ export class Spieler {
   private form: RAPIER.Collider;
   private regler: RAPIER.KinematicCharacterController;
   private kugel = new RAPIER.Ball(KUGEL);
+  private kapsel = new RAPIER.Capsule(HALBE_HOEHE, RADIUS - 0.03);
+  /** Laufender Schritt auf eine Stufe hinauf */
+  private steig: { x0: number; y0: number; z0: number; x1: number; y1: number; z1: number; t: number; dauer: number } | null = null;
   private fallen = 0;
   private amBoden = true;
   private luftzeit = 0;
@@ -120,6 +123,7 @@ export class Spieler {
 
   /** Sofort an einen Ort setzen. blick = Drehung der Figur (0 = Norden). */
   versetze([x, y, z]: P3, blick?: number) {
+    this.steig = null;
     const m = { x, y: y + HALBE_HOEHE + RADIUS + 0.03, z };
     this.koerper.setTranslation(m, true);
     this.fallen = 0; this.tempo.set(0, 0, 0); this.rest = 0; this.vVor = 0; this.drehrate = 0;
@@ -233,6 +237,16 @@ export class Spieler {
     // Andere Figuren: nicht hineinlaufen, sondern seitlich vorbei
     let ax = 0, az = 0;
     const p = this.koerper.translation();
+    if (this.steig) {
+      // Schritt auf eine Stufe: erst hinauf, dann hinüber, im Tempo des Gehens
+      const g = this.steig; g.t = Math.min(1, g.t + dt / g.dauer);
+      const h = Math.min(1, g.t * 1.7), e = h * (2 - h), q = { x: g.x0 + (g.x1 - g.x0) * g.t, y: g.y0 + (g.y1 - g.y0) * e, z: g.z0 + (g.z1 - g.z0) * g.t };
+      this.koerper.setTranslation(q, true); this.physik.propagateModifiedBodyPositionsToColliders();
+      this.geschwindigkeit = Math.hypot(q.x - p.x, q.z - p.z) / dt; this.amBoden = true; this.sturz = 0; this.fallen = -1; this.hang = 0;
+      this.ortVor.copy(this.ortNach); this.ortNach.set(q.x, q.y - HALBE_HOEHE - RADIUS, q.z);
+      if (g.t >= 1) this.steig = null;
+      return;
+    }
     figurenNahe(this.ortNach, NEBEN, this.figur, (ex, ez, d) => { const w = (NEBEN - d) / NEBEN, l = d > 1e-3 ? d : 1; ax += (ex / l) * w; az += (ez / l) * w; });
     if (ax || az) {
       const l = Math.hypot(ax, az), nx = ax / l, nz = az / l, hinein = t.x * nx + t.z * nz;
@@ -242,7 +256,9 @@ export class Spieler {
 
     // Schrägen und Treppen: den Schritt gleich entlang des Bodens ansetzen. Sonst frisst der Druck nach unten das Tempo
     // (auf der Treppe blieb nur ein Viertel). Bergauf etwas langsamer, bergab kaum.
-    let mx = t.x * dt, mz = t.z * dt, my = this.fallen * dt;
+    // Am Boden kein Druck nach unten: der hielt die Figur an den Sitzstufen der Atriumgrube fest (Stufen steigen ging nur im Lauf).
+    // Das Einrasten am Boden hält sie auch so unten.
+    let mx = t.x * dt, mz = t.z * dt, my = this.amBoden && this.fallen <= 0 ? -0.002 : this.fallen * dt;
     this.hang = 0;
     if (this.amBoden && this.fallen <= 0 && (mx || mz)) {
       const s = this.strahl; s.origin.x = p.x; s.origin.y = p.y; s.origin.z = p.z;
@@ -263,6 +279,9 @@ export class Spieler {
       if (this.sturz < -4) { this.nick = Math.min(0.24, -this.sturz * 0.017); klang.schritt(this.untergrund(), 1.8); }
     }
     this.sturz = this.amBoden ? 0 : this.fallen;
+    // Stufe im Weg (Sitzstufen im Atrium, Podeste): Die Kapsel kommt im Gehen nicht verlässlich hinauf, also steigt die Figur selbst
+    const lang = Math.hypot(mx, mz);
+    if (vorher && this.amBoden && this.fallen <= 0 && lang > 0.25 * dt && k.x * mx + k.z * mz < 0.5 * lang * lang) this.stufeHinauf({ x: p.x + k.x, y: p.y + k.y, z: p.z + k.z }, mx / lang, mz / lang, lang / dt);
     // Außer der Figur bewegt sich nichts in der Physik, deshalb braucht es keinen Weltschritt je Bild
     this.koerper.setTranslation({ x: p.x + k.x, y: p.y + k.y, z: p.z + k.z }, true);
     this.physik.propagateModifiedBodyPositionsToColliders();
@@ -272,6 +291,21 @@ export class Spieler {
     if (soll > 0.5 && this.geschwindigkeit < soll * 0.6) t.multiplyScalar(THREE.MathUtils.lerp(1, Math.max(0.35, this.geschwindigkeit / soll), 0.25));
     this.ortVor.copy(this.ortNach);
     this.ortNach.set(p.x + k.x, p.y + k.y - HALBE_HOEHE - RADIUS, p.z + k.z);
+  }
+
+  /** Liegt in Gehrichtung eine Stufe bis 42 cm mit Platz darauf, beginnt der Schritt hinauf. */
+  private stufeHinauf(p: { x: number; y: number; z: number }, dx: number, dz: number, v: number) {
+    const fuss = p.y - HALBE_HOEHE - RADIUS, ich = this.form, k = this.koerper;
+    const wand = this.physik.castRayAndGetNormal(new RAPIER.Ray({ x: p.x, y: fuss + 0.06, z: p.z }, { x: dx, y: 0, z: dz }), RADIUS + 0.16, true, undefined, undefined, ich, k);
+    if (!wand || wand.normal.x * dx + wand.normal.z * dz > -0.6) return;
+    const weit = wand.timeOfImpact + 0.07;
+    const tritt = this.physik.castRayAndGetNormal(new RAPIER.Ray({ x: p.x + dx * weit, y: fuss + 0.46, z: p.z + dz * weit }, { x: 0, y: -1, z: 0 }), 0.46, true, undefined, undefined, ich, k);
+    if (!tritt || tritt.normal.y < 0.95) return;
+    const hoch = 0.46 - tritt.timeOfImpact;
+    if (hoch < 0.05 || hoch > 0.42) return;
+    if (this.physik.castShape(p, DREH0, { x: 0, y: 1, z: 0 }, this.kapsel, 0, hoch + 0.05, true, undefined, undefined, ich, k)) return;
+    if (this.physik.castShape({ x: p.x, y: p.y + hoch + 0.05, z: p.z }, DREH0, { x: dx, y: 0, z: dz }, this.kapsel, 0, weit, true, undefined, undefined, ich, k)) return;
+    this.steig = { x0: p.x, y0: p.y, z0: p.z, x1: p.x + dx * weit, y1: p.y + hoch + 0.02, z1: p.z + dz * weit, t: 0, dauer: weit / Math.max(1.2, v) };
   }
 
   /** Worauf steht die Figur? Bestimmt das Schrittgeräusch. */

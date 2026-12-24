@@ -1,5 +1,5 @@
 // Verteilt die Aufgaben eines Pakets auf Stationsplätze und zeichnet Stationen,
-// Figuren, Kipferl, Tafeln und die Punkte für Lift und Minispiele.
+// Figuren, Fundstücke, Tafeln, die Zeitkapsel und die Punkte für Lift und Minispiele.
 
 import * as THREE from 'three';
 import type { Aufgabe } from '../aufgaben/daten';
@@ -7,7 +7,7 @@ import { baueFigur, bewege, FRISUREN, HAAR, HAUT, HOSE, JACKE, type Figur } from
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bildflaeche, SCHRIFT } from '../welt/bauer';
 import { belege } from '../welt/stoffe';
-import { bereich, bereichBei, CHARAKTERE, KIPFERL, PLAETZE, PUNKTE, TAFELN, type Charakter, type P3 } from './orte';
+import { bereich, bereichBei, CHARAKTERE, FUNDE, PLAETZE, PUNKTE, TAFELN, type Charakter, type Fundstueck, type P3 } from './orte';
 
 export interface Station {
   aufgabe: Aufgabe;
@@ -124,7 +124,7 @@ function dreheZu(f: Figur, von: THREE.Vector3, zu: THREE.Vector3, k: number) {
 }
 
 // ---------- Charaktere der Geschichte ----------
-export interface Bewohner { c: Charakter; f: Figur; pos: THREE.Vector3; gruss: number }
+export interface Bewohner { c: Charakter; f: Figur; pos: THREE.Vector3; gruss: number; daheim: { ort: P3; blick: number } }
 
 export function baueCharaktere(szene: THREE.Scene): Bewohner[] {
   return CHARAKTERE.map((c) => {
@@ -132,9 +132,18 @@ export function baueCharaktere(szene: THREE.Scene): Bewohner[] {
     const pos = new THREE.Vector3(...c.ort);
     f.gruppe.position.copy(pos); f.gruppe.rotation.y = c.blick;
     szene.add(f.gruppe);
-    return { c, f, pos, gruss: 0 };
+    return { c, f, pos, gruss: 0, daheim: { ort: [...c.ort] as P3, blick: c.blick } };
   });
 }
+
+/** Stellt eine Figur an einen anderen Ort (ohne ort: zurück an ihren Stammplatz). */
+export function stelleFigur(b: Bewohner, ort: P3 = b.daheim.ort, blick = b.daheim.blick) {
+  if (b.pos.x === ort[0] && b.pos.y === ort[1] && b.pos.z === ort[2]) return;
+  b.c.ort = [...ort] as P3; b.c.blick = blick;
+  b.pos.set(...ort); b.f.gruppe.position.copy(b.pos); b.f.gruppe.rotation.y = blick; b.gruss = 0;
+}
+/** Plätze der sieben rund um die Kapsel, wenn sie gemeinsam geöffnet wird. */
+export const DACHRUNDE: [number, number][] = [[-2.7, 15.1], [-2.6, 14.0], [-2.0, 13.2], [-0.8, 13.1], [0.8, 13.1], [2.3, 13.2], [2.9, 14.9]];
 
 export function animiereCharaktere(liste: Bewohner[], zeit: number, pos: THREE.Vector3, ruft: (id: string) => boolean, imGespraech: string | null, zeigt: (p: THREE.Vector3) => boolean) {
   liste.forEach((b, i) => {
@@ -150,38 +159,26 @@ export function animiereCharaktere(liste: Bewohner[], zeit: number, pos: THREE.V
   });
 }
 
-// ---------- Kipferl ----------
-export class Kipferl {
-  private netz: THREE.InstancedMesh;
-  private m = new THREE.Matrix4();
-  constructor(szene: THREE.Scene, private da: () => number[]) {
-    // Halbmond aus wachsenden Kugeln
-    const teile: THREE.BufferGeometry[] = [];
-    for (let i = 0; i <= 8; i++) {
-      const w = (i / 8) * Math.PI, r = 0.045 + Math.sin(w) * 0.075;
-      teile.push(new THREE.SphereGeometry(r, 9, 7).scale(1, 1, 1.05).translate(Math.cos(w) * 0.2, Math.sin(w) * 0.17 - 0.06, 0));
-    }
-    const pos: number[] = [], nor: number[] = [], idx: number[] = [];
-    for (const g of teile) { const v = pos.length / 3; pos.push(...(g.getAttribute('position').array as Float32Array)); nor.push(...(g.getAttribute('normal').array as Float32Array)); idx.push(...Array.from(g.index!.array, (x) => x + v)); }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setIndex(idx);
-    this.netz = new THREE.InstancedMesh(geo, new THREE.MeshPhongMaterial({ color: 0xffb52e, emissive: 0xb86a00, emissiveIntensity: 0.55, shininess: 90, specular: 0xfff0c0 }), KIPFERL.length);
-    this.netz.frustumCulled = false;
-    szene.add(this.netz);
-  }
-  update(zeit: number) {
-    const da = this.da();
-    KIPFERL.forEach(([x, y, z], i) => {
-      if (da.includes(i)) this.m.makeScale(0, 0, 0);
-      else this.m.makeRotationY(zeit * 1.8 + i).setPosition(x, y + 0.85 + Math.sin(zeit * 2.5 + i) * 0.08, z);
-      this.netz.setMatrixAt(i, this.m);
+// ---------- Fundstücke von 1973 ----------
+/** Kleine Dinge am Boden: ein Zettel mit einem Gegenstand darauf. Sie drehen sich nicht und leuchten nicht. */
+export class Funde {
+  readonly liste: { f: Fundstueck; pos: THREE.Vector3; g: THREE.Group }[];
+  constructor(szene: THREE.Scene, private da: () => string[]) {
+    const papier = ding(0xe9dfc6), messing = ding(0x9a7a3c, 'metall'), dunkel = ding(0x4a3f36);
+    this.liste = FUNDE.map((f, i) => {
+      const g = new THREE.Group(), blatt = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.008, 0.14), papier);
+      const sache = i % 3 === 0 ? new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.012, 16), messing) : i % 3 === 1 ? new THREE.Mesh(new THREE.SphereGeometry(0.028, 12, 8), dunkel) : new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.018, 0.06), dunkel);
+      blatt.position.y = 0.006; sache.position.set(0.02, i % 3 === 1 ? 0.036 : 0.02, -0.01);
+      blatt.castShadow = true;
+      g.add(blatt, sache); g.position.set(f.ort[0], f.ort[1], f.ort[2]); g.rotation.y = i * 1.7;
+      szene.add(g);
+      return { f, pos: new THREE.Vector3(...f.ort), g };
     });
-    this.netz.instanceMatrix.needsUpdate = true;
+    this.zeige();
   }
-  finde(p: THREE.Vector3): number {
-    const da = this.da();
-    return KIPFERL.findIndex(([x, y, z], i) => !da.includes(i) && Math.hypot(x - p.x, z - p.z) < 0.95 && Math.abs(y - p.y) < 1.6);
-  }
+  /** Gefundene verschwinden aus der Welt. */
+  zeige() { const da = this.da(); for (const x of this.liste) x.g.visible = !da.includes(x.f.id); }
+  get offen() { const da = this.da(); return this.liste.filter((x) => !da.includes(x.f.id)); }
 }
 
 // ---------- Tafeln ----------
@@ -209,20 +206,71 @@ export function baueTafeln(szene: THREE.Scene): { id: string; pos: THREE.Vector3
 // ---------- Lift, Minispiele, Kapsel ----------
 export interface Punkt { id: string; pos: THREE.Vector3 }
 
-export function bauePunkte(szene: THREE.Scene): Punkt[] {
+export function bauePunkte(): Punkt[] {
   const liste: Punkt[] = PUNKTE.lift.map((p) => ({ id: 'lift', pos: new THREE.Vector3(...p) }));
-  for (const id of ['quiz', 'klavier', 'freiwurf', 'lauf', 'flug'] as const) {
-    const pos = new THREE.Vector3(...(PUNKTE[id] as P3));
-    liste.push({ id, pos });
-  }
-  // Zeitkapsel
-  const k = new THREE.Group();
-  const metall = new THREE.MeshPhongMaterial({ color: 0xc98a4a, shininess: 90, specular: 0xffe0b0 }), dunkel = new THREE.MeshPhongMaterial({ color: 0x17324a, shininess: 50 });
-  const zyl = new THREE.Mesh(new THREE.CapsuleGeometry(0.34, 0.55, 8, 22), metall); zyl.position.y = 1.45; zyl.castShadow = true;
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.2, 22), dunkel); band.position.y = 1.45;
-  k.add(zyl, band);
-  for (let i = 0; i < 7; i++) { const w = (i / 7) * Math.PI * 2, r = new THREE.Mesh(new THREE.OctahedronGeometry(0.075, 0), new THREE.MeshBasicMaterial({ color: 0x4a6076, toneMapped: false })); r.position.set(Math.sin(w) * 0.37, 1.45, Math.cos(w) * 0.37); r.name = `fassung${i}`; k.add(r); }
-  k.position.set(...PUNKTE.kapsel); k.name = 'kapsel'; szene.add(k);
+  for (const id of ['klavier', 'freiwurf', 'lauf'] as const) liste.push({ id, pos: new THREE.Vector3(...(PUNKTE[id] as P3)) });
   liste.push({ id: 'kapsel', pos: new THREE.Vector3(...PUNKTE.kapsel) });
   return liste;
+}
+
+/** Die Zeitkapsel: ein Behälter aus Kupfer mit Klappdeckel und sieben Fassungen. Sie öffnet sich als Gegenstand. */
+export class Kapsel {
+  readonly gruppe = new THREE.Group();
+  private deckel = new THREE.Group();
+  private fassungen: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
+  private schein: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  private hof: THREE.Sprite;
+  /** 0 = zu, 1 = offen */
+  offen = 0;
+  ziel = 0;
+  constructor(szene: THREE.Scene) {
+    const kupfer = new THREE.MeshPhongMaterial({ color: 0xb9794a, shininess: 70, specular: 0xffd9b0, side: THREE.DoubleSide });
+    const dunkel = new THREE.MeshPhongMaterial({ color: 0x1f3346, shininess: 40 });
+    const R = 0.34, Y = 1.46;
+    const profil = (p: [number, number][]) => new THREE.LatheGeometry(p.map(([r, y]) => new THREE.Vector2(r, y)), 36);
+    const rumpf = new THREE.Mesh(profil([[0.001, 0.84], [0.16, 0.855], [0.27, 0.91], [0.325, 1.0], [R, 1.1], [R, Y], [R - 0.022, Y], [R - 0.022, 1.12]]), kupfer);
+    rumpf.castShadow = true;
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.012, R + 0.012, 0.13, 36, 1, true), dunkel); band.position.y = Y - 0.115;
+    const boden = new THREE.Mesh(new THREE.CircleGeometry(R - 0.03, 28).rotateX(-Math.PI / 2), new THREE.MeshPhongMaterial({ color: 0x3a2a20 })); boden.position.y = 1.2;
+    // Inhalt: Papierrolle, ein Heft, ein Kuvert
+    const papier = new THREE.MeshPhongMaterial({ color: 0xe9dfc6, shininess: 4 });
+    const rolle = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.36, 14), papier); rolle.position.set(-0.08, 1.38, 0.02); rolle.rotation.set(0.2, 0, 0.32);
+    const heft = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.3, 0.02), new THREE.MeshPhongMaterial({ color: 0x4f7cab, shininess: 6 })); heft.position.set(0.1, 1.34, -0.05); heft.rotation.set(-0.25, 0.5, -0.2);
+    const kuvert = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.11, 0.012), papier); kuvert.position.set(0.04, 1.36, 0.14); kuvert.rotation.set(0.5, -0.3, 0.1);
+    // Ein zurückhaltender Schein aus dem Inneren, sonst kein Effekt
+    this.schein = new THREE.Mesh(new THREE.CircleGeometry(R - 0.03, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 0, toneMapped: false, depthWrite: false }));
+    this.schein.position.y = 1.215;
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+    const g = cv.getContext('2d')!, v = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    v.addColorStop(0, 'rgba(255,226,170,.9)'); v.addColorStop(0.4, 'rgba(255,214,150,.28)'); v.addColorStop(1, 'rgba(255,214,150,0)');
+    g.fillStyle = v; g.fillRect(0, 0, 128, 128);
+    this.hof = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, opacity: 0, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
+    this.hof.scale.set(1.5, 1.5, 1); this.hof.position.y = 1.55;
+    // Deckel: dreht sich um ein Scharnier an der Nordseite, weg von der Kamera
+    const haube = new THREE.Mesh(profil([[R + 0.004, 0], [R + 0.004, 0.1], [0.315, 0.2], [0.24, 0.3], [0.12, 0.365], [0.001, 0.385]]), kupfer);
+    haube.castShadow = true; haube.position.set(0, 0, R);
+    const knauf = new THREE.Mesh(new THREE.SphereGeometry(0.045, 14, 10), dunkel); knauf.position.set(0, 0.4, R);
+    this.deckel.add(haube, knauf); this.deckel.position.set(0, Y, -R);
+    const scharnier = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.16, 10).rotateZ(Math.PI / 2), dunkel); scharnier.position.set(0, Y, -R - 0.012);
+    this.gruppe.add(rumpf, band, boden, rolle, heft, kuvert, this.schein, this.hof, this.deckel, scharnier);
+    for (let i = 0; i < 7; i++) {
+      // Stelle 1 steht vorn links, die Reihe läuft im Uhrzeigersinn über die Südseite
+      const w = Math.PI * (0.72 - (i / 6) * 1.44), f = new THREE.Mesh(new THREE.OctahedronGeometry(0.05, 0), new THREE.MeshBasicMaterial({ color: 0x33475a, toneMapped: false }));
+      f.position.set(Math.sin(w) * (R + 0.02), Y - 0.115, Math.cos(w) * (R + 0.02)); f.scale.set(1, 1, 0.5); f.rotation.y = w;
+      this.fassungen.push(f); this.gruppe.add(f);
+    }
+    this.gruppe.position.set(...PUNKTE.kapsel); this.gruppe.name = 'kapsel';
+    szene.add(this.gruppe);
+  }
+  /** Welche Stellen (0 bis 6) ein Siegel tragen. */
+  siegel(besetzt: boolean[]) { this.fassungen.forEach((f, i) => f.material.color.setHex(besetzt[i] ? 0xffa62b : 0x33475a)); }
+  setze(offen: boolean, sofort = false) { this.ziel = offen ? 1 : 0; if (sofort) { this.offen = this.ziel; this.update(0); } }
+  update(dt: number) {
+    if (dt && this.offen === this.ziel) return;
+    this.offen = THREE.MathUtils.clamp(this.offen + Math.sign(this.ziel - this.offen) * dt / 2.6, 0, 1);
+    const k = this.offen * this.offen * (3 - 2 * this.offen);
+    this.deckel.rotation.x = -k * 1.9;
+    this.schein.material.opacity = k * 0.55;
+    this.hof.material.opacity = k * 0.3;
+  }
 }

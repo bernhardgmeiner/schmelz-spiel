@@ -1,5 +1,6 @@
-// Fünf Minispiele: Freiwurf, Uni-Runde, Krähenflug (in der Welt),
-// Klavier-Echo und Blitzquiz (als Fenster).
+// Drei Minispiele, jedes an seinem Ort: Freiwürfe im Turnsaal, die Runde im Stadion (in der Welt)
+// und das Klavier-Echo am Flügel (als Fenster). Ein Durchgang am Flügel oder beim Korb zählt in der
+// Geschichte als eine Spur.
 
 import * as THREE from 'three';
 import type { Eingabe } from '../eingabe';
@@ -10,17 +11,13 @@ import { klang, klavier, tonStart } from '../kern/ton';
 import { el, knopf, oeffneFenster } from '../ui/dom';
 import { BODEN, FREIWURF_Z, STADION } from '../welt/masse';
 import { KORB } from '../welt/turnsaal';
-import { kraehe } from '../welt/leben';
 import { bahnPunkt } from '../welt/umgebung';
-import { QUIZ } from './quizfragen';
-import { PUNKTE, type P3, type Zweisprachig } from './orte';
+import { PUNKTE, type Zweisprachig } from './orte';
 
 export const SPIELNAMEN: Record<string, Zweisprachig> = {
   freiwurf: { de: 'Freiwürfe', en: 'Free throws' },
   lauf: { de: 'Uni-Runde', en: 'Campus lap' },
-  flug: { de: 'Krähenflug', en: 'Crow flight' },
   klavier: { de: 'Klavier-Echo', en: 'Piano echo' },
-  quiz: { de: 'Blitzquiz', en: 'Lightning quiz' },
 };
 const ANLEITUNG: Record<string, { pc: Zweisprachig; touch: Zweisprachig }> = {
   freiwurf: {
@@ -31,23 +28,15 @@ const ANLEITUNG: Record<string, { pc: Zweisprachig; touch: Zweisprachig }> = {
     pc: { de: 'Eine Runde durch alle Tore. Halte E oder die Leertaste für einen Sprint. Die Ausdauer erholt sich, wenn du loslässt.', en: 'One lap through all the gates. Hold E or space to sprint. Your stamina recovers when you let go.' },
     touch: { de: 'Eine Runde durch alle Tore. Halte den Aktionsknopf für einen Sprint. Die Ausdauer erholt sich, wenn du loslässt.', en: 'One lap through all the gates. Hold the action button to sprint. Your stamina recovers when you let go.' },
   },
-  flug: {
-    pc: { de: 'Flieg durch alle Ringe. A und D lenken, W steigt, S sinkt. Halte E für schnelle Flügelschläge. Jeder verpasste Ring kostet drei Sekunden.', en: 'Fly through all the rings. A and D steer, W climbs, S dives. Hold E to flap faster. Every missed ring costs three seconds.' },
-    touch: { de: 'Flieg durch alle Ringe. Der linke Daumen lenkt, nach oben steigt die Krähe. Halte den Aktionsknopf für Tempo. Jeder verpasste Ring kostet drei Sekunden.', en: 'Fly through all the rings. Steer with your left thumb, push up to climb. Hold the action button for speed. Every missed ring costs three seconds.' },
-  },
   klavier: {
     pc: { de: 'Hör zu und spiel die Töne nach. Jede Runde kommt einer dazu. Die Zifferntasten 1 bis 8 funktionieren auch.', en: 'Listen and play the notes back. Each round adds one. The number keys 1 to 8 work too.' },
     touch: { de: 'Hör zu und spiel die Töne nach. Jede Runde kommt einer dazu.', en: 'Listen and play the notes back. Each round adds one.' },
   },
-  quiz: {
-    pc: { de: '60 Sekunden, so viele Behauptungen wie möglich. Falsche Antworten kosten zwei Sekunden. Pfeiltasten: links stimmt, rechts stimmt nicht.', en: '60 seconds, as many statements as you can. Wrong answers cost two seconds. Arrow keys: left is true, right is false.' },
-    touch: { de: '60 Sekunden, so viele Behauptungen wie möglich. Falsche Antworten kosten zwei Sekunden.', en: '60 seconds, as many statements as you can. Wrong answers cost two seconds.' },
-  },
 };
-const HOCH: Record<string, boolean> = { freiwurf: true, lauf: false, flug: false, klavier: true, quiz: true };
+const HOCH: Record<string, boolean> = { freiwurf: true, lauf: false, klavier: true };
 export function wertText(id: string, w: number): string {
   if (!HOCH[id]) return `${w.toFixed(1).replace('.', sprache() === 'de' ? ',' : '.')} s`;
-  const einheit = { freiwurf: { de: 'Punkte', en: 'points' }, klavier: { de: 'Töne', en: 'notes' }, quiz: { de: 'Richtige', en: 'correct' } }[id]!;
+  const einheit = { freiwurf: { de: 'Punkte', en: 'points' }, klavier: { de: 'Töne', en: 'notes' } }[id]!;
   return `${w} ${l(einheit)}`;
 }
 
@@ -56,7 +45,7 @@ export interface Umfeld {
   kamera: THREE.PerspectiveCamera;
   spieler: Spieler;
   eingabe: Eingabe;
-  /** nach jedem Spielende: Abzeichen prüfen, HUD auffrischen */
+  /** nach jedem Spielende: Zählt der Durchgang als Spur? Anzeige auffrischen */
   nachher: () => void;
 }
 
@@ -88,8 +77,7 @@ export class Minispiele {
     const w = oeffneFenster({ titel: l(SPIELNAMEN[id]), klasse: 'schmal' });
     w.inhalt.append(el('p', '', l(ANLEITUNG[id][this.u.eingabe.touch ? 'touch' : 'pc'])));
     if (best !== undefined) w.inhalt.append(el('p', 'bestwert', `${t().bestwert}: ${wertText(id, best)}`));
-    const los = knopf('Los!', 'haupt', () => { w.schliessen(); tonStart(); this.starte(id); });
-    if (sprache() === 'en') los.lastElementChild!.textContent = 'Go!';
+    const los = knopf(t().beginnen, 'haupt', () => { w.schliessen(); tonStart(); this.starte(id); });
     w.fuss.append(knopf(t().zurueck, '', w.schliessen), los);
     setTimeout(() => los.focus(), 30);
   }
@@ -97,12 +85,11 @@ export class Minispiele {
   starte(id: string) {
     this.id = id;
     if (id === 'klavier') { klavierEcho((n) => this.ergebnis(n)); return; }
-    if (id === 'quiz') { blitzquiz((n) => this.ergebnis(n)); return; }
     this.u.eingabe.loslassen();
     document.body.classList.add('minispiel');
     document.getElementById('mini-titel')!.textContent = l(SPIELNAMEN[id]);
     zeigeBalken(null); unten().textContent = '';
-    this.lauf = { freiwurf, lauf: stadion, flug }[id as 'freiwurf' | 'lauf' | 'flug'](this.u);
+    this.lauf = { freiwurf, lauf: stadion }[id as 'freiwurf' | 'lauf'](this.u);
   }
 
   update(dt: number, zeit: number) {
@@ -123,9 +110,9 @@ export class Minispiele {
 
   private ergebnis(wert: number) {
     const id = this.id, rekord = wert > 0 && bestwert(id, wert, HOCH[id]);
-    if (rekord) klang.siegel(); else klang.stufe();
+    klang.stufe();
     this.u.nachher();
-    const w = oeffneFenster({ titel: rekord ? t().rekord : l(SPIELNAMEN[id]), unter: rekord ? l(SPIELNAMEN[id]) : undefined, klasse: rekord ? 'schmal feier' : 'schmal' });
+    const w = oeffneFenster({ titel: rekord ? t().rekord : l(SPIELNAMEN[id]), unter: rekord ? l(SPIELNAMEN[id]) : undefined, klasse: 'schmal' });
     w.inhalt.append(el('p', 'ergebnis-zahl', wertText(id, wert)));
     if (stand.best[id] !== undefined) w.inhalt.append(el('p', 'bestwert', `${t().bestwert}: ${wertText(id, stand.best[id])}`));
     const nochmal = knopf(t().nochmal, '', () => { w.schliessen(); this.starte(id); }, 'neu');
@@ -230,7 +217,7 @@ function stadion({ szene, spieler, eingabe }: Umfeld): Lauf {
         start -= dt;
         const z = Math.ceil(start);
         if (z !== letzte && z > 0 && z < 4) { letzte = z; klang.tick(); }
-        zahl().textContent = z > 0 ? String(z) : l({ de: 'Los!', en: 'Go!' });
+        zahl().textContent = z > 0 ? String(z) : l({ de: 'Los', en: 'Go' });
         unten().textContent = l({ de: 'Auf die Plätze', en: 'On your marks' });
         zeigeBalken(1);
         if (start <= 0) { klang.start(); spieler.steuerbar = true; }
@@ -252,55 +239,6 @@ function stadion({ szene, spieler, eingabe }: Umfeld): Lauf {
   };
 }
 
-// ---------- Krähenflug ----------
-export const FLUGRINGE: P3[] = [
-  [6, 17, -4], [-4, 21, -30], [-22, 20, -58], [-34, 14, -95], [-20, 9, -140], [6, 8, -160], [30, 11, -135], [38, 15, -90], [34, 18, -48],
-  [42, 17, -10], [48, 13, 30], [46, 14, 66], [30, 18, 98], [4, 20, 112], [-18, 22, 92], [-14, 21, 60], [-3, 18, 34],
-];
-function flug({ szene, kamera, spieler, eingabe }: Umfeld): Lauf {
-  const { g, fl } = kraehe();
-  g.scale.setScalar(1.7);
-  const orte = FLUGRINGE.map((p) => new THREE.Vector3(...p));
-  const ringe = orte.map((p, i) => ring(3.1, p, (orte[i + 1] ?? p.clone().multiplyScalar(2).sub(orte[i - 1])).clone().sub(orte[i - 1] ?? new THREE.Vector3(...PUNKTE.flug))));
-  szene.add(g, ...ringe);
-  spieler.steuerbar = false; spieler.kameraFrei = true;
-  g.position.set(PUNKTE.flug[0], PUNKTE.flug[1] + 2.4, PUNKTE.flug[2]);
-  let gier = 0, neig = 0.2, rolle = 0, n = 0, verpasst = 0, zeitlauf = 0, tempo = 11, schlag = 0;
-  const vorn = new THREE.Vector3(), kam = g.position.clone().add(new THREE.Vector3(0, 1.4, 6));
-  klang.kraehe();
-  return {
-    update(dt, zeit) {
-      zeitlauf += dt;
-      const s = eingabe.seite, h = eingabe.vor * (stand.einst.umkehrenY ? -1 : 1);
-      gier -= s * dt * 1.55;
-      neig = THREE.MathUtils.lerp(neig, h * 0.62, Math.min(1, dt * 3.2));
-      rolle = THREE.MathUtils.lerp(rolle, -s * 0.75, Math.min(1, dt * 4));
-      tempo = THREE.MathUtils.lerp(tempo, (eingabe.halten ? 19 : 13.5) - neig * 3, Math.min(1, dt * 1.8));
-      vorn.set(-Math.sin(gier) * Math.cos(neig), Math.sin(neig), -Math.cos(gier) * Math.cos(neig));
-      g.position.addScaledVector(vorn, tempo * dt);
-      // nicht durch den Boden, nicht durch die Schule, nicht aus der Welt
-      const ueberSchule = Math.abs(g.position.x) < 23 && g.position.z > -2 && g.position.z < 86;
-      g.position.y = THREE.MathUtils.clamp(g.position.y, ueberSchule ? 13 : 2.2, 48);
-      g.position.x = THREE.MathUtils.clamp(g.position.x, -130, 150); g.position.z = THREE.MathUtils.clamp(g.position.z, -225, 170);
-      g.rotation.set(neig, gier, rolle, 'YXZ');
-      schlag += dt * (eingabe.halten ? 17 : 8 + neig * 6);
-      fl[0].rotation.z = -Math.sin(schlag) * 0.7; fl[1].rotation.z = Math.sin(schlag) * 0.7;
-      const ziel = g.position.clone().addScaledVector(vorn, -6.2).add(new THREE.Vector3(0, 1.7, 0));
-      kam.lerp(ziel, Math.min(1, dt * 5));
-      kamera.position.copy(kam); kamera.lookAt(g.position.clone().addScaledVector(vorn, 4));
-      faerbe(ringe, n, zeit);
-      const r = ringe[n], d = g.position.clone().sub(r.position), achse = new THREE.Vector3(0, 0, 1).applyQuaternion(r.quaternion), tief = d.dot(achse);
-      if (d.length() < 3.5) { n++; klang.tor(); }
-      else if (tief > 7 && d.length() < 40) { n++; verpasst++; klang.falsch(); }
-      if (n >= ringe.length) return Math.round((zeitlauf + verpasst * 3) * 10) / 10;
-      zahl().textContent = wertText('flug', zeitlauf + verpasst * 3);
-      unten().textContent = l({ de: `Ring ${n + 1} von ${ringe.length}${verpasst ? ` · ${verpasst} verpasst` : ''}`, en: `Ring ${n + 1} of ${ringe.length}${verpasst ? ` · ${verpasst} missed` : ''}` });
-      return null;
-    },
-    ende() { entferne(ringe); g.removeFromParent(); },
-  };
-}
-
 // ---------- Klavier-Echo ----------
 const NOTEN = ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5'];
 const NAMEN = { de: ['C', 'D', 'E', 'F', 'G', 'A', 'H', 'C'], en: ['C', 'D', 'E', 'F', 'G', 'A', 'B', 'C'] };
@@ -314,7 +252,7 @@ function klavierEcho(fertig: (n: number) => void) {
   const tasten = NOTEN.map((_, i) => {
     const b = el('button', 'taste', el('span', '', NAMEN[sprache()][i]));
     b.type = 'button';
-    b.style.setProperty('--ton', `hsl(${i * 43} 62% 58%)`);
+    b.style.setProperty('--ton', `hsl(34 ${48 + i * 4}% ${78 - i * 3}%)`);
     b.onpointerdown = (e) => { e.preventDefault(); druecke(i); };
     b.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); druecke(i); } };
     return b;
@@ -347,34 +285,3 @@ function klavierEcho(fertig: (n: number) => void) {
   vorspielen();
 }
 
-// ---------- Blitzquiz ----------
-function blitzquiz(fertig: (n: number) => void) {
-  let rest = 60, richtig = 0, i = 0, vorbei = false, sperre = false;
-  const stapel = [...QUIZ].sort(() => Math.random() - 0.5);
-  const w = oeffneFenster({ titel: l(SPIELNAMEN.quiz), klasse: 'quiz', beiZu: () => { clearInterval(uhr); removeEventListener('keydown', taste); if (!vorbei) { vorbei = true; if (richtig) fertig(richtig); } } });
-  const leiste = el('div', 'quiz-zeit', el('i')), frage = el('p', 'quiz-frage'), zaehler = el('p', 'quiz-zahl');
-  frage.setAttribute('aria-live', 'polite');
-  const zeige = () => { const q = stapel[i % stapel.length]; frage.textContent = sprache() === 'de' ? q[0] : q[1]; zaehler.textContent = String(richtig); };
-  const antworte = (a: boolean) => {
-    if (vorbei || sperre) return;
-    const ok = stapel[i % stapel.length][2] === a;
-    if (ok) { richtig++; klang.tor(); } else { rest -= 2; klang.falsch(); }
-    frage.className = `quiz-frage ${ok ? 'gut' : 'schlecht'}`;
-    sperre = true;
-    setTimeout(() => { sperre = false; i++; frage.className = 'quiz-frage'; zeige(); }, ok ? 180 : 420);
-  };
-  const taste = (e: KeyboardEvent) => { if (e.key === 'ArrowLeft') antworte(true); if (e.key === 'ArrowRight') antworte(false); };
-  addEventListener('keydown', taste);
-  const uhr = window.setInterval(() => {
-    rest -= 0.1;
-    (leiste.firstElementChild as HTMLElement).style.width = `${Math.max(0, rest / 60) * 100}%`;
-    leiste.classList.toggle('knapp', rest < 10);
-    if (rest <= 0 && !vorbei) { vorbei = true; w.schliessen(); fertig(richtig); }
-  }, 100);
-  const ja = el('button', 'haupt gut', t().wahr), nein = el('button', 'haupt warn', t().falschAntwort);
-  ja.type = nein.type = 'button';
-  ja.onclick = () => antworte(true); nein.onclick = () => antworte(false);
-  w.inhalt.append(leiste, zaehler, frage);
-  w.fuss.append(ja, nein);
-  zeige();
-}

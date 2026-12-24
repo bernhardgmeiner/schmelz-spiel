@@ -1,0 +1,522 @@
+{
+"root": {
+"eltern": null,
+"kopf": [
+0.0,
+0.0,
+0.0
+]
+},
+"pelvis": {
+"eltern": "root",
+"kopf": [
+0.0,
+0.0501,
+0.9167
+]
+},
+"spine_01": {
+"eltern": "pelvis",
+"kopf": [
+0.0,
+0.0156,
+1.0505
+]
+},
+"spine_02": {
+"eltern": "spine_01",
+"kopf": [
+0.0,
+0.0004,
+1.1736
+]
+},
+"spine_03": {
+"eltern": "spine_02",
+"kopf": [
+0.0,
+0.0049,
+1.3148
+]
+},
+"neck_01": {
+"eltern": "spine_03",
+"kopf": [
+0.0,
+0.0105,
+1.4876
+]
+},
+"head": {
+"eltern": "neck_01",
+"kopf": [
+0.0,
+-0.0051,
+1.5687
+]
+},
+"clavicle_l": {
+"eltern": "spine_03",
+"kopf": [
+0.0188,
+-0.0714,
+1.4579
+]
+},
+"upperarm_l": {
+"eltern": "clavicle_l",
+"kopf": [
+0.1919,
+0.0654,
+1.4408
+]
+},
+"lowerarm_l": {
+"eltern": "upperarm_l",
+"kopf": [
+0.4663,
+0.0701,
+1.4408
+]
+},
+"hand_l": {
+"eltern": "lowerarm_l",
+"kopf": [
+0.7389,
+0.0654,
+1.4408
+]
+},
+"index_01_l": {
+"eltern": "hand_l",
+"kopf": [
+0.8588,
+0.0345,
+1.4388
+]
+},
+"index_02_l": {
+"eltern": "index_01_l",
+"kopf": [
+0.8995,
+0.0345,
+1.4388
+]
+},
+"index_03_l": {
+"eltern": "index_02_l",
+"kopf": [
+0.9343,
+0.0345,
+1.4388
+]
+},
+"index_04_leaf_l": {
+"eltern": "index_03_l",
+"kopf": [
+0.9644,
+0.0345,
+1.4388
+]
+},
+"middle_01_l": {
+"eltern": "hand_l",
+"kopf": [
+0.8605,
+0.0602,
+1.4412
+]
+},
+"middle_02_l": {
+"eltern": "middle_01_l",
+"kopf": [
+0.9028,
+0.0622,
+1.4412
+]
+},
+"middle_03_l": {
+"eltern": "middle_02_l",
+"kopf": [
+0.9367,
+0.0637,
+1.4412
+]
+},
+"middle_04_leaf_l": {
+"eltern": "middle_03_l",
+"kopf": [
+0.9711,
+0.0653,
+1.4412
+]
+},
+"pinky_01_l": {
+"eltern": "hand_l",
+"kopf": [
+0.8466,
+0.1062,
+1.4392
+]
+},
+"pinky_02_l": {
+"eltern": "pinky_01_l",
+"kopf": [
+0.8868,
+0.1089,
+1.4392
+]
+},
+"pinky_03_l": {
+"eltern": "pinky_02_l",
+"kopf": [
+0.9144,
+0.1108,
+1.4392
+]
+},
+"pinky_04_leaf_l": {
+"eltern": "pinky_03_l",
+"kopf": [
+0.9425,
+0.1127,
+1.4392
+]
+},
+"ring_01_l": {
+"eltern": "hand_l",
+"kopf": [
+0.858,
+0.0825,
+1.4409
+]
+},
+"ring_02_l": {
+"eltern": "ring_01_l",
+"kopf": [
+0.8973,
+0.0839,
+1.4409
+]
+},
+"ring_03_l": {
+"eltern": "ring_02_l",
+"kopf": [
+0.9282,
+0.085,
+1.4409
+]
+},
+"ring_04_leaf_l": {
+"eltern": "ring_03_l",
+"kopf": [
+0.96,
+0.0862,
+1.4409
+]
+},
+"thumb_01_l": {
+"eltern": "hand_l",
+"kopf": [
+0.7662,
+0.0318,
+1.418
+]
+},
+"thumb_02_l": {
+"eltern": "thumb_01_l",
+"kopf": [
+0.8004,
+0.0141,
+1.3988
+]
+},
+"thumb_03_l": {
+"eltern": "thumb_02_l",
+"kopf": [
+0.8394,
+-0.0061,
+1.3769
+]
+},
+"thumb_04_leaf_l": {
+"eltern": "thumb_03_l",
+"kopf": [
+0.8719,
+-0.0229,
+1.3587
+]
+},
+"clavicle_r": {
+"eltern": "spine_03",
+"kopf": [
+-0.0188,
+-0.0714,
+1.4579
+]
+},
+"upperarm_r": {
+"eltern": "clavicle_r",
+"kopf": [
+-0.1919,
+0.0654,
+1.4408
+]
+},
+"lowerarm_r": {
+"eltern": "upperarm_r",
+"kopf": [
+-0.4663,
+0.0701,
+1.4408
+]
+},
+"hand_r": {
+"eltern": "lowerarm_r",
+"kopf": [
+-0.7389,
+0.0654,
+1.4408
+]
+},
+"index_01_r": {
+"eltern": "hand_r",
+"kopf": [
+-0.8588,
+0.0345,
+1.4388
+]
+},
+"index_02_r": {
+"eltern": "index_01_r",
+"kopf": [
+-0.8995,
+0.0345,
+1.4388
+]
+},
+"index_03_r": {
+"eltern": "index_02_r",
+"kopf": [
+-0.9343,
+0.0345,
+1.4388
+]
+},
+"index_04_leaf_r": {
+"eltern": "index_03_r",
+"kopf": [
+-0.9644,
+0.0345,
+1.4388
+]
+},
+"middle_01_r": {
+"eltern": "hand_r",
+"kopf": [
+-0.8605,
+0.0602,
+1.4412
+]
+},
+"middle_02_r": {
+"eltern": "middle_01_r",
+"kopf": [
+-0.9028,
+0.0622,
+1.4412
+]
+},
+"middle_03_r": {
+"eltern": "middle_02_r",
+"kopf": [
+-0.9367,
+0.0637,
+1.4412
+]
+},
+"middle_04_leaf_r": {
+"eltern": "middle_03_r",
+"kopf": [
+-0.9711,
+0.0653,
+1.4412
+]
+},
+"pinky_01_r": {
+"eltern": "hand_r",
+"kopf": [
+-0.8466,
+0.1062,
+1.4392
+]
+},
+"pinky_02_r": {
+"eltern": "pinky_01_r",
+"kopf": [
+-0.8868,
+0.1089,
+1.4392
+]
+},
+"pinky_03_r": {
+"eltern": "pinky_02_r",
+"kopf": [
+-0.9144,
+0.1108,
+1.4392
+]
+},
+"pinky_04_leaf_r": {
+"eltern": "pinky_03_r",
+"kopf": [
+-0.9425,
+0.1127,
+1.4392
+]
+},
+"ring_01_r": {
+"eltern": "hand_r",
+"kopf": [
+-0.858,
+0.0825,
+1.4409
+]
+},
+"ring_02_r": {
+"eltern": "ring_01_r",
+"kopf": [
+-0.8973,
+0.0839,
+1.4409
+]
+},
+"ring_03_r": {
+"eltern": "ring_02_r",
+"kopf": [
+-0.9282,
+0.085,
+1.4409
+]
+},
+"ring_04_leaf_r": {
+"eltern": "ring_03_r",
+"kopf": [
+-0.96,
+0.0862,
+1.4409
+]
+},
+"thumb_01_r": {
+"eltern": "hand_r",
+"kopf": [
+-0.7662,
+0.0318,
+1.418
+]
+},
+"thumb_02_r": {
+"eltern": "thumb_01_r",
+"kopf": [
+-0.8004,
+0.0141,
+1.3988
+]
+},
+"thumb_03_r": {
+"eltern": "thumb_02_r",
+"kopf": [
+-0.8394,
+-0.0061,
+1.3769
+]
+},
+"thumb_04_leaf_r": {
+"eltern": "thumb_03_r",
+"kopf": [
+-0.8719,
+-0.0229,
+1.3587
+]
+},
+"thigh_l": {
+"eltern": "pelvis",
+"kopf": [
+0.089,
+-0.0014,
+0.9321
+]
+},
+"calf_l": {
+"eltern": "thigh_l",
+"kopf": [
+0.089,
+0.0014,
+0.5318
+]
+},
+"foot_l": {
+"eltern": "calf_l",
+"kopf": [
+0.089,
+0.0358,
+0.1037
+]
+},
+"ball_l": {
+"eltern": "foot_l",
+"kopf": [
+0.089,
+-0.1132,
+0.0152
+]
+},
+"ball_leaf_l": {
+"eltern": "ball_l",
+"kopf": [
+0.089,
+-0.1921,
+0.0152
+]
+},
+"thigh_r": {
+"eltern": "pelvis",
+"kopf": [
+-0.089,
+-0.0014,
+0.9321
+]
+},
+"calf_r": {
+"eltern": "thigh_r",
+"kopf": [
+-0.089,
+0.0014,
+0.5318
+]
+},
+"foot_r": {
+"eltern": "calf_r",
+"kopf": [
+-0.089,
+0.0358,
+0.1037
+]
+},
+"ball_r": {
+"eltern": "foot_r",
+"kopf": [
+-0.089,
+-0.1132,
+0.0152
+]
+},
+"ball_leaf_r": {
+"eltern": "ball_r",
+"kopf": [
+-0.089,
+-0.1921,
+0.0152
+]
+}
+}

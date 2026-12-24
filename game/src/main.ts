@@ -24,6 +24,7 @@ import { paketName, zeigeCode, zeigeEinstellungen, zeigeFigur, zeigeHilfe, zeige
 import { baueWelt, type Welt } from './welt';
 import { DACH_Y, stockwerk } from './welt/masse';
 import { bildketteMoeglich, bildtonEinrichten, Nach } from './welt/nach';
+import { setzeFigurenStufe } from './welt/figur2';
 import { programmeFertig, schattenFilter } from './welt/stoffe';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -58,7 +59,7 @@ let stufe = 1;
 /** Automatik: Anteil der Auflösung, passt sich laufend der Bildrate an */
 let dichte = 1;
 function setzeStufe(n: number) {
-  stufe = n; nach.stufe = n; nach.massstab = MASSSTAB[n];
+  stufe = n; setzeFigurenStufe(n); nach.stufe = n; nach.massstab = MASSSTAB[n];
   setzeDichte(1);
   welt?.spiegelung(n > 0);
   const s = welt?.himmel.sonne;

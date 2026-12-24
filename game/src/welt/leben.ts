@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { baueFigur, bewege, FRISUREN, HAAR, HAUT, HOSE, JACKE, RUCKSACK, SITZ, sitze, type Figur } from './figur';
+import { baueFigur, bewege, FRISUREN, HAAR, HAUT, HOSE, JACKE, RUCKSACK, SITZ, sitze, type Figur } from './figur2';
 import { belege } from './stoffe';
 import { pseudoZufall } from './bauer';
 import { HAUPTSTRASSE } from './umgebung';

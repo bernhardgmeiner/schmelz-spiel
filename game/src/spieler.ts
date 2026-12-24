@@ -135,6 +135,9 @@ export class Spieler {
     return true;
   };
 
+  /** Figur im Stehen drehen, ohne die Kamera mitzunehmen */
+  drehe(winkel: number) { this.richtung = this.richtungVor = this.figur.gruppe.rotation.y = winkel; this.drehrate = 0; }
+
   /** Sofort an einen Ort setzen. blick = Drehung der Figur (0 = Norden). */
   versetze([x, y, z]: P3, blick?: number) {
     this.steig = null;

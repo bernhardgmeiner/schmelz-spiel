@@ -119,6 +119,7 @@ export function animiere(stationen: Station[], zeit: number, pos: THREE.Vector3,
     s.gruppe.visible = d < 85 && zeigt(s.pos);
     if (!s.gruppe.visible) continue;
     if (s.figur) {
+      s.figur.gruppe.visible = true; // raeumeSicht blendet sie danach aus, wenn sie der Kamera im Weg steht
       bewege(s.figur, 0, 0, zeit + s.pos.x);
       if (d < 7) dreheZu(s.figur, s.pos, pos, 0.06);
     }

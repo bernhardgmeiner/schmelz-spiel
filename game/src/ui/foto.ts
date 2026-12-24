@@ -58,8 +58,8 @@ export class Fotomodus {
 
   update(dt: number, zeit: number) {
     const e = this.eingabe;
-    this.winkel -= e.blickX + e.seite * 0.02;
-    this.hoehe = THREE.MathUtils.clamp(this.hoehe + e.blickY + e.vor * -0.012, -0.25, 1.2);
+    this.winkel -= e.blickX + e.seite * 1.2 * dt;
+    this.hoehe = THREE.MathUtils.clamp(this.hoehe + e.blickY + e.vor * -0.72 * dt, -0.25, 1.2);
     this.abstand = THREE.MathUtils.clamp(this.abstand + e.zoom, 1.4, 12);
     const g = this.spieler.figur.gruppe;
     g.visible = true;

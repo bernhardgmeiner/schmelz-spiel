@@ -141,6 +141,24 @@ function freiwurf({ szene, kamera, spieler, eingabe }: Umfeld): Lauf {
   const v = new THREE.Vector3();
   let wuerfe = 0, punkte = 0, serie = 0, kraft = 0, ladend = false, fliegt = false, treffer = false, beruehrt = false, pause = 0.4, flugzeit = 0;
   const text = () => { zahl().textContent = String(punkte); unten().textContent = l({ de: `Wurf ${Math.min(10, wuerfe + 1)} von 10${serie > 1 ? ` · Serie ${serie}` : ''}`, en: `Shot ${Math.min(10, wuerfe + 1)} of 10${serie > 1 ? ` · streak ${serie}` : ''}` }); };
+  const SCHRITT = 1 / 120;
+  let rest = 0;
+  const fliege = (dt: number) => {
+    flugzeit += dt;
+    const vorherY = ball.position.y;
+    v.y -= G * dt;
+    ball.position.addScaledVector(v, dt);
+    ball.rotation.x -= dt * 7;
+    if (!treffer && v.y < 0 && vorherY >= KORB.y && ball.position.y < KORB.y) {
+      const d = Math.hypot(ball.position.x - KORB.x, ball.position.z - KORB.z);
+      if (d < 0.25) {
+        treffer = true; serie++; punkte += Math.min(3, serie); klang.korb();
+        v.x *= 0.15; v.z *= 0.15; v.y *= 0.6;
+      } else if (d < 0.46 && !beruehrt) { beruehrt = true; klang.ring(); v.y = 2.2; v.z = (ball.position.z - KORB.z) * 4; v.x = (Math.random() - 0.5) * 2; }
+    }
+    if (ball.position.z > KORB.z + 0.42 && ball.position.z < KORB.z + 0.7 && Math.abs(ball.position.x) < 0.95 && ball.position.y > KORB.y - 0.2 && ball.position.y < KORB.y + 1.1 && v.z > 0) { v.z *= -0.45; klang.ring(); }
+    if (ball.position.y < BODEN + 0.12 && v.y < 0) { ball.position.y = BODEN + 0.12; v.y *= -0.55; v.x *= 0.7; v.z *= 0.7; }
+  };
   text();
   return {
     update(dt) {
@@ -160,28 +178,16 @@ function freiwurf({ szene, kamera, spieler, eingabe }: Umfeld): Lauf {
           kraft += dt * 0.85;
           if (!eingabe.halten || kraft >= 1) {
             // Kraft im grünen Feld trifft; daneben wird der Wurf zu kurz oder zu weit
-            const f = ideal * (1 + (Math.min(1, kraft) - ZIEL) * 0.32);
+            const d = Math.min(1, kraft) - ZIEL, f = ideal * (1 + (d > ZONE ? 0.19 + d * 0.3 : d < -ZONE ? d * 0.55 : d * (d < 0 ? 0.26 : 0.32)));
             v.set(((KORB.x - hand.x) / D) * Math.cos(WINKEL) * f, Math.sin(WINKEL) * f, ((KORB.z - hand.z) / D) * Math.cos(WINKEL) * f);
-            fliegt = true; ladend = false; treffer = beruehrt = false; flugzeit = 0; klang.wurf();
+            fliegt = true; ladend = false; treffer = beruehrt = false; flugzeit = rest = 0; klang.wurf();
           }
         }
         zeigeBalken(ladend ? Math.min(1, kraft) : 0, [ZIEL - ZONE, ZIEL + ZONE]);
         return null;
       }
-      flugzeit += dt;
-      const vorherY = ball.position.y;
-      v.y -= G * dt;
-      ball.position.addScaledVector(v, dt);
-      ball.rotation.x -= dt * 7;
-      if (!treffer && v.y < 0 && vorherY >= KORB.y && ball.position.y < KORB.y) {
-        const d = Math.hypot(ball.position.x - KORB.x, ball.position.z - KORB.z);
-        if (d < 0.25) {
-          treffer = true; serie++; punkte += Math.min(3, serie); klang.korb();
-          v.x *= 0.15; v.z *= 0.15; v.y *= 0.6;
-        } else if (d < 0.46 && !beruehrt) { beruehrt = true; klang.ring(); v.y = 2.2; v.z = (ball.position.z - KORB.z) * 4; v.x = (Math.random() - 0.5) * 2; }
-      }
-      if (ball.position.z > KORB.z + 0.42 && ball.position.z < KORB.z + 0.7 && Math.abs(ball.position.x) < 0.95 && ball.position.y > KORB.y - 0.2 && ball.position.y < KORB.y + 1.1 && v.z > 0) { v.z *= -0.45; klang.ring(); }
-      if (ball.position.y < BODEN + 0.12 && v.y < 0) { ball.position.y = BODEN + 0.12; v.y *= -0.55; v.x *= 0.7; v.z *= 0.7; }
+      // Der Flug läuft in festen Schritten: Er ist bei jeder Bildrate gleich
+      for (rest = Math.min(rest + dt, 0.25); rest >= SCHRITT && flugzeit <= 2; rest -= SCHRITT) fliege(SCHRITT);
       if (flugzeit > 2) { fliegt = false; wuerfe++; if (!treffer) serie = 0; pause = 0.25; text(); }
       else if (treffer) text();
       return null;

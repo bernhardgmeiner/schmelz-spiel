@@ -246,7 +246,7 @@ const sicht: Spielsicht = {
     if (k === 'schrift' || k === 'ruhig' || k === 'kontrast' || k === 'stick') lesbarkeit();
   },
   // Die Übungspakete teilen sich den Stand mit dem Abenteuer: Dort fallen nur die Aufgaben des Pakets weg
-  neustart: () => { if (quest || paket === 'abenteuer') neuesAbenteuer(); fortschritt.zuruecksetzen(); location.reload(); },
+  neustart: () => { if (quest || paket === 'abenteuer') neuesAbenteuer(); fortschritt.zuruecksetzen(); const u = new URL(location.href); if (u.searchParams.has('stand')) { u.searchParams.delete('stand'); location.href = u.href; } else location.reload(); },
   uebernimm: (m) => {
     uebernimmStand(m, fortschritt);
     const u = new URL(location.href);
@@ -635,9 +635,8 @@ async function oeffne(s: Station) {
   const erg = await zeigeAufgabe(s.aufgabe, dialoge, vorher, { fehler: fortschritt.fehlversuche(id), beiFehler: (n) => fortschritt.merkeFehler(id, n), loesung: vorher ? fortschritt.geloest[id] : undefined });
   inspekt = null; spieler.kameraFrei = false; spieler.figur.gruppe.visible = true;
   if (!erg.geloest || vorher) return;
-  const p = fortschritt.loese(s.aufgabe, erg.versuche);
+  fortschritt.loese(s.aufgabe, erg.versuche);
   setzeStatus(s, true);
-  void p;
   geschichte.pruefeSeiten();
   if (fortschritt.anzahlGeloest === aufgaben.length) {
     if (quest && !geschichte.aktiv) questFertig(quest, () => zeigeCode(sicht));
@@ -699,7 +698,7 @@ setzeGespraechKamera((c) => {
   gespraech = c; spieler.kameraFrei = !!c || !!kapselSicht; gSeite = 0;
   if (!c) spieler.figur.gruppe.visible = true;
   document.body.classList.toggle('im-gespraech', !!c);
-  if (c) spieler.figur.gruppe.rotation.y = Math.atan2(c.ort[0] - spieler.position.x, c.ort[2] - spieler.position.z) + Math.PI;
+  if (c) spieler.drehe(Math.atan2(c.ort[0] - spieler.position.x, c.ort[2] - spieler.position.z) + Math.PI);
 });
 let gSeite = 0;
 /** Gesprächskamera: Abstand hinter der Figur, seitlich, Höhe */

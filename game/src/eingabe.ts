@@ -6,7 +6,7 @@ export class Eingabe {
   vor = 0;
   seite = 0;
   laufen = false;
-  /** langsames Gehen (Taste C oder Strg rechts) */
+  /** langsames Gehen (Taste C) */
   langsam = false;
   springen = false;
   /** Sprungtaste wird gehalten: der Sprung geht auf volle Höhe */
@@ -72,7 +72,6 @@ export class Eingabe {
     knopf('aktion', (an) => { this.knopfHalten = an; if (an) this.beiAktion(); });
     // mit der Tastatur ausgelöst (Enter oder Leertaste auf dem Knopf)
     document.getElementById('aktion')!.addEventListener('click', (e) => { if (e.detail === 0 && this.aktiv) this.beiAktion(); });
-    knopf('sprung', (an) => { if (an) this.sprungWunsch = true; });
     knopf('sprung', (an) => { this.sprungKnopf = an; if (an) this.sprungWunsch = true; });
   }
 
@@ -178,10 +177,9 @@ export class Eingabe {
     this.vor = an ? begrenzt(vor) : 0;
     this.seite = an ? begrenzt(seite) : 0;
     this.laufen = laufen;
-    this.langsam = k('KeyC', 'ControlRight');
+    this.langsam = k('KeyC');
     this.springen = an && this.sprungWunsch;
     this.haltenOhneMaus = an && (k('KeyE', 'Space', 'Enter') || this.knopfHalten || pad.hold);
-    this.halten = this.haltenOhneMaus || (an && this.zeiger);
     this.sprungHalten = an && (k('Space') || this.sprungKnopf || pad.sprung);
     this.halten = an && (k('KeyE', 'Space', 'Enter') || this.knopfHalten || pad.hold || this.zeiger);
     // Umsehen nur mit Tastatur: Q und R drehen, Bild auf und Bild ab neigen

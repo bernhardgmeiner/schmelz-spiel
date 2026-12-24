@@ -44,6 +44,8 @@ export class Spieler {
   /** Steigung unter den Füßen in Gehrichtung (0 eben, 0,67 Treppe hinauf, negativ hinunter) */
   hang = 0;
   tempoFaktor = 1;
+  /** Wohin die Folgekamera im Laufen dreht, wenn niemand selbst schaut (zum Beispiel das nächste Tor einer Runde); null = hinter die Figur */
+  kameraZiel: THREE.Vector3 | null = null;
   innen = false;
   geschwindigkeit = 0;
   /** Grundwert für das Sichtfeld; beim Laufen geht es etwas auf. */
@@ -71,6 +73,16 @@ export class Spieler {
   private zuletztSchritt = 0;
   private ohneBlick = 9;
   private seiteAkt = 0;
+  private hebung = 0;
+  /** Was der Kamera die Sicht nimmt: Wände, Böden und Möbel, die neben der Figur bis über Schulterhöhe reichen (Regale, Kästen, Spinde). Tische und Sessel nicht. */
+  private verdeckt = (c: RAPIER.Collider): boolean => {
+    const g = c.collisionGroups() >>> 16;
+    if (g & 1) return true;
+    const f = c.shape as { halfExtents?: { y: number }; halfHeight?: number }, halb = f.halfExtents ? f.halfExtents.y : f.halfHeight;
+    if (halb === undefined) return false;
+    const y = c.translation().y, fuss = this.blickpunkt.y - 1.62;
+    return y + halb > fuss + 1.4 && y - halb < fuss + 1.9;
+  };
   private sprungMerker = 0;
   private gesprungen = false;
   // feste Schritte: Ort vor und nach dem letzten Schritt, Rest der Zeit, Richtung der Figur
@@ -177,10 +189,10 @@ export class Spieler {
     // Stufen nimmt die Kapsel in einem Satz: die Figur zieht weich nach
     g.position.y = Math.abs(g.position.y - pos.y) > 1.2 ? pos.y : THREE.MathUtils.lerp(g.position.y, pos.y, 1 - Math.exp(-dt * (this.amBoden ? 16 : 45)));
     g.rotation.y = this.richtungVor + wickel(this.richtung - this.richtungVor) * a;
-    if (s > 0.01 && frei && stand.einst.kameraFolgt && !this.kameraFrei && this.ohneBlick > (e.touch ? 1.5 : 0.7) && this.amBoden) {
-      // Kamera dreht sich sanft hinter die Figur, wenn man nicht selbst schaut
-      const ab = wickel(Math.atan2(wunsch.x, wunsch.z) + Math.PI - this.gierwinkel);
-      if (Math.abs(ab) < 2.5) this.gierwinkel += THREE.MathUtils.clamp(ab * FREI.folgt, -FREI.folgtMax, FREI.folgtMax) * dt * Math.min(1, this.geschwindigkeit / 2.5);
+    if (s > 0.01 && stand.einst.kameraFolgt && !this.kameraFrei && this.ohneBlick > (e.touch ? 1.5 : 0.7) && this.amBoden) {
+      // Kamera dreht sich sanft hinter die Figur, wenn man nicht selbst schaut; in einer Runde zum nächsten Tor
+      const z = this.kameraZiel, ab = wickel((z ? Math.atan2(z.x - pos.x, z.z - pos.z) : Math.atan2(wunsch.x, wunsch.z)) + Math.PI - this.gierwinkel), f = z ? 2 : 1;
+      if (Math.abs(ab) < 2.5 || z) this.gierwinkel += THREE.MathUtils.clamp(ab * FREI.folgt * f, -FREI.folgtMax * f, FREI.folgtMax * f) * dt * Math.min(1, this.geschwindigkeit / 2.5);
     }
     // In die Kurve legen, beim Antritt vor- und beim Bremsen zurücklehnen
     const k = 1 - Math.exp(-dt * 7);
@@ -293,6 +305,12 @@ export class Spieler {
     this.ortNach.set(p.x + k.x, p.y + k.y - HALBE_HOEHE - RADIUS, p.z + k.z);
   }
 
+  /** Wie weit ist es von einem Punkt in eine Richtung frei? Wände und Böden zählen, Möbel nicht. Für Kameras neben der Verfolgung (Foto). */
+  freiBis(von: THREE.Vector3, richtung: THREE.Vector3, weit: number): number {
+    const h = this.physik.castShape(von, DREH0, richtung, this.kugel, 0, weit, true, undefined, undefined, this.form, this.koerper, this.verdeckt);
+    return h ? Math.max(0, h.time_of_impact) : weit;
+  }
+
   /** Liegt in Gehrichtung eine Stufe bis 42 cm mit Platz darauf, beginnt der Schritt hinauf. */
   private stufeHinauf(p: { x: number; y: number; z: number }, dx: number, dz: number, v: number) {
     const fuss = p.y - HALBE_HOEHE - RADIUS, ich = this.form, k = this.koerper;
@@ -334,26 +352,32 @@ export class Spieler {
     const re = new THREE.Vector3(Math.cos(this.gierwinkel), 0, -Math.sin(this.gierwinkel));
     {
       // Schulterblick, Figur steht links der Mitte; an Wänden rückt die Kamera zur Mitte
-      const hs = this.physik.castRay(new RAPIER.Ray(bp, re), FREI.schulter + 0.3, true, undefined, FILTER_KAMERA, this.form, this.koerper);
+      const hs = this.physik.castRay(new RAPIER.Ray(bp, re), FREI.schulter + 0.3, true, undefined, undefined, this.form, this.koerper, this.verdeckt);
       const soll = hs ? Math.max(0, hs.timeOfImpact - 0.3) : FREI.schulter;
       this.seiteAkt = THREE.MathUtils.lerp(this.seiteAkt, soll, 1 - Math.exp(-dt * 6));
       bp.addScaledVector(re, this.seiteAkt);
     }
     const r = new THREE.Vector3(Math.sin(this.gierwinkel) * Math.cos(this.neigung), Math.sin(this.neigung), Math.cos(this.gierwinkel) * Math.cos(this.neigung));
     const wunsch = this.innen ? Math.min(this.abstand, FREI.abstandInnen) : Math.max(1.8, this.abstand - 0.8);
+    // Eng (Rücken zur Wand): Die Kamera steigt über die Figur und schaut hinunter, statt in sie hineinzufahren
+    const enge = this.physik.castShape(bp, DREH0, r, this.kugel, 0, 1.8, true, undefined, undefined, this.form, this.koerper, this.verdeckt);
+    const eng = enge ? THREE.MathUtils.clamp((1.7 - enge.time_of_impact) / 0.9, 0, 1) : 0;
+    this.hebung += (eng - this.hebung) * (1 - Math.exp(-dt * (eng > this.hebung ? 7 : 2.5)));
+    const neigung = THREE.MathUtils.lerp(this.neigung, Math.max(this.neigung, 1.25), this.hebung);
+    if (this.hebung > 0.002) r.set(Math.sin(this.gierwinkel) * Math.cos(neigung), Math.sin(neigung), Math.cos(this.gierwinkel) * Math.cos(neigung));
     // Hart: Eine kleine Kugel fährt vom Kopf zur Kamera. Was sie aufhält, hält auch die Kamera auf, sofort.
     let hart = wunsch;
-    const kh = this.physik.castShape(bp, DREH0, r, this.kugel, 0, wunsch, true, undefined, FILTER_KAMERA, this.form, this.koerper);
+    const kh = this.physik.castShape(bp, DREH0, r, this.kugel, 0, wunsch, true, undefined, undefined, this.form, this.koerper, this.verdeckt);
     if (kh) {
       hart = kh.time_of_impact;
-      if (hart < 0.05) { const sh = this.physik.castRay(new RAPIER.Ray(bp, r), wunsch + 0.3, true, undefined, FILTER_KAMERA, this.form, this.koerper); hart = sh ? sh.timeOfImpact - 0.25 : wunsch; }
+      if (hart < 0.05) { const sh = this.physik.castRay(new RAPIER.Ray(bp, r), wunsch + 0.3, true, undefined, undefined, this.form, this.koerper, this.verdeckt); hart = sh ? sh.timeOfImpact - 0.25 : wunsch; }
       hart = Math.max(0.5, hart);
     }
     // Weich: Fühler links, rechts und unterhalb sehen die Wand kommen, die Kamera weicht ihr vorher aus statt zu springen
     let weich = hart;
     for (const [gier, neig, mass] of FUEHLER) {
-      const w = this.gierwinkel + gier, ng = this.neigung + neig, d = { x: Math.sin(w) * Math.cos(ng), y: Math.sin(ng), z: Math.cos(w) * Math.cos(ng) };
-      const fh = this.physik.castRay(new RAPIER.Ray(bp, d), wunsch, true, undefined, FILTER_KAMERA, this.form, this.koerper);
+      const w = this.gierwinkel + gier, ng = neigung + neig, d = { x: Math.sin(w) * Math.cos(ng), y: Math.sin(ng), z: Math.cos(w) * Math.cos(ng) };
+      const fh = this.physik.castRay(new RAPIER.Ray(bp, d), wunsch, true, undefined, undefined, this.form, this.koerper, this.verdeckt);
       if (fh) weich = Math.min(weich, Math.max(0.9, fh.timeOfImpact * mass));
     }
     this.aktAbstand += (weich - this.aktAbstand) * (1 - Math.exp(-dt * (weich < this.aktAbstand ? 12 : 3.2)));
@@ -361,7 +385,7 @@ export class Spieler {
     this.kamera.position.copy(bp).addScaledVector(r, this.aktAbstand);
     if (!ruhig) this.kamera.position.y -= this.nick;
     this.kamera.lookAt(bp.x, bp.y - (ruhig ? 0 : this.nick * 0.6), bp.z);
-    g.visible = this.aktAbstand > 0.95;
+    g.visible = this.aktAbstand > 0.62;
     bp.addScaledVector(re, -this.seiteAkt);
   }
 }

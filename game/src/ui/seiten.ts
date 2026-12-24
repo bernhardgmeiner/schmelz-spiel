@@ -9,7 +9,7 @@ import type { Aufgabe } from '../aufgaben/daten';
 import { alle } from '../aufgaben/speicher';
 import { jahreszeit, speichere, stand, type Einstellungen } from '../kern/stand';
 import { lautstaerke, spieleNoten } from '../kern/ton';
-import { ALTERSSTUFEN, FRISUREN, GESCHLECHTER, HAAR, HAUT, HOSE, JACKE, RUCKSACK, koerperFuer, koerperWahl, type Altersstufe, type Geschlecht, type Wahl } from '../welt/figur2';
+import { ALTERSSTUFEN, FRISUREN, GESCHLECHTER, HAAR, HAUT, HOSE, JACKE, RUCKSACK, STARTFRISUR, koerperFuer, koerperWahl, type Altersstufe, type Geschlecht, type Wahl } from '../welt/figur2';
 import { kapselbuch, type Geschichte } from '../spiel/geschichte';
 import { LEXIKON } from '../spiel/lexikon';
 import { SPIELNAMEN, wertText } from '../spiel/minispiele';
@@ -282,21 +282,26 @@ export function zeigeFigur(sp: Spielsicht, erst?: () => void) {
       return b;
     }));
     male();
-    return el('div', 'wahl', el('span', '', name), reihe);
+    const aus = el('div', 'wahl', el('span', '', name), reihe); (aus as HTMLElement & { male?: () => void }).male = male;
+    return aus;
   };
   const x = t(), kw = () => koerperWahl(f);
+  // Solange die Frisur nicht selbst gewählt wurde, bringt die Wahl von Geschlecht und Alter eine passende mit
+  const selbst = () => f.selbst ?? (f.frisur !== 'kurz');
+  const start = () => { const k = kw(); if (!selbst() && k.g) { f.frisur = STARTFRISUR[k.g][k.a]; f.selbst = false; } (frisuren as HTMLElement & { male?: () => void }).male?.(); };
   const koerper = [
-    karten<Geschlecht>(l({ de: 'Geschlecht', en: 'Gender' }), GESCHLECHTER.map(([id, name]) => [id, l(name)]), () => kw().g, (g) => { f.koerper = koerperFuer(g, kw().a); f.ohne = false; }, 'gross'),
-    karten<Altersstufe>(l({ de: 'Alter', en: 'Age' }), ALTERSSTUFEN.map(([id, name]) => [id, l(name)]), () => kw().a, (a) => { f.ohne = kw().g === null; f.koerper = koerperFuer(kw().g ?? 'd', a); }, 'gross'),
+    karten<Geschlecht>(l({ de: 'Geschlecht', en: 'Gender' }), GESCHLECHTER.map(([id, name]) => [id, l(name)]), () => kw().g, (g) => { f.koerper = koerperFuer(g, kw().a); f.ohne = false; start(); }, 'gross'),
+    karten<Altersstufe>(l({ de: 'Alter', en: 'Age' }), ALTERSSTUFEN.map(([id, name]) => [id, l(name)]), () => kw().a, (a) => { f.ohne = kw().g === null; f.koerper = koerperFuer(kw().g ?? 'd', a); start(); }, 'gross'),
   ];
   // Wer nur das Alter umstellt, hat damit kein Geschlecht gewählt: Die neutrale Figur gibt es in beiden Größen (f.ohne merkt sich das).
+  const frisuren = karten(x.frisur, FRISUREN.map((h): [string, string] => [h, l(FRISURNAMEN[h])]), () => f.frisur, (h) => { f.frisur = h; f.selbst = true; });
   const aussehen = [
-    farben(x.haut, 'haut', HAUT), karten(x.frisur, FRISUREN.map((h): [string, string] => [h, l(FRISURNAMEN[h])]), () => f.frisur, (h) => { f.frisur = h; }), farben(x.haar, 'haar', HAAR),
+    farben(x.haut, 'haut', HAUT), frisuren, farben(x.haar, 'haar', HAAR),
     farben(x.jacke, 'jacke', JACKE), farben(x.hose, 'hose', HOSE), farben(x.rucksack, 'rucksack', RUCKSACK),
   ];
   const zufall = () => {
     const z = (m: number) => Math.floor(Math.random() * m);
-    Object.assign(f, { haut: z(HAUT.length), haar: z(HAAR.length), jacke: z(JACKE.length), hose: z(HOSE.length), rucksack: z(RUCKSACK.length), frisur: FRISUREN[z(FRISUREN.length)] });
+    Object.assign(f, { haut: z(HAUT.length), haar: z(HAAR.length), jacke: z(JACKE.length), hose: z(HOSE.length), rucksack: z(RUCKSACK.length), frisur: FRISUREN[z(FRISUREN.length)], selbst: true });
     geaendert();
   };
   if (erst) {
@@ -324,8 +329,8 @@ export function zeigeFigur(sp: Spielsicht, erst?: () => void) {
 export function zeigeHilfe(sp: Spielsicht) {
   const w = oeffneFenster({ titel: t().hilfe });
   const pc: [string, string][] = sprache() === 'de'
-    ? [['W A S D', 'Bewegen (oder Pfeiltasten)'], ['Umschalt', 'Laufen'], ['C', 'Langsam gehen'], ['Leertaste', 'Springen'], ['Maus ziehen', 'Umsehen'], ['Mausrad', 'Abstand'], ['E', 'Untersuchen, ansprechen, lesen'], ['H', 'Weg zeigen'], ['M', 'Karte'], ['J', 'Kapselbuch'], ['Esc', 'Menü']]
-    : [['W A S D', 'Move (or arrow keys)'], ['Shift', 'Run'], ['C', 'Walk slowly'], ['Space', 'Jump'], ['Drag mouse', 'Look around'], ['Wheel', 'Distance'], ['E', 'Examine, talk, read'], ['H', 'Show the way'], ['M', 'Map'], ['J', 'Capsule book'], ['Esc', 'Menu']];
+    ? [['W A S D', 'Bewegen (oder Pfeiltasten)'], ['Umschalt', 'Laufen'], ['C', 'Langsam gehen'], ['Q R', 'Umsehen ohne Maus (Bild auf, Bild ab: neigen)'], ['Leertaste', 'Springen'], ['Maus ziehen', 'Umsehen'], ['Mausrad', 'Abstand'], ['E', 'Untersuchen, ansprechen, lesen'], ['H', 'Weg zeigen'], ['M', 'Karte'], ['J', 'Kapselbuch'], ['Esc', 'Menü']]
+    : [['W A S D', 'Move (or arrow keys)'], ['Shift', 'Run'], ['C', 'Walk slowly'], ['Q R', 'Look around without a mouse (Page Up, Page Down: tilt)'], ['Space', 'Jump'], ['Drag mouse', 'Look around'], ['Wheel', 'Distance'], ['E', 'Examine, talk, read'], ['H', 'Show the way'], ['M', 'Map'], ['J', 'Capsule book'], ['Esc', 'Menu']];
   const touch: [string, string][] = sprache() === 'de'
     ? [['Linker Daumen', 'Gehen, ganz außen laufen'], ['Rechter Daumen', 'Umsehen'], ['Taste rechts unten', 'Untersuchen, ansprechen, lesen'], ['Pfeil nach oben', 'Springen'], ['Tipp aufs Ziel', 'Weg zeigen']]
     : [['Left thumb', 'Walk, push to the edge to run'], ['Right thumb', 'Look around'], ['Button at the bottom right', 'Examine, talk, read'], ['Up arrow', 'Jump'], ['Tap the goal', 'Show the way']];

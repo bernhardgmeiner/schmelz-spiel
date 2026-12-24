@@ -26,7 +26,7 @@ import { figurOffen, paketName, zeigeCode, zeigeEinstellungen, zeigeFigur, zeige
 import { baueWelt, type Welt } from './welt';
 import { DACH_Y, stockwerk } from './welt/masse';
 import { bildketteMoeglich, bildtonEinrichten, Nach } from './welt/nach';
-import { figurenEingesetzt, figurenVorladen, setzeFigurenStufe } from './welt/figur2';
+import { augenhoehe, figurenEingesetzt, figurenVorladen, raeumeSicht, setzeFigurenStufe } from './welt/figur2';
 import { programmeFertig, schattenFilter } from './welt/stoffe';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -616,6 +616,9 @@ setzeGespraechKamera((c) => {
   if (c) spieler.figur.gruppe.rotation.y = Math.atan2(c.ort[0] - spieler.position.x, c.ort[2] - spieler.position.z) + Math.PI;
 });
 let gSeite = 0;
+/** Gesprächskamera: Abstand hinter der Figur, seitlich, Höhe */
+const G_QUER = [[1.0, 0.86, 1.66], [0.62, 0.66, 1.76], [0.28, 0.5, 1.88]], G_HOCH = [[1.25, 0.42, 1.72], [0.7, 0.36, 1.8], [0.3, 0.3, 1.9]];
+addEventListener('resize', () => { gSeite = 0; }); // nach dem Drehen des Geräts neu einrichten
 const frei = (von: THREE.Vector3, nach: THREE.Vector3) => { const r = nach.clone().sub(von), l = r.length(); return !physik.castRay(new RAPIER.Ray(von, r.normalize()), l + 0.25, true); };
 const kZiel = new THREE.Vector3(), kBlick = new THREE.Vector3(), kBlickAkt = new THREE.Vector3(); let ersterBlick = true;
 function freieKamera(dt: number, zeit: number) {
@@ -626,8 +629,8 @@ function freieKamera(dt: number, zeit: number) {
     const schmal = innerWidth <= 760;
     // Figur in die freie Fläche links vom Fenster rücken
     const f = document.querySelector('.fenster')?.getBoundingClientRect(), anteil = f ? f.width / innerWidth : 0.35;
-    const halb = 2.7 * Math.tan(THREE.MathUtils.degToRad(kamera.fov / 2)) * kamera.aspect;
-    kZiel.copy(g.position).addScaledVector(vorn, schmal ? 3.4 : 2.7).add(new THREE.Vector3(0, 1.35, 0));
+    const halb = 2.25 * Math.tan(THREE.MathUtils.degToRad(kamera.fov / 2)) * kamera.aspect;
+    kZiel.copy(g.position).addScaledVector(vorn, schmal ? 3.2 : 2.25).add(new THREE.Vector3(0, 1.3, 0)); // die Figur groß im Bild
     kBlick.copy(g.position).add(new THREE.Vector3(0, schmal ? 0.1 : 0.95, 0)).addScaledVector(quer, schmal ? 0 : halb * anteil);
   } else if (inspekt) {
     // Nah an das Ding heran, das Ding steht links, die Aufgabe rechts daneben
@@ -658,12 +661,28 @@ function freieKamera(dt: number, zeit: number) {
     // Über die Schulter, Figur am Bildrand, das Gegenüber im rechten Drittel
     const c = new THREE.Vector3(...gespraech.ort), p = spieler.position, hin = c.clone().sub(p).setY(0).normalize(), quer = new THREE.Vector3(-hin.z, 0, hin.x);
     const kopf = p.clone().add(new THREE.Vector3(0, 1.5, 0));
-    const ort = (seite: number) => p.clone().addScaledVector(hin, -1.0).addScaledVector(quer, 0.86 * seite).add(new THREE.Vector3(0, 1.66, 0));
-    if (!gSeite) gSeite = innerHeight > innerWidth ? 2 : frei(kopf, ort(1)) ? 1 : frei(kopf, ort(-1)) ? -1 : 2;
-    if (gSeite === 2) { kZiel.copy(kopf).addScaledVector(hin, 0.25); } else kZiel.copy(ort(gSeite));
-    kBlick.copy(c).add(new THREE.Vector3(0, 1.42, 0)).addScaledVector(quer, -0.38 * (gSeite === 2 ? 0 : gSeite));
-    spieler.figur.gruppe.visible = gSeite !== 2;
-    const fov = 36; if (Math.abs(kamera.fov - fov) > 0.01) { kamera.fov = fov; kamera.updateProjectionMatrix(); }
+    const hochkant = innerHeight > innerWidth, niedrig = innerHeight < 480;
+    // Augenhöhe des Gegenübers: Die Figuren sind verschieden groß
+    const gegen = bewohner.find((b) => b.c.id === gespraech!.id), augen = gegen ? augenhoehe(gegen.f) : 1.5;
+    // Standorte hinter der Schulter, vom weiten zum engen; ist kein Platz (Wand im Rücken), rückt die Kamera näher und höher
+    const ORTE = hochkant ? G_HOCH : G_QUER;
+    const ort = (i: number, seite: number) => p.clone().addScaledVector(hin, -ORTE[i][0]).addScaledVector(quer, ORTE[i][1] * seite).add(new THREE.Vector3(0, ORTE[i][2], 0));
+    if (!gSeite) { gSeite = 9; for (let i = 0; i < ORTE.length && gSeite === 9; i++) for (const s of [1, -1]) if (frei(kopf, ort(i, s))) { gSeite = s * (i + 1); break; } }
+    const abstand = Math.max(0.8, Math.hypot(c.x - p.x, c.z - p.z));
+    let fov = hochkant ? 50 : 36;
+    if (gSeite === 9) {
+      // Letzter Ausweg: aus den eigenen Augen. Das Sichtfeld richtet sich nach dem Abstand, damit Kopf und Schultern ganz im Bild sind
+      kZiel.copy(kopf).addScaledVector(hin, 0.25);
+      kBlick.copy(c).add(new THREE.Vector3(0, augen - 0.12, 0));
+      fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(2 * Math.atan((hochkant ? 0.75 : 0.5) / Math.max(0.5, abstand - 0.25))), 36, 78);
+    } else {
+      kZiel.copy(ort(Math.abs(gSeite) - 1, Math.sign(gSeite)));
+      kBlick.copy(c).add(new THREE.Vector3(0, augen - 0.08, 0)).addScaledVector(quer, -(hochkant ? 0.12 : 0.38) * Math.sign(gSeite));
+    }
+    // Der Text liegt unten über dem Bild: das Gesicht gehört in den freien Teil darüber
+    if (hochkant) kBlick.y -= 0.36 * (abstand / 1.8); else if (niedrig) kBlick.y -= 0.3;
+    spieler.figur.gruppe.visible = gSeite !== 9;
+    if (Math.abs(kamera.fov - fov) > 0.01) { kamera.fov = fov; kamera.updateProjectionMatrix(); }
     schnell = 4;
   } else if (!gestartet) {
     const w = stand.einst.ruhig ? 0 : Math.sin(zeit * 0.06) * 0.35;
@@ -723,6 +742,8 @@ function bild(dt: number) {
   welt!.sichtbarkeit(kamera.position);
   animiere(stationen, zeit, mitte, welt!.zeigt);
   animiereCharaktere(bewohner, zeit, mitte, (id) => geschichte.ruft(id), gespraech?.id ?? null, welt!.zeigt);
+  // Niemand steht der Kamera im Bild: wer zu nah davor oder zwischen Kamera und Aufgabe steht, wird für den Moment ausgeblendet
+  raeumeSicht(kamera.position, [spieler.figur, gespraech ? bewohner.find((b) => b.c.id === gespraech!.id)?.f : null], inspekt ? 1.5 : 1.1, inspekt?.pos);
   kapsel.update(dt);
   if (gestartet) {
     const frei = spielBereit() && !mini.laeuft;

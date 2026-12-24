@@ -89,7 +89,9 @@ export const figurenBereit = () => !!verzeichnis && !!bewegung;
 /** Was die Spieler:in über den Körper ihrer Figur festlegt. Liegt in stand.figur, also nur im Browser; der Abschlusscode kennt es nicht. */
 export type Geschlecht = 'w' | 'm' | 'd';
 export type Altersstufe = 'k' | 'j';
-export type Wahl = typeof stand.figur & { koerper?: string; /** Körper steht fest, aber kein Geschlecht gewählt */ ohne?: boolean; /** Die Frage vor dem ersten Start ist erledigt */ gefragt?: boolean };
+export type Wahl = typeof stand.figur & { koerper?: string; /** Körper steht fest, aber kein Geschlecht gewählt */ ohne?: boolean; /** Die Frage vor dem ersten Start ist erledigt */ gefragt?: boolean; /** Frisur selbst gewählt */ selbst?: boolean };
+/** Frisur, mit der eine Figur beginnt, solange noch keine selbst gewählt wurde. Alle Frisuren bleiben für alle wählbar. */
+export const STARTFRISUR: Record<Geschlecht, Record<Altersstufe, string>> = { w: { k: 'zopf', j: 'lang' }, m: { k: 'kurz', j: 'kurz' }, d: { k: 'locken', j: 'undercut' } };
 export const GESCHLECHTER: [Geschlecht, { de: string; en: string }][] = [['w', { de: 'Weiblich', en: 'Female' }], ['m', { de: 'Männlich', en: 'Male' }], ['d', { de: 'Divers', en: 'Non-binary' }]];
 export const ALTERSSTUFEN: [Altersstufe, { de: string; en: string }][] = [['k', { de: 'Jünger', en: 'Younger' }], ['j', { de: 'Älter', en: 'Older' }]];
 const KOERPER: Record<Altersstufe, Record<Geschlecht, string>> = { k: { w: 'kw', m: 'km', d: 'kd' }, j: { w: 'ja', m: 'jm', d: 'jd' } };
@@ -422,6 +424,22 @@ export function figurenNahe(p: THREE.Vector3, r: number, selbst: Figur, f: (dx: 
     const e = a.gruppe.matrixWorld.elements, dx = p.x - e[12], dz = p.z - e[14];
     if (Math.abs(dx) > r || Math.abs(dz) > r || Math.abs(p.y - e[13] - (a.sitzt ? alt.SITZ : 0)) > 1.3) continue;
     const d = Math.hypot(dx, dz); if (d < r) f(dx, dz, d);
+  }
+}
+/** Augenhöhe über dem Standpunkt der Figur */
+export function augenhoehe(f: Figur) { return f.neu ? f.neu.k.info.auge * f.gruppe.scale.y : 1.5 * f.gruppe.scale.y; }
+/** Figuren ausblenden, die der Kamera im Weg stehen: näher als nah an der Kamera oder, mit Ziel, dicht an der Sichtlinie dorthin.
+ *  Nach den Updates der Figuren aufrufen; die setzen die Sichtbarkeit in jedem Bild neu. */
+export function raeumeSicht(kamera: THREE.Vector3, bleibt: (Figur | null | undefined)[], nah: number, ziel?: THREE.Vector3) {
+  const zx = ziel ? ziel.x - kamera.x : 0, zz = ziel ? ziel.z - kamera.z : 0, zl = zx * zx + zz * zz;
+  for (const a of alle) {
+    if (!a.gruppe.visible || bleibt.includes(a)) continue;
+    const e = a.gruppe.matrixWorld.elements, dx = e[12] - kamera.x, dz = e[14] - kamera.z;
+    if (ziel && Math.hypot(e[12] - ziel.x, e[14] - ziel.z) < 0.8) continue; // die Figur, um die es geht
+    if (Math.abs(dx) > 8 || Math.abs(dz) > 8 || kamera.y < e[13] - 0.5 || kamera.y > e[13] + 2.6) continue;
+    let weg = dx * dx + dz * dz < nah * nah;
+    if (!weg && zl > 0.01) { const t = THREE.MathUtils.clamp((dx * zx + dz * zz) / zl, 0, 0.92); weg = Math.hypot(dx - zx * t, dz - zz * t) < 0.55; }
+    if (weg) a.gruppe.visible = false;
   }
 }
 /** Wie oft ein Fuß seit Beginn aufgesetzt hat (für Schrittgeräusche); -1 bei der Baukastenfigur */

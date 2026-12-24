@@ -25,6 +25,7 @@ export class Eingabe {
   private ziehen: { id: number; x: number; y: number } | null = null;
   private stick: { id: number; x: number; y: number; dx: number; dy: number } | null = null;
   private sX = 0;
+  private blickZeit = 0;
   private sY = 0;
   private sZoom = 0;
   private sprungWunsch = false;
@@ -50,7 +51,7 @@ export class Eingabe {
         if (e.code === 'Space') this.sprungWunsch = true;
       }
       this.tasten.add(e.code);
-      if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
+      if (e.code.startsWith('Arrow') || e.code.startsWith('Page') || e.code === 'Space') e.preventDefault();
     });
     addEventListener('keyup', (e) => this.tasten.delete(e.code));
     addEventListener('blur', () => this.loslassen());
@@ -161,6 +162,9 @@ export class Eingabe {
     this.springen = an && this.sprungWunsch;
     this.sprungHalten = an && (k('Space') || this.sprungKnopf || pad.sprung);
     this.halten = an && (k('KeyE', 'Space', 'Enter') || this.knopfHalten || pad.hold || this.zeiger);
+    // Umsehen nur mit Tastatur: Q und R drehen, Bild auf und Bild ab neigen
+    const jetzt = performance.now(), dt = Math.min(0.05, (jetzt - (this.blickZeit || jetzt)) / 1000); this.blickZeit = jetzt;
+    this.sX += ((k('KeyR') ? 1 : 0) - (k('KeyQ') ? 1 : 0)) * 2.2 * dt; this.sY += ((k('PageDown') ? 1 : 0) - (k('PageUp') ? 1 : 0)) * 1.3 * dt;
     this.blickX = an ? this.sX : 0; this.blickY = an ? this.sY : 0; this.zoom = an ? this.sZoom : 0;
     this.sX = this.sY = this.sZoom = 0;
     this.sprungWunsch = false;

@@ -8,6 +8,7 @@ import { pseudoZufall } from './bauer';
 import { RAND } from './boden';
 import type { Maske } from './karte';
 import type { Jahreszeit } from './jahr';
+import { durchsichtig } from './sicht';
 import { belege, gemeinsam, LATERNEN_GLSL } from './stoffe';
 
 /** x, z, Höhe in Metern, Art (0 Laub, 1 Nadel, 2 Birke, 3 Schwarzkiefer), eigene Farbe, Versatz nach unten (Sträucher) */
@@ -154,8 +155,8 @@ export class Baeume {
     for (let art = 0; art < 4; art++) {
       const mein = liste.map((b, i) => [b, i] as const).filter(([b]) => b[3] === art).map(([, i]) => i), n = Math.max(1, mein.length), max = Math.min(n, 260);
       const map = tex[art === 3 ? 2 : art === 1 ? 1 : 0], kg = krone(art, 7 + art, winter), sg = stamm(art);
-      const km = new THREE.MeshLambertMaterial({ map, vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.5 }); wind(km, 0.006, false, winter && art !== 0 && art !== 2);
-      const rinde = belege(new THREE.MeshLambertMaterial({ color: art === 2 ? 0xd8d4ca : art === 3 ? 0x6b6058 : winter ? 0x6a5f55 : 0x7b7064 }), { art: 'aussen', stoff: 'rinde', rund: true });
+      const km = new THREE.MeshLambertMaterial({ map, vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.5 }); wind(km, 0.006, false, winter && art !== 0 && art !== 2); durchsichtig(km, false);
+      const rinde = durchsichtig(belege(new THREE.MeshLambertMaterial({ color: art === 2 ? 0xd8d4ca : art === 3 ? 0x6b6058 : winter ? 0x6a5f55 : 0x7b7064 }), { art: 'aussen', stoff: 'rinde', rund: true }));
       const S = new THREE.InstancedMesh(sg, rinde, max), K = new THREE.InstancedMesh(kg, km, max);
       K.setColorAt(0, this.farben[0]); // legt den Farbpuffer an
       const F = this.fernNetz(this.aufnahme(renderer, kg, sg, map, winter ? (art === 1 || art === 3 ? 1 : 2) : 0), n, art === 2);

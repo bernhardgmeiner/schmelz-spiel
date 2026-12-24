@@ -6,10 +6,11 @@ import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { Eingabe } from './eingabe';
 import { alsSpieler, ausWahl, baueFigur, bewege, entsorge, figurenNahe, lande, schritte, springe, type Bodentreffer, type Figur } from './welt/figur2';
-import { FILTER_KAMERA } from './welt/bauer';
+import { FILTER_KAMERA, SCHMAL } from './welt/bauer';
+import { SICHT } from './welt/sicht';
 import { stand } from './kern/stand';
 import { klang, type Untergrund } from './kern/ton';
-import { BODEN, imDachhof, STADION } from './welt/masse';
+import { BODEN, GALERIE, imDachhof, STADION } from './welt/masse';
 import type { P3 } from './spiel/orte';
 
 const RADIUS = 0.32;
@@ -76,11 +77,12 @@ export class Spieler {
   private hebung = 0;
   private gedraenge = 0;
   private amTouch = false;
-  /** Was der Kamera die Sicht nimmt: Wände, Böden und Möbel, die neben der Figur bis über Schulterhöhe reichen (Regale, Kästen, Spinde). Tische und Sessel nicht. */
+  /** Was der Kamera die Sicht nimmt: Wände, Böden und Möbel, die neben der Figur bis über Schulterhöhe reichen (Regale, Kästen, Spinde). Tische und Sessel nicht. Im Freien auch nichts Schmales: Stämme, Laternen und Pfosten werden stattdessen durchsichtig (welt/sicht.ts). */
   private verdeckt = (c: RAPIER.Collider): boolean => {
-    const g = c.collisionGroups() >>> 16;
+    const g = c.collisionGroups() >>> 16, f = c.shape as { halfExtents?: { x: number; y: number; z: number }; halfHeight?: number; radius?: number };
+    if (!this.innen && (f.halfExtents ? Math.max(f.halfExtents.x, f.halfExtents.z) : f.radius ?? 9) < SCHMAL) return false;
     if (g & 1) return true;
-    const f = c.shape as { halfExtents?: { y: number }; halfHeight?: number }, halb = f.halfExtents ? f.halfExtents.y : f.halfHeight;
+    const halb = f.halfExtents ? f.halfExtents.y : f.halfHeight;
     if (halb === undefined) return false;
     const y = c.translation().y, fuss = this.blickpunkt.y - 1.62;
     return y + halb > fuss + 1.4 && y - halb < fuss + 1.9;
@@ -218,7 +220,7 @@ export class Spieler {
     const tritt = schritte(this.figur), nr = tritt >= 0 ? tritt : Math.floor(this.schritt / Math.PI); // die neue Figur zählt ihre Schritte selbst
     if (this.amBoden && this.staerke > 0.2 && nr !== this.zuletztSchritt) { this.zuletztSchritt = nr; klang.schritt(this.untergrund(), 0.65 + 0.35 * this.staerke); }
 
-    if (!this.kameraFrei) this.kameraNachziehen(dt);
+    if (!this.kameraFrei) this.kameraNachziehen(dt); else SICHT.uSicht.value.w = 0;
   }
 
   /** Ein fester Schritt der Bewegung. s = Ausschlag der Eingabe 0 bis 1, v = Wunschtempo. */
@@ -281,11 +283,12 @@ export class Spieler {
     // Am Boden kein Druck nach unten: der hielt die Figur an den Sitzstufen der Atriumgrube fest (Stufen steigen ging nur im Lauf).
     // Das Einrasten am Boden hält sie auch so unten.
     let mx = t.x * dt, mz = t.z * dt, my = this.amBoden && this.fallen <= 0 ? -0.002 : this.fallen * dt;
-    this.hang = 0;
-    if (this.amBoden && this.fallen <= 0 && (mx || mz)) {
+    this.hang = 0; let unten = -Infinity;
+    if (this.amBoden && this.fallen <= 0) {
       const s = this.strahl; s.origin.x = p.x; s.origin.y = p.y; s.origin.z = p.z;
       const h = this.physik.castRayAndGetNormal(s, HALBE_HOEHE + RADIUS + 0.35, false, undefined, FILTER_KAMERA, this.form, this.koerper);
-      if (h && h.normal.y > 0.7 && h.normal.y < 0.995) {
+      if (h && h.normal.y >= 0.995) unten = p.y - h.timeOfImpact + HALBE_HOEHE + RADIUS + 0.012;
+      if (h && (mx || mz) && h.normal.y > 0.7 && h.normal.y < 0.995) {
         const steigt = -(h.normal.x * mx + h.normal.z * mz) / h.normal.y, lang = Math.hypot(mx, mz), st = steigt / lang;
         const f = st > 0 ? 1 - 0.26 * Math.min(1, st / 0.667) : 1 - 0.1 * Math.min(1, -st / 0.667);
         mx *= f; mz *= f; my = steigt * f - 0.25 * dt; this.hang = st;
@@ -293,6 +296,8 @@ export class Spieler {
     }
     this.regler.computeColliderMovement(this.form, { x: mx + ax, y: my, z: mz + az });
     const k = this.regler.computedMovement();
+    // Auf den großen Bodenplatten im Freien rechnet der Regler ungenau und drückt die Figur bis zu 17 cm hinein: Der Boden unter der Mitte gilt
+    if (this.regler.computedGrounded() && p.y + k.y < unten) k.y = unten - p.y;
     if (this.fallen > 0 && k.y < this.fallen * dt * 0.4) this.fallen = 0; // Kopf angestoßen
     const vorher = this.amBoden;
     this.amBoden = this.regler.computedGrounded();
@@ -368,13 +373,15 @@ export class Spieler {
       bp.addScaledVector(re, this.seiteAkt);
     }
     const r = new THREE.Vector3(Math.sin(this.gierwinkel) * Math.cos(this.neigung), Math.sin(this.neigung), Math.cos(this.gierwinkel) * Math.cos(this.neigung));
-    const wunsch = this.innen ? Math.min(this.abstand, FREI.abstandInnen) : Math.max(1.8, this.abstand - 0.8);
+    let wunsch = this.innen ? Math.min(this.abstand, FREI.abstandInnen) : Math.max(1.8, this.abstand - 0.8);
     // Eng (Rücken zur Wand): Die Kamera steigt über die Figur und schaut hinunter, statt in sie hineinzufahren
     const enge = this.physik.castShape(bp, DREH0, r, this.kugel, 0, 1.8, true, undefined, undefined, this.form, this.koerper, this.verdeckt);
     const eng = enge ? THREE.MathUtils.clamp((1.7 - enge.time_of_impact) / 0.9, 0, 1) : 0;
     this.hebung += (eng - this.hebung) * (1 - Math.exp(-dt * (eng > this.hebung ? 7 : 2.5)));
     const neigung = THREE.MathUtils.lerp(this.neigung, Math.max(this.neigung, 1.25), this.hebung);
     if (this.hebung > 0.002) r.set(Math.sin(this.gierwinkel) * Math.cos(neigung), Math.sin(neigung), Math.cos(this.gierwinkel) * Math.cos(neigung));
+    // In den oberen Stockwerken bleibt die Kamera unter der Decke
+    if (this.innen && g.position.y > GALERIE - 0.8 && r.y > 0.05) wunsch = Math.min(wunsch, Math.max(0.6, (g.position.y + 3.2 - bp.y) / r.y));
     // Hart: Eine kleine Kugel fährt vom Kopf zur Kamera. Was sie aufhält, hält auch die Kamera auf, sofort.
     let hart = wunsch;
     const kh = this.physik.castShape(bp, DREH0, r, this.kugel, 0, wunsch, true, undefined, undefined, this.form, this.koerper, this.verdeckt);
@@ -396,7 +403,10 @@ export class Spieler {
     if (this.aktAbstand > hart) this.aktAbstand = Math.min(hart + 0.06, hart + (this.aktAbstand - hart) * Math.exp(-dt * 30));
     this.kamera.position.copy(bp).addScaledVector(r, this.aktAbstand);
     if (!ruhig) this.kamera.position.y -= this.nick;
-    this.kamera.lookAt(bp.x, bp.y - (ruhig ? 0 : this.nick * 0.6), bp.z);
+    // Steht die Kamera wegen einer Wand hoch, zielt sie vor die Figur: Man sieht, was vor ihr liegt, statt senkrecht auf den Boden
+    const vor = this.hebung * 0.75;
+    this.kamera.lookAt(bp.x - Math.sin(this.gierwinkel) * vor, bp.y - (ruhig ? 0 : this.nick * 0.6) - vor * 0.25, bp.z - Math.cos(this.gierwinkel) * vor);
+    SICHT.uSicht.value.set(g.position.x, bp.y, g.position.z, 1);
     g.visible = this.aktAbstand > 0.62;
     bp.addScaledVector(re, -this.seiteAkt);
   }

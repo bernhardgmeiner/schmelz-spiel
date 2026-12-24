@@ -6,11 +6,12 @@ import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { durchsichtig } from './sicht';
 import { belege, fensterMaterial, scheibenMaterial, glasMaterial, stoffNr, type Spiegel, type Stoff } from './stoffe';
 import { kontaktSchatten } from './kontakt';
 
-/** matt = Außenlicht · innen = vorberechnetes Raumlicht · leucht = Lampen · glas · fenster = Tageslicht durchs Fenster */
-export type Art = 'matt' | 'innen' | 'leucht' | 'glas' | 'fenster' | 'scheibe';
+/** matt = Außenlicht · mast = ebenso, wird aber durchsichtig, wenn es der Kamera im Weg steht · innen = vorberechnetes Raumlicht · leucht = Lampen · glas · fenster = Tageslicht durchs Fenster */
+export type Art = 'matt' | 'mast' | 'innen' | 'leucht' | 'glas' | 'fenster' | 'scheibe';
 
 export interface BauOpt {
   kollision?: boolean;
@@ -33,6 +34,9 @@ export const GRUPPE_WAND = (0x0001 << 16) | 0xffff;
 export const GRUPPE_MOEBEL = (0x0002 << 16) | 0xffff;
 /** Filter für die Kamera: nur Wände */
 export const FILTER_KAMERA = (0xffff << 16) | 0x0001;
+
+/** Was im Freien schmaler ist (halbe Breite in Metern), hält die Kamera nicht auf */
+export const SCHMAL = 0.5;
 
 /** Höhe der unsichtbaren Sperre über jeder Absturzkante: Sprung (0,7 m) plus Hochsteigen (0,4 m) plus reichlich Luft */
 export const ABSTURZ = 2.6;
@@ -104,6 +108,7 @@ export class Bauer {
   readonly spiegel = new Map<string, Spiegel>();
   readonly material = {
     matt: belege(new THREE.MeshLambertMaterial({ vertexColors: true }), { art: 'aussen' }),
+    mast: durchsichtig(belege(new THREE.MeshLambertMaterial({ vertexColors: true }), { art: 'aussen' })),
     leucht: new THREE.MeshBasicMaterial({ vertexColors: true }),
     glas: glasMaterial(),
     fenster: fensterMaterial(),
@@ -139,6 +144,7 @@ export class Bauer {
 
   /** Quader, Bezugspunkt unten in der Mitte. */
   box(x: number, y: number, z: number, b: number, h: number, t: number, farbe: number, opt: BauOpt = {}) {
+    if (this.istMast(y, h, Math.max(b, t) / 2, opt.kollision ?? true, opt)) opt = { ...opt, art: 'mast' };
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(opt.kippX ?? 0, opt.drehung ?? 0, opt.kippZ ?? 0, 'YXZ'));
     const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y + h / 2, z), q, new THREE.Vector3(b, h, t));
     if (opt.rund) {
@@ -179,7 +185,11 @@ export class Bauer {
     this.physik.createCollider(RAPIER.ColliderDesc.convexHull(new Float32Array(p))!.setCollisionGroups(GRUPPE_MOEBEL));
   }
 
+  /** Schmale hohe Dinge im Freien, die bis zur Kamera reichen: Laternen, Pfosten, Torstangen */
+  private istMast(y: number, h: number, r: number, fest: boolean, opt: BauOpt) { return fest && this.zone === 'aussen' && (opt.art ?? this.standard) === 'matt' && r < SCHMAL && y < 0.6 && h > 1.4; }
+
   zylinder(x: number, y: number, z: number, ro: number, ru: number, h: number, farbe: number, opt: BauOpt & { seiten?: number } = {}) {
+    if (this.istMast(y, h, Math.max(ro, ru), !!opt.kollision, opt)) opt = { ...opt, art: 'mast' };
     const g = new THREE.CylinderGeometry(ro, ru, h, opt.seiten ?? 14);
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(opt.kippX ?? 0, opt.drehung ?? 0, opt.kippZ ?? 0, 'YXZ'));
     this.form(g, new THREE.Matrix4().compose(new THREE.Vector3(x, y + h / 2, z), q, new THREE.Vector3(1, 1, 1)), farbe, opt);
@@ -198,7 +208,7 @@ export class Bauer {
   /** Beliebige Geometrie einfärben und einreihen. weite: gehört nur zur nahen oder nur zur fernen Fassung der Kachel (nur im Freien) */
   form(geo: THREE.BufferGeometry, m: THREE.Matrix4, farbe: number, opt: BauOpt = {}, weite: '' | 'nah' | 'fern' = '') {
     if (!geo.index) geo = schweisse(geo);
-    const art = opt.art ?? this.standard, stoff = opt.stoff ?? this.stoff;
+    const art = opt.art ?? this.standard, stoff = opt.stoff ?? this.stoff, matt = art === 'matt' || art === 'mast';
     // Nur Ort, Richtung und Reihenfolge übernehmen (ein ganzes clone() kopiert alles doppelt)
     const kopie = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute) => (a as THREE.BufferAttribute).isBufferAttribute && !(a as unknown as { isInterleavedBufferAttribute?: boolean }).isInterleavedBufferAttribute
       ? new THREE.BufferAttribute((a.array as Float32Array).slice(0, a.count * a.itemSize), a.itemSize, a.normalized) : a.clone() as THREE.BufferAttribute;
@@ -229,21 +239,22 @@ export class Bauer {
     }
     g.computeBoundingBox();
     const bb = g.boundingBox!, hoehe = bb.max.y - bb.min.y;
-    const verlauf = art === 'matt' && (opt.verlauf ?? hoehe > 0.4);
+    const verlauf = matt && (opt.verlauf ?? hoehe > 0.4);
     const c = new THREE.Color(farbe), farben = new Float32Array(n * 3);
-    if (art === 'matt' || art === 'innen') zaehme(c);
+    if (matt || art === 'innen') zaehme(c);
     for (let i = 0; i < n; i++) {
       const f = verlauf ? 0.8 + 0.2 * Math.min(1, (pos.getY(i) - bb.min.y) / Math.min(hoehe, 1.6)) : 1;
       farben[i * 3] = c.r * f; farben[i * 3 + 1] = c.g * f; farben[i * 3 + 2] = c.b * f;
     }
     g.setAttribute('color', new THREE.BufferAttribute(farben, 3));
-    if (art === 'matt' || art === 'innen') {
+    if (matt || art === 'innen') {
       g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
       g.setAttribute('stoff', new THREE.BufferAttribute(new Float32Array(n).fill(stoffNr(stoff)), 1));
     }
-    const schatten = (opt.schatten ?? true) && art === 'matt';
+    const schatten = (opt.schatten ?? true) && matt;
     let zone = this.zone;
-    if (zone === 'aussen') {
+    if (art === 'mast') weite = ''; // wenige Dreiecke: ein einziges Netz für alle Masten
+    else if (zone === 'aussen') {
       zone += `:${Math.floor((bb.min.x + bb.max.x) / 2 / ZELLE)}:${Math.floor((bb.min.z + bb.max.z) / 2 / ZELLE)}`;
       // Was dünner als 14 cm ist (Pfosten, Latten, Fensterrahmen) oder kleiner als 40 cm, ist aus der Ferne kaum größer als ein Bildpunkt
       const [, d1, d2] = [bb.max.x - bb.min.x, hoehe, bb.max.z - bb.min.z].sort((a, b) => a - b); if (!weite && art === 'matt' && (d1 < 0.14 || d2 < 0.4)) weite = 'nah';
@@ -267,7 +278,7 @@ export class Bauer {
       geos.forEach((x) => x.dispose());
       netz.name = art; if (weite) { netz.userData.weite = weite; netz.userData.kachel = zone.split(':').slice(1).map((x) => +x * ZELLE); }
       netz.castShadow = s === '1';
-      netz.receiveShadow = art === 'matt';
+      netz.receiveShadow = art === 'matt' || art === 'mast';
       if (art === 'glas') netz.renderOrder = 2;
       netz.matrixAutoUpdate = false;
       g.add(netz);

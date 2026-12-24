@@ -179,7 +179,8 @@ function universitaet(b: Bauer, l: Lagen, gruppe: THREE.Group, winter: boolean) 
     tor(b, SX, tz, s, 7.32, 2.44, [0xf4f2ec, 0xf4f2ec], 0xffffff);
   }
   // Tribüne im Osten der Bahn, überdacht
-  for (let k = 0; k < 4; k++) { b.box(SX + 48.4 + k * 0.9, 0, -125, 0.9, 0.42 * (k + 1), 44, 0xc2beb4, { stoff: 'beton' }); b.box(SX + 48.5 + k * 0.9, 0.42 * (k + 1), -125, 0.42, 0.07, 43, k % 2 ? 0x2f5f9e : 0x3a78b4, { ...deko, rund: 0.02 }); }
+  for (let k = 0; k < 4; k++) { b.box(SX + 48.4 + k * 0.9, 0, -125, 0.9, 0.38 * (k + 1), 44, 0xc2beb4, { stoff: 'beton' }); b.box(SX + 48.5 + k * 0.9, 0.38 * (k + 1), -125, 0.42, 0.07, 43, k % 2 ? 0x2f5f9e : 0x3a78b4, { ...deko, rund: 0.02 }); }
+  b.box(SX + 52.05, 0, -125, 0.1, 2.6, 44, 0xb4b8b6, { stoff: 'beton' }); // Rückwand mit Brüstung: Von der obersten Stufe fällt niemand hinten hinunter
   for (let z = -146; z <= -104; z += 7) { b.stab([SX + 52.6, 0, z], [SX + 52.6, 4.6, z], 0.16, 0x7d868b, { ...deko, stoff: 'metall' }); b.stab([SX + 52.6, 4.5, z], [SX + 47.4, 4.1, z], 0.12, 0x7d868b, { ...deko, stoff: 'metall' }); } b.box(SX + 50, 4.35, -125, 5.8, 0.1, 45, 0xdfe3e4, { ...deko, kippZ: 0.075, stoff: 'metall' });
   // Zielbogen
   l.rechteck(SX + 37, zN - 8, 10, 0.35, 0xf6f3ea, 'putz', 12);

@@ -12,6 +12,7 @@ import { klang, klavier, tonStart } from '../kern/ton';
 import { el, knopf, oeffneFenster, symbol } from '../ui/dom';
 import { BODEN, FREIWURF_Z, STADION } from '../welt/masse';
 import { KORB } from '../welt/turnsaal';
+import { augenhoehe, blickZu, type Wurf } from '../welt/figur2';
 import { bahnPunkt } from '../welt/umgebung';
 import { PUNKTE, type Zweisprachig } from './orte';
 
@@ -138,11 +139,26 @@ function freiwurf({ szene, kamera, spieler, eingabe }: Umfeld): Lauf {
   spieler.versetze([0, BODEN, FREIWURF_Z], Math.PI);
   spieler.steuerbar = false; spieler.kameraFrei = true;
   const ball = new THREE.Mesh(new THREE.SphereGeometry(0.12, 18, 12), new THREE.MeshPhongMaterial({ color: 0xe07a2c, shininess: 12 }));
-  const hand = new THREE.Vector3(0.18, BODEN + 1.95, FREIWURF_Z + 0.3);
+  // Abwurf über der Stirn, so hoch die Arme der Figur reichen; die Baukastenfigur wirft wie bisher neben dem Kopf
+  const f = spieler.figur, neu = !!f.neu, hoch = neu ? augenhoehe(f) : 1.5;
+  const hand = neu ? new THREE.Vector3(-0.05, BODEN + Math.min(1.98, hoch + 0.42), FREIWURF_Z + 0.34) : new THREE.Vector3(0.18, BODEN + 1.95, FREIWURF_Z + 0.3);
+  const brust = new THREE.Vector3(-0.02, BODEN + hoch - 0.42, FREIWURF_Z + 0.34), stirn = new THREE.Vector3(-0.05, BODEN + hoch + 0.2, FREIWURF_Z + 0.24);
+  const wurf: Wurf | undefined = neu ? { ball: new THREE.Vector3().copy(brust), hoch: 0, frei: 0, knie: 0 } : undefined;
+  if (wurf) { f.wurf = wurf; blickZu(f, new THREE.Vector3(KORB.x, KORB.y, KORB.z)); }
+  /** Zeit seit dem Loslassen der Taste, bis die Arme gestreckt sind und der Ball fliegt */
+  const STRECKEN = 0.1; let streckt = 0;
+  const glatt = (x: number) => THREE.MathUtils.smoothstep(x, 0, 1);
+  const halte = (dt: number) => { // Ball und Haltung, solange er in den Händen liegt
+    if (!wurf) { ball.position.copy(hand); return; }
+    const ziel = ladend ? glatt(kraft / 0.3) : 0; wurf.frei = 0;
+    wurf.hoch += (ziel - wurf.hoch) * (ladend ? 1 : Math.min(1, dt * 7)); wurf.knie = 0.1 * glatt(kraft / 0.5) * wurf.hoch;
+    ball.position.lerpVectors(brust, stirn, wurf.hoch); ball.position.z += Math.sin(wurf.hoch * Math.PI) * 0.09; ball.position.y -= wurf.knie;
+    wurf.ball.copy(ball.position);
+  };
   szene.add(ball);
   const D = Math.hypot(KORB.x - hand.x, KORB.z - hand.z), H = KORB.y - hand.y;
   const ideal = Math.sqrt((G * D * D) / (2 * Math.cos(WINKEL) ** 2 * (D * Math.tan(WINKEL) - H)));
-  const v = new THREE.Vector3();
+  const v = new THREE.Vector3(), von = new THREE.Vector3();
   let wuerfe = 0, punkte = 0, serie = 0, kraft = 0, ladend = false, fliegt = false, treffer = false, beruehrt = false, pause = 0.4, flugzeit = 0;
   const text = () => { zahl().textContent = String(punkte); unten().textContent = l({ de: `Wurf ${Math.min(10, wuerfe + 1)} von 10${serie > 1 ? ` · Serie ${serie}` : ''}`, en: `Shot ${Math.min(10, wuerfe + 1)} of 10${serie > 1 ? ` · streak ${serie}` : ''}` }); };
   const SCHRITT = 1 / 120;
@@ -169,13 +185,19 @@ function freiwurf({ szene, kamera, spieler, eingabe }: Umfeld): Lauf {
       // Am Handy im Querformat ist der Korb sonst nur ein paar Pixel groß
       const flach = innerHeight < 520 && innerWidth > innerHeight, fov = flach ? 40 : spieler.sichtfeld;
       if (Math.abs(kamera.fov - fov) > 0.01) { kamera.fov = fov; kamera.updateProjectionMatrix(); }
-      kamera.position.set(0.95, BODEN + 2.25, FREIWURF_Z - 2.6);
-      kamera.lookAt(-0.1, BODEN + (flach ? 2.65 : 2.35), KORB.z);
-      const { arme: arm, ellbogen } = spieler.figur;
-      arm[0].rotation.set(2.45, 0, 0.12); arm[1].rotation.set(2.55, 0, -0.05); ellbogen[0].rotation.set(0.5, 0, 0); ellbogen[1].rotation.set(0.35, 0, 0);
+      kamera.position.set(1.25, BODEN + 2.3, FREIWURF_Z - 3.3);
+      kamera.lookAt(-0.05, BODEN + (flach ? 2.2 : 1.9), KORB.z);
+      const { arme: arm, ellbogen } = f;
+      if (!neu) { arm[0].rotation.set(2.45, 0, 0.12); arm[1].rotation.set(2.55, 0, -0.05); ellbogen[0].rotation.set(0.5, 0, 0); ellbogen[1].rotation.set(0.35, 0, 0); }
       pause = Math.max(0, pause - dt);
+      if (streckt > 0 && wurf) { // Knie und Arme strecken, der Ball geht mit bis zum Abwurf
+        streckt = Math.max(0, streckt - dt); const e = 1 - streckt / STRECKEN;
+        wurf.knie *= 1 - e; ball.position.lerpVectors(von, hand, e * e); wurf.ball.copy(ball.position);
+        if (streckt > 0) return null;
+        fliegt = true; klang.wurf();
+      }
       if (!fliegt) {
-        ball.position.copy(hand); ball.visible = true;
+        halte(dt); ball.visible = true;
         if (wuerfe >= 10) return pause > 0 ? null : punkte;
         if (!ladend && eingabe.halten && pause <= 0) { ladend = true; kraft = 0; }
         if (ladend) {
@@ -184,19 +206,22 @@ function freiwurf({ szene, kamera, spieler, eingabe }: Umfeld): Lauf {
             // Kraft im grünen Feld trifft; daneben wird der Wurf zu kurz oder zu weit
             const d = Math.min(1, kraft) - ZIEL, f = ideal * (1 + (d > ZONE ? 0.19 + d * 0.3 : d < -ZONE ? d * 0.55 : d * (d < 0 ? 0.26 : 0.32)));
             v.set(((KORB.x - hand.x) / D) * Math.cos(WINKEL) * f, Math.sin(WINKEL) * f, ((KORB.z - hand.z) / D) * Math.cos(WINKEL) * f);
-            fliegt = true; ladend = false; treffer = beruehrt = false; flugzeit = rest = 0; klang.wurf();
+            ladend = false; treffer = beruehrt = false; flugzeit = rest = 0;
+            if (wurf) { streckt = STRECKEN; von.copy(ball.position); zeigeBalken(Math.min(1, kraft), [ZIEL - ZONE, ZIEL + ZONE]); return null; }
+            fliegt = true; klang.wurf();
           }
         }
         zeigeBalken(ladend ? Math.min(1, kraft) : 0, [ZIEL - ZONE, ZIEL + ZONE]);
         return null;
       }
       // Der Flug läuft in festen Schritten: Er ist bei jeder Bildrate gleich
+      if (wurf) { wurf.frei = Math.min(1, wurf.frei + dt * 9); wurf.hoch = flugzeit < 0.75 ? 1 : wurf.hoch * Math.exp(-dt * 5); wurf.knie = 0; wurf.ball.lerpVectors(brust, hand, flugzeit < 0.75 ? 1 : wurf.hoch); }
       for (rest = Math.min(rest + dt, 0.25); rest >= SCHRITT && flugzeit <= 2; rest -= SCHRITT) fliege(SCHRITT);
       if (flugzeit > 2) { fliegt = false; wuerfe++; if (!treffer) serie = 0; pause = 0.25; text(); }
       else if (treffer) text();
       return null;
     },
-    ende() { ball.removeFromParent(); ball.geometry.dispose(); (ball.material as THREE.Material).dispose(); },
+    ende() { if (wurf) { wurf.aus = true; f.blick = undefined; } ball.removeFromParent(); ball.geometry.dispose(); (ball.material as THREE.Material).dispose(); },
   };
 }
 

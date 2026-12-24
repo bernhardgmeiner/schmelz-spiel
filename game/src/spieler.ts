@@ -20,6 +20,8 @@ const LAUFEN = 7.0;
 /** Tempo und Kamera im freien Spiel: drinnen ruhiger als draußen */
 const FREI = { gehInnen: 2.2, laufInnen: 4.8, gehAussen: 2.6, laufAussen: 6.2, sprung: 5.2, schulter: 0.38, folgt: 0.9, folgtMax: 1.1, abstandInnen: 3.0, abstand: 3.8 };
 /** Fester Rechenschritt der Bewegung */
+/** Stockwerkshöhe und Stufen je Treppenlauf, wie in welt/innen.ts gebaut */
+const STOCK = 4, STUFEN = 23;
 const TAKT = 1 / 60;
 /** Antritt, Bremsen, Drehen (m/s², 1/s, rad/s) */
 const GANG = { an: 9, anZug: 5, brems: 13, bremsZug: 6, luft: 7, luftLos: 1.5, drehStand: 12.5, drehLauf: 8.5 };
@@ -38,6 +40,8 @@ export class Spieler {
   /** false = Figur steht still und die Kamera gehört jemand anderem */
   steuerbar = true;
   kameraFrei = false;
+  /** Steigung unter den Füßen in Gehrichtung (0 eben, 0,67 Treppe hinauf, negativ hinunter) */
+  hang = 0;
   tempoFaktor = 1;
   innen = false;
   geschwindigkeit = 0;
@@ -103,6 +107,13 @@ export class Spieler {
     const h = this.physik.castRayAndGetNormal(s, 1.15, false, undefined, FILTER_KAMERA, this.form, this.koerper);
     if (!h || h.normal.y < 0.55) return false;
     aus.y = s.origin.y - h.timeOfImpact; aus.nx = h.normal.x; aus.ny = h.normal.y; aus.nz = h.normal.z;
+    // Die Treppen im Haus sind für die Physik eine Rampe (33,7 Grad), zu sehen sind 23 Stufen je Stockwerk:
+    // der Fuß gehört auf die Trittfläche über der Rampe, waagrecht
+    if (aus.ny > 0.815 && aus.ny < 0.85 && this.innen) {
+      const stock = BODEN + STOCK * Math.floor((aus.y - 0.05 - BODEN + 0.01) / STOCK), stufe = STOCK / STUFEN;
+      aus.y = Math.min(stock + STOCK, stock + (Math.floor((aus.y - 0.05 - stock) / stufe + 1e-3) + 1) * stufe);
+      aus.nx = aus.nz = 0; aus.ny = 1;
+    }
     return true;
   };
 
@@ -225,7 +236,20 @@ export class Spieler {
       ax = nx * Math.min(l, 1) * 1.6 * dt; az = nz * Math.min(l, 1) * 1.6 * dt;
     }
 
-    this.regler.computeColliderMovement(this.form, { x: t.x * dt + ax, y: this.fallen * dt, z: t.z * dt + az });
+    // Schrägen und Treppen: den Schritt gleich entlang des Bodens ansetzen. Sonst frisst der Druck nach unten das Tempo
+    // (auf der Treppe blieb nur ein Viertel). Bergauf etwas langsamer, bergab kaum.
+    let mx = t.x * dt, mz = t.z * dt, my = this.fallen * dt;
+    this.hang = 0;
+    if (this.amBoden && this.fallen <= 0 && (mx || mz)) {
+      const s = this.strahl; s.origin.x = p.x; s.origin.y = p.y; s.origin.z = p.z;
+      const h = this.physik.castRayAndGetNormal(s, HALBE_HOEHE + RADIUS + 0.35, false, undefined, FILTER_KAMERA, this.form, this.koerper);
+      if (h && h.normal.y > 0.7 && h.normal.y < 0.995) {
+        const steigt = -(h.normal.x * mx + h.normal.z * mz) / h.normal.y, lang = Math.hypot(mx, mz), st = steigt / lang;
+        const f = st > 0 ? 1 - 0.26 * Math.min(1, st / 0.667) : 1 - 0.1 * Math.min(1, -st / 0.667);
+        mx *= f; mz *= f; my = steigt * f - 0.25 * dt; this.hang = st;
+      }
+    }
+    this.regler.computeColliderMovement(this.form, { x: mx + ax, y: my, z: mz + az });
     const k = this.regler.computedMovement();
     if (this.fallen > 0 && k.y < this.fallen * dt * 0.4) this.fallen = 0; // Kopf angestoßen
     const vorher = this.amBoden;
@@ -240,7 +264,7 @@ export class Spieler {
     this.physik.propagateModifiedBodyPositionsToColliders();
     this.geschwindigkeit = Math.hypot(k.x, k.z) / dt;
     // An einer Wand bleibt vom Tempo nur, was wirklich gegangen wurde: kein Anlauf gegen die Mauer
-    const soll = Math.hypot(t.x, t.z);
+    const soll = Math.hypot(mx, mz) / dt;
     if (soll > 0.5 && this.geschwindigkeit < soll * 0.6) t.multiplyScalar(THREE.MathUtils.lerp(1, Math.max(0.35, this.geschwindigkeit / soll), 0.25));
     this.ortVor.copy(this.ortNach);
     this.ortNach.set(p.x + k.x, p.y + k.y - HALBE_HOEHE - RADIUS, p.z + k.z);

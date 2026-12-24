@@ -31,7 +31,7 @@ export const RUHEND: [number, number, number, number, boolean][] = [
 
 export class Leben {
   /** Gehende: x, z = Ort auf dem Weg (ohne Ausweichen), v = Tempo, seite = Ausweichen zur Innenseite der Runde, mitte = Mittelpunkt der Runde */
-  private gehende: { f: Figur; weg: Weg; i: number; phase: number; pause: number; x: number; z: number; v: number; seite: number; mitte: [number, number]; platz: number }[] = [];
+  private gehende: { f: Figur; weg: Weg; i: number; phase: number; pause: number; x: number; z: number; v: number; seite: number; mitte: [number, number]; platz: number; ox: number; oz: number; dir: number; wartet: number }[] = [];
   private ruhende: Figur[] = [];
   private busse: THREE.Group[] = [];
   private strasse: THREE.CatmullRomCurve3;
@@ -54,9 +54,9 @@ export class Leben {
         szene.add(f.gruppe);
         const mitte: [number, number] = [weg.punkte.reduce((s, q) => s + q[0], 0) / weg.punkte.length, weg.punkte.reduce((s, q) => s + q[1], 0) / weg.punkte.length];
         // Platz zur Innenseite: halbe Breite der Runde, höchstens ein guter halber Meter
-        const platz = Math.min(0.55, 0.8 * Math.min(...weg.punkte.map((q, a) => { const b = weg.punkte[(a + 1) % weg.punkte.length], l = Math.hypot(b[0] - q[0], b[1] - q[1]) || 1; return Math.abs((b[0] - q[0]) * (mitte[1] - q[1]) - (b[1] - q[1]) * (mitte[0] - q[0])) / l; })));
+        const platz = Math.min(0.8, 0.8 * Math.min(...weg.punkte.map((q, a) => { const b = weg.punkte[(a + 1) % weg.punkte.length], l = Math.hypot(b[0] - q[0], b[1] - q[1]) || 1; return Math.abs((b[0] - q[0]) * (mitte[1] - q[1]) - (b[1] - q[1]) * (mitte[0] - q[0])) / l; })));
         const n1 = weg.punkte[(i + 1) % weg.punkte.length]; f.gruppe.rotation.y = Math.atan2(n1[0] - weg.punkte[i][0], n1[1] - weg.punkte[i][1]) + Math.PI;
-        this.gehende.push({ f, weg, i: (i + 1) % weg.punkte.length, phase: r() * 6, pause: 0, x: weg.punkte[i][0], z: weg.punkte[i][1], v: weg.tempo, seite: 0, mitte, platz });
+        this.gehende.push({ f, weg, i: (i + 1) % weg.punkte.length, phase: r() * 6, pause: 0, x: weg.punkte[i][0], z: weg.punkte[i][1], v: weg.tempo, seite: 0, mitte, platz, ox: 0, oz: 0, dir: 1, wartet: 0 });
       }
     });
     for (const [x, y, z, d, sitzt] of RUHEND) {
@@ -85,22 +85,27 @@ export class Leben {
       const weit = p.distanceToSquared(spieler) > (g.weg.y > 0.1 ? 40 * 40 : 80 * 80) || !zeigt(p);
       g.f.gruppe.visible = !weit;
       const dx = zx - g.x, dz = zz - g.z, d = Math.hypot(dx, dz) || 1e-6, rx = dx / d, rz = dz / d;
-      if (d < 0.35) g.i = (g.i + 1) % g.weg.punkte.length;
+      if (d < 0.35) g.i = (g.i + g.dir + g.weg.punkte.length) % g.weg.punkte.length;
       // Die Spieler:in im Weg? Abstand nach vorn und zur Seite, auf die Gehrichtung bezogen
       const sx = spieler.x - p.x, sz = spieler.z - p.z, gleicheHoehe = Math.abs(spieler.y - p.y) < 1.5;
       const voraus = sx * rx + sz * rz, quer = sx * -rz + sz * rx, ab = Math.hypot(sx, sz);
       // Innenseite der Runde: dorthin darf die Figur ausweichen, dort ist sicher Boden und kein Möbel
       const innen = Math.sign((g.mitte[0] - g.x) * -rz + (g.mitte[1] - g.z) * rx) || 1;
-      let tempo = g.weg.tempo, seite = 0;
-      const nah = gleicheHoehe && ab < 0.8, imWeg = gleicheHoehe && voraus > -0.2 && voraus < 2.6 && Math.abs(quer - g.seite * innen) < 0.75;
+      // wer umgedreht hat, geht auf der inneren Spur zurück und kommt den anderen nicht in die Quere
+      let tempo = g.weg.tempo, seite = g.dir < 0 ? Math.min(g.platz, 0.45) : 0;
+      // ganz nah und vor der Nase: stehen bleiben. Seitlich daneben darf sie vorbei
+      const nah = gleicheHoehe && ab < 0.8 && voraus > 0.05 && Math.abs(quer - g.seite * innen) < 0.5, imWeg = gleicheHoehe && voraus > -0.2 && voraus < 2.6 && Math.abs(quer - g.seite * innen) < 0.75;
       if (imWeg) {
         // Steht die Spieler:in innen oder mitten im Weg und es ist kein Platz: langsamer werden und warten. Sonst im Bogen vorbei.
         const frei = quer * innen < 0.15 && g.platz > 0.3;
-        if (frei) { seite = g.platz; tempo *= 0.85; } else tempo *= THREE.MathUtils.clamp((voraus - 0.9) / 1.4, 0, 1);
+        if (frei) { seite = Math.max(seite, g.platz); tempo *= 0.85; } else tempo *= THREE.MathUtils.clamp((voraus - 0.9) / 1.4, 0, 1);
       }
       if (nah) { tempo = 0; g.pause = 0.5; }
       g.pause -= dt;
       if (g.pause > 0) tempo = 0;
+      // Wer lange nicht vorbeikommt, dreht um und geht den Weg zurück
+      g.wartet = tempo < 0.1 && gleicheHoehe && ab < 3 ? g.wartet + dt : 0;
+      if (g.wartet > 3.5) { g.wartet = 0; g.dir = -g.dir; g.i = (g.i + g.dir + g.weg.punkte.length) % g.weg.punkte.length; g.pause = 0; }
       // Losgehen und Anhalten mit Schwung, nicht schlagartig
       g.v += THREE.MathUtils.clamp(tempo - g.v, -3.2 * dt, 1.5 * dt);
       g.seite += THREE.MathUtils.clamp(seite - g.seite, -0.7 * dt, 0.9 * dt);
@@ -111,9 +116,10 @@ export class Leben {
       g.f.gruppe.rotation.y += Math.sign(diff) * Math.min(Math.abs(diff), (wartet ? 2.4 : 3.4) * dt, Math.abs(diff) * 9 * dt + 0.2 * dt);
       const schritt = g.v * dt * (wartet ? 0 : THREE.MathUtils.clamp(1.25 - Math.abs(diff) * 0.55, 0.35, 1));
       g.x += rx * Math.min(schritt, d); g.z += rz * Math.min(schritt, d); g.phase += schritt * 4.4;
-      // weich zum Ort neben dem Weg, damit an Ecken nichts springt
-      const nach = g.seite > 0.01 ? Math.min(1, dt * 12) : 1;
-      p.x += (g.x - rz * g.seite * innen - p.x) * nach; p.z += (g.z + rx * g.seite * innen - p.z) * nach;
+      // der Versatz zur Seite dreht an Ecken weich mit, damit nichts springt
+      const nach = Math.min(1, dt * 6);
+      g.ox += (-rz * g.seite * innen - g.ox) * nach; g.oz += (rx * g.seite * innen - g.oz) * nach;
+      p.x = g.x + g.ox; p.z = g.z + g.oz;
       if (!weit) bewege(g.f, g.phase, g.v > 0.1 ? 0.8 : 0, zeit + g.phase);
     }
     this.ruhende.forEach((f, i) => {

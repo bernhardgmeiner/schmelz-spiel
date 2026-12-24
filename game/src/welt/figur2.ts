@@ -47,15 +47,15 @@ interface Koerper {
   haare: Record<string, [THREE.BufferGeometry, THREE.BufferGeometry]>; kittel: [THREE.BufferGeometry, THREE.BufferGeometry] | null; kittelTuch: [THREE.BufferGeometry, THREE.BufferGeometry] | null; wurzel: THREE.Bone; namen: string[]; invers: THREE.Matrix4[]; bind: Record<string, THREE.Quaternion>;
   mat: THREE.Material; clips: Record<string, THREE.AnimationClip>; sitzY: number;
   /** Höhe des Knöchels über dem Boden im Stand */
-  knoechel: number;
+  knoechel: number; mund: [number, number] | null; kieferAb: THREE.Vector3 | null;
 }
 interface KoerperInfo { augen?: [number, number, number][]; augenradius?: number; groesse: number; bein: number; becken: [number, number, number]; kopf: number; auge: number; bereiche: { name: string; rahmen: [number, number, number, number] }[]; art: string | null; alter?: number }
 interface Neu {
   k: Koerper; modell: THREE.Group; nah: THREE.SkinnedMesh[]; fern: THREE.SkinnedMesh[]; mixer: THREE.AnimationMixer; akt: Record<string, THREE.AnimationAction>; gew: Record<string, number>; zeiten: Record<string, number>;
   b: Record<string, THREE.Bone>; zeit: number; ort: THREE.Vector3; tempo: number; takt: number; abstand: number; gesehen: number; istFern: boolean; gier: number; nick: number; winkMass: number; bild: number;
-  blinzel: number; takt0: number; lider: THREE.Mesh[]; sitzQ: Record<string, { basis: THREE.Quaternion; zuletzt: THREE.Quaternion }>;
+  blinzel: number; takt0: number; lider: THREE.Mesh[]; mund: THREE.Mesh | null; sitzQ: Record<string, { basis: THREE.Quaternion; zuletzt: THREE.Quaternion }>;
   /** Sitzhöhe des Modells (weich nachgeführt) und Absenkung des Beckens durch die Fußstellung */
-  sitzAkt: number; ikY: number; fuss: [Fuss, Fuss] | null;
+  sitzAkt: number; ikY: number; wechsel: number; fuss: [Fuss, Fuss] | null;
 }
 
 const BASIS = `${import.meta.env.BASE_URL}figuren/`;
@@ -146,6 +146,8 @@ function baueKoerper(id: string, info: KoerperInfo, szene: THREE.Group, karte: T
   // Manche Netze kommen verschränkt gespeichert aus der Datei: entflechten, sonst lassen sie sich nicht zusammenfügen
   for (const m of Object.values(netze)) if (Object.values(m.geometry.attributes).some((a) => (a as unknown as { isInterleavedBufferAttribute?: boolean }).isInterleavedBufferAttribute)) deinterleaveGeometry(m.geometry);
   const G = (n: string) => netze[n].geometry, eins = (g: THREE.BufferGeometry[]) => mergeGeometries(g, false)!;
+  // Mund: vor allem anderen, weil das Skelett ein Gelenk dazubekommt
+  const mund = findeMund(G('koerper'), info, wurzel, skelett), kieferAb = mund ? baueKiefer(G('koerper'), mund, wurzel, skelett) : null;
   const haare: Koerper['haare'] = {};
   for (const n of Object.keys(netze)) if (n.startsWith('haar_') && !n.endsWith('_fern')) haare[n.slice(5)] = [G(n), G(n + '_fern')];
   // Bindehaltung: Drehung jedes Gelenks im Raum der Figur
@@ -164,7 +166,7 @@ function baueKoerper(id: string, info: KoerperInfo, szene: THREE.Group, karte: T
   const sitzY = sitz ? new THREE.Vector3(sitz.values[0], sitz.values[1], sitz.values[2]).applyQuaternion(wurzel.quaternion).y : 0.5;
   wurzel.updateMatrixWorld(true);
   const knoechel = wurzel.getObjectByName('foot_l')?.matrixWorld.elements[13] ?? 0.08;
-  return { id, info, nah: G('koerper'), fern: G('koerper_fern'), mitSack: eins([G('koerper'), G('rucksack')]), mitSackFern: eins([G('koerper_fern'), G('rucksack_fern')]), haare, kittel: netze.kittel ? [G('kittel'), G('kittel_fern')] : null, kittelTuch: netze.kittel_tuch ? [G('kittel_tuch'), G('kittel_tuch_fern')] : null, wurzel, namen: skelett.bones.map((x) => x.name), invers: skelett.boneInverses, bind, mat: material(karte, false), clips, sitzY, knoechel };
+  return { id, info, nah: G('koerper'), fern: G('koerper_fern'), mitSack: eins([G('koerper'), G('rucksack')]), mitSackFern: eins([G('koerper_fern'), G('rucksack_fern')]), haare, kittel: netze.kittel ? [G('kittel'), G('kittel_fern')] : null, kittelTuch: netze.kittel_tuch ? [G('kittel_tuch'), G('kittel_tuch_fern')] : null, wurzel, namen: skelett.bones.map((x) => x.name), invers: skelett.boneInverses, bind, mat: material(karte, false), clips, sitzY, knoechel, mund, kieferAb };
 }
 
 /** Sucht den Grundkörper für eine Figur aus. */
@@ -234,7 +236,7 @@ function mache(f: Figur, k: Koerper) {
   };
   const sack = o.rucksack !== undefined, frisur = f.opt.frisur in FRISUR ? FRISUR[f.opt.frisur] : 'short02', h = frisur ? (k.haare[frisur] ?? k.haare.short02) : null;
   const n: Neu = {
-    k, modell, nah: [], fern: [], mixer: new THREE.AnimationMixer(modell), akt: {}, gew: {}, zeiten: {}, b, zeit: -1, ort: new THREE.Vector3(), tempo: 0, takt: (f.takt * 0.37) % 1, abstand: 0, gesehen: performance.now(), istFern: false, gier: 0, nick: 0, winkMass: 0, bild: 0, blinzel: -(f.takt * 1.7) % 4, takt0: f.takt % 6.28, lider: [], sitzQ: {}, sitzAkt: 0, ikY: 0, fuss: null,
+    k, modell, nah: [], fern: [], mixer: new THREE.AnimationMixer(modell), akt: {}, gew: {}, zeiten: {}, b, zeit: -1, ort: new THREE.Vector3(), tempo: 0, takt: (f.takt * 0.37) % 1, abstand: 0, gesehen: performance.now(), istFern: false, gier: 0, nick: 0, winkMass: 0, bild: 0, blinzel: -(f.takt * 1.7) % 4, takt0: f.takt % 6.28, lider: [], mund: null, sitzQ: {}, sitzAkt: 0, ikY: 0, wechsel: 0, fuss: null,
   };
   const mitKittel = !!o.kittel && !!k.kittel, mantel = o.frisur === 'tuch' && k.kittelTuch ? k.kittelTuch : k.kittel; // unter dem Kopftuch die Fassung ohne verdeckte Flächen
   const dazu = (g: THREE.BufferGeometry, i: 0 | 1) => (mitKittel ? mergeGeometries([g, mantel![i]], false)! : g);
@@ -251,9 +253,78 @@ function mache(f: Figur, k: Koerper) {
   const leer = () => new THREE.Object3D();
   f.arme = [leer(), leer()]; f.ellbogen = [leer(), leer()]; f.beine = [leer(), leer()]; f.knie = [leer(), leer()]; f.fuesse = [leer(), leer()]; f.kopf = leer(); f.huefte = leer(); f.brust = leer(); f.lider = leer();
   f.neu = n;
-  if (!f.weg) baueLider(f, n);
+  if (!f.weg) { baueLider(f, n); baueMund(n); }
   f.gruppe.getWorldPosition(n.ort);
   schritt(f, 0, 0.0001);
+}
+
+// ---------------------------------------------------------------- Mund: beim Reden öffnet sich ein kleiner dunkler Spalt
+/** Sucht die Lippenspalte auf der Mittellinie des Gesichts: die erste Kerbe unter der Nase. Gibt Höhe und Tiefe im Raum der Figur. */
+function findeMund(g: THREE.BufferGeometry, info: KoerperInfo, wurzel: THREE.Object3D, skelett: THREE.Skeleton): [number, number] | null {
+  const i = skelett.bones.findIndex((x) => x.name === 'Head'), a = info.augen;
+  if (i < 0 || a?.length !== 2) return null;
+  wurzel.updateMatrixWorld(true);
+  const M = new THREE.Matrix4().multiplyMatrices(skelett.bones[i].matrixWorld, skelett.boneInverses[i]), pos = g.getAttribute('position'), v = new THREE.Vector3();
+  const ey = a[0][1], ez = a[0][2], P: [number, number][] = [];
+  for (let j = 0; j < pos.count; j++) {
+    v.fromBufferAttribute(pos, j).applyMatrix4(M);
+    if (Math.abs(v.x) < 0.003 && v.y < ey - 0.055 && v.y > ey - 0.082 && v.z > ez - 0.02) P.push([v.y, v.z]);
+  }
+  P.sort((p, q) => q[0] - p[0]);
+  let vorn = -1;
+  for (const p of P) { if (p[1] <= vorn - 0.004) return [p[0], p[1]]; vorn = Math.max(vorn, p[1]); }
+  return null;
+}
+/** Unterlippe und Kinn hängen an einem eigenen Gelenk „Kiefer“ am Kopf: so kann jede Figur für sich den Mund bewegen.
+ *  Gibt die Richtung „nach unten“ im Raum des Kopfgelenks zurück (Länge = 1 Meter). */
+function baueKiefer(g: THREE.BufferGeometry, mund: [number, number], wurzel: THREE.Object3D, skelett: THREE.Skeleton): THREE.Vector3 | null {
+  const hi = skelett.bones.findIndex((x) => x.name === 'Head'), pos = g.getAttribute('position'), nor = g.getAttribute('normal'), si = g.getAttribute('skinIndex'), sw = g.getAttribute('skinWeight');
+  if (hi < 0 || !nor || !si || !sw || skelett.bones.length > 250) return null;
+  wurzel.updateMatrixWorld(true);
+  const kopf = skelett.bones[hi], M = new THREE.Matrix4().multiplyMatrices(kopf.matrixWorld, skelett.boneInverses[hi]), v = new THREE.Vector3();
+  const kiefer = new THREE.Bone(); kiefer.name = 'Kiefer'; kopf.add(kiefer);
+  const ki = skelett.bones.length; skelett.bones.push(kiefer); skelett.boneInverses.push(skelett.boneInverses[hi].clone());
+  const [my, mz] = mund, stufe = THREE.MathUtils.smoothstep;
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i).applyMatrix4(M);
+    const ax = Math.abs(v.x);
+    if (ax > 0.028 || v.y > my + 0.0015 || v.y < my - 0.05 || v.z < mz - 0.04) continue;
+    if (v.y > my - 0.0012 && nor.getY(i) <= 0.05) continue; // an der Spalte: nur die Oberseite der Unterlippe
+    const w = (1 - stufe(ax, 0.011, 0.027)) * stufe(v.y, my - 0.05, my - 0.018);
+    if (w < 0.01) continue;
+    const idx = [si.getX(i), si.getY(i), si.getZ(i), si.getW(i)], gew = [sw.getX(i), sw.getY(i), sw.getZ(i), sw.getW(i)];
+    const h = idx.findIndex((x, j) => x === hi && gew[j] > 0); if (h < 0) continue;
+    let frei = gew.findIndex((x, j) => j !== h && x <= 0);
+    if (frei < 0) { frei = gew.reduce((m, x, j) => (j !== h && (m < 0 || x < gew[m]) ? j : m), -1); gew[h] += gew[frei]; }
+    const teil = gew[h] * w; gew[h] -= teil; gew[frei] = teil; idx[frei] = ki;
+    si.setXYZW(i, idx[0], idx[1], idx[2], idx[3]); sw.setXYZW(i, gew[0], gew[1], gew[2], gew[3]);
+  }
+  si.needsUpdate = true; sw.needsUpdate = true;
+  const q = new THREE.Quaternion(), s = new THREE.Vector3(); kopf.matrixWorld.decompose(v, q, s);
+  return new THREE.Vector3(0, -1, -0.25).applyQuaternion(q.invert()).divideScalar(s.x || 1);
+}
+let mundGeo: THREE.BufferGeometry | null = null, mundMat: THREE.Material | null = null;
+function baueMund(n: Neu) {
+  const k = n.k; if (!k.mund || !k.kieferAb || !n.b.Kiefer) return;
+  // gewölbte Fläche wie die Lippen: in der Mitte vorn, zu den Mundwinkeln hin zurück
+  mundGeo ??= new THREE.SphereGeometry(1, 10, 3, Math.PI / 2 - 0.76, 1.52, Math.PI / 2 - 0.24, 0.5);
+  mundMat ??= new THREE.MeshBasicMaterial({ color: 0x1c0b0c });
+  k.wurzel.updateMatrixWorld(true);
+  const kopf = k.wurzel.getObjectByName('Head')!, halter = new THREE.Group(), s = new THREE.Vector3().setFromMatrixScale(kopf.matrixWorld).x || 1;
+  // dunkle Mundhöhle knapp hinter den Lippen: sie wird sichtbar, sobald die Unterlippe sinkt
+  const R = 0.036;
+  halter.position.set(0, k.mund[0] - 0.002, k.mund[1] - 0.0035 - R); halter.applyMatrix4(kopf.matrixWorld.clone().invert());
+  const m = new THREE.Mesh(mundGeo, mundMat); m.visible = false; m.castShadow = false; m.scale.setScalar(R / s);
+  halter.add(m); n.b.Head.add(halter); n.mund = m;
+}
+/** Silben: rasches Auf und Zu mit kurzen Pausen, bei jeder Figur anders. */
+function sprich(f: Figur, n: Neu, zeit: number) {
+  const m = n.mund; if (!m) return;
+  const kiefer = n.b.Kiefer;
+  if (!f.redet || n.abstand > 7 || n.istFern) { if (m.visible) { m.visible = false; kiefer.position.set(0, 0, 0); } return; }
+  const s = n.takt0, satz = THREE.MathUtils.smoothstep(Math.sin(zeit * 1.1 + s) + Math.sin(zeit * 0.37 + s * 2), -0.9, -0.3);
+  const auf = satz * (0.5 - 0.5 * Math.cos(zeit * 15.5 + s)) * (0.6 + 0.4 * Math.sin(zeit * 3.1 + s * 3));
+  m.visible = true; kiefer.position.copy(n.k.kieferAb!).multiplyScalar(0.0058 * auf);
 }
 
 // ---------------------------------------------------------------- Blinzeln: zwei kleine Lidflächen am Kopfknochen
@@ -463,7 +534,10 @@ function schritt(f: Figur, zeit: number, modus: number) {
   const ort = f.gruppe.getWorldPosition(tmpV), mass = f.gruppe.scale.y;
   const weg = Math.hypot(ort.x - n.ort.x, ort.z - n.ort.z); n.ort.copy(ort);
   const v = dt > 1e-4 && weg < 1.5 ? weg / dt : 0;
+  const tempoVor = n.tempo;
   n.tempo += (v - n.tempo) * (1 - Math.exp(-dt * (v > n.tempo ? 16 : 10)));
+  // Gangwechsel (Antritt, Bremsen): die Mischung der Bewegungen verschiebt die Füße, der Stand darf dann weiter halten
+  if (dt > 0) n.wechsel += (Math.min(1, Math.abs(n.tempo - tempoVor) / dt / 5) - n.wechsel) * Math.min(1, dt * 8);
   // Ferne oder verdeckte Figuren: seltener rechnen
   const ungesehen = performance.now() - n.gesehen > 300, fern = n.abstand > FERN_AB * (f.spieler ? 3 : 1) + (n.istFern ? -1 : 1);
   if (fern !== n.istFern) { n.istFern = fern; n.nah.forEach((s) => (s.visible = !fern)); n.fern.forEach((s) => (s.visible = fern)); }
@@ -495,7 +569,7 @@ function schritt(f: Figur, zeit: number, modus: number) {
   if (f.zeigt !== undefined) { f.zeigt += dt; if (f.zeigt > c.zeigen.dauer - 0.25) f.zeigt = undefined; }
   let summe = 0;
   const ausLuft = modus !== 2 && ((n.gew.luft ?? 0) > 0.05 || (n.gew.absprung ?? 0) > 0.05);
-  const rate = 1 - Math.exp(-dt * (modus === 2 ? (f.sprung !== undefined && f.sprung < 0.2 ? 30 : 14) : ausLuft || f.landung ? 18 : 7.5));
+  const rate = 1 - Math.exp(-dt * (modus === 2 ? (f.sprung !== undefined && f.sprung < 0.2 ? 30 : 14) : ausLuft || f.landung ? 18 : modus === 1 && n.tempo > 0.5 ? 11 : 7.5));
   for (const name in c) {
     const z = ziel[name] ?? 0; let g = n.gew[name] ?? 0;
     if (z === 0 && g === 0) continue;
@@ -528,7 +602,7 @@ function schritt(f: Figur, zeit: number, modus: number) {
       dreheImModell(bn, n.modell, q1.setFromAxisAngle(X, name[0] === 'c' ? -a : a * 0.8)); m.zuletzt.copy(bn.quaternion);
     }
   }
-  blinzle(f, n, dt * selten, zeit);
+  blinzle(f, n, dt * selten, zeit); sprich(f, n, zeit);
 
   // Winken: rechter Arm hoch, Unterarm pendelt. Alte Aufrufer setzen dafür den Arm der Baukastenfigur.
   if (f.arme[1].rotation.z > 1) { f.winkt = Math.max(f.winkt ?? 0, 0.12); f.arme[1].rotation.set(0, 0, 0); }
@@ -601,7 +675,7 @@ function fuesse(f: Figur, n: Neu, dt: number, modus: number) {
   g.updateMatrixWorld(true);
   const y0 = g.matrixWorld.elements[13], gier = g.rotation.y, kn = n.k.knoechel * mass, langsam = n.tempo < 0.6;
   const auf = kn + 0.022 * mass, ab = kn + 0.05 * mass;
-  let tiefer = 0;
+  let tiefer = 0, hoeher = 1;
   // 1. Durchgang: Boden unter jedem Fuß, Aufsetzen und Abheben
   for (let s = 0; s < 2; s++) {
     const u = fuss[s], fb = n.b[s ? 'foot_r' : 'foot_l'], bb = n.b[s ? 'ball_r' : 'ball_l'];
@@ -621,7 +695,7 @@ function fuesse(f: Figur, n: Neu, dt: number, modus: number) {
     qa.identity(); if (!steil && treffer.ny < 0.9995) qa.setFromUnitVectors(Y, N.set(treffer.nx, treffer.ny, treffer.nz).normalize());
     if (u.neu) u.kipp.copy(qa); else u.kipp.slerp(qa, Math.min(1, dt * 10));
     const tragend = 1 - THREE.MathUtils.smoothstep(hA, kn + 0.03 * mass, kn + 0.14 * mass);
-    tiefer = Math.min(tiefer, u.hoch * tragend);
+    tiefer = Math.min(tiefer, u.hoch * tragend); hoeher = Math.min(hoeher, u.hoch);
     // Aufsetzen und Abheben nach der Höhe des Knöchels in der Bewegung
     if (!u.fest && (hA < auf || hB < 0.02 * mass)) { u.fest = true; if (u.w < 0.02) u.ort.set(B.x, 0, B.z); else u.ort.set(B.x + (u.ort.x - B.x) * u.w, 0, B.z + (u.ort.z - B.z) * u.w); u.gier = gier; u.tritt = -1; }
     else if (u.fest && hA > ab && hB > 0.04 * mass) { u.fest = false; u.tritt = -1; }
@@ -634,7 +708,7 @@ function fuesse(f: Figur, n: Neu, dt: number, modus: number) {
         if (t >= 1) { u.tritt = -1; u.gier = gier; }
       } else if (d > 0.4 * mass) { u.ort.set(B.x, 0, B.z); u.gier = gier; } // versetzt
       else if (!langsam) { // im Gehen: höchstens ein kleines Stück neben der Bewegung
-        const grenze = 0.11 * mass; if (d > grenze) { u.ort.x = B.x + (u.ort.x - B.x) * (grenze / d); u.ort.z = B.z + (u.ort.z - B.z) * (grenze / d); }
+        const grenze = (0.11 + 0.2 * n.wechsel) * mass; if (d > grenze) { u.ort.x = B.x + (u.ort.x - B.x) * (grenze / d); u.ort.z = B.z + (u.ort.z - B.z) * (grenze / d); }
         if (dg > 0.5) u.gier = gier + Math.sign(wickel(u.gier - gier)) * 0.5;
       } else if ((d > 0.085 * mass || dg > 0.42) && fuss[1 - s].tritt < 0 && fuss[1 - s].fest) { u.tritt = 0; u.von.copy(u.ort); }
     }
@@ -642,7 +716,8 @@ function fuesse(f: Figur, n: Neu, dt: number, modus: number) {
     u.neu = false;
   }
   // Becken so weit senken, dass der tiefere tragende Fuß den Boden erreicht
-  n.ikY += (THREE.MathUtils.clamp(tiefer, -0.4, 0) - n.ikY) * Math.min(1, dt * 9);
+  // liegen beide Tritte höher als der Körper steht (Stufen über der Rampe), kommt er ein Stück mit hinauf
+  n.ikY += ((tiefer < -0.001 ? Math.max(tiefer, -0.4) : THREE.MathUtils.clamp(hoeher, 0, 0.1)) - n.ikY) * Math.min(1, dt * 9);
   const neuY = n.sitzAkt + n.ikY / mass, dy = (neuY - n.modell.position.y) * mass; n.modell.position.y = neuY;
   // 2. Durchgang: Beine einstellen
   for (let s = 0; s < 2; s++) {

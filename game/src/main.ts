@@ -236,6 +236,7 @@ function lesbarkeit() {
   document.documentElement.style.fontSize = `${stand.einst.schrift * 100}%`;
   document.body.classList.toggle('ruhig', stand.einst.ruhig);
   document.body.classList.toggle('kontrast', stand.einst.kontrast);
+  document.body.classList.toggle('grosse-schrift', stand.einst.schrift >= 1.2);
 }
 lesbarkeit();
 

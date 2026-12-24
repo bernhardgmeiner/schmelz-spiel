@@ -458,3 +458,168 @@ body.an-der-kapsel #hud { opacity: 0; visibility: hidden; }
 .quest-zeile strong { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .quest-name { font: 600 1.15rem/1.3 var(--titel); overflow-wrap: anywhere; }
 .lehrwort { margin: .8rem 0; padding: .8rem 1rem; background: #fff1da; border-radius: 10px; white-space: pre-line; overflow-wrap: anywhere; }
+
+/* ==================== Bedienung 3.1 ==================== */
+.nur-ton { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+:root { --orange-dunkel: #a85400; }
+.schalter { background: #76828b; }
+
+/* ---------- Rückmeldung an den Teilen einer Antwort: Zeichen und Rand, nie nur Farbe ---------- */
+.aufgabe-text { min-width: 0; margin-bottom: 1rem; }
+.aufgabe-text > :last-child { margin-bottom: 0; }
+.aufgabe-antwort { min-width: 0; }
+.marke { display: inline-grid; place-items: center; flex: none; width: 1.55rem; height: 1.55rem; border-radius: 50%; background: var(--schlecht); color: #fff; position: relative; }
+.marke .symbol { width: 1.05rem; height: 1.05rem; stroke-width: 3; }
+.marke i { font: 800 1.05rem/1 var(--titel); }
+[data-marke="richtig"] > .marke { background: var(--gut); }
+[data-marke="fast"] > .marke, [data-marke="leer"] > .marke { background: var(--orange-dunkel); }
+.option .marke { margin-left: auto; }
+.option[data-marke="falsch"], .reihenfolge li[data-marke="falsch"] { border: 2px dashed var(--schlecht); background: #fdf0ed; }
+.option[data-marke="richtig"], .reihenfolge li[data-marke="richtig"] { border-color: var(--gut); background: #e2f4e9; }
+.option[data-marke="leer"] { border-color: var(--linie); }
+.option[data-marke="leer"] > .marke { display: none; }
+.fenster [data-marke="falsch"] > :is(select, input[type="text"]) { border: 2px dashed var(--schlecht); background: #fdf0ed; }
+.fenster [data-marke="richtig"] > :is(select, input[type="text"]) { border-color: var(--gut); background: #e2f4e9; }
+.fenster [data-marke="fast"] > :is(select, input[type="text"]), .fenster [data-marke="leer"] > :is(select, input[type="text"]) { border: 2px dotted var(--orange-dunkel); background: #fff6e6; }
+.luecke-box { display: inline-flex; align-items: center; max-width: 100%; vertical-align: middle; margin: 0 .25em; }
+.lueckentext { white-space: pre-line; }
+.lueckentext .luecke { margin: 0; min-width: 0; }
+.luecke-box .marke { margin-left: .3rem; }
+.paar[data-marke] { grid-template-columns: 1fr minmax(10rem, 46%) auto; }
+.zahl { display: flex; align-items: center; gap: .6rem; }
+.bildrahmen > .marke { position: absolute; left: calc(50% - .8rem); top: .5rem; }
+.markierung > .marke { position: absolute; left: 24px; top: -18px; }
+.rueckmeldung.frei { color: #7a4300; font-weight: 600; }
+.aufgabe-antwort .wissen { scroll-margin-bottom: 1rem; }
+.klang { display: grid; justify-items: start; gap: .3rem; margin-bottom: 1rem; }
+.klang .medium, .klang .klang-knopf { margin-bottom: 0; }
+.klang .noten, .klang .hoertext { margin: .2rem 0 0; padding: .6rem .9rem; background: #fff; border-left: 4px solid var(--blau); }
+.fenster button.still { border-color: transparent; background: none; text-decoration: underline; text-underline-offset: 3px; font-size: .95rem; padding-inline: .3rem; }
+.fenster button.vorlesen { padding: .3em .7em; font-size: .95rem; border-color: var(--linie); }
+.fenster button.vorlesen[aria-pressed="true"] { border-color: var(--tinte); background: #fff1da; }
+.antwort[data-nr]::before { content: attr(data-nr); flex: none; display: grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: 50%; background: var(--tinte); color: #fff; font: 700 .85rem var(--titel); }
+.touch .antwort[data-nr]::before { display: none; }
+.antwort .marke { margin-left: auto; }
+.fenster button.antwort:disabled { opacity: 1; color: var(--leise); border: 2px dashed var(--schlecht); background: #fdf0ed; }
+.blase.eigen > .marke { position: absolute; right: -.4rem; bottom: -.5rem; } .blase { position: relative; }
+.code-feld.gross { font-size: 1.2rem; letter-spacing: .04em; max-height: none; -webkit-user-select: all; user-select: all; margin-bottom: .8rem; }
+.knopf-reihe { display: flex; flex-wrap: wrap; gap: .6rem; margin-bottom: .8rem; }
+#start-warnung { padding: .7rem .9rem; background: #f9e3df; color: #7d2118; border-radius: 10px; font-size: .95rem; }
+#aktion:not(.an) { visibility: hidden; }
+
+/* ---------- Anzeigen über dem Bild: immer mit dunklem Grund lesbar ---------- */
+#hud-ziel { padding: .45rem .8rem .5rem 0; background: rgba(12, 20, 30, .58); border-radius: 0 8px 8px 0; text-shadow: none; }
+#hud-ziel::before { margin: -.45rem 0 -.5rem; width: 4px; }
+#hud-ziel .ziel-text small { opacity: 1; }
+#hud-ziel.ruht { opacity: .88; }
+#hud-knoepfe .rund { background: rgba(12, 20, 30, .66); }
+.ankerpunkt.ruft { width: 22px; height: 22px; left: -11px; top: -11px; border-radius: 5px; transform: rotate(45deg); box-shadow: 0 0 0 2px #0f1a26; }
+.ankerpunkt.ruft::after { content: "!"; position: absolute; inset: 0; display: grid; place-items: center; transform: rotate(-45deg); font: 800 15px/1 var(--titel); color: #0f1a26; }
+.ankerpunkt.ruft.nah { width: 26px; height: 26px; left: -13px; top: -13px; }
+@media (min-width: 900px) and (min-height: 481px) {
+  body:not(.touch):has(#minikarte:not([hidden])) :is(#ortsname, #meldungen) { left: calc(200px + var(--links)); }
+}
+
+/* ---------- Touch: feste Zonen. Links oben Ziel, darunter Ort, dann Tipps und Meldungen; rechts unten die Knöpfe ---------- */
+.touch #ortsname { left: calc(12px + var(--links)); top: calc(var(--ziel-unten, 70px) + 6px); bottom: auto; max-width: calc(100vw - 24px); overflow: hidden; text-overflow: ellipsis; font-size: 1.2rem; }
+.touch #meldungen, .touch #tipp { left: calc(12px + var(--links)); right: auto; top: calc(var(--ziel-unten, 70px) + 6px + 2.1rem); bottom: auto; transform: none; }
+.touch #tipp { max-width: min(26rem, 100vw - 24px); text-align: left; padding: .5rem .9rem; }
+.touch.minispiel #tipp { top: calc(150px + var(--oben)); }
+.touch:has(.meldung-karte) #tipp { visibility: hidden; }
+.touch.minispiel #aktion { visibility: visible; background: var(--orange); color: var(--tinte); border: 2px solid var(--tinte); border-radius: 50%; width: 104px; height: 104px; justify-content: center; }
+.touch.minispiel.fenster-offen #aktion { visibility: hidden; }
+.touch.minispiel #aktion::after { display: none; }
+.touch.minispiel #aktion span { display: block; font: 700 1.05rem/1.1 var(--titel); }
+.touch .im-gespraech .fenster-fuss button.haupt, .touch.im-gespraech .gespraech .fenster-fuss button.haupt { min-height: 44px; min-width: 6rem; padding: 0 1rem; font-size: 1rem; opacity: 1; background: rgba(255, 255, 255, .16); border-radius: 999px; }
+.touch.im-gespraech .gespraech .fenster-fuss button.haupt::before { display: none; }
+.gespraech .fenster-inhalt { -webkit-user-select: none; user-select: none; }
+.touch .fenster .schloss-buch summary, .touch .lexikon summary { min-height: 2.75rem; align-content: center; }
+
+/* ---------- Handy hoch ---------- */
+@media (max-width: 760px) {
+  .akte .fenster { max-height: calc(100dvh - 3.2rem - var(--oben)); min-height: min(60dvh, 30rem); padding-bottom: var(--unten); }
+  .akte.schloss .fenster { min-height: 0; }
+  .paar { grid-template-columns: 1fr; }
+  .paar[data-marke] { grid-template-columns: minmax(0, 1fr) auto; }
+  .paar[data-marke] .links { grid-column: 1 / -1; }
+  .akte .fenster-fuss { gap: .5rem; }
+  .akte .fenster-fuss button { flex: 1 1 auto; }
+  .akte .rueckmeldung { flex: 1 1 100%; }
+  .akte .rueckmeldung:empty { display: none; }
+  .bildrahmen img { max-height: 52dvh; }
+  .fenster button.vorlesen span:not(.nur-ton) { display: none; }
+  .fenster button.vorlesen { width: 2.75rem; padding: 0; }
+}
+
+/* ---------- Handy quer: Aufgabe füllt den Bildschirm, links die Frage, rechts die Antwort ---------- */
+@media (max-height: 520px) {
+  .fenster-hintergrund { padding: calc(4px + var(--oben)) calc(6px + var(--rechts)) calc(4px + var(--unten)) calc(6px + var(--links)); }
+  .fenster { border-radius: 12px; }
+  .fenster-kopf { align-items: center; padding: .15rem .4rem 0 1rem; }
+  .fenster-titelbox { display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: baseline; gap: .8rem; }
+  .fenster-titel { font-size: 1.15rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fenster-unter { font-size: .85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-width: 0; }
+  .fenster-inhalt { padding: .3rem 1rem .5rem; }
+  .fenster-fuss { padding: .3rem 1rem .35rem; flex-wrap: nowrap; gap: .5rem; }
+  .fenster-fuss button { flex: none; }
+  .fenster-fuss .rueckmeldung { flex: 1 1 0; min-width: 0; line-height: 1.25; font-size: .95rem; max-height: 4.2rem; overflow: auto; }
+  .weit .fenster, .fenster { width: min(60rem, 100%); }
+  .schmal .fenster { width: min(34rem, 100%); }
+  .akte { place-items: stretch; padding: 0; background: var(--papier); }
+  .akte .fenster, .akte.schloss .fenster { width: 100%; height: 100%; max-height: none; min-height: 0; border-radius: 0; box-shadow: none; padding: var(--oben) var(--rechts) var(--unten) var(--links); }
+  .akte .fenster-inhalt { font-size: 1rem; }
+  .frage { font-size: 1.08rem; line-height: 1.38; margin-bottom: .6rem; }
+  .fenster-inhalt:has(> .aufgabe-text) { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); grid-template-rows: minmax(0, 1fr); gap: 1.2rem; overflow: hidden; padding-block: .3rem 0; }
+  .fenster-inhalt:has(> .aufgabe-text) > * { overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 3px 4px .5rem; }
+  .option { padding: .45rem .8rem; min-height: 2.75rem; }
+  .optionen { gap: .4rem; }
+  .lueckentext { font-size: 1.08rem; line-height: 2.75; }
+  .paar { grid-template-columns: 1fr minmax(8rem, 50%); padding: .25rem 0; }
+  .paar[data-marke] { grid-template-columns: 1fr minmax(8rem, 50%) auto; }
+  .paar[data-marke] .links { grid-column: auto; }
+  .reihenfolge li { padding-block: 0; line-height: 1.25; }
+  .medium { max-height: 52vh; }
+  .bildrahmen img { max-height: calc(100dvh - 8.6rem); }
+  .aufgabe-antwort:has(> .dialog-verlauf) { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; align-items: start; }
+  .aufgabe-antwort > .dialog-verlauf { max-height: calc(100dvh - 7rem); overflow-y: auto; margin: 0; }
+  .aufgabe-antwort > .wissen, .aufgabe-antwort > .quelle { grid-column: 1 / -1; }
+  .im-gespraech .gespraech { padding-bottom: 0; }
+  body.im-gespraech::before, body.im-gespraech::after { height: 14px; }
+  .im-gespraech .gespraech .fenster { background: linear-gradient(rgba(10, 18, 28, .0), rgba(10, 18, 28, .86) 16%); }
+  .im-gespraech .gespraech .fenster-kopf { padding: 1rem 1.2rem 0; }
+  .im-gespraech .gespraech-text { font-size: 1.15rem; line-height: 1.38; min-height: 2.8em; }
+  .waehlt .gespraech-wahl { grid-template-columns: 1fr 1fr; }
+  .fenster button.gespraech-antwort { font-size: 1rem; line-height: 1.25; padding: .4rem .8rem; }
+  .waehlt .gespraech-text { font-size: 1rem !important; margin-bottom: .4rem; }
+  #mini { left: calc(12px + var(--links)); transform: none; min-width: 12rem; padding: .3rem .9rem .5rem; }
+  .touch.minispiel #tipp { top: calc(8px + var(--oben)); left: calc(15rem + var(--links)); max-width: calc(100vw - 27rem); }
+  .touch #tipp { max-width: 46vw; }
+  .touch:not(.im-start) #sprung { bottom: calc(88px + var(--unten)); width: 56px; height: 56px; }
+  .fenster button.taste { height: calc(100dvh - 11rem); }
+  .code-feld.gross { font-size: 1.05rem; }
+}
+/* Bildschirmtastatur im Querformat: Es zählt nur noch die Antwort */
+@media (max-height: 260px) {
+  .akte .fenster-kopf { display: none; }
+  .akte .fenster-fuss { padding-block: .1rem; }
+}
+
+/* ---------- Barrierefreiheit ---------- */
+.grosse-schrift .akte .fenster { width: min(46rem, 72vw); }
+.grosse-schrift .tasten-liste { grid-template-columns: 1fr; gap: .1rem; }
+.grosse-schrift .tasten-liste dd { margin-bottom: .6rem; }
+.grosse-schrift .fenster-fuss { flex-wrap: wrap; }
+.grosse-schrift .zeile { flex-wrap: wrap; padding: .3rem 0; }
+@media (max-width: 760px), (max-height: 520px) { .grosse-schrift .akte .fenster { width: 100%; } }
+@media (max-height: 520px) { .grosse-schrift .fenster-unter { display: none; } }
+.kontrast { --leise: #33424f; --linie: #6d6250; --orange-dunkel: #8a4300; --gut: #0d5c34; --schlecht: #8f1f14; --papier: #fffdf8; }
+.kontrast #hud-ziel, .kontrast #hud-knoepfe .rund, .kontrast #tipp, .kontrast .meldung-karte, .kontrast #aktion.welt, .kontrast.touch #sprung { background: #000; color: #fff; outline: 2px solid #fff; outline-offset: 0; opacity: 1; }
+.kontrast.touch #aktion:not(.welt) { background: #000; color: #fff; outline: 2px solid #fff; }
+.kontrast.touch.minispiel #aktion { background: var(--orange); color: #000; }
+.kontrast #ortsname, .kontrast #wegweiser span { background: #000; color: #fff; padding: .15em .6em; text-shadow: none; border-radius: 4px; }
+.kontrast #wegweiser i { width: 26px; height: 26px; left: -13px; top: -13px; background: #ffd500; filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 1px #000); }
+.kontrast .ankerpunkt { box-shadow: 0 0 0 3px #000, 0 0 0 5px #fff; }
+.kontrast.im-gespraech .gespraech .fenster { background: #000; }
+.kontrast.im-gespraech .gespraech button.gespraech-antwort { background: #000; border: 2px solid #fff; }
+.kontrast #hud :focus-visible, .kontrast.im-gespraech :focus-visible { outline: 4px solid #ffd500; outline-offset: 2px; }
+.kontrast .rueckmeldung.frei { color: #5c3200; }

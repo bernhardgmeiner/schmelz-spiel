@@ -535,6 +535,7 @@ function zeigeDialog(a: Aufgabe, schritte: DialogSchritt[], schonGeloest: boolea
       const sprechblase = (wer: string, was: string, eigen = false) => {
         const b = el('div', eigen ? 'blase eigen' : 'blase', wer ? el('div', 'sprecher', wer) : null, el('div', '', was));
         verlauf.append(b);
+        verlauf.scrollTop = verlauf.scrollHeight; // am Handy quer läuft das Gespräch in einer eigenen Spalte
         return b;
       };
       if (modus === 'geloest') {

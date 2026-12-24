@@ -10,12 +10,14 @@ import { aufgabenFuerPaket, ladeAufgaben, ladeDialoge, ladeEinstellungen, ladeEn
 import { Eingabe } from './eingabe';
 import { Fortschritt } from './fortschritt';
 import { beiSprachwechsel, l, setzeSprache, sprache, t } from './i18n';
-import { neuesAbenteuer, speichere, stand } from './kern/stand';
+import { neuesAbenteuer, speichere, stand, standFuerQuest } from './kern/stand';
 import { klang, setzeInnen, setzeRaum, tonStart } from './kern/ton';
 import { Geschichte, SEITEN } from './spiel/geschichte';
+import { questFertig, questStart, questLaden, type GeladeneQuest } from './spiel/quest';
 import { Minispiele, SPIELNAMEN } from './spiel/minispiele';
 import { BEREICHE, bereichBei, BRANDL_ORTE, istInnen, PUNKTE, type Charakter, type P3 } from './spiel/orte';
 import { animiere, animiereCharaktere, baueCharaktere, bauePunkte, baueStationen, baueTafeln, DACHRUNDE, Funde, Kapsel, setzeStatus, stelleFigur, verteile, type Bewohner, type Punkt, type Station } from './spiel/stationen';
+import { verteileQuest } from './spiel/verteilen';
 import { Spieler } from './spieler';
 import { el, fensterOffen, knopf, meldung, oeffneFenster, setzeFensterWechsel, symbol } from './ui/dom';
 import { Fotomodus } from './ui/foto';
@@ -28,7 +30,7 @@ import { figurenEingesetzt, figurenVorladen, setzeFigurenStufe } from './welt/fi
 import { programmeFertig, schattenFilter } from './welt/stoffe';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const paket = (new URLSearchParams(location.search).get('paket') || 'abenteuer').trim().toLowerCase();
+let paket = (new URLSearchParams(location.search).get('paket') || 'abenteuer').trim().toLowerCase();
 
 // ---------- Grafik ----------
 let renderer: THREE.WebGLRenderer;
@@ -55,24 +57,25 @@ const nach = new Nach(renderer, zeichne);
 renderer.render = (s, k) => (s === szene && renderer.getRenderTarget() === null ? nach.render(s, k) : zeichne(s, k));
 
 const STUFEN = [{ px: 0.75, schatten: 0 }, { px: 1, schatten: 1024 }, { px: 1.6, schatten: 2048 }];
-/** Anteil der Auflösung, mit dem die Bildkette die Szene rechnet (je Kante). Sie glättet und schärft beim Vergrößern, das hält die Bildzeit auf dem alten Stand. */
-const MASSSTAB = [1, 0.85, 0.8];
+/** Anteil der Auflösung, mit dem die Bildkette die Szene rechnet (je Kante). Die zeitliche Glättung rechnet daraus über mehrere Bilder ein volles Bild hoch. */
+const MASSSTAB = [1, 0.8, 0.75];
 let stufe = 1;
 /** Automatik: Anteil der Auflösung, passt sich laufend der Bildrate an */
 let dichte = 1;
 function setzeStufe(n: number) {
-  stufe = n; setzeFigurenStufe(n); nach.stufe = n; nach.massstab = MASSSTAB[n];
+  stufe = n; setzeFigurenStufe(n); nach.stufe = n;
   setzeDichte(1);
   welt?.spiegelung(n > 0);
-  const s = welt?.himmel.sonne;
-  if (!s) return;
-  s.castShadow = STUFEN[n].schatten > 0;
-  if (s.castShadow && s.shadow.mapSize.x !== STUFEN[n].schatten) {
-    s.shadow.mapSize.setScalar(STUFEN[n].schatten);
-    s.shadow.map?.dispose(); s.shadow.map = null;
-  }
+  welt?.himmel.schatten(STUFEN[n].schatten);
 }
-function setzeDichte(d: number) { dichte = d; nach.schaerfe = 0.28 + (1 - d * nach.massstab) * 0.9; renderer.setPixelRatio(Math.min(devicePixelRatio, STUFEN[stufe].px) * d); groesse(); }
+/** Mit zeitlicher Glättung ändert die Automatik nur, wie groß die Szene gerechnet wird: Das Bild selbst behält seine Größe, den Wechsel sieht man nicht. */
+function setzeDichte(d: number) {
+  dichte = d;
+  const hoch = nach.moeglich && stufe > 0, px = Math.min(devicePixelRatio, STUFEN[stufe].px) * (hoch ? 1 : d);
+  nach.massstab = hoch ? MASSSTAB[stufe] * d : 1; nach.schaerfe = hoch ? 0.42 + (1 - nach.massstab) * 0.7 : 0.28 + (1 - d) * 0.9;
+  if (Math.abs(gesetztPx - px) > 1e-3) { gesetztPx = px; renderer.setPixelRatio(px); groesse(); }
+}
+let gesetztPx = -1;
 function groesse() {
   renderer.setSize(innerWidth, innerHeight);
   kamera.aspect = innerWidth / innerHeight;
@@ -103,6 +106,8 @@ let punkte: Punkt[] = [];
 let aufgaben: Aufgabe[] = [];
 let pakete: string[] = [];
 let dialoge = new Map<string, DialogSchritt[]>();
+/** eigenes Material einer Lehrperson, wenn die Seite damit geöffnet wurde */
+let quest: GeladeneQuest | null = null;
 let gestartet = false;
 let warten = false; // während einer Überblendung
 
@@ -124,6 +129,7 @@ function balken(a: number) {
 
 async function laden() {
   figurenVorladen();
+  const questDa = questLaden().then((q) => { quest = q; if (q) paket = q.paket; startTexte(); });
   await Promise.all([RAPIER.init(), document.fonts.load('700 20px "Bricolage Grotesque Variable"').catch(() => {})]);
   balken(0.1);
   physik = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
@@ -135,10 +141,13 @@ async function laden() {
       return { ...a, dialoge: d };
     })().catch((err) => { console.error(err); return null; }),
   ]);
+  await questDa;
+  if (quest) standFuerQuest(quest.paket);
   welt = w;
   balken(0.8);
   let ladetext = t().bereit;
-  if (!daten) ladetext = t().fehlerLaden;
+  if (quest) aufgaben = quest.aufgaben;
+  else if (!daten) ladetext = t().fehlerLaden;
   else {
     daten.warnungen.forEach((x) => console.warn('[Aufgaben]', x));
     aufgaben = aufgabenFuerPaket(daten.aufgaben, paket);
@@ -147,7 +156,9 @@ async function laden() {
     dialoge = daten.dialoge;
     if (!aufgaben.length) ladetext = t().keineAufgaben;
   }
-  const { zuteilung, warnungen } = verteile(aufgaben);
+  if (quest && daten) pakete = [...new Set(daten.aufgaben.flatMap((a) => a.pakete))];
+  const mitGeschichte = quest ? quest.quest.art === 'geschichte' : paket === 'abenteuer';
+  const { zuteilung, warnungen } = quest && mitGeschichte ? verteileQuest(aufgaben) : verteile(aufgaben);
   warnungen.forEach((x) => console.warn('[Stationen]', x));
   aufgaben = zuteilung.map(([a]) => a);
   fortschritt = new Fortschritt(paket, aufgaben);
@@ -160,7 +171,7 @@ async function laden() {
   kapsel = new Kapsel(szene);
   spieler = new Spieler(szene, physik, kamera, BEREICHE[0].reise, BEREICHE[0].blick);
   spieler.sichtfeld = kamera.fov;
-  geschichte = new Geschichte(paket === 'abenteuer', () => stationen, fortschritt.istGeloest, () => { buehne(); hud(); }, regie);
+  geschichte = new Geschichte(mitGeschichte, () => stationen, fortschritt.istGeloest, () => { buehne(); hud(); }, regie, quest?.quest ?? null);
   mini = new Minispiele({ szene, kamera, spieler, eingabe, nachher: () => { geschichte.pruefeSeiten(); hud(); } });
   foto = new Fotomodus(renderer, szene, kamera, spieler, eingabe, () => { document.body.classList.remove('foto-an'); eingabeRegeln(); });
   buehne(true);
@@ -183,7 +194,7 @@ async function laden() {
 
 // ---------- Startbildschirm ----------
 const sicht: Spielsicht = {
-  paket,
+  get paket() { return paket; },
   get pakete() { return pakete; }, get aufgaben() { return aufgaben; }, get fortschritt() { return fortschritt; },
   get geschichte() { return geschichte; }, get stationen() { return stationen; },
   touch: () => eingabe.touch,
@@ -218,6 +229,7 @@ function startTexte() {
     en: 'Maps: © OpenStreetMap contributors (ODbL), City of Vienna, data.wien.gv.at, basemap.at (CC BY 4.0). Building shape based on a 3D Warehouse model. Materials: Poly Haven, ambientCG. Characters: MakeHuman, animations: Quaternius (CC0). The floor plan, the story, the time capsule and all characters are made up.',
   });
   $('mini-ende').textContent = t().abbrechen;
+  questStart.texte(quest);
 }
 startTexte();
 $('start-meldung').textContent = t().laden;
@@ -232,8 +244,7 @@ function baueStart() {
   $('start-neben').replaceChildren(
     knopf(t().sprache, 'still', () => setzeSprache(sprache() === 'de' ? 'en' : 'de'), 'sprache'),
     knopf(t().einstellungen, 'still', () => zeigeEinstellungen(sicht), 'regler'),
-    knopf(t().hilfe, 'still', () => zeigeHilfe(sicht), 'hilfe'),
-    knopf(t().lehrkraefte, 'still', () => zeigeLehrkraefte(sicht), 'lehr'));
+    knopf(t().hilfe, 'still', () => zeigeHilfe(sicht), 'hilfe'));
   // Eine Zeile zum Wiedereinstieg: Stand und letzter Ort
   // (auch nach einem Sprachwechsel, dann steht hier noch der Satz in der anderen Sprache)
   startBereit ||= $('start-meldung').textContent === t().bereit;
@@ -242,6 +253,7 @@ function baueStart() {
     const b = stand.ort ? bereichBei(stand.ort[0], stand.ort[1], stand.ort[2]) : null;
     $('start-meldung').textContent = t().zuletzt(stand.siegel.length, b ? l(b.name) : '');
   }
+  if (questStart.knoepfe(quest, () => zeigeLehrkraefte(sicht), fortschritt.anzahlGeloest, aufgaben.length)) return;
   if (!eingabe.touch) los.focus({ preventScroll: true });
 }
 
@@ -541,7 +553,10 @@ async function oeffne(s: Station) {
   setzeStatus(s, true);
   void p;
   geschichte.pruefeSeiten();
-  if (fortschritt.anzahlGeloest === aufgaben.length) meldung(t().alleGeloest, '', 'code');
+  if (fortschritt.anzahlGeloest === aufgaben.length) {
+    if (quest && !geschichte.aktiv) questFertig(quest, () => zeigeCode(sicht));
+    else meldung(quest && !stand.beitrag ? t().alleGeloestWeiter : t().alleGeloest, '', 'code');
+  }
   hud();
 }
 
@@ -679,7 +694,7 @@ function messe(dt: number) {
   if (messung < 0.8) return;
   const fps = bilder / messung, dauer = messung;
   bilder = messung = 0;
-  const kleinste = [0.6, 0.78, 0.88][stufe];
+  const kleinste = [0.6, 0.72, 0.8][stufe]; // mit zeitlicher Glättung fällt kleineres Rechnen kaum auf
   if (fps < 29 && dichte > kleinste) {
     if (ruhigeZeit < 6) dichteMax = Math.max(kleinste, dichte - 0.05); // Diese Auflösung war zu viel
     ruhigeZeit = 0; setzeDichte(Math.max(kleinste, dichte * THREE.MathUtils.clamp(Math.sqrt(fps / 34), 0.8, 0.95)));
@@ -718,8 +733,8 @@ function bild(dt: number) {
     minikarte(dt, pos);
     tipps(dt);
   }
-  // Schattenkarte: draußen jedes zweite Bild, drinnen selten
-  renderer.shadowMap.needsUpdate = ++bildNr % (innen ? 8 : 2) === 0 && welt!.schatten;
+  // Schattenbild in jedem Bild: Das Feste liegt bereit, neu gezeichnet wird nur das Bewegliche (siehe Himmel)
+  bildNr++; renderer.shadowMap.needsUpdate = welt!.schatten;
   welt!.licht();
   // Grundbelichtung: drinnen etwas offener als im Sonnenlicht, nachts weit offen. Den Rest führt die Bildkette nach.
   const bel = innen ? 1.1 + 0.5 * welt!.himmel.nacht : 0.8 + 0.25 * welt!.himmel.nacht;

@@ -443,3 +443,26 @@ body.an-der-kapsel #hud { opacity: 0; visibility: hidden; }
   .stempel { width: 4.6rem; height: 4.6rem; }
   .stempel span { font-size: 2.2rem; }
 }
+
+/* ---------- Eigenes Material: Startbildschirm und Fenster für Lehrkräfte ---------- */
+.mit-quest #start-unter { font-size: 1.5rem; overflow-wrap: anywhere; }
+.mit-quest #start-vorspann { white-space: pre-line; overflow-wrap: anywhere; max-height: 11rem; overflow: auto; }
+.quest-umfang { font: 600 1rem/1.35 var(--titel); margin: 0 0 .2rem; }
+.quest-hinweis { font-size: .88rem; line-height: 1.4; color: var(--leise); margin: 0 0 .6rem; overflow-wrap: anywhere; }
+.quest-fehler { padding: .8rem 1rem; background: #f9e3df; color: #7d2118; border-radius: 10px; margin: 0 0 .8rem; }
+#start-lehr { display: none; }
+.geladen #start-lehr { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .5rem; margin-top: .9rem; padding-top: .8rem; border-top: 1px solid var(--linie); }
+.geladen #start-lehr:empty { display: none; }
+#start-lehr strong { flex-basis: 100%; font: 600 1rem var(--titel); }
+.geladen #start-lehr.nur-links { border: 0; padding: 0; margin-top: .8rem; }
+#start-lehr .knopf, #start-lehr button { padding-inline: .7rem; font-size: 1rem; }
+@media (min-width: 761px) and (max-height: 800px) { .start-karte { padding-block: 1.3rem 1rem; } .geladen #start-lehr:not(.nur-links) { margin-top: .6rem; padding-top: .5rem; } }
+#start-lehr a, .quest-zeile a { color: #1d5a94; }
+.lehr-schritte { margin: 0 0 1.1rem; padding-left: 1.3rem; }
+.lehr-schritte li { padding: .1rem 0; }
+.fenster a.knopf-link { display: inline-flex; align-items: center; min-height: 2.9rem; padding: .4em 1.1em; background: var(--orange); border: 2px solid var(--tinte); border-radius: 10px; color: var(--tinte); font: 600 1.05rem var(--titel); text-decoration: none; }
+.fenster a.knopf-link:hover { background: #ffb84f; }
+.quest-zeile { display: flex; align-items: center; gap: .3rem 1rem; padding: .55rem 0; border-bottom: 1px solid var(--linie); }
+.quest-zeile strong { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.quest-name { font: 600 1.15rem/1.3 var(--titel); overflow-wrap: anywhere; }
+.lehrwort { margin: .8rem 0; padding: .8rem 1rem; background: #fff1da; border-radius: 10px; white-space: pre-line; overflow-wrap: anywhere; }

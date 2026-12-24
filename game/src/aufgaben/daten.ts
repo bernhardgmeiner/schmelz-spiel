@@ -41,6 +41,8 @@ export interface DialogSchritt {
   text: string;
   optionen: { text: string; richtig: boolean; weiter: string }[];
   hinweis: string;
+  /** nächster Schritt, wenn es nichts auszuwählen gibt */
+  danach?: string;
 }
 
 export interface Einstellungen {
@@ -53,7 +55,8 @@ export const SPALTEN = ['id', 'paket', 'fach', 'sprache', 'typ', 'ort', 'figur',
 /** Entwurf aus der Aufgaben-Werkstatt, spielbar mit ?paket=probe */
 export const PROBE = 'probe', ENTWURF = 'schmelz:werkstatt';
 
-const TYPEN: AufgabenTyp[] = [
+/** Die Reihenfolge steht in Quest-Links: nur hinten ergänzen. */
+export const TYPEN: AufgabenTyp[] = [
   'multiple_choice', 'wahr_falsch', 'lueckentext', 'zuordnen',
   'reihenfolge', 'zahl', 'bild_klick', 'dialog',
 ];
@@ -168,10 +171,25 @@ export async function ladeDialoge(quelle: string): Promise<Map<string, DialogSch
   return karte;
 }
 
+/** Gespräch, das ganz in der Aufgabe steht: „Name: Satz“, „*richtige Antwort“, „-falsche Antwort“. */
+export function gespraechAus(a: Aufgabe): DialogSchritt[] {
+  const s: DialogSchritt[] = [];
+  let sprecher = a.figur;
+  for (const e of a.antworten) {
+    if (/^[*-]/.test(e) && s.length) { s[s.length - 1].optionen.push({ text: e.slice(1).trim(), richtig: e[0] === '*', weiter: '' }); continue; }
+    const m = /^([^:]{1,24}):\s*(.*)$/.exec(e);
+    if (m) sprecher = m[1].trim();
+    s.push({ dialog: a.id, schritt: String(s.length + 1), sprecher, text: m ? m[2] : e, optionen: [], hinweis: a.hinweis });
+  }
+  s.forEach((x, i) => { const n = s[i + 1]?.schritt ?? ''; x.optionen.forEach((o) => { o.weiter = n; }); if (!x.optionen.length) x.danach = n; });
+  return s;
+}
+
 export function aufgabenFuerPaket(alle: Aufgabe[], paket: string): Aufgabe[] {
   return alle.filter((a) => a.pakete.includes(paket));
 }
 
 export function medienUrl(datei: string): string {
+  if (datei.startsWith('data:image/')) return datei;
   return basis(/^https?:/.test(datei) ? datei : `medien/${datei}`);
 }

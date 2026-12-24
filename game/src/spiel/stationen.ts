@@ -82,12 +82,12 @@ export function baueStationen(szene: THREE.Scene, zuteilung: [Aufgabe, string][]
     let f: Figur | undefined, anzeige: THREE.Mesh | undefined;
     if (aufgabe.figur) {
       const h = [...aufgabe.figur].reduce((s, z) => s * 31 + z.charCodeAt(0), nr) >>> 0;
-      f = baueFigur({ haut: HAUT[h % 6], haar: HAAR[h % 5], frisur: FRISUREN[h % 6], jacke: JACKE[(h >> 3) % JACKE.length], hose: HOSE[(h >> 5) % HOSE.length] }, 0.5);
+      f = baueFigur({ haut: HAUT[h % 6], haar: HAAR[h % 5], frisur: FRISUREN[h % 6], jacke: JACKE[(h >>> 3) % JACKE.length], hose: HOSE[(h >>> 5) % HOSE.length] }, 0.5);
       f.gruppe.rotation.y = 0;
       gruppe.add(f.gruppe);
     } else {
       const saeule = new THREE.Mesh(saeuleGeo, stahl); saeule.castShadow = true;
-      anzeige = schirm(aufgabe.fach || 'Station', bereich(ber).farbe) as THREE.Mesh; gruppe.add(saeule, anzeige); gruppe.rotation.y = blickAuf(pos);
+      anzeige = schirm(aufgabe.fach || aufgabe.titel || 'Station', bereich(ber).farbe) as THREE.Mesh; gruppe.add(saeule, anzeige); gruppe.rotation.y = blickAuf(pos);
     }
     szene.add(gruppe);
     return { aufgabe, platz, bereich: ber, pos, gruppe, anzeige, figur: f };

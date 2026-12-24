@@ -1,12 +1,112 @@
-# Aufgaben anlegen
+# Eigenes Material ins Spiel bringen
 
-**Am einfachsten geht es mit der Aufgaben-Werkstatt** (`werkstatt.html`, im Spiel unter Menü, Für Lehrkräfte): Formular ausfüllen, Vorschau ansehen, im Spiel ausprobieren, Tabelle herunterladen. Die Werkstatt prüft, ob etwas fehlt. Der Entwurf bleibt im Browser.
+Mit der **Quest-Werkstatt** wird aus deinem Arbeitsblatt eine Quest im 3D-Schulhaus. Du brauchst kein Konto und musst nichts installieren.
 
-Die heruntergeladene Datei ersetzt `game/public/daten/aufgaben.csv`. Lade dafür vorher „Aufgaben des Spiels laden“, damit die bestehenden Aufgaben erhalten bleiben. Oder du importierst sie in ein Google Sheet und trägst dessen CSV-Link in `game/public/daten/einstellungen.json` ein.
+Zur Werkstatt: im Spiel am Startbildschirm unter „Für Lehrkräfte“ auf „Eigenes Material einbauen“, oder direkt `werkstatt.html`.
 
-Jede Zeile der Tabelle `game/public/daten/aufgaben.csv` ist eine Station im Spiel. Bearbeiten geht mit Excel, LibreOffice oder Google Sheets (als CSV speichern, Trennzeichen Komma, Kodierung UTF-8).
+## In drei Schritten
 
-## Spalten
+1. **Material:** Kopier dein Arbeitsblatt aus Word, PDF, Teams oder Excel und füg es ein. Rechts siehst du sofort, welche Aufgaben das Spiel erkennt. Was fehlt, steht mit Zeilennummer da.
+2. **Quest:** Gib einen Titel und eine kurze Begrüßung ein. Wähl „Mit Geschichte“ oder „Nur Stationen“.
+3. **Weitergeben:** Spiel die Quest zuerst selbst („Im Spiel ausprobieren“). Dann gibst du deiner Klasse den Link, den QR-Code oder die Datei.
+
+Zum Kennenlernen: „Beispiel ansehen“ öffnet eine fertige Quest zu Wetter und Klima mit fast allen Aufgabenarten.
+
+## So schreibst du Aufgaben auf
+
+Zwischen zwei Aufgaben steht eine leere Zeile. Die richtige Antwort bekommt einen Stern.
+
+```
+# Wetter und Klima
+Fach: Geographie
+
+Womit misst man den Luftdruck?
+- Thermometer
+- Barometer *
+- Hygrometer
+Tipp: In dem Wort steckt die Einheit Bar.
+Wissen: Steigt der Luftdruck, wird das Wetter meistens schöner.
+
+Wetter und Klima bedeuten dasselbe. (falsch)
+
+Warme Luft {steigt} auf und kühlt dabei {ab}.
+
+Zuordnen: Was gehört zusammen?
+Cumulus = Haufenwolke
+Stratus = Schichtwolke
+
+Reihenfolge: Wie entsteht Regen?
+1. Wasser verdunstet.
+2. Es bilden sich Wolken.
+3. Es regnet.
+
+Wie viele Minuten hat ein Tag?
+Lösung: 1440
+
+Gespräch: Im Café
+Kellnerin: Was darf es sein?
+* Einen Tee, bitte.
+- Gib Tee.
+```
+
+Die Werkstatt liest auch vieles andere:
+
+| Was | Geht auch so |
+|---|---|
+| richtige Antwort | `*` vorne oder hinten, `(richtig)`, `[x]`, ☑, eine Zeile `Lösung: b` |
+| Antworten | `a)`, `-`, `•`, `[ ]`, auch mehrere in einer Zeile: `a) 7  b) 12 *  c) 34` |
+| Lücken | `{Lösung}`, `[Lösung]` oder `___` mit einer Zeile `Lösung: erste; zweite` |
+| zwei gültige Lösungen | `{colour/color}` |
+| Zahl mit Spielraum | `Lösung: 3,14 ± 0,01` |
+| Wort zum Eintippen | `Lösung: Donau` |
+| Trennung erzwingen | eine Zeile `---` |
+| Englisch | `Match:`, `Order:`, `(true)`, `Solution:`, `Hint:`, `Info:` |
+
+**Tabelle:** Zellen aus Excel oder Google Sheets kannst du genauso einfügen, eine CSV-Datei öffnen geht auch. Zwei Spalten werden zu Zuordnungen oder zu Fragen zum Eintippen, du entscheidest. Bei mehr Spalten gilt: Frage, richtige Antwort, falsche Antworten. Eine Kopfzeile wie „Frage, Antwort 1, Antwort 2, Richtig“ wird erkannt.
+
+**Mit KI umwandeln:** In der Werkstatt steht ein fertiger Text für ein KI-Werkzeug deiner Wahl. Er bringt dein Arbeitsblatt in diese Schreibweise. Gib dabei keine Daten von Schüler:innen ein, prüf jede Aufgabe und jede Lösung, und nimm nur Material, das du verwenden darfst.
+
+**Einzeln schreiben:** Für jede Aufgabenart gibt es ein Formular. Dort fügst du auch Bilder ein. Die Werkstatt verkleinert sie und entfernt dabei Zusatzdaten wie den Aufnahmeort.
+
+## Wie viele Aufgaben?
+
+Eine Quest hat 1 bis 40 Aufgaben. Mit Geschichte verteilt das Spiel sie gleichmäßig auf den Vorplatz, die sieben Räume und das Atrium. Für ein Siegel reichen höchstens drei gelöste Stationen im Raum. Steht in einem Raum keine Aufgabe, hat die Person dort die Seite schon gefunden, und es geht im Gespräch weiter.
+
+Für eine Unterrichtsstunde nimm eher wenige Aufgaben und probier vorher aus, wie lange du selbst brauchst.
+
+## Link, QR-Code oder Datei?
+
+| | gut für | Grenzen |
+|---|---|---|
+| **Link** | Teams, Classroom, Mail | Die ganze Quest steckt im Link, er ist daher lang. Eigene Bilder passen nicht hinein. |
+| **QR-Code** | kleine Quests, etwa bis fünf Aufgaben | Bei mehr Aufgaben wird er sehr dicht, dann groß am Beamer zeigen. Ist der Link zu lang, gibt es keinen QR-Code. Die Werkstatt sagt dir, was geht. |
+| **Datei** | Quests mit eigenen Bildern, Sicherung | Die Klasse öffnet das Spiel und wählt „Quest-Datei öffnen“. |
+| **Google Sheet** | Aufgaben, die sich oft ändern | Der Link bleibt kurz und gleich. Das Sheet muss im Web veröffentlicht sein, das Spiel lädt es bei jedem Start von Google. |
+
+Wenn du eine Quest änderst, ändert sich auch der Link. Schick deiner Klasse dann den neuen. Gelöste Aufgaben bleiben gelöst, solange du sie nicht löschst.
+
+Deine Quests liegen nur in deinem Browser. Lade wichtige als Datei herunter. Link oder Datei kannst du in der Werkstatt jederzeit wieder öffnen und ändern.
+
+## Abschlusscodes
+
+Am Ende (oder jederzeit im Menü) bekommt jede Person einen Abschlusscode. Lass dir die Codes schicken und füg alle auf einmal unter `pruefung.html` ein. Titel und Aufgaben deiner Quest erscheinen dort, wenn die Quest im selben Browser gespeichert ist. Für Noten eignet sich der Code nicht, er lässt sich fälschen.
+
+## Datenschutz und Rechte
+
+- Das Spiel hat keinen Server, keine Konten und keine Analyse. Der Teil des Links nach dem `#` wird beim Öffnen nicht übertragen.
+- Wer den Link oder die Datei hat, kann alle Aufgaben und Lösungen lesen. Schreib keine Namen von Schüler:innen hinein.
+- Bilder von einer Internetadresse und Google Sheets werden beim Spielen von diesen Servern geladen. Das Spiel weist am Startbildschirm darauf hin.
+- Verwende nur eigene oder frei lizenzierte Texte, Bilder und Töne. Keine Scans oder Hörtexte aus Schulbüchern, keine Fotos von erkennbaren Personen.
+
+---
+
+# Für Fortgeschrittene: die Tabelle des Spiels
+
+Die eingebauten Aufgaben stehen in `game/public/daten/aufgaben.csv`, eine Zeile pro Station. Bearbeiten geht mit Excel, LibreOffice oder Google Sheets (als CSV speichern, Trennzeichen Komma, Kodierung UTF-8). Aus der Werkstatt bekommst du deine Aufgaben in diesem Format: Schritt 3, „Für Fortgeschrittene“, „Tabelle herunterladen“. Die Zeilen lassen sich an die bestehende Tabelle anhängen.
+
+Statt der Datei kann auch ein veröffentlichtes Google Sheet dienen, sein CSV-Link kommt in `game/public/daten/einstellungen.json`.
+
+### Spalten
 
 | Spalte | Pflicht | Inhalt |
 |---|---|---|
@@ -27,7 +127,7 @@ Jede Zeile der Tabelle `game/public/daten/aufgaben.csv` ist eine Station im Spie
 | `punkte` | nein | Punkte im ersten Versuch (Standard 10; 2. Versuch: halb, danach ein Viertel) |
 | `quelle` | nein | Quelle und Lizenz von Text und Medien |
 
-## Aufgabentypen
+### Aufgabentypen
 
 | `typ` | `antworten` | `richtig` | Beispiel |
 |---|---|---|---|
@@ -38,13 +138,13 @@ Jede Zeile der Tabelle `game/public/daten/aufgaben.csv` ist eine Station im Spie
 | `reihenfolge` | Einträge in der **richtigen** Reihenfolge (das Spiel mischt) | leer | `Zelle|Gewebe|Organ` |
 | `zahl` | leer | Zahl, optional mit Toleranz | `22±1` oder `3,14` |
 | `bild_klick` | leer | `x,y,r` in Prozent (Mittelpunkt und Radius) | `medien`: `karte.png`, `richtig`: `62,40,8` |
-| `dialog` | leer | leer | `frage` = Name des Dialogs in `dialoge.csv` |
+| `dialog` | leer, oder das Gespräch selbst: `Name: Satz|*richtig|-falsch` | leer | `frage` = Name des Dialogs in `dialoge.csv`, oder Einleitung, wenn das Gespräch in `antworten` steht |
 
 Lücken im Lückentext schreibt man mit drei Unterstrichen `___`. Groß- und Kleinschreibung und doppelte Leerzeichen sind egal.
 
 Nach drei Fehlversuchen kann man sich die Lösung zeigen lassen. Das zählt wie ein später Versuch.
 
-## Dialoge (`dialoge.csv`)
+### Dialoge (`dialoge.csv`)
 
 Eine Zeile pro Gesprächsschritt:
 
@@ -59,7 +159,7 @@ Eine Zeile pro Gesprächsschritt:
 
 Ein Schritt ohne Optionen beendet den Dialog: Die Aufgabe ist gelöst.
 
-## Stationsplätze
+### Stationsplätze
 
 | Ort | Plätze |
 |---|---|
@@ -73,10 +173,6 @@ Ein Paket hat damit höchstens 40 Stationen.
 
 Das Paket `abenteuer` gehört zur Geschichte: In jedem der sieben Siegel-Bereiche müssen mindestens drei Aufgaben stehen. Wer dort Aufgaben ersetzt, sollte die Plätze behalten.
 
-## Paket an eine Klasse geben
+### Ein eingebautes Paket weitergeben
 
-Link: `https://<adresse-des-spiels>/?paket=6b-englisch-unit3`. Im Spiel erscheinen nur die Aufgaben dieses Pakets. Abschlusscodes prüft man unter `…/pruefung.html`.
-
-## Rechte
-
-Das Spiel ist öffentlich. Nur eigene oder frei lizenzierte Texte, Bilder, Audios und Videos verwenden; keine Scans oder Hörtexte aus Schulbüchern. Keine Fotos von erkennbaren Personen.
+Link: `https://<adresse-des-spiels>/?paket=6b-englisch-unit3`. Im Spiel erscheinen nur die Aufgaben dieses Pakets, ohne Geschichte.

@@ -19,7 +19,7 @@ export const FREIWURF_Z = 80.6 - 4.225;
 export const DACH_Y = OG2;
 /** Laufbahn der Universität Schmelz */
 export const STADION = { x: -12, r: 42, gerade: 90, zN: -80, zS: -170 };
-export const HARTPLATZ = { x: -82.5, z: 33, b: 33, l: 58 };
+export const HARTPLATZ = { x: -80.9, z: 33.55, b: 35.2, l: 65.3 };
 
 /** 0 = Erdgeschoß, 1 = 1. Stock, 2 = 2. Stock und Dachgarten */
 export const stockwerk = (y: number): 0 | 1 | 2 => (y > OG2 - 0.6 ? 2 : y > GALERIE - 0.6 ? 1 : 0);

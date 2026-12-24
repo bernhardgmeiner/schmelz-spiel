@@ -6,6 +6,7 @@ import type { Fortschritt } from '../fortschritt';
 import { l, setzeSprache, sprache, t } from '../i18n';
 import { erzeugeCode } from '../code';
 import type { Aufgabe } from '../aufgaben/daten';
+import { alle } from '../aufgaben/speicher';
 import { jahreszeit, speichere, stand, type Einstellungen } from '../kern/stand';
 import { lautstaerke, spieleNoten } from '../kern/ton';
 import { ALTERSSTUFEN, FRISUREN, GESCHLECHTER, HAAR, HAUT, HOSE, JACKE, RUCKSACK, koerperFuer, koerperWahl, type Altersstufe, type Geschlecht, type Wahl } from '../welt/figur2';
@@ -33,7 +34,10 @@ export interface Spielsicht {
   foto: () => void;
 }
 
-export const paketName = (p: string) => (p === 'abenteuer' ? t().abenteuer : p === 'demo' ? t().demo : p === 'probe' ? 'Probe' : p);
+/** Titel eigener Quests: Das Paket heißt q-<Kennung>, gezeigt wird der Titel der Lehrperson. */
+const questTitel = new Map<string, string>();
+export const merkeTitel = (p: string, titel: string) => questTitel.set(p, titel);
+export const paketName = (p: string) => questTitel.get(p) ?? (p === 'abenteuer' ? t().abenteuer : p === 'demo' ? t().demo : p === 'probe' ? 'Probe' : p);
 
 // ---------- Karte ----------
 type Sicht = 'eg' | 'og1' | 'og2' | 'umgebung';
@@ -328,7 +332,7 @@ export function zeigeHilfe(sp: Spielsicht) {
   w.inhalt.append(
     el('dl', 'tasten-liste', ...(sp.touch() ? touch : pc).flatMap(([a, b]) => [el('dt', '', a), el('dd', '', b)])),
     el('h3', '', l({ de: 'So funktioniert es', en: 'How it works' })),
-    el('p', '', sp.geschichte.aktiv ? t().hilfeGeschichte : t().hilfeFrei),
+    el('p', '', !sp.geschichte.aktiv ? t().hilfeFrei : sp.geschichte.eigenes ? t().hilfeQuest : t().hilfeGeschichte),
     el('p', '', t().hilfePunkte),
     el('p', 'hilfe', t().hilfeDaten),
   );
@@ -356,8 +360,8 @@ export function zeigeCode(sp: Spielsicht) {
     catch { const r = document.createRange(); r.selectNodeContents(code); getSelection()?.removeAllRanges(); getSelection()?.addRange(r); }
   });
   w.inhalt.append(
-    el('div', 'zahlen', zahl(paketName(sp.paket), t().paket), zahl(`${f.anzahlGeloest}/${sp.aufgaben.length}`, t().stationen), zahl(f.punkte, t().punkte)),
-    el('p', '', t().abschlussText), el('label', 'feld', el('span', '', t().kuerzel), feld), code);
+    el('div', 'zahlen', ...(sp.geschichte.eigenes ? [] : [zahl(paketName(sp.paket), t().paket)]), zahl(`${f.anzahlGeloest}/${sp.aufgaben.length}`, t().stationen), zahl(f.punkte, t().punkte)),
+    ...(sp.geschichte.eigenes ? [el('p', 'quest-name', paketName(sp.paket))] : []), el('p', '', t().abschlussText), el('label', 'feld', el('span', '', t().kuerzel), feld), code);
   w.fuss.append(kopieren);
 }
 
@@ -378,15 +382,25 @@ export function zeigeMenue(sp: Spielsicht) {
 
 // ---------- Für Lehrkräfte (am Startbildschirm) ----------
 export function zeigeLehrkraefte(sp: Spielsicht) {
-  const x = t(), w = oeffneFenster({ titel: x.lehrkraefte, klasse: 'schmal' });
+  const x = t(), w = oeffneFenster({ titel: x.lehrkraefte });
+  const link = (text: string, href: string, klasse = '') => { const a = el('a', klasse, text); a.href = href; return a; };
+  const eigene = el('div', 'quest-liste');
   const paket = el('select');
+  if (sp.geschichte.eigenes) paket.append(new Option('–', ''));
   sp.pakete.forEach((p) => paket.append(new Option(paketName(p), p)));
-  paket.value = sp.paket;
-  paket.onchange = () => { location.search = `?paket=${encodeURIComponent(paket.value)}`; };
-  const link = (text: string, href: string) => { const a = el('a', '', text); a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a; };
+  paket.value = sp.geschichte.eigenes ? '' : sp.paket;
+  paket.onchange = () => { if (paket.value) location.href = `${location.pathname}?paket=${encodeURIComponent(paket.value)}`; };
   w.inhalt.append(
     el('p', '', x.lehrText),
-    el('label', 'zeile', el('span', '', x.paket), paket),
-    el('p', 'verweise', link(x.werkstatt, 'werkstatt.html'), link(x.pruefseite, 'pruefung.html')));
-  w.fuss.append(knopf(x.fertig, 'haupt', w.schliessen));
+    el('ol', 'lehr-schritte', ...x.lehrSchritte.map((s) => el('li', '', s))),
+    link(x.lehrEigene, 'werkstatt.html', 'knopf-link'),
+    eigene,
+    el('h3', '', x.lehrFertig), el('label', 'zeile', el('span', '', x.paket), paket),
+    el('p', 'verweise', link(x.pruefseite, 'pruefung.html')));
+  w.fuss.append(knopf(x.fertig, '', w.schliessen));
+  void alle('bibliothek').then((l) => {
+    if (!l.length) return;
+    eigene.append(el('h3', '', x.lehrMeine), ...l.slice(0, 8).map((q) => el('div', 'quest-zeile', el('strong', '', q.titel || x.ohneTitel),
+      link(x.lehrSpielen, `index.html?probe=${q.id}`), link(x.lehrBearbeiten, `werkstatt.html?quest=${q.id}`))));
+  }).catch(() => { /* ohne Speicher gibt es keine Liste */ });
 }

@@ -51,7 +51,7 @@ export class Lagen {
   fertig(): THREE.Group {
     const gr = new THREE.Group();
     for (const [e, geos] of [...this.stapel].sort((a, b) => a[0] - b[0])) {
-      const m = new THREE.Mesh(mergeGeometries(geos), belege(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -e * 0.6, polygonOffsetUnits: -e * 6 }), { art: 'aussen' }));
+      const m = new THREE.Mesh(mergeGeometries(geos), belege(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -e * 0.6, polygonOffsetUnits: -e * 6 }), { art: 'aussen', rand: true }));
       geos.forEach((g) => g.dispose()); m.receiveShadow = true; m.renderOrder = 0.6 - e * 0.02; /* zuletzt und von oben nach unten, damit Verdecktes nichts kostet */ m.matrixAutoUpdate = false; gr.add(m);
     }
     return gr;
@@ -74,7 +74,7 @@ export function wiese(bild: HTMLImageElement, zeit: Jahreszeit): THREE.Mesh {
   form.holes.push(new THREE.Path([[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([x, z]) => new THREE.Vector2(x, -z))));
   const geo = new THREE.ShapeGeometry(form).rotateX(-Math.PI / 2), p = geo.getAttribute('position'), uv = geo.getAttribute('uv') as THREE.BufferAttribute;
   for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + LUFT) / (2 * LUFT), 1 - (p.getZ(i) + LUFT) / (2 * LUFT));
-  const m = new THREE.Mesh(geo, belege(new THREE.MeshLambertMaterial({ map: t }), { art: 'aussen', stoff: zeit === 'winter' ? 'putz' : 'gras' }));
+  const m = new THREE.Mesh(geo, belege(new THREE.MeshLambertMaterial({ map: t }), { art: 'aussen', stoff: zeit === 'winter' ? 'putz' : 'gras', trampel: zeit !== 'winter' }));
   m.position.y = -0.02; m.receiveShadow = true; m.renderOrder = 0.8; m.updateMatrix(); m.matrixAutoUpdate = false;
   return m;
 }

@@ -75,10 +75,10 @@ function neu(): SpielStand {
   };
 }
 
-function lade(): SpielStand {
+function lade(schluessel = SCHLUESSEL): SpielStand {
   const n = neu();
   try {
-    const roh = localStorage.getItem(SCHLUESSEL);
+    const roh = localStorage.getItem(schluessel);
     if (roh) {
       const s = JSON.parse(roh);
       return uebernimm({ ...n, ...s, figur: { ...n.figur, ...s.figur }, einst: { ...n.einst, ...s.einst } }, s);
@@ -100,8 +100,21 @@ function uebernimm(s: SpielStand, roh: Partial<SpielStand>): SpielStand {
 
 export const stand: SpielStand = lade();
 
+/** Kennung der laufenden Quest. Jede Quest hat ihren eigenen Stand der Geschichte, Figur und Einstellungen gelten für alle. */
+let quest = '';
+export function standFuerQuest(kennung: string) {
+  quest = kennung;
+  const { figur, einst } = stand;
+  Object.assign(stand, lade(`${SCHLUESSEL}:${quest}`), { figur, einst });
+}
+
 export function speichere() {
-  try { localStorage.setItem(SCHLUESSEL, JSON.stringify(stand)); } catch { /* egal */ }
+  try {
+    if (!quest) { localStorage.setItem(SCHLUESSEL, JSON.stringify(stand)); return; }
+    const { figur, einst, ...rest } = stand;
+    localStorage.setItem(`${SCHLUESSEL}:${quest}`, JSON.stringify(rest));
+    localStorage.setItem(SCHLUESSEL, JSON.stringify({ ...lade(), figur, einst }));
+  } catch { /* egal */ }
 }
 
 /** Löscht den Abenteuer-Fortschritt, behält Figur und Einstellungen. */

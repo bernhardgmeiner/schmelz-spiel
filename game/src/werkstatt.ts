@@ -1,277 +1,173 @@
-// Aufgaben-Werkstatt: Lehrkräfte schreiben Aufgaben im Formular statt in der Rohtabelle.
-// Gearbeitet wird direkt auf den Zeilen der Tabelle, damit Import und Export nichts verlieren.
+// Quest-Werkstatt: Lehrkräfte machen aus eigenem Material eine Quest.
+// Startansicht mit gespeicherten Quests, dann drei Schritte: Material, Quest, Weitergeben.
 
 import '@fontsource-variable/bricolage-grotesque/index.css';
 import '@fontsource/atkinson-hyperlegible/400.css';
 import '@fontsource/atkinson-hyperlegible/700.css';
 import './stil.css';
 import './seite.css';
-import Papa from 'papaparse';
-import { zeigeAufgabe } from './aufgaben/ansicht';
-import { ENTWURF, ladeDialoge, ladeEinstellungen, ladeEntwurf, ladeZeilen, leseAufgaben, leseCsv, medienUrl, SPALTEN, type AufgabenTyp, type DialogSchritt, type Zeile } from './aufgaben/daten';
-import { BEREICHE, PLAETZE } from './spiel/orte';
-import { speichereDatei } from './ui/datei';
-import { el, frage, knopf, meldung } from './ui/dom';
+import './werkstatt.css';
+import { BEISPIEL } from './aufgaben/beispiel';
+import { ENTWURF, ladeEntwurf } from './aufgaben/daten';
+import { liesText } from './aufgaben/lesen';
+import { alsDatei, entpacke, leseDatei, linkTeil, QuestFehler } from './aufgaben/packen';
+import { bereinige, bereinigeZeilen, GRENZEN, leereQuest, neueKennung, type Quest } from './aufgaben/quest';
+import { alle, entferne, hole, lege } from './aufgaben/speicher';
+import { beiSprachwechsel, l, setzeSprache, sprache, t } from './i18n';
+import { el, frage, knopf, meldung, oeffneFenster } from './ui/dom';
+import { schrittMaterial, uebernimmOffenes } from './werkstatt/material';
+import { schrittQuest, schrittWeitergeben } from './werkstatt/weitergeben';
 
-const TYPEN: Record<AufgabenTyp, string> = {
-  multiple_choice: 'Auswahl (eine oder mehrere richtig)', wahr_falsch: 'Wahr oder falsch', lueckentext: 'Lückentext', zuordnen: 'Zuordnen',
-  reihenfolge: 'Reihenfolge', zahl: 'Zahl', bild_klick: 'Stelle im Bild anklicken', dialog: 'Gespräch',
+const T = (de: string, en: string) => l({ de, en });
+const seite = document.getElementById('werkstatt')!;
+
+// ---------- Zustand ----------
+let quest: Quest | null = null, schritt = 1, speicherGeht = true, uhr = 0;
+const anzeige = el('span', 'gespeichert');
+
+function merke() {
+  clearTimeout(uhr);
+  if (!quest) return;
+  quest.geaendert = Date.now();
+  anzeige.textContent = '';
+  uhr = window.setTimeout(() => void sichere(), 250);
+}
+async function sichere() {
+  clearTimeout(uhr); uhr = 0;
+  if (!quest) return;
+  try { await lege('bibliothek', quest); speicherGeht = true; anzeige.textContent = T('In diesem Browser gespeichert', 'Saved in this browser'); }
+  catch {
+    if (speicherGeht) meldung(T('Speichern geht hier nicht', 'Saving does not work here'), T('Lade deine Quest in Schritt 3 als Datei herunter, bevor du die Seite schließt.', 'Download your quest as a file in step 3 before you close the page.'));
+    speicherGeht = false; anzeige.textContent = T('Nicht gespeichert', 'Not saved');
+  }
+}
+addEventListener('visibilitychange', () => { if (document.hidden && uhr) void sichere(); });
+
+function adresse() {
+  const p = quest ? `?quest=${quest.id}${schritt > 1 ? `&schritt=${schritt}` : ''}` : '';
+  history.replaceState(null, '', location.pathname + p);
+}
+function oeffne(q: Quest, s = 1) { quest = q; schritt = s; zeige(true); }
+async function schliesse() { if (quest) { uebernimmOffenes(quest); if (quest.zeilen.length || quest.titel || quest.tabelle) await sichere(); else if (speicherGeht) await entferne('bibliothek', quest.id).catch(() => {}); } quest = null; zeige(true); }
+
+// ---------- Gerüst ----------
+function kopf(): HTMLElement {
+  const a = (text: string, href: string) => { const x = el('a', '', text); x.href = href; return x; };
+  return el('nav', '', a(T('Zum Spiel', 'To the game'), './index.html'), a(t().pruefseite, './pruefung.html'), knopf(t().sprache, 'nur-text', () => setzeSprache(sprache() === 'de' ? 'en' : 'de')));
+}
+function zeige(nachOben = false) {
+  adresse();
+  document.title = `${quest?.titel || t().werkstatt} · Schmelz`;
+  if (quest) zeigeSchritte(quest); else void zeigeStart();
+  if (nachOben) { scrollTo(0, 0); }
+}
+
+const SCHRITTE = (): string[] => [T('Material', 'Material'), T('Quest', 'Quest'), T('Weitergeben', 'Share')];
+function geheZu(n: number) {
+  if (!quest) return;
+  if (schritt === 1) uebernimmOffenes(quest);
+  merke(); schritt = n; zeige(true);
+  (seite.querySelector('h1') as HTMLElement | null)?.focus({ preventScroll: true });
+}
+function zeigeSchritte(q: Quest) {
+  const leiste = el('ol', 'schritte', ...SCHRITTE().map((name, i) => {
+    const b = el('button', i + 1 === schritt ? 'an' : '', el('b', '', String(i + 1)), el('span', '', name));
+    b.type = 'button'; b.onclick = () => geheZu(i + 1);
+    if (i + 1 === schritt) b.setAttribute('aria-current', 'step');
+    return el('li', '', b);
+  }));
+  const h1 = el('h1', '', q.titel || T('Neue Quest', 'New quest')); h1.tabIndex = -1;
+  const umgebung = { merke, neuZeichnen: () => zeige(), titel: () => { h1.textContent = q.titel || T('Neue Quest', 'New quest'); } };
+  const inhalt = schritt === 1 ? schrittMaterial(q, umgebung) : schritt === 2 ? schrittQuest(q, umgebung) : schrittWeitergeben(q);
+  const zurueck = schritt > 1 ? knopf(T('Zurück', 'Back'), '', () => geheZu(schritt - 1)) : null;
+  const weiter = schritt < 3 ? knopf(schritt === 1 ? T('Weiter: Quest benennen', 'Next: name the quest') : T('Weiter: an die Klasse geben', 'Next: share with your class'), 'haupt gross', () => geheZu(schritt + 1)) : null;
+  seite.replaceChildren(kopf(), el('div', 'quest-kopf', h1, anzeige, knopf(T('Alle Quests', 'All quests'), 'klein', () => void schliesse())), el('div', 'schritt-leiste', leiste), inhalt,
+    el('div', 'schritt-fuss', zurueck, weiter));
+}
+
+// ---------- Startansicht ----------
+async function zeigeStart() {
+  const liste = el('div', 'quest-karten');
+  const datei = el('input'); datei.type = 'file'; datei.accept = '.json,.schmelz,application/json,text/plain'; datei.hidden = true;
+  datei.onchange = () => { const f = datei.files?.[0]; datei.value = ''; if (f) void hole_(() => leseDatei(f)); };
+  const h1 = el('h1', '', t().werkstatt); h1.tabIndex = -1;
+  const karte = (nr: string, titel: string, text: string) => el('li', '', el('b', '', nr), el('div', '', el('strong', '', titel), el('span', '', text)));
+  seite.replaceChildren(kopf(), h1,
+    el('p', 'einleitung', T('Mach aus deinem Arbeitsblatt eine Quest im 3D-Schulhaus. Deine Aufgaben stehen an den Stationen, deine Klasse spielt über einen Link. Ohne Konto, ohne Installation.', 'Turn your worksheet into a quest in the 3D school. Your tasks stand at the stations and your class plays through a link. No account, no installation.')),
+    el('ol', 'ablauf',
+      karte('1', T('Material einfügen', 'Add material'), T('Text, Tabelle, Umwandlung mit KI oder einzeln schreiben', 'Text, table, conversion with AI or one by one')),
+      karte('2', T('Quest benennen', 'Name the quest'), T('Titel, Begrüßung, mit oder ohne Geschichte', 'Title, greeting, with or without the story')),
+      karte('3', T('Weitergeben', 'Share'), T('Link, QR-Code oder Datei', 'Link, QR code or file'))),
+    el('div', 'reihe', knopf(T('Neue Quest', 'New quest'), 'haupt gross', () => { oeffne(leereQuest()); }),
+      knopf(T('Beispiel ansehen', 'Look at an example'), 'gross', () => {
+        const g = liesText(BEISPIEL());
+        oeffne({ ...leereQuest(), titel: g.titel, zeilen: g.zeilen, gruss: T('Hallo! In dieser Quest geht es um Wetter und Klima. Viel Spaß beim Suchen!', 'Hello! This quest is about weather and climate. Have fun searching!'), schluss: T('Gut gemacht. Schick mir bitte deinen Abschlusscode.', 'Well done. Please send me your completion code.') }); merke();
+      }),
+      knopf(T('Link oder Datei öffnen', 'Open a link or file'), 'gross', () => fensterOeffnen(datei)), datei),
+    liste,
+    el('p', 'hinweis-klein', T('Deine Quests liegen nur in diesem Browser. Lade wichtige Quests als Datei herunter, dann hast du sie auch auf anderen Geräten.', 'Your quests are only stored in this browser. Download important quests as a file, then you also have them on other devices.')));
+  let quests: Quest[] = [];
+  try { quests = await alle('bibliothek'); } catch { liste.replaceChildren(el('p', 'warnkasten', T('Dieser Browser lässt das Speichern nicht zu, zum Beispiel in einem privaten Fenster. Du kannst trotzdem arbeiten, sicher deine Quest aber als Datei.', 'This browser does not allow storing data, for example in a private window. You can still work, but save your quest as a file.'))); return; }
+  if (quest || !quests.length) return;
+  liste.replaceChildren(el('h2', '', T('Deine Quests', 'Your quests')), ...quests.map((q) => {
+    const titel = knopf(q.titel || t().ohneTitel, 'quest-titel', () => oeffne(q));
+    const spiel = el('a', 'knopf-klein', T('Spielen', 'Play')); spiel.href = `./index.html?probe=${q.id}`; spiel.target = '_blank';
+    const n = q.zeilen.length;
+    return el('div', 'quest-karte', el('div', '', titel, el('small', '', `${n === 1 ? T('1 Aufgabe', '1 task') : T(`${n} Aufgaben`, `${n} tasks`)} · ${new Intl.DateTimeFormat(sprache() === 'de' ? 'de-AT' : 'en-GB', { dateStyle: 'medium' }).format(q.geaendert)}`)),
+      el('div', 'reihe', n ? spiel : null, knopf(T('Bearbeiten', 'Edit'), 'klein', () => oeffne(q)),
+        knopf(T('Weitergeben', 'Share'), 'klein', () => oeffne(q, 3)),
+        knopf(T('Kopie', 'Copy'), 'klein', async () => { await lege('bibliothek', { ...structuredClone(q), id: neueKennung(), titel: kopieName(q.titel), geaendert: Date.now() }); zeige(); }),
+        knopf(T('Löschen', 'Delete'), 'klein warn', () => frage(T('Quest löschen?', 'Delete quest?'), T(`„${q.titel || t().ohneTitel}“ verschwindet aus diesem Browser und lässt sich nicht zurückholen. Links und Dateien, die du schon verteilt hast, funktionieren weiter.`, `“${q.titel || t().ohneTitel}” disappears from this browser and cannot be restored. Links and files you have already shared keep working.`), T('Löschen', 'Delete'), async () => { await entferne('bibliothek', q.id); zeige(); }))));
+  }));
+}
+const kopieName = (s: string) => `${(s || t().ohneTitel).slice(0, GRENZEN.titel - 9)} (${T('Kopie', 'copy')})`;
+
+function fensterOeffnen(datei: HTMLInputElement) {
+  const w = oeffneFenster({ titel: T('Link oder Datei öffnen', 'Open a link or file'), klasse: 'schmal' }), feld = el('textarea');
+  feld.rows = 4; feld.placeholder = 'https://…#q1-…'; feld.setAttribute('aria-label', T('Quest-Link', 'Quest link'));
+  const los = () => { const teil = linkTeil(feld.value); if (!teil) { meldetFehler(new QuestFehler('kaputt')); return; } w.schliessen(); void hole_(() => entpacke(teil)); };
+  w.inhalt.append(el('p', '', T('Füg einen Quest-Link ein oder wähl eine Quest-Datei. Du kannst sie dann ändern und neu weitergeben.', 'Paste a quest link or choose a quest file. You can then change it and share it again.')), feld);
+  w.fuss.append(knopf(T('Datei wählen', 'Choose file'), '', () => { w.schliessen(); datei.click(); }), knopf(T('Link öffnen', 'Open link'), 'haupt', los));
+  feld.focus();
+}
+const meldetFehler = (e: unknown) => {
+  const art = e instanceof QuestFehler ? e.art : 'kaputt';
+  const w = oeffneFenster({ titel: T('Das hat nicht geklappt', 'That did not work'), klasse: 'schmal' });
+  w.inhalt.append(el('p', '', art === 'kaputt' ? T('Darin steckt keine lesbare Quest. Vielleicht fehlt beim Link das Ende, oder es ist eine andere Datei.', 'There is no readable quest in it. Maybe the end of the link is missing, or it is a different file.') : t().questFehler[art]));
+  w.fuss.append(knopf(t().fertig, 'haupt', w.schliessen));
 };
-const HILFE: Record<AufgabenTyp, string> = {
-  multiple_choice: 'Hak die richtigen Antworten an. Das Spiel mischt die Reihenfolge.',
-  wahr_falsch: 'Schreib eine Aussage in das Aufgabenfeld.',
-  lueckentext: 'Setz im Aufgabentext drei Unterstriche ___ für jede Lücke.',
-  zuordnen: 'Links steht der Begriff, rechts das Gegenstück. Das Spiel mischt die rechte Seite.',
-  reihenfolge: 'Schreib die Einträge in der richtigen Reihenfolge auf. Das Spiel mischt sie.',
-  zahl: 'Komma und Punkt gelten beide als Dezimalzeichen.',
-  bild_klick: 'Trag oben ein Bild ein und klick dann auf die richtige Stelle.',
-  dialog: 'Gespräche stehen in der Tabelle dialoge.csv. Hier wählst du aus, welches gespielt wird.',
-};
-
-const $ = (id: string) => document.getElementById(id)!;
-let zeilen: Zeile[] = ladeEntwurf(), aktiv = zeilen.length ? 0 : -1;
-let dialoge = new Map<string, DialogSchritt[]>();
-const teile = (s = '') => (s ? s.split('|').map((x) => x.trim()) : []);
-/** Trennzeichen der Tabelle dürfen nicht im Text stehen */
-const sauber = (s: string) => s.replace(/\|/g, '/');
-
-function speichere() {
-  try { localStorage.setItem(ENTWURF, JSON.stringify(zeilen)); }
-  catch { meldung('Entwurf nicht gespeichert', 'Der Speicher dieses Browsers ist voll oder gesperrt. Lade die Tabelle herunter.'); }
+/** Zurückgeladene Quest: Gleiches öffnet das Vorhandene, Abweichendes kommt als Kopie dazu. Nichts wird überschrieben. */
+async function hole_(f: () => Promise<Quest>) {
+  let q: Quest;
+  try { q = await f(); } catch (e) { meldetFehler(e); return; }
+  const da = await hole('bibliothek', q.id).catch(() => null);
+  if (da && alsDatei(da) === alsDatei(q)) { oeffne(da); return; }
+  if (da) { q.id = neueKennung(); q.titel = kopieName(q.titel); meldung(T('Als Kopie geöffnet', 'Opened as a copy'), T('In diesem Browser gibt es schon eine andere Fassung dieser Quest.', 'This browser already has a different version of this quest.')); }
+  oeffne(q); merke();
 }
 
-/** Was fehlt, damit die Aufgabe im Spiel funktioniert? */
-function maengel(z: Zeile): string[] {
-  const m: string[] = [], a = teile(z.antworten).filter(Boolean), r = teile(z.richtig).filter(Boolean), luecken = (z.frage ?? '').split(/_{3,}/).length - 1;
-  if (!z.id?.trim()) m.push('Die Kennung fehlt.');
-  else if (zeilen.filter((x) => x.id?.trim() === z.id.trim()).length > 1) m.push('Die Kennung kommt doppelt vor.');
-  if (!z.paket?.trim()) m.push('Der Paketname fehlt. Ohne Paket erscheint die Aufgabe nirgends.');
-  if (!z.fach?.trim()) m.push('Das Fach fehlt.');
-  if (!(z.typ in TYPEN)) m.push('Die Aufgabenart ist unbekannt.');
-  if (!z.frage?.trim()) m.push(z.typ === 'dialog' ? 'Wähl ein Gespräch aus.' : 'Der Aufgabentext fehlt.');
-  if (z.ort && !(z.ort.toLowerCase() in PLAETZE)) m.push('Diesen Platz gibt es im Spiel nicht.');
-  switch (z.typ) {
-    case 'multiple_choice':
-      if (a.length < 2) m.push('Es braucht mindestens zwei Antworten.');
-      if (!r.length) m.push('Hak mindestens eine richtige Antwort an.');
-      if (new Set(a).size < a.length) m.push('Zwei Antworten sind gleich.');
-      if (r.some((x) => !a.includes(x))) m.push('Eine richtige Antwort steht nicht in der Liste.');
-      break;
-    case 'wahr_falsch': if (!['wahr', 'falsch'].includes(r[0]?.toLowerCase())) m.push('Leg fest, ob die Aussage stimmt.'); break;
-    case 'lueckentext':
-      if (!luecken) m.push('Im Text fehlt eine Lücke (drei Unterstriche ___).');
-      else if (r.length !== luecken) m.push(`Es gibt ${luecken} Lücken, aber ${r.length} Lösungen.`);
-      if (a.length && r.some((x) => !x.split('/').some((y) => a.includes(y.trim())))) m.push('Eine Lösung fehlt in der Auswahlliste.');
-      break;
-    case 'zuordnen': if (a.length < 2 || a.some((x) => !/\S\s*=\s*\S/.test(x))) m.push('Es braucht mindestens zwei vollständige Paare.'); break;
-    case 'reihenfolge': if (a.length < 3) m.push('Es braucht mindestens drei Einträge.'); break;
-    case 'zahl': if (!/^\s*-?\d+([.,]\d+)?\s*((±|\+-)\s*\d+([.,]\d+)?)?\s*$/.test(r[0] ?? '')) m.push('Die richtige Zahl fehlt.'); break;
-    case 'bild_klick':
-      if (!z.medien) m.push('Das Bild fehlt.');
-      if ((r[0] ?? '').split(',').filter((x) => x.trim() !== '' && Number.isFinite(+x)).length !== 3) m.push('Klick die richtige Stelle im Bild an.');
-      break;
-    case 'dialog': if (z.frage && !dialoge.has(z.frage)) m.push(`Das Gespräch „${z.frage}“ gibt es nicht.`); break;
+// ---------- Früherer Entwurf ----------
+/** Aufgaben aus der alten Werkstatt kommen einmal als eigene Quest dazu, der alte Eintrag bleibt liegen. */
+async function altenEntwurfHolen() {
+  try {
+    if (localStorage.getItem(`${ENTWURF}:quest`)) return;
+    const alt = ladeEntwurf();
+    for (let i = 0; i < alt.length; i += GRENZEN.aufgaben) {
+      const q = bereinige({ ...leereQuest(), titel: T('Mein Entwurf', 'My draft') + (i ? ` ${i / GRENZEN.aufgaben + 1}` : ''), zeilen: bereinigeZeilen(alt.slice(i, i + GRENZEN.aufgaben)) });
+      if (q?.zeilen.length) await lege('bibliothek', q);
+    }
+    localStorage.setItem(`${ENTWURF}:quest`, '1');
+  } catch { /* dann bleibt der alte Entwurf, wo er ist */ }
+}
+
+async function start() {
+  await altenEntwurfHolen();
+  const p = new URLSearchParams(location.search), id = p.get('quest');
+  if (id) {
+    const q = await hole('bibliothek', id).catch(() => null);
+    if (q) { oeffne(q, Math.min(3, Math.max(1, Number(p.get('schritt')) || 1))); return; }
   }
-  return m;
+  zeige();
 }
-
-// ---------- Liste ----------
-function zeigeListe() {
-  $('listen-titel').textContent = zeilen.length ? `Aufgaben (${zeilen.length})` : 'Aufgaben';
-  $('liste').replaceChildren(...(zeilen.length ? zeilen.map((z, i) => {
-    const n = maengel(z).length;
-    const b = el('button', i === aktiv ? 'an' : '', el('strong', '', z.titel || z.frage?.slice(0, 44) || 'Ohne Titel'), el('small', '', n ? `${n} ${n === 1 ? 'Punkt' : 'Punkte'} offen` : `${z.fach} · ${z.paket}`));
-    b.type = 'button'; b.onclick = () => { aktiv = i; zeigeAlles(); };
-    if (i === aktiv) b.setAttribute('aria-current', 'true');
-    return el('li', n ? 'fehler' : '', b);
-  }) : [el('li', 'hinweis-klein', 'Noch keine Aufgaben. Leg eine neue an oder lade die Aufgaben des Spiels als Vorlage.')]));
-}
-
-function neueKennung(fach: string) {
-  const f = (fach || 'aufgabe').toLowerCase().normalize('NFD').replace(/[^a-z]/g, '').slice(0, 3) || 'auf';
-  let n = 1;
-  while (zeilen.some((z) => z.id === `${f}-neu-${String(n).padStart(2, '0')}`)) n++;
-  return `${f}-neu-${String(n).padStart(2, '0')}`;
-}
-function neu(vorlage?: Zeile) {
-  const alt = zeilen[aktiv];
-  const z: Zeile = vorlage ? { ...vorlage } : { ...Object.fromEntries(SPALTEN.map((s) => [s, ''])), paket: alt?.paket ?? '', fach: alt?.fach ?? '', sprache: alt?.sprache ?? 'de', typ: 'multiple_choice', punkte: '10' };
-  z.id = neueKennung(z.fach);
-  zeilen.push(z); aktiv = zeilen.length - 1;
-  speichere(); zeigeAlles();
-}
-
-// ---------- Formular ----------
-let pruefKasten: HTMLElement;
-function geaendert() { speichere(); zeigeListe(); zeigeMaengel(); }
-function zeigeMaengel() {
-  const z = zeilen[aktiv], m = z ? maengel(z) : [];
-  pruefKasten.replaceChildren(m.length ? el('ul', 'maengel', ...m.map((x) => el('li', '', x))) : el('p', 'passt', 'Die Aufgabe ist vollständig.'));
-  document.querySelectorAll<HTMLButtonElement>('.nur-fertig').forEach((b) => { b.disabled = m.length > 0; });
-}
-
-function feld(name: string, spalte: string, klasse = '', o: { hilfe?: string; lang?: boolean; liste?: string[]; platzhalter?: string } = {}) {
-  const z = zeilen[aktiv], i = o.lang ? el('textarea') : el('input');
-  i.value = z[spalte] ?? '';
-  if (o.lang) (i as HTMLTextAreaElement).rows = 3;
-  if (o.platzhalter) i.placeholder = o.platzhalter;
-  const kinder: HTMLElement[] = [el('span', '', name), i];
-  if (o.liste) {
-    const d = el('datalist'); d.id = `liste-${spalte}`;
-    d.append(...[...new Set(o.liste)].filter(Boolean).map((x) => { const p = el('option'); p.value = x; return p; }));
-    i.setAttribute('list', d.id); kinder.push(d);
-  }
-  if (o.hilfe) kinder.push(el('small', 'hinweis-klein', o.hilfe));
-  i.oninput = () => { z[spalte] = i.value; if (spalte === 'frage' && z.typ === 'lueckentext') zeigeAntworten(); if (spalte === 'medien' && z.typ === 'bild_klick') zeigeAntworten(); geaendert(); };
-  return el('label', klasse, ...kinder);
-}
-function auswahl(name: string, wert: string, werte: [string, string][], f: (v: string) => void, klasse = '') {
-  const s = el('select');
-  s.append(...werte.map(([v, n]) => { const o = el('option', '', n); o.value = v; return o; }));
-  s.value = wert; s.onchange = () => f(s.value);
-  return el('label', klasse, el('span', '', name), s);
-}
-
-/** Wiederholbare Zeilen mit „Dazu“ und „Weg“ */
-function zeilenfeld<T>(werte: T[], leer: T, klasse: string, bau: (w: T, setze: (n: T) => void, nr: number) => HTMLElement[], sichern: (w: T[]) => void, dazu: string) {
-  const box = el('div', 'eintraege'), rahmen = el('div', '', box);
-  const zeichne = (fokus = -1) => {
-    box.replaceChildren(...werte.map((w, i) => el('div', `eintrag-zeile ${klasse}`, ...bau(w, (n) => { werte[i] = n; sichern(werte); }, i),
-      (() => { const b = knopf('Weg', 'klein', () => { werte.splice(i, 1); sichern(werte); zeichne(); }); b.setAttribute('aria-label', `Eintrag ${i + 1} entfernen`); return b; })())));
-    if (fokus >= 0) box.children[fokus]?.querySelector<HTMLElement>('input:not([type="checkbox"])')?.focus();
-  };
-  zeichne();
-  rahmen.append(knopf(dazu, 'klein', () => { werte.push(structuredClone(leer)); zeichne(werte.length - 1); }));
-  return rahmen;
-}
-const textfeld = (wert: string, name: string, f: (v: string) => void) => { const i = el('input'); i.value = wert; i.setAttribute('aria-label', name); i.oninput = () => f(sauber(i.value)); return i; };
-
-let antwortBox: HTMLElement;
-function zeigeAntworten() {
-  const z = zeilen[aktiv], a = teile(z.antworten), r = teile(z.richtig);
-  const kopf = [el('div', 'name', 'Antworten'), el('p', 'hinweis-klein', HILFE[z.typ as AufgabenTyp] ?? '')];
-  const setze = (antworten: string, richtig: string) => { z.antworten = antworten; z.richtig = richtig; geaendert(); };
-  let inhalt: HTMLElement[] = [];
-  switch (z.typ) {
-    case 'multiple_choice': {
-      const w = (a.length ? a : ['', '', '']).map((text) => ({ text, ok: !!text && r.includes(text) }));
-      inhalt = [zeilenfeld(w, { text: '', ok: false }, 'haken', (x, s, i) => {
-        const h = el('input'); h.type = 'checkbox'; h.checked = x.ok; h.setAttribute('aria-label', `Antwort ${i + 1} ist richtig`);
-        h.onchange = () => { x.ok = h.checked; s(x); };
-        return [h, textfeld(x.text, `Antwort ${i + 1}`, (v) => { x.text = v; s(x); })];
-      }, (l) => { const v = l.filter((x) => x.text.trim()); setze(v.map((x) => x.text).join('|'), v.filter((x) => x.ok).map((x) => x.text).join('|')); }, 'Antwort dazu')];
-      break;
-    }
-    case 'wahr_falsch': inhalt = [auswahl('Die Aussage', r[0]?.toLowerCase() ?? '', [['', 'bitte wählen'], ['wahr', 'stimmt'], ['falsch', 'stimmt nicht']], (v) => setze('', v))]; break;
-    case 'lueckentext': {
-      const n = (z.frage ?? '').split(/_{3,}/).length - 1, l = Array.from({ length: n }, (_, i) => r[i] ?? '');
-      inhalt = [
-        ...l.map((x, i) => el('label', '', el('span', '', `Lücke ${i + 1}`), textfeld(x, `Lösung für Lücke ${i + 1}`, (v) => { l[i] = v; setze(z.antworten, l.join('|')); }))),
-        el('p', 'hinweis-klein', 'Mehrere gültige Lösungen trennst du mit einem Schrägstrich: colour/color'),
-        el('label', '', el('span', '', 'Auswahlliste (freiwillig)'), (() => { const i = textfeld(a.join('; '), 'Auswahlliste', (v) => setze(v.split(';').map((x) => x.trim()).filter(Boolean).join('|'), l.join('|'))); i.placeholder = 'goes; go; going'; return i; })()),
-        el('p', 'hinweis-klein', 'Mit Liste wählt man aus, ohne Liste tippt man. Einträge mit Strichpunkt trennen, die Lösungen gehören dazu.'),
-      ];
-      break;
-    }
-    case 'zuordnen': {
-      const w = (a.length ? a : ['', '', '']).map((x) => { const i = x.indexOf('='); return i < 0 ? [x, ''] : [x.slice(0, i).trim(), x.slice(i + 1).trim()]; });
-      inhalt = [zeilenfeld(w, ['', ''], 'paarung', (x, s, i) => [textfeld(x[0], `Begriff ${i + 1}`, (v) => { x[0] = v.replace(/=/g, ':'); s(x); }), textfeld(x[1], `Gegenstück ${i + 1}`, (v) => { x[1] = v; s(x); })],
-        (l) => setze(l.filter((x) => x[0].trim() || x[1].trim()).map((x) => `${x[0]} = ${x[1]}`).join('|'), ''), 'Paar dazu')];
-      break;
-    }
-    case 'reihenfolge': inhalt = [zeilenfeld(a.length ? a : ['', '', ''], '', '', (x, s, i) => [textfeld(x, `Eintrag ${i + 1}`, s)], (l) => setze(l.filter((x) => x.trim()).join('|'), ''), 'Eintrag dazu')]; break;
-    case 'zahl': {
-      const [w = '', t = ''] = (r[0] ?? '').replace('+-', '±').split('±').map((x) => x.trim()), v = [w, t], s = () => setze('', v[0].trim() + (v[1].trim() ? `±${v[1].trim()}` : ''));
-      inhalt = [el('div', 'eintrag-zeile paarung', el('label', '', el('span', '', 'Richtige Zahl'), textfeld(w, 'Richtige Zahl', (x) => { v[0] = x; s(); })), el('label', '', el('span', '', 'Erlaubte Abweichung'), textfeld(t, 'Erlaubte Abweichung', (x) => { v[1] = x; s(); })))];
-      break;
-    }
-    case 'bild_klick': {
-      if (!z.medien) break;
-      const p = (r[0] ?? '').split(',').map(Number), k = p.length === 3 && p.every(Number.isFinite) ? p : [NaN, NaN, 8];
-      const bild = el('img'), punkt = el('i'), rahmen = el('div', 'klickbild', bild, punkt);
-      bild.src = medienUrl(z.medien); bild.alt = 'Bild der Aufgabe';
-      bild.onerror = () => rahmen.replaceChildren(el('p', 'hinweis-klein', 'Dieses Bild wurde nicht gefunden. Es muss im Ordner medien des Spiels liegen oder eine https-Adresse haben.'));
-      const male = () => { punkt.hidden = Number.isNaN(k[0]); Object.assign(punkt.style, { left: `${k[0]}%`, top: `${k[1]}%`, width: `${k[2] * 2}%`, aspectRatio: '1' }); };
-      const sichern = () => { male(); if (!Number.isNaN(k[0])) setze('', k.map((x) => +x.toFixed(1)).join(',')); };
-      rahmen.onclick = (e) => { const b = bild.getBoundingClientRect(); if (!b.width) return; k[0] = ((e.clientX - b.left) / b.width) * 100; k[1] = ((e.clientY - b.top) / b.height) * 100; sichern(); };
-      const g = el('input'); g.type = 'range'; g.min = '2'; g.max = '25'; g.value = String(k[2]); g.oninput = () => { k[2] = +g.value; sichern(); };
-      male();
-      inhalt = [rahmen, el('label', '', el('span', '', 'Größe des Zielbereichs'), g)];
-      break;
-    }
-    case 'dialog': inhalt = [auswahl('Gespräch', z.frage, [['', 'bitte wählen'], ...[...dialoge.keys()].map((d) => [d, `${d} (${dialoge.get(d)![0]?.sprecher ?? ''})`] as [string, string])], (v) => { z.frage = v; geaendert(); })]; break;
-  }
-  antwortBox.replaceChildren(...kopf, ...inhalt);
-}
-
-const PLATZNAMEN: [string, string][] = Object.keys(PLAETZE).map((p) => {
-  const [b, nr] = p.split('-'), name = b === 'aula' ? 'Atrium' : BEREICHE.find((x) => x.id === b)?.name.de ?? b;
-  return [p, `${name} ${nr}`];
-});
-
-function zeigeEditor() {
-  const z = zeilen[aktiv], box = $('editor');
-  pruefKasten = el('div'); antwortBox = el('div', 'breit');
-  if (!z) { box.replaceChildren(el('h2', '', 'So geht es'), el('p', '', 'Leg links eine neue Aufgabe an. Such dir eine Aufgabenart aus, schreib den Text und die Antworten, und schau dir die Vorschau an.'), el('p', '', 'Verwende nur eigene oder frei lizenzierte Texte, Bilder und Töne. Das Spiel ist öffentlich, Scans aus Schulbüchern gehören nicht hinein.')); return; }
-  const f = el('div', 'formular',
-    feld('Titel', 'titel', 'halb', { platzhalter: 'Steht über der Aufgabe' }),
-    auswahl('Aufgabenart', z.typ, Object.entries(TYPEN), (v) => { z.typ = v; z.antworten = z.richtig = ''; if (v === 'dialog') z.frage = ''; geaendert(); zeigeEditor(); }, 'halb'),
-    z.typ === 'dialog' ? null : feld('Aufgabentext', 'frage', 'breit', { lang: true }),
-    feld('Bild, Ton oder Video (freiwillig)', 'medien', 'breit', { hilfe: 'Dateiname aus dem Ordner medien, eine https-Adresse oder Töne wie klang:C4,E4,G4' }),
-    antwortBox,
-    feld('Tipp nach einem Fehler', 'hinweis', 'halb', { lang: true }),
-    feld('Gut zu wissen, nach dem Lösen', 'wissen', 'halb', { lang: true }),
-    feld('Fach', 'fach', '', { liste: zeilen.map((x) => x.fach) }),
-    feld('Paket', 'paket', '', { liste: zeilen.map((x) => x.paket), platzhalter: '6b-englisch-unit3' }),
-    auswahl('Platz', z.ort?.toLowerCase() ?? '', [['', 'automatisch'], ...PLATZNAMEN], (v) => { z.ort = v; geaendert(); }),
-    feld('Punkte', 'punkte'),
-    auswahl('Sprache der Aufgabe', z.sprache ?? '', [['', 'keine Angabe'], ['de', 'Deutsch'], ['en', 'Englisch'], ['fr', 'Französisch'], ['es', 'Spanisch'], ['it', 'Italienisch'], ['la', 'Latein']], (v) => { z.sprache = v; geaendert(); }),
-    feld('Person statt Pult (erfunden)', 'figur'),
-    feld('Quelle und Lizenz', 'quelle', 'halb'),
-    feld('Kennung', 'id', 'halb', { hilfe: 'Muss eindeutig sein und steht im Abschlusscode.' }));
-  const vorschau = knopf('Vorschau', 'haupt nur-fertig', () => { const { aufgaben } = leseAufgaben([z]); if (aufgaben[0]) void zeigeAufgabe(aufgaben[0], dialoge, false); });
-  box.replaceChildren(el('h2', '', 'Aufgabe bearbeiten'), f, pruefKasten, el('div', 'reihe', vorschau, knopf('Kopie anlegen', '', () => neu(z)),
-    knopf('Löschen', 'warn', () => frage('Aufgabe löschen?', `„${z.titel || z.id}“ wird aus deinem Entwurf entfernt.`, 'Löschen', () => { zeilen.splice(zeilen.indexOf(z), 1); aktiv = Math.min(aktiv, zeilen.length - 1); speichere(); zeigeAlles(); }))));
-  zeigeAntworten(); zeigeMaengel();
-}
-
-// ---------- Tabelle laden und speichern ----------
-function nimmAuf(neue: Zeile[], woher: string) {
-  const gut = neue.filter((z) => z.id?.trim() && z.typ), da = new Set(zeilen.map((z) => z.id));
-  const frisch = gut.filter((z) => !da.has(z.id)).map((z) => ({ ...z, typ: z.typ.trim().toLowerCase() }));
-  if (!gut.length) { meldung('Keine Aufgaben gefunden', 'Die Tabelle braucht die Spalten id und typ.'); return; }
-  zeilen.push(...frisch); if (aktiv < 0) aktiv = 0;
-  speichere(); zeigeAlles();
-  const doppelt = gut.length - frisch.length;
-  meldung(`${frisch.length} Aufgaben ${woher}`, doppelt ? `${doppelt} waren schon da und bleiben unverändert.` : '');
-}
-
-const datei = el('input'); datei.type = 'file'; datei.accept = '.csv,text/csv';
-datei.onchange = async () => { const f = datei.files?.[0]; if (f) nimmAuf(leseCsv(await f.text()), 'geladen'); datei.value = ''; };
-
-$('leiste').append(
-  knopf('Im Spiel ausprobieren', 'haupt', () => {
-    const n = zeilen.filter((z) => !maengel(z).length).length;
-    if (!n) { meldung('Noch nichts zum Spielen', 'Mach zuerst eine Aufgabe fertig.'); return; }
-    window.open('./index.html?paket=probe', '_blank', 'noopener');
-  }),
-  knopf('Tabelle herunterladen', '', () => {
-    if (!zeilen.length) { meldung('Der Entwurf ist leer'); return; }
-    const spalten = [...SPALTEN, ...new Set(zeilen.flatMap((z) => Object.keys(z)).filter((s) => !SPALTEN.includes(s)))];
-    speichereDatei('aufgaben.csv', '﻿' + Papa.unparse(zeilen, { columns: spalten }), 'text/csv');
-    const offen = zeilen.filter((z) => maengel(z).length).length;
-    meldung('aufgaben.csv gespeichert', offen ? `${offen} Aufgaben sind noch nicht vollständig.` : '');
-  }),
-  knopf('Tabelle öffnen', '', () => datei.click()),
-  knopf('Aufgaben des Spiels laden', '', async () => {
-    try { nimmAuf(await ladeZeilen((await ladeEinstellungen()).aufgabenQuelle), 'aus dem Spiel geladen'); }
-    catch { meldung('Laden hat nicht geklappt', 'Prüf die Internetverbindung.'); }
-  }),
-);
-$('listen-knoepfe').append(knopf('Neue Aufgabe', 'haupt', () => neu()), knopf('Alle entfernen', 'warn klein', () => {
-  if (zeilen.length) frage('Entwurf leeren?', 'Alle Aufgaben verschwinden aus diesem Browser. Lade die Tabelle vorher herunter, wenn du sie noch brauchst.', 'Leeren', () => { zeilen = []; aktiv = -1; speichere(); zeigeAlles(); });
-}));
-
-function zeigeAlles() { zeigeListe(); zeigeEditor(); }
-zeigeAlles();
-ladeEinstellungen().then((e) => ladeDialoge(e.dialogQuelle)).then((d) => { dialoge = d; zeigeListe(); if (zeilen[aktiv]) zeigeEditor(); }).catch(() => { /* Gespräche sind dann nicht wählbar */ });
+beiSprachwechsel(() => { if (quest && schritt === 1) uebernimmOffenes(quest); zeige(); });
+void start();

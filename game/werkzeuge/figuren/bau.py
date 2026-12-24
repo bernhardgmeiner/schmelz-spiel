@@ -303,7 +303,7 @@ for o, k in zip(kleid, SPEC['kleid']):
 
 m = mhmat(os.path.join(MH, 'clothes', SPEC['schuhe'], SPEC['schuhe'] + '.mhmat'))
 bereich('schuhe', schuhe, range(len(schuhe.data.polygons)), m['diffuseTexture'], teile.SCHUHE.get(SPEC['schuhe'], 'grau'), 0.8)
-bereich('fest', augen, range(len(augen.data.polygons)), f"{MH}/eyes/materials/{SPEC['augen']}_eye.png", 'fest', 7.0, alpha=True, teilen=False)
+bereich('auge', augen, range(len(augen.data.polygons)), f"{MH}/eyes/materials/{SPEC['augen']}_eye.png", 'fest', 7.0, alpha=True, teilen=False)
 bereich('haar', brauen, range(len(brauen.data.polygons)), mhmat(f"{MH}/eyebrows/{SPEC['brauen']}/{SPEC['brauen']}.mhmat")['diffuseTexture'], 'braue', 6.0, alpha=True, teilen=False)
 bereich('fest', wimpern, range(len(wimpern.data.polygons)), mhmat(f"{MH}/eyelashes/{SPEC['wimpern']}/{SPEC['wimpern']}.mhmat")['diffuseTexture'], 'wimper', 4.5, alpha=True, teilen=False)
 
@@ -369,7 +369,7 @@ for b, x, y, w, h in lage:
             hell = 1 + (hell - 1) * 1.6
         rgb = np.repeat(np.clip(hell, 0, 1.6) * 0.6, 3, -1)
     if art in ('braue', 'wimper'):
-        a = np.clip(a * 2.4, 0, 1)  # feine Härchen sonst unter der Alphaschwelle
+        a = np.clip(a * (2.4 if art == 'braue' else 1.25), 0, 1)  # feine Härchen sonst unter der Alphaschwelle
     aus = np.concatenate([np.clip(srgb(np.clip(rgb, 0, 1)), 0, 1), a if b['alpha'] else np.ones_like(a)], -1)
     atlas[y:y + h, x:x + w] = aus
     me = b['o'].data

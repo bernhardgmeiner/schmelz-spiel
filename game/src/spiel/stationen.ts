@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 import type { Aufgabe } from '../aufgaben/daten';
-import { baueFigur, bewege, FRISUREN, HAAR, HAUT, HOSE, JACKE, type Figur } from '../welt/figur';
+import { baueFigur, bewege, FRISUREN, HAAR, HAUT, HOSE, JACKE, PERSONEN, rede, type Figur } from '../welt/figur2';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bildflaeche, SCHRIFT } from '../welt/bauer';
 import { belege } from '../welt/stoffe';
@@ -128,7 +128,7 @@ export interface Bewohner { c: Charakter; f: Figur; pos: THREE.Vector3; gruss: n
 
 export function baueCharaktere(szene: THREE.Scene): Bewohner[] {
   return CHARAKTERE.map((c) => {
-    const f = baueFigur(c.aussehen, 0.75);
+    const f = baueFigur({ ...c.aussehen, ...PERSONEN[c.id] }, 0.75);
     const pos = new THREE.Vector3(...c.ort);
     f.gruppe.position.copy(pos); f.gruppe.rotation.y = c.blick;
     szene.add(f.gruppe);
@@ -142,6 +142,7 @@ export function animiereCharaktere(liste: Bewohner[], zeit: number, pos: THREE.V
     b.f.gruppe.visible = sichtbar;
     const r = ruft(b.c.id) && !imGespraech;
     if (!sichtbar) return;
+    rede(b.f, imGespraech === b.c.id);
     bewege(b.f, 0, 0, zeit + i * 1.7);
     if (d < 6) dreheZu(b.f, b.pos, pos, 0.08);
     // Winkt einmal kurz, wenn man in die Nähe kommt

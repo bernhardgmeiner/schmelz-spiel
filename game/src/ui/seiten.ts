@@ -8,7 +8,7 @@ import { erzeugeCode } from '../code';
 import type { Aufgabe } from '../aufgaben/daten';
 import { jahreszeit, speichere, stand, type Einstellungen } from '../kern/stand';
 import { lautstaerke, spieleNoten } from '../kern/ton';
-import { FRISUREN, HAAR, HAUT, HOSE, HUETE, JACKE, RUCKSACK } from '../welt/figur';
+import { FRISUREN, HAAR, HAUT, HOSE, JACKE, KOERPER, RUCKSACK } from '../welt/figur2';
 import { auftragsListe, siegelLeiste, type Geschichte } from '../spiel/geschichte';
 import { LEXIKON } from '../spiel/lexikon';
 import { SPIELNAMEN, wertText } from '../spiel/minispiele';
@@ -230,8 +230,8 @@ const HUTNAMEN: Record<string, { de: string; en: string }> = {
   kopfhoerer: { de: 'Kopfhörer', en: 'Headphones' }, kochhut: { de: 'Kochhaube', en: 'Chef’s hat' }, zylinder: { de: 'Zylinder', en: 'Top hat' }, krone: { de: 'Krone', en: 'Crown' },
 };
 const FRISURNAMEN: Record<string, { de: string; en: string }> = {
-  kurz: { de: 'Kurz', en: 'Short' }, locken: { de: 'Locken', en: 'Curls' }, lang: { de: 'Lang', en: 'Long' }, dutt: { de: 'Dutt', en: 'Bun' },
-  zopf: { de: 'Zopf', en: 'Ponytail' }, tuch: { de: 'Kopftuch', en: 'Headscarf' }, undercut: { de: 'Undercut', en: 'Undercut' }, glatze: { de: 'Glatze', en: 'Bald' },
+  kurz: { de: 'Kurz', en: 'Short' }, locken: { de: 'Locken', en: 'Curls' }, lang: { de: 'Lang', en: 'Long' }, dutt: { de: 'Pferdeschwanz', en: 'Ponytail' },
+  zopf: { de: 'Zopf', en: 'Braid' }, tuch: { de: 'Kopftuch', en: 'Headscarf' }, undercut: { de: 'Undercut', en: 'Undercut' }, glatze: { de: 'Glatze', en: 'Bald' },
 };
 export const hutName = (h: string) => l(HUTNAMEN[h]);
 
@@ -253,7 +253,8 @@ export function zeigeFigur(sp: Spielsicht) {
     male();
     return el('div', 'wahl', el('span', '', name), reihe);
   };
-  const karten = (name: string, k: 'frisur' | 'hut', werte: [string, string, boolean][]) => {
+  const karten = (name: string, k: 'frisur' | 'koerper', werte: [string, string, boolean][]) => {
+    const f = stand.figur as typeof stand.figur & { koerper?: string }; // Grundkörper statt Hut (Figuren 3.0)
     const reihe = el('div', 'karten');
     reihe.setAttribute('role', 'group'); reihe.setAttribute('aria-label', name);
     const male = () => reihe.replaceChildren(...werte.map(([id, text, offen], i) => {
@@ -265,11 +266,11 @@ export function zeigeFigur(sp: Spielsicht) {
     male();
     return el('div', 'wahl', el('span', '', name), reihe);
   };
-  const x = t(), n = stand.kipferl.length;
+  const x = t();
   w.inhalt.append(
+    karten(l({ de: 'Gestalt', en: 'Build' }), 'koerper', KOERPER.map(([id, name]) => [id, l(name), true])),
     farben(x.haut, 'haut', HAUT), karten(x.frisur, 'frisur', FRISUREN.map((h) => [h, l(FRISURNAMEN[h]), true])), farben(x.haar, 'haar', HAAR),
     farben(x.jacke, 'jacke', JACKE), farben(x.hose, 'hose', HOSE), farben(x.rucksack, 'rucksack', RUCKSACK),
-    karten(x.hut, 'hut', HUETE.map(([h, ab]) => [h, n >= ab ? hutName(h) : x.gesperrt(ab), n >= ab])),
   );
   w.fuss.append(
     knopf(l({ de: 'Zufall', en: 'Random' }), '', () => {

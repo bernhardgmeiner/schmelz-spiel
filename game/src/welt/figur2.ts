@@ -58,16 +58,24 @@ let haarMat: THREE.Material | null = null;
 const koerper: Record<string, Koerper> = {};
 const wartend = new Set<Figur>();
 const alle = new Set<Figur>();
-let geladen: Promise<void> | null = null, aus = false, geplant = false;
+// ?figuren=alt in der Adresse lässt die Baukastenfiguren stehen (zum Vergleichen und Messen)
+let geladen: Promise<void> | null = null, aus = new URLSearchParams(location.search).get('figuren') === 'alt', geplant = false;
 let spielerFigur: Figur | null = null;
 
 /** Stufe 0 = niedrig: Baukastenfiguren behalten. Darf jederzeit gerufen werden. */
 export function setzeFigurenStufe(n: number) { aus = n <= 0; if (!aus && wartend.size) lade(); }
 export const figurenBereit = () => !!verzeichnis && !!bewegung;
 
+/** Grundkörper, die sich die Spieler:in aussuchen kann */
+export const KOERPER: [string, { de: string; en: string }][] = [['ja', { de: 'A', en: 'A' }], ['jm', { de: 'B', en: 'B' }], ['kw', { de: 'C', en: 'C' }], ['km', { de: 'D', en: 'D' }]];
+/** Alter und Gestalt der benannten (erfundenen) Personen aus orte.ts */
+export const PERSONEN: Record<string, Partial<FigurOpt>> = {
+  brandl: { alter: 60, art: 'w' }, novak: { alter: 36, art: 'w' }, yildiz: { alter: 41, art: 'w' }, okafor: { alter: 38, art: 'w' },
+  winkler: { alter: 44, art: 'm' }, sanja: { alter: 32, art: 'w' }, ferdl: { alter: 72, art: 'm' }, pokorny: { alter: 61, art: 'm' },
+};
 export function ausWahl(w: Parameters<typeof alt.ausWahl>[0]): FigurOpt {
   const k = (w as { koerper?: string }).koerper;
-  return { ...alt.ausWahl(w), hut: 'keiner', koerper: k };
+  return { ...alt.ausWahl(w), hut: 'keiner', koerper: k ?? KOERPER[0][0] };
 }
 
 // ---------------------------------------------------------------- Laden
@@ -140,8 +148,9 @@ function faerbe(basis: THREE.BufferGeometry, k: Koerper | null, o: FigurOpt): TH
   for (const name of Object.keys(basis.attributes)) g.setAttribute(name, basis.attributes[name]);
   g.setIndex(basis.index);
   const ton = (name: string): [number, number, number] => {
-    const f = name === 'haut' ? o.haut : name === 'haar' ? o.haar : name === 'jacke' ? (o.kittel ? 0xe9e7e0 : o.jacke) : name === 'hose' ? o.hose : name === 'rucksack' ? (o.rucksack ?? 0x555555) : name === 'riemen' ? -1 : null;
+    const f = name === 'haut' ? o.haut : name === 'haar' ? o.haar : name === 'jacke' ? (o.kittel ? 0xe9e7e0 : o.jacke) : name === 'hose' ? o.hose : name === 'rucksack' ? (o.rucksack ?? 0x555555) : name === 'riemen' ? -1 : name === 'auge' ? -2 : null;
     if (f === null) return [GRUND * 255, GRUND * 255, GRUND * 255];
+    if (f === -2) return [235, 235, 235]; // Augen liegen im Schatten der Höhle: aufhellen
     if (name === 'haar' && k && o.frisur === 'tuch') { farbe.set(0x2a1d18); return [farbe.r * 255, farbe.g * 255, farbe.b * 255]; } // Brauen unter dem Tuch
     if (f === -1) { farbe.set(o.rucksack ?? 0x555555).multiplyScalar(0.5); } else farbe.set(f);
     // sehr satte oder helle Töne etwas zurücknehmen: Stoff ist nie reinweiß oder grell
@@ -297,7 +306,7 @@ function gangart(v: number, g: Record<string, number>): number {
   const geh = (t: number) => { const a = Math.min(1, t / G.tempo); g.gehen = a; g.stehen = 1 - a; return G.dauer / Math.max(1, t / G.tempo); };
   const jog = (t: number) => { const r = THREE.MathUtils.clamp(t / J.tempo, 0.86, 1), a = Math.min(1, t / (J.tempo * r)); g.joggen = a; g.stehen = 1 - a; return J.dauer / r; };
   g.stehen = g.gehen = g.joggen = g.sprinten = 0;
-  const gehMax = G.tempo * 1.75, jogMin = J.tempo * 0.42;
+  const gehMax = G.tempo * 1.95, jogMin = J.tempo * 0.42;
   if (v < 0.04) { g.stehen = 1; return G.dauer; }
   if (v <= gehMax) return geh(v);
   if (v < jogMin) { // Übergang: beide Gangarten überblenden
@@ -361,6 +370,8 @@ function schritt(f: Figur, zeit: number, modus: number) {
   n.mixer.update(0);
   // Sitzhöhe: die Gruppe steht 0,81 m unter der Sitzfläche (wie bei der Baukastenfigur)
   n.modell.position.y += ((modus === 0 ? (alt.SITZ + 0.085) / mass - k.sitzY : 0) - n.modell.position.y) * (n.zeit < 0.05 ? 1 : Math.min(1, dt * 8 * selten));
+  // sitzt an der Kante: die Plätze im Spiel liegen etwas hinter der Stufenkante
+  n.modell.position.z += ((modus === 0 ? -0.27 / mass : 0) - n.modell.position.z) * Math.min(1, dt * 8 * selten);
   if (n.istFern && n.abstand > 22) return;
 
   // Winken: rechter Arm hoch, Unterarm pendelt. Alte Aufrufer setzen dafür den Arm der Baukastenfigur.
@@ -369,10 +380,10 @@ function schritt(f: Figur, zeit: number, modus: number) {
   n.winkMass += ((f.winkt !== undefined ? 1 : 0) - n.winkMass) * Math.min(1, dt * selten * 9);
   if (n.winkMass > 0.01 && modus !== 2) {
     const m = n.winkMass * n.winkMass * (3 - 2 * n.winkMass);
-    q1.setFromAxisAngle(Z, -0.42).multiply(q2.setFromAxisAngle(X, -Math.PI / 2 - 0.15)); // Oberarm: heben und auswärts drehen
+    q1.setFromAxisAngle(Z, -0.5).multiply(q2.setFromAxisAngle(X, -Math.PI / 2 - 0.1)); // Oberarm: heben und auswärts drehen
     const ober = q1.clone();
     setzeImModell(n.b.upperarm_r, n.modell, q1.multiply(k.bind.upperarm_r), m);
-    q1.copy(ober).multiply(q2.setFromAxisAngle(Y, Math.PI / 2 + 0.2 + Math.sin(zeit * 8.5) * 0.36));
+    q1.copy(ober).multiply(q2.setFromAxisAngle(Y, Math.PI / 2 - 0.42 + Math.sin(zeit * 8.5) * 0.3));
     const unter = q1.clone();
     setzeImModell(n.b.lowerarm_r, n.modell, q1.multiply(k.bind.lowerarm_r), m);
     setzeImModell(n.b.hand_r, n.modell, unter.multiply(k.bind.hand_r), m);

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { Eingabe } from './eingabe';
-import { ausWahl, baueFigur, bewege, entsorge, type Figur } from './welt/figur';
+import { alsSpieler, ausWahl, baueFigur, bewege, entsorge, schritte, type Figur } from './welt/figur2';
 import { FILTER_KAMERA } from './welt/bauer';
 import { stand } from './kern/stand';
 import { klang, type Untergrund } from './kern/ton';
@@ -68,7 +68,7 @@ export class Spieler {
 
   neueFigur() {
     const alt = this.figur;
-    this.figur = baueFigur(ausWahl(stand.figur));
+    this.figur = baueFigur(ausWahl(stand.figur)); alsSpieler(this.figur);
     if (alt) { this.figur.gruppe.position.copy(alt.gruppe.position); this.figur.gruppe.rotation.copy(alt.gruppe.rotation); entsorge(alt); }
     this.szene.add(this.figur.gruppe);
   }
@@ -150,7 +150,8 @@ export class Spieler {
     this.schritt += dt * this.geschwindigkeit * THREE.MathUtils.lerp(3.15, 1.75, THREE.MathUtils.clamp((this.geschwindigkeit - GEHEN) / (LAUFEN - GEHEN), 0, 1));
     bewege(this.figur, this.schritt, this.staerke < 0.05 ? 0 : this.staerke, zeit, !this.amBoden && this.luftzeit > 0.14);
     this.figur.koerper.rotation.z = this.neigt;
-    if (this.amBoden && this.staerke > 0.2 && Math.floor(this.schritt / Math.PI) !== this.zuletztSchritt) { this.zuletztSchritt = Math.floor(this.schritt / Math.PI); klang.schritt(this.untergrund(), 0.65 + 0.35 * this.staerke); }
+    const tritt = schritte(this.figur), nr = tritt >= 0 ? tritt : Math.floor(this.schritt / Math.PI); // die neue Figur zählt ihre Schritte selbst
+    if (this.amBoden && this.staerke > 0.2 && nr !== this.zuletztSchritt) { this.zuletztSchritt = nr; klang.schritt(this.untergrund(), 0.65 + 0.35 * this.staerke); }
 
     if (!this.kameraFrei) this.kameraNachziehen(dt);
   }

@@ -8,3 +8,4 @@ grg15-spiel-handoff.zip
 
 # Rohdaten der Karten (werden von tools/karte.mjs neu geladen)
 werkzeuge/karte/
+game/.vite/

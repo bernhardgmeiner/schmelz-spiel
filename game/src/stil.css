@@ -444,6 +444,7 @@ body.an-der-kapsel #hud { opacity: 0; visibility: hidden; }
 .quest-fehler { padding: .8rem 1rem; background: #f9e3df; color: #7d2118; border-radius: 10px; margin: 0 0 .8rem; }
 #start-lehr { display: none; }
 .geladen #start-lehr { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .5rem; margin-top: .9rem; padding-top: .8rem; border-top: 1px solid var(--linie); }
+.geladen #start-lehr:empty { display: none; }
 #start-lehr strong { flex-basis: 100%; font: 600 1rem var(--titel); }
 .geladen #start-lehr.nur-links { border: 0; padding: 0; margin-top: .8rem; }
 #start-lehr .knopf, #start-lehr button { padding-inline: .7rem; font-size: 1rem; }

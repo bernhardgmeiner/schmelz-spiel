@@ -63,7 +63,7 @@ async function pruefe() {
     const imPaket = quest?.aufgaben ?? aufgaben.filter((a) => a.pakete.includes(i.paket)), punkte = i.loesungen.reduce((s, x) => s + x[1], 0);
     const paket = quest?.titel ?? (istQuestPaket(i.paket) ? T(`Eigene Quest (${i.paket.slice(2)})`, `Own quest (${i.paket.slice(2)})`) : i.paket);
     const name = (id: string) => { const a = imPaket.find((x) => x.id === id); return a?.titel || (quest && a?.frage.split('\n')[0].slice(0, 70)) || id; };
-    if (echt) for (const [id, , v] of i.loesungen) if (v > 1) fehl.set(name(id), (fehl.get(name(id)) ?? 0) + 1);
+    if (echt) for (const [id, , v] of i.loesungen) if (v > 1 && imPaket.some((x) => x.id === id)) fehl.set(name(id), (fehl.get(name(id)) ?? 0) + 1);
     body.append(el('tr', '',
       el('td', '', i.kuerzel || T('ohne', 'none')), el('td', '', paket), el('td', '', i.datum.split('-').reverse().join('.')),
       el('td', '', imPaket.length ? `${i.loesungen.length}/${imPaket.length}` : String(i.loesungen.length)), el('td', '', String(punkte)),
@@ -75,7 +75,7 @@ async function pruefe() {
   const schwer = [...fehl].sort((a, b) => b[1] - a[1])[0];
   $('uebersicht').replaceChildren(...(codes.length ? [
     z(codes.length, codes.length === 1 ? T('Code gefunden', 'code found') : T('Codes gefunden', 'codes found')), z(gueltig, T('mit gültiger Prüfsumme', 'with a valid checksum')),
-    ...(schwer ? [z(schwer[0], T(`brauchte am öftesten mehrere Versuche (${schwer[1]}-mal)`, `most often needed several tries (${schwer[1]} times)`))] : []),
+    ...(schwer ? [z(schwer[0], T(`brauchte am öftesten mehrere Versuche (${schwer[1]}×)`, `most often needed several tries (${schwer[1]}×)`))] : []),
     ...(fremd ? [el('p', 'hinweis-klein', T('Titel und Aufgaben eigener Quests erscheinen nur in dem Browser, in dem die Quest gespeichert ist. Öffne sie zuerst in der Quest-Werkstatt, über den Link oder die Datei.', 'Titles and tasks of your own quests only appear in the browser where the quest is stored. Open it in the quest workshop first, using the link or the file.'))] : []),
   ] : [el('p', '', T('In diesem Text steckt kein Abschlusscode. Er beginnt mit SCHMELZ-.', 'There is no completion code in this text. It starts with SCHMELZ-.'))]));
   $('tabelle-wrap').hidden = !codes.length;

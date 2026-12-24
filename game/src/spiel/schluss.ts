@@ -48,7 +48,7 @@ export const ZEUGNIS: Record<Weg, Zweisprachig> = {
 };
 export const VOR_DER_SEITE: Record<Weg, Zweisprachig> = {
   leise: z('Jetzt die Seite. Setz dich, wenn du willst. Ich lese sie nur einmal.', 'Now the page. Sit down if you like. I’m only reading it once.'),
-  alle: z('So. Und jetzt die Seite, wegen der ihr 1998 umsonst gewartet habt.', 'Right. And now the page that kept you all waiting for nothing in 1998.'),
+  alle: z('So. Und jetzt die Seite, wegen der das Schloss bis heute zu war.', 'Right. And now the page that kept this lock shut until today.'),
   selbst: z('Und jetzt lese ich als Erste vor. Das habe ich 1973 versprochen.', 'And now I’m the first to read aloud. I promised that in 1973.'),
 };
 

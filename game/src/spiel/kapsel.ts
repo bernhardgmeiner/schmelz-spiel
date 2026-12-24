@@ -124,7 +124,7 @@ const BAU: Record<Ding, () => THREE.Object3D> = {
   kerne: () => {
     const o = new THREE.Group(), kuvert = platte(0.21, 0.13, 0.004, 0xdccfae, (g, b, h) => {
       papier(g, b, h); g.strokeStyle = 'rgba(90,70,40,.6)'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, 0); g.lineTo(b / 2, h * 0.42); g.lineTo(b, 0); g.stroke();
-      g.fillStyle = '#2c3f66'; g.font = `38px ${HAND}`; g.textAlign = 'center'; g.fillText('Sonnenblumen', b / 2, h * 0.68); g.fillText('14 Stück, Karl', b / 2, h * 0.86);
+      g.fillStyle = '#0d1c40'; g.font = `700 38px ${HAND}`; g.textAlign = 'center'; g.fillText('Sonnenblumen', b / 2, h * 0.68); g.fillText('14 Stück, Karl', b / 2, h * 0.86);
     });
     kuvert.position.y = 0.035; o.add(kuvert);
     const kern = new THREE.SphereGeometry(0.0105, 10, 8).scale(0.6, 1.15, 0.38), hell = new THREE.SphereGeometry(0.0106, 6, 8).scale(0.16, 1.12, 0.42), schwarz = matt(0x26221e), streif = matt(0xcfc7b4);

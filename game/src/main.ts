@@ -64,13 +64,7 @@ function setzeStufe(n: number) {
   stufe = n; setzeFigurenStufe(n); nach.stufe = n;
   setzeDichte(1);
   welt?.spiegelung(n > 0);
-  const s = welt?.himmel.sonne;
-  if (!s) return;
-  s.castShadow = STUFEN[n].schatten > 0;
-  if (s.castShadow && s.shadow.mapSize.x !== STUFEN[n].schatten) {
-    s.shadow.mapSize.setScalar(STUFEN[n].schatten);
-    s.shadow.map?.dispose(); s.shadow.map = null;
-  }
+  welt?.himmel.schatten(STUFEN[n].schatten);
 }
 /** Mit zeitlicher Glättung ändert die Automatik nur, wie groß die Szene gerechnet wird: Das Bild selbst behält seine Größe, den Wechsel sieht man nicht. */
 function setzeDichte(d: number) {
@@ -724,8 +718,8 @@ function bild(dt: number) {
     minikarte(dt, pos);
     tipps(dt);
   }
-  // Schattenkarte: draußen jedes zweite Bild, drinnen selten
-  renderer.shadowMap.needsUpdate = ++bildNr % (innen ? 8 : 2) === 0 && welt!.schatten;
+  // Schattenbild in jedem Bild: Das Feste liegt bereit, neu gezeichnet wird nur das Bewegliche (siehe Himmel)
+  bildNr++; renderer.shadowMap.needsUpdate = welt!.schatten;
   welt!.licht();
   // Grundbelichtung: drinnen etwas offener als im Sonnenlicht, nachts weit offen. Den Rest führt die Bildkette nach.
   const bel = innen ? 1.1 + 0.5 * welt!.himmel.nacht : 0.8 + 0.25 * welt!.himmel.nacht;

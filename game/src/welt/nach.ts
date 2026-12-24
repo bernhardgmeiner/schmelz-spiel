@@ -87,7 +87,7 @@ void main(){ float s=0., g=0.; for(int y=0;y<8;y++) for(int x=0;x<16;x++){ vec2 
  * und auf den Farbbereich der Nachbarn begrenzt: Was sich bewegt oder neu auftaucht, zieht keine Schlieren.
  * Gerechnet wird auf gestauchten Helligkeiten, gespeichert ohne Belichtung.
  */
-const ZEIT_FS = 'precision highp float; varying vec2 vUv; varying float vBel;\n' + /* glsl */ `uniform sampler2D tBild, tTiefe, tAlt, tAo; uniform vec2 uPx, uJit, uAus; uniform mat4 uRueck; uniform float uNeu, uAo;
+const ZEIT_FS = 'precision highp float; varying vec2 vUv; varying float vBel;\n' + /* glsl */ `uniform sampler2D tBild, tTiefe, tAlt, tAo; uniform vec2 uPx, uJit, uAus; uniform mat4 uRueck; uniform float uNeu, uAo, uScharf;
 const vec3 L=vec3(.2126,.7152,.0722);
 vec3 stauch(vec3 c){ c*=vBel; return c/(1.+dot(c,L)); }
 void main(){ vec2 u=vUv+uJit; vec3 m0=texture2D(tBild,u).rgb; vec3 f=vec3(1.);
@@ -95,10 +95,9 @@ void main(){ vec2 u=vUv+uJit; vec3 m0=texture2D(tBild,u).rgb; vec3 f=vec3(1.);
   { float ao=mix(1.,texture2D(tAo,u).r,uAo); ao=mix(ao,1.,smoothstep(.9,2.6,dot(m0,L)*vBel)*.7); f=ao*mix(vec3(.93,.96,1.02),vec3(1.),ao); } // direkt besonnte Flächen und Lampen bleiben hell
   #endif
   vec3 m=stauch(m0*f), a=stauch(texture2D(tBild,u+vec2(uPx.x,0.)).rgb*f), b=stauch(texture2D(tBild,u-vec2(uPx.x,0.)).rgb*f), c=stauch(texture2D(tBild,u+vec2(0.,uPx.y)).rgb*f), d=stauch(texture2D(tBild,u-vec2(0.,uPx.y)).rgb*f);
-  vec3 e=stauch(texture2D(tBild,u+uPx).rgb*f), g=stauch(texture2D(tBild,u-uPx).rgb*f), h=stauch(texture2D(tBild,u+vec2(uPx.x,-uPx.y)).rgb*f), i=stauch(texture2D(tBild,u+vec2(-uPx.x,uPx.y)).rgb*f);
-  // Farbbereich der Nachbarschaft: Mittel aus Kreuz und vollem Quadrat (runde Form, weniger Flimmern an feinen Linien)
-  vec3 mi=min(m,min(min(a,b),min(c,d))), ma=max(m,max(max(a,b),max(c,d))); vec3 mi2=min(mi,min(min(e,g),min(h,i))), ma2=max(ma,max(max(e,g),max(h,i))); mi=(mi+mi2)*.5; ma=(ma+ma2)*.5;
-  float z=texture2D(tTiefe,u).x; z=min(z,min(min(texture2D(tTiefe,u+uPx).x,texture2D(tTiefe,u-uPx).x),min(texture2D(tTiefe,u+vec2(uPx.x,-uPx.y)).x,texture2D(tTiefe,u+vec2(-uPx.x,uPx.y)).x)));
+  // Farbbereich der Nachbarschaft (Kreuz)
+  vec3 mi=min(m,min(min(a,b),min(c,d))), ma=max(m,max(max(a,b),max(c,d)));
+  float z=min(min(texture2D(tTiefe,u+uPx*.75).x,texture2D(tTiefe,u-uPx*.75).x),min(texture2D(tTiefe,u+vec2(uPx.x,-uPx.y)*.75).x,texture2D(tTiefe,u+vec2(-uPx.x,uPx.y)*.75).x));
   vec4 p=uRueck*vec4(vUv*2.-1.,z*2.-1.,1.); vec2 v=p.xy/p.w*.5+.5;
   // Wie nah liegt der nächste gerechnete Punkt an diesem Bildpunkt? Nahe zählen mehr: So wird beim Hochrechnen aus vielen versetzten Bildern ein scharfes
   vec2 q=abs(fract(u/uPx)-.5); float nah=(1.-q.x*2.)*(1.-q.y*2.);
@@ -106,7 +105,10 @@ void main(){ vec2 u=vUv+uJit; vec3 m0=texture2D(tBild,u).rgb; vec3 f=vec3(1.);
   if(uNeu>.5||v.x<0.||v.y<0.||v.x>1.||v.y>1.||p.w<=0.) al=1.;
   vec3 alt=stauch(texture2D(tAlt,v).rgb);
   vec3 mit=(mi+ma)*.5, halb=(ma-mi)*.5+.002; vec3 r=alt-mit; vec3 k=abs(r)/halb; float km=max(k.x,max(k.y,k.z)); if(km>1.){ alt=mit+r/km; al=min(1.,al*(1.+min(km-1.,2.)*.5)); }
-  vec3 o=mix(alt,m,al); o/=max(1.-dot(o,L),.02); gl_FragColor=vec4(o/vBel,1.); }`;
+  // Das neue Bild geht leicht geschärft ein (begrenzt auf den Bereich der Nachbarn, also ohne helle Säume): Das gleicht die Weichheit des Mischens aus.
+  // Wo das alte Bild nicht passt (Bewegtes, frisch Aufgedecktes), geht es stattdessen weichgezeichnet ein: lieber kurz weich als Treppen.
+  vec3 mw=(a+b+c+d)*.25; float fremd=clamp(km-1.,0.,1.);
+  vec3 o=mix(alt,mix(clamp(m+(m-mw)*uScharf,mi,ma),m*.6+mw*.4,max(fremd,uNeu)),al); o/=max(1.-dot(o,L),.02); gl_FragColor=vec4(o/vBel,1.); }`;
 /**
  * Letzter Schritt, alles in einem Durchgang über das volle Bild: Kantenglättung (FXAA, gerechnet auf
  * gestauchten Helligkeiten, damit auch Kanten gegen Lampen und Himmel glatt werden), Schärfung der
@@ -119,9 +121,8 @@ vec3 lies(vec2 u){ vec3 c=texture2D(tBild,u).rgb*vBel; return c/(1.+dot(c,L)); }
 float lu(vec3 c){ return sqrt(dot(c,L)); }
 void main(){ vec3 m=lies(vUv); float lm=lu(m);
   #ifdef MIT_ZEIT
-  // Das Bild ist schon geglättet: nur noch schärfen, begrenzt auf den Bereich der Nachbarn (keine hellen Säume)
-  vec3 n=lies(vUv+vec2(0.,uPx.y)), s=lies(vUv-vec2(0.,uPx.y)), o=lies(vUv+vec2(uPx.x,0.)), w=lies(vUv-vec2(uPx.x,0.));
-  vec3 c=clamp(m+(m-(n+s+o+w)*.25)*uScharf,min(m,min(min(n,s),min(o,w))),max(m,max(max(n,s),max(o,w)))); lm=0.;
+  // Das Bild ist schon geglättet und geschärft
+  vec3 c=m; lm=0.;
   #else
   vec3 nw=lies(vUv+uPx*vec2(-1.,1.)), ne=lies(vUv+uPx*vec2(1.,1.)), sw=lies(vUv+uPx*vec2(-1.,-1.)), se=lies(vUv+uPx*vec2(1.,-1.));
   float lnw=lu(nw), lne=lu(ne), lsw=lu(sw), lse=lu(se);
@@ -209,7 +210,7 @@ export class Nach {
     this.mTief = m(TIEF_FS, { tTiefe: null, uNah: 0.1, uFern: 1000 });
     this.mAo = m(AO_FS, { tZ: null, uPx: new THREE.Vector2(), uPr: new THREE.Vector2(), uRadius: 0.5, uPhase: 0 }, { PROBEN: 8 });
     this.alt = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, { ...ohne, ...hdr }));
-    this.mZeit = [{}, { MIT_AO: '' }].map((d) => m(ZEIT_FS, { tBild: null, tTiefe: null, tAlt: null, tAo: null, tBel: null, uBel: 1, uPx: new THREE.Vector2(), uJit: new THREE.Vector2(), uAus: new THREE.Vector2(), uRueck: new THREE.Matrix4(), uNeu: 1, uAo: 1 }, d, VS_BEL));
+    this.mZeit = [{}, { MIT_AO: '' }].map((d) => m(ZEIT_FS, { tBild: null, tTiefe: null, tAlt: null, tAo: null, tBel: null, uBel: 1, uPx: new THREE.Vector2(), uJit: new THREE.Vector2(), uAus: new THREE.Vector2(), uRueck: new THREE.Matrix4(), uNeu: 1, uAo: 1, uScharf: 0.5 }, d, VS_BEL));
     this.mWeich = m(WEICH_FS, { tAo: null, uPx: new THREE.Vector2() });
     this.mHell = m(HELL_FS, { tBild: null, tBel: null, uPx: new THREE.Vector2(), uBel: 1 }, {}, VS_BEL);
     this.mKlein = m(KLEIN_FS, { tBild: null, uPx: new THREE.Vector2() });
@@ -270,7 +271,7 @@ export class Nach {
       const m = this.mZeit[st > 1 ? 1 : 0], u = m.uniforms;
       u.uRueck.value.copy(this.vp).invert().premultiply(this.vpAlt); this.vpAlt.copy(this.vp); this.ortAlt.copy(this.ort);
       u.tBild.value = bild; u.tTiefe.value = this.ziel.depthTexture; u.tAlt.value = this.alt[0].texture; u.tAo.value = this.ao.texture; u.tBel.value = bel; u.uBel.value = this.belichtung;
-      u.uPx.value.set(1 / w, 1 / h); u.uJit.value.set(-jx / w, -jy / h); u.uAus.value.set(1 / W, 1 / H); u.uNeu.value = this.frisch ? 1 : 0; this.frisch = false;
+      u.uPx.value.set(1 / w, 1 / h); u.uJit.value.set(-jx / w, -jy / h); u.uAus.value.set(1 / W, 1 / H); u.uNeu.value = this.frisch ? 1 : 0; u.uScharf.value = this.schaerfe; this.frisch = false;
       this.lauf(m, this.alt[1]); this.alt.reverse(); bild = this.alt[0].texture; bw = W; bh = H;
     } else this.frisch = true;
     if (st > 0) {

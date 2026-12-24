@@ -123,6 +123,8 @@ export const gemeinsam = {
   uL0: { value: leer3d() as THREE.Data3DTexture },
   uL1: { value: leer3d() as THREE.Data3DTexture },
   uBoden: { value: leer2d() as THREE.Texture },
+  /** Wo wächst Gras? (weiß = Rasen, schwarz = Weg, Platz, Haus; siehe Maske in karte.ts) */
+  uMaske: { value: leer2d() as THREE.Texture },
   uGMin: { value: GITTER.min },
   uGGr: { value: new THREE.Vector3(GITTER.nx, GITTER.ny, GITTER.nz).multiplyScalar(GITTER.zelle) },
   uSpiegelAn: { value: 1 },
@@ -148,18 +150,42 @@ export function naechsteLampen(p: THREE.Vector3) {
 }
 export async function ladeStoffe(renderer: THREE.WebGLRenderer) { [gemeinsam.uFarbe.value, gemeinsam.uStapel.value] = await baueStapel(renderer); }
 
-/** Günstigerer weicher Schatten: Nur an Schattenkanten wird voll gefiltert, abgewandte Flächen gar nicht. */
+/**
+ * Weicher Schatten: Proben auf einer Scheibe, die sich je Bildpunkt und je Bild anders dreht. Die zeitliche Glättung
+ * macht daraus einen gleichmäßigen Halbschatten ohne Treppen. Nur an Schattenkanten wird voll gefiltert, abgewandte
+ * Flächen gar nicht. Der Himmel gibt die Bildnummer in den Nachkommastellen von shadow.radius mit (ganzer Teil = Radius in Texeln).
+ */
 export function schattenFilter() {
   const C = THREE.ShaderChunk as unknown as Record<string, string>;
-  C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.replace(/(uv -= f \* texelSize;)\s*shadow = \(/, '$1\n float ecken = texture2DCompare( shadowMap, uv - texelSize, shadowCoord.z ) + texture2DCompare( shadowMap, uv + vec2( 2.0 * dx, -dy ), shadowCoord.z ) + texture2DCompare( shadowMap, uv + vec2( -dx, 2.0 * dy ), shadowCoord.z ) + texture2DCompare( shadowMap, uv + 2.0 * texelSize, shadowCoord.z );\n if ( ecken < 0.01 || ecken > 3.99 ) shadow = ecken * 0.25; else shadow = (');
-  C.lights_fragment_begin = C.lights_fragment_begin.replace('( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap', '( directLight.visible && receiveShadow && dot( geometryNormal, directLight.direction ) > 0.0 ) ? getShadow( directionalShadowMap');
+  const neu = /* glsl */ `
+			vec2 texelSize = vec2( 1.0 ) / shadowMapSize; vec2 uv = shadowCoord.xy; vec2 e = texelSize * floor( shadowRadius );
+			float ecken = texture2DCompare( shadowMap, uv - e, shadowCoord.z ) + texture2DCompare( shadowMap, uv + vec2( e.x, -e.y ), shadowCoord.z ) + texture2DCompare( shadowMap, uv + vec2( -e.x, e.y ), shadowCoord.z ) + texture2DCompare( shadowMap, uv + e, shadowCoord.z ) + texture2DCompare( shadowMap, uv, shadowCoord.z );
+			if ( ecken < 0.01 || ecken > 4.99 ) shadow = ecken * 0.2; else {
+				float w = fract( 52.9829189 * fract( dot( gl_FragCoord.xy + fract( shadowRadius ) * 16.0 * vec2( 5.588, 3.167 ), vec2( 0.06711056, 0.00583715 ) ) ) ) * 6.2832; shadow = 0.0;
+				for ( int i = 0; i < 6; i ++ ) { float a = w + float( i ) * 2.39996; shadow += texture2DCompare( shadowMap, uv + vec2( cos( a ), sin( a ) ) * sqrt( ( float( i ) + 0.5 ) / 6.0 ) * e * 1.25, shadowCoord.z ); }
+				shadow = ( shadow + ecken * 0.4 ) / 8.0; }
+`;
+  const a = C.shadowmap_pars_fragment.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )'), b = C.shadowmap_pars_fragment.indexOf('#elif defined( SHADOWMAP_TYPE_VSM )');
+  if (a > 0 && b > a) C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.slice(0, a) + '#elif defined( SHADOWMAP_TYPE_PCF_SOFT )\n' + neu + '\n\t\t' + C.shadowmap_pars_fragment.slice(b);
+  // Zwei Schattenbilder für die Sonne (Festes und Bewegliches, siehe Himmel): Das erste Licht nimmt den dunkleren Wert aus beiden, das zweite hat keine Helligkeit
+  const alt = /directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap\[ i \][^;]*;/;
+  if (alt.test(C.lights_fragment_begin)) C.lights_fragment_begin = C.lights_fragment_begin.replace(alt, /* glsl */ `
+		#if UNROLLED_LOOP_INDEX == 0
+		if ( directLight.visible && receiveShadow && dot( geometryNormal, directLight.direction ) > 0.0 ) {
+			float sch = getShadow( directionalShadowMap[ 0 ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ 0 ] );
+			#if NUM_DIR_LIGHT_SHADOWS > 1
+			sch = min( sch, getShadow( directionalShadowMap[ 1 ], directionalLightShadows[ 1 ].shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ 1 ] ) );
+			#endif
+			directLight.color *= sch;
+		}
+		#endif`);
 }
 
 export interface Spiegel { uWuerfel: { value: THREE.Texture | null }; uKMin: { value: THREE.Vector3 }; uKMax: { value: THREE.Vector3 }; uKPos: { value: THREE.Vector3 } }
 
 const KOPF_F = /* glsl */ `
 precision highp sampler3D; precision highp sampler2DArray;
-uniform sampler2DArray uFarbe, uStapel; uniform float uKachel[${EBENEN}]; uniform sampler3D uL0, uL1; uniform sampler2D uBoden; uniform vec3 uGMin, uGGr, uHimmelF, uSonneR, uSonneF; uniform float uSpiegelAn, uNacht; uniform vec4 uLampen[8];
+uniform sampler2DArray uFarbe, uStapel; uniform float uKachel[${EBENEN}]; uniform sampler3D uL0, uL1; uniform sampler2D uBoden, uMaske; uniform vec3 uGMin, uGGr, uHimmelF, uSonneR, uSonneF; uniform float uSpiegelAn, uNacht; uniform vec4 uLampen[8];
 // Warmes Licht der Laternen
 vec3 laternen(vec3 p, vec3 n){ float s=0.; for(int i=0;i<8;i++){ vec4 l=uLampen[i]; if(l.w<.01) continue; vec3 d=l.xyz-p; float q=dot(d,d), r=l.w>1.5?9000.:260.; if(q>r) continue; float f=1.-q/r; s+=l.w*max(dot(n,d)/sqrt(q)*.8+.2,0.)*f*f/(1.+q*(l.w>1.5?.0006:.05)); } return vec3(1.,.70,.40)*s; }
 #ifdef SPIEGEL
@@ -191,7 +217,16 @@ void stoffLesen(){
   int i=int(vStoff+.5); vec2 u=vS/uKachel[i];
   gTex=texture(uStapel,vec3(u,float(i)));
   gFarbe=texture(uFarbe,vec3(u,float(i))).rgb; gFarbe*=gFarbe*4.;
-  float gross=texture(uFarbe,vec3(u*.137+.31,float(i))).g; gFarbe*=mix(1.,gross*gross*4.,.45); // große Flecken gegen sichtbare Wiederholung
+  float gross=texture(uFarbe,vec3(u*.137+.31,float(i)),3.).g; gFarbe*=mix(1.,gross*gross*4.,.5); // große, weiche Flecken gegen sichtbare Wiederholung
+  #ifdef RAND
+  { // Wege aus Kies und Erde fransen zum Rasen hin aus, Asphalt nur leicht: keine messerscharfen Kanten
+    float st=i==17||i==13?1.:i==16?.4:0.;
+    if(st>0.){ float gm=texture(uMaske,(vWP.xz+330.)/660.).r; if(gm>.01){ float n=texture(uFarbe,vec3(vWP.xz*.21,8.)).g*.65+texture(uFarbe,vec3(vWP.xz*.047,8.),1.).g*.7; if(gm>mix(.34,.10,st)+(n-.5)*mix(.25,.5,st)) discard; } } }
+  #endif
+  #ifdef TRAMPEL
+  { // am Wegrand und an Hauswänden ist der Rasen abgetreten und erdig
+    float gm=texture(uMaske,(vWP.xz+330.)/660.).r; if(gm<.97){ float n=texture(uFarbe,vec3(vWP.xz*.21,8.)).g; float e=smoothstep(.95,.35,gm+(n-.5)*.5); vec3 erde=texture(uFarbe,vec3(vWP.xz*.5,13.)).rgb; erde*=erde*4.; gFarbe=mix(gFarbe,erde*vec3(.62,.50,.36),e*.75); } }
+  #endif
   vec3 dx=dFdx(vWP), dy=dFdy(vWP); vec2 ux=dFdx(vS), uy=dFdy(vS);
   float det=ux.x*uy.y-ux.y*uy.x;
   if(abs(det)>1e-12){ vec3 T=normalize((dx*uy.y-dy*ux.y)*sign(det)), B=normalize((dy*ux.x-dx*uy.x)*sign(det)); vec2 nn=(gTex.gb-.5)*1.5; gN=normalize(gN+T*nn.x+B*nn.y); }
@@ -205,7 +240,7 @@ float drin(vec3 p){ float a=abs(p.x); if(p.y>12.1||p.z<.2||p.z>82.9) return 0.; 
 const KOPF_V = DRIN + /* glsl */ `
 attribute float stoff; varying vec3 vWP; varying vec3 vWN; varying vec2 vS; flat varying float vStoff; varying float vDrin; uniform vec3 uGMin, uGGr;`;
 
-export interface StoffOpt { art: 'innen' | 'aussen' | 'beide'; stoff?: Stoff | null; spiegel?: Spiegel; welt?: boolean }
+export interface StoffOpt { art: 'innen' | 'aussen' | 'beide'; stoff?: Stoff | null; spiegel?: Spiegel; welt?: boolean; /** Bodenlage: franst zum Rasen hin aus */ rand?: boolean; /** Rasen: am Wegrand abgetreten */ trampel?: boolean }
 
 /** Erweitert ein Basic- (innen) oder Lambert-Material (aussen, beide) um Oberflächen und Raumlicht. */
 export function belege<T extends THREE.MeshBasicMaterial | THREE.MeshLambertMaterial>(m: T, o: StoffOpt): T {
@@ -241,6 +276,8 @@ export function belege<T extends THREE.MeshBasicMaterial | THREE.MeshLambertMate
         }`}`);
   };
   if (o.spiegel) m.defines = { ...(m.defines ?? {}), SPIEGEL: '' };
+  if (o.rand) m.defines = { ...(m.defines ?? {}), RAND: '' };
+  if (o.trampel) m.defines = { ...(m.defines ?? {}), TRAMPEL: '' };
   m.customProgramCacheKey = () => `st-${o.art}-${fest}-${o.spiegel ? 1 : 0}-${o.welt ? 1 : 0}`;
   return m;
 }

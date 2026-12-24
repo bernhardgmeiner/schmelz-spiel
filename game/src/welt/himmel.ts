@@ -5,6 +5,9 @@ import { jahreszeit, stunde } from '../kern/stand';
 import type { Bauer } from './bauer';
 import { gemeinsam, naechsteLampen } from './stoffe';
 
+/** Halbe Kantenlänge des Schattenbilds in Metern: 44 m Sichtweite der Schatten und 8 m Spielraum zum Gehen, ohne neu zu zeichnen */
+const WEITE = 52;
+
 interface Stimmung {
   h: number; oben: number; horizont: number; sonne: number; staerke: number;
   hemiOben: number; hemiUnten: number; hemi: number; nacht: number;
@@ -47,7 +50,7 @@ export class Himmel {
   tagFarbe = new THREE.Color(1, 1, 1);
   /** Materialien, die nachts leuchten (Fenster, Laternen). */
   leuchtend: { mat: THREE.MeshLambertMaterial; staerke: number }[] = [];
-  private letzteStunde = -1;
+  private letzteStunde = -1; private bildNr = 0;
 
   constructor(private szene: THREE.Scene, private bauer: Bauer, renderer: THREE.WebGLRenderer) {
     this.kuppel = new THREE.Mesh(
@@ -79,12 +82,15 @@ export class Himmel {
       }),
     );
     this.kuppel.renderOrder = 0.9; this.kuppel.frustumCulled = false; this.kuppel.name = 'himmel';
-    szene.add(this.kuppel, this.hemi, this.sonne, this.sonne.target);
+    szene.add(this.kuppel, this.hemi, this.sonne, this.sonne.target, this.sonne2, this.sonne2.target);
     szene.fog = new THREE.Fog(0xffffff, 24, 640); // Dunst beginnt schon nah: Die Ferne wird heller und blauer
-    const s = this.sonne;
-    s.castShadow = true; s.shadow.mapSize.set(2048, 2048);
-    Object.assign(s.shadow.camera, { left: -44, right: 44, top: 44, bottom: -44, near: 1, far: 240 });
-    s.shadow.bias = -0.0004; s.shadow.normalBias = 0.045; s.shadow.radius = 2.4;
+    for (const s of [this.sonne, this.sonne2]) {
+      // Das Bild fürs Bewegliche ist halb so groß und zeigt nur die Umgebung der Figur, bei gleicher Feinheit
+      const w = s === this.sonne ? WEITE : WEITE / 2; s.castShadow = true; s.shadow.mapSize.setScalar(s === this.sonne ? 2048 : 1024);
+      Object.assign(s.shadow.camera, { left: -w, right: w, top: w, bottom: -w, near: 1, far: 240 });
+      s.shadow.bias = -0.0004; s.shadow.normalBias = 0.045; s.shadow.radius = 2.5;
+    }
+    this.schattenTeilen(renderer);
     if (jahreszeit() === 'winter') this.baueSchnee();
     this.setze();
   }
@@ -101,6 +107,42 @@ export class Himmel {
     this.schnee = new THREE.Points(g, m); this.schnee.frustumCulled = false; this.szene.add(this.schnee);
   }
 
+  /**
+   * Das Schattenbild entsteht in zwei Schritten: Alles Feste (Haus, Bäume, Möbel) wird nur neu gezeichnet, wenn man ein
+   * Stück gegangen ist oder sich die Sonne bewegt hat. In jedem Bild neu entsteht nur ein zweites Schattenbild mit dem
+   * Beweglichen (Figuren, Bus); die Oberflächen lesen beide. Das spart den größten Einzelposten im Freien und hält die Bildzeiten gleichmäßig.
+   */
+  private schattenTeilen(renderer: THREE.WebGLRenderer) {
+    const sm = renderer.shadowMap, roh = sm.render.bind(sm);
+    let festes: THREE.Object3D[] = [], bewegtes: THREE.Object3D[] = [], alter = 1e9, groesse = 0;
+    const ohne = (l: THREE.Object3D[], f: () => void) => { for (const o of l) o.castShadow = false; try { f(); } finally { for (const o of l) o.castShadow = true; } };
+    sm.render = (lichter, szene, kamera) => {
+      const s = this.sonne.shadow;
+      if (szene !== this.szene || !sm.enabled || (!sm.autoUpdate && !sm.needsUpdate) || !this.sonne.castShadow) { roh(lichter, szene, kamera); return; }
+      const voll = this.schattenNeu || !s.map || groesse !== s.mapSize.x;
+      if (voll || ++alter > 90) { // wer wirft Schatten? Fest ist, was der Baukasten und die Umgebung gebaut haben
+        alter = 0; festes = []; bewegtes = [];
+        const geh = (o: THREE.Object3D, f: boolean) => { if (o === this.bauer.gruppe) f = true; if (o.castShadow && (o as THREE.Mesh).isMesh) (f ? festes : bewegtes).push(o); for (const c of o.children) geh(c, f); };
+        geh(szene, false);
+      }
+      if (voll) { ohne(bewegtes, () => roh([this.sonne], szene, kamera)); groesse = s.mapSize.x; this.schattenNeu = false; sm.needsUpdate = true; }
+      ohne(festes, () => roh([this.sonne2], szene, kamera));
+    };
+  }
+  /** Zweites Schattenbild nur für Bewegliches: ein Licht ohne Helligkeit an derselben Stelle wie die Sonne (siehe schattenFilter in stoffe.ts) */
+  private sonne2 = new THREE.DirectionalLight(0xffffff, 0);
+  /** Schatten an/aus und Größe des Schattenbilds (0 = aus) */
+  schatten(groesse: number) {
+    for (const s of [this.sonne, this.sonne2]) {
+      s.castShadow = groesse > 0; const g = s === this.sonne ? groesse : groesse / 2;
+      if (groesse && s.shadow.mapSize.x !== g) { s.shadow.mapSize.setScalar(g); s.shadow.map?.dispose(); s.shadow.map = null; }
+    }
+    this.schattenNeu = true;
+  }
+  /** Das feste Schattenbild gilt nicht mehr (anderer Ort, andere Sonne, andere Teile der Welt sichtbar) */
+  schattenNeu = true;
+  private schattenMitte = new THREE.Vector3(1e9, 0, 0);
+
   /** Farben zur aktuellen Stunde einstellen. */
   setze() {
     const h = stunde();
@@ -115,8 +157,8 @@ export class Himmel {
     (this.szene.fog as THREE.Fog).color.copy(hor).lerp(oben, 0.2);
     // Sonnenbahn: Osten (+x) über Süden (+z) nach Westen (-x); nachts steht der Mond im Süden
     const tag = h > 6 && h < 20, w = tag ? ((h - 6) / 14) * Math.PI : 1.15;
-    this.richtung.set(Math.cos(w), Math.max(0.26, Math.sin(w) * 0.95), 0.62 * Math.sin(w) - 0.12).normalize();
-    this.sonne.color.copy(sf); this.sonne.intensity = zahl(a.staerke, b.staerke); this.sonne.shadow.intensity = 1 - 0.45 * this.nacht;
+    this.richtung.set(Math.cos(w), Math.max(0.26, Math.sin(w) * 0.95), 0.62 * Math.sin(w) - 0.12).normalize(); this.schattenNeu = true;
+    this.sonne.color.copy(sf); this.sonne.intensity = zahl(a.staerke, b.staerke); this.sonne2.shadow.intensity = this.sonne.shadow.intensity = 1 - 0.45 * this.nacht;
     this.hemi.color.copy(mix(a.hemiOben, b.hemiOben)); this.hemi.groundColor.copy(mix(a.hemiUnten, b.hemiUnten)); this.hemi.intensity = zahl(a.hemi, b.hemi);
     if (jahreszeit() === 'winter') this.hemi.groundColor.lerp(new THREE.Color(0xdfe8f2), 0.45 * (1 - this.nacht));
     for (const l of this.leuchtend) l.mat.emissiveIntensity = l.staerke * this.nacht;
@@ -132,11 +174,21 @@ export class Himmel {
   update(_dt: number, zeit: number, pos: THREE.Vector3, innen: boolean) {
     if (Math.abs(stunde() - this.letzteStunde) > 0.05) this.setze();
     if (this.nacht > 0.05 && ++this.lampenUhr % 12 === 0) naechsteLampen(pos);
-    // Schattenkamera rastet im Texelraster ein, damit Kanten nicht flimmern
-    const r = this.richtung, q = new THREE.Vector3(0, 1, 0).cross(r).normalize(), o = r.clone().cross(q), T = 88 / this.sonne.shadow.mapSize.x * 8;
-    const a = Math.round(pos.dot(q) / T) * T, b = Math.round(pos.dot(o) / T) * T, c = Math.round(pos.dot(r) / 4) * 4;
-    const p = q.multiplyScalar(a).addScaledVector(o, b).addScaledVector(r, c);
-    this.sonne.target.position.copy(p); this.sonne.position.copy(p).addScaledVector(r, 120);
+    // Die Schattenkamera bleibt stehen, bis man sich ein Stück entfernt hat (siehe schattenTeilen), und rastet im Texelraster ein
+    if (this.schattenNeu || Math.hypot(pos.x - this.schattenMitte.x, pos.z - this.schattenMitte.z) > WEITE - 44 || Math.abs(pos.y - this.schattenMitte.y) > 6) {
+      this.schattenMitte.copy(pos); this.schattenNeu = true;
+      const r = this.richtung, q = new THREE.Vector3(0, 1, 0).cross(r).normalize(), o = r.clone().cross(q), T = (2 * WEITE) / this.sonne.shadow.mapSize.x * 8;
+      const a = Math.round(pos.dot(q) / T) * T, b = Math.round(pos.dot(o) / T) * T, c = Math.round(pos.dot(r) / 4) * 4;
+      const p = q.multiplyScalar(a).addScaledVector(o, b).addScaledVector(r, c);
+      this.sonne.target.position.copy(p); this.sonne.position.copy(p).addScaledVector(r, 120);
+    }
+    { // das kleine Schattenbild fürs Bewegliche geht mit der Figur mit
+      const r = this.richtung, q = new THREE.Vector3(0, 1, 0).cross(r).normalize(), o = r.clone().cross(q), T = WEITE / this.sonne2.shadow.mapSize.x;
+      const p = q.multiplyScalar(Math.round(pos.dot(q) / T) * T).addScaledVector(o, Math.round(pos.dot(o) / T) * T).addScaledVector(r, Math.round(pos.dot(r) / 4) * 4);
+      this.sonne2.target.position.copy(p); this.sonne2.position.copy(p).addScaledVector(r, 120);
+    }
+    // Radius des Halbschattens in Texeln (rund 10 cm), dahinter die Bildnummer für das wechselnde Rauschen (siehe schattenFilter)
+    this.bildNr = (this.bildNr + 1) % 16; this.sonne2.shadow.radius = this.sonne.shadow.radius = Math.max(1, Math.round(this.sonne.shadow.mapSize.x / 700)) + (this.bildNr + 0.5) / 16;
     this.kuppel.position.set(pos.x, 0, pos.z); this.kuppel.material.uniforms.zeit.value = zeit; gemeinsam.uZeit.value = zeit;
     if (this.schnee) { this.schnee.visible = !innen; this.schnee.position.set(pos.x, Math.max(0, pos.y - 4), pos.z); }
   }

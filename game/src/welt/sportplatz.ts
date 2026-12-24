@@ -51,7 +51,12 @@ export function sportplatz(b: Bauer, l: Lagen, gruppe: THREE.Group, zeit: Jahres
 
 // ---------- Belag und Linien ----------
 function boden(l: Lagen, zeit: Jahreszeit) {
-  l.rechteck(HX, HZ, HB, HL, 0x6d3223, 'tartan', 8);
+  const winter = zeit === 'winter';
+  l.rechteck(HX, HZ, HB, HL, winter ? 0x9f807a : 0x6d3223, 'tartan', 8);
+  if (winter) { // geräumt, aber mit Restschnee: dichter an den Rändern
+    const z = pseudoZufall(63);
+    for (let i = 0; i < 420; i++) { const x = (z() - 0.5) * HB, y = (z() - 0.5) * HL, rand = Math.min(HB / 2 - Math.abs(x), HL / 2 - Math.abs(y)); if (rand > 4 && z() > 0.3) continue; l.schnee(HX + x, HZ + y, Math.min(rand + 0.15, 0.2 + z() * z() * 0.95), z); }
+  }
   const r = pseudoZufall(41), FUGE = 0x4c2219;
   // Nähte der Bahnen, dunkler nachgeklebt
   for (const x of [-11.7, 0.6, 11.9]) l.rechteck(HX + x, HZ, 0.05, HL, FUGE, 'tartan', 9);

@@ -67,14 +67,15 @@ export class Himmel {
             vec3 c = mix(horizont, oben, 1.-pow(1.-h,3.4)); float s = max(dot(d,S),0.); float dunst=pow(1.-h,9.);
             c = mix(c, horizont*1.12+vec3(.03), dunst*.65*(1.-nacht));
             c += sonne*(pow(s,5.)*.16+pow(s,40.)*.3+pow(s,400.)*.8)*mix(1.,.3,nacht)*(1.-h*.4);
-            vec3 schein=sonne*smoothstep(.99955,.99975,s)*mix(30.,2.4,nacht);
+            vec3 schein=sonne*smoothstep(.99955,.99975,s)*mix(30.,2.4,nacht); float wolke=0.;
             if(d.y>.012){ // Haufenwolken: klare Ränder, helle Sonnenseite, graublaue Unterseite, zum Horizont hin im Dunst
               vec2 p=d.xz/(d.y+.16)*.2; float n=dichte(p), g=.83-menge*.62; float w=smoothstep(g-.035,g+.085,n)*smoothstep(.012,.10,d.y);
               float n2=dichte(p+S.xz*.02); float hell=clamp(.50+(n-n2)*7.,0.,1.); float dick=smoothstep(g,g+.26,n);
               vec3 schatten=mix(horizont,oben,.42)*mix(.80,.55,dick), licht=mix(vec3(1.),sonne,.45)*mix(1.38,.14,nacht);
               vec3 wf=mix(schatten,licht,hell*(1.-dick*.35)); wf+=sonne*pow(s,10.)*.5*(1.-dick)*(1.-nacht*.8);
-              wf=mix(wf,horizont*1.1,pow(1.-h,6.)*.8); c=mix(c,wf,w*.96); schein*=1.-w; }
-            c+=schein; vec3 q = floor(d*210.); float st = step(.9972, z(q)) * nacht * smoothstep(.08,.4,d.y); c += st*(.35+.65*z(q+1.))*.8;
+              wf=mix(wf,horizont*1.1,pow(1.-h,6.)*.8); c=mix(c,wf,w*.96); schein*=1.-w; wolke=w; }
+            // Sterne: weiche runde Punkte, erst in der Dunkelheit und nur zwischen den Wolken
+            c+=schein; vec3 q = floor(d*210.); float st = step(.9968, z(q)) * smoothstep(.36,.08,length(fract(d*210.)-.5)) * smoothstep(.55,.95,nacht) * smoothstep(.08,.4,d.y) * (1.-wolke); c += st*(.3+.7*z(q+1.))*1.2;
             gl_FragColor = vec4(c,1.);
             #include <tonemapping_fragment>
             #include <colorspace_fragment>

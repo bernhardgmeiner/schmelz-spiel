@@ -220,6 +220,7 @@ const SAETZE: Record<string, Zweisprachig> = {
   satz2: z('Fragt die Leute im Haus. Sie wissen mehr, als auf den Tafeln steht.', 'Ask the people in the building. They know more than the signs say.'),
   satz3: z('Ich war dabei, als sie aufgegangen ist.', 'I was there when it opened.'),
 };
+const ERFUNDEN_QUEST = z('Diese Geschichte, die Zeitkapsel und alle Personen sind erfunden. Was auf den Wissenstafeln und Plakaten im Haus steht, ist belegt. Die Aufgaben stammen von einer Lehrperson.', 'This story, the time capsule and all characters are made up. What the information signs and posters in the building say is documented. The tasks come from a teacher.');
 const ERFUNDEN = z('Diese Geschichte, die Zeitkapsel und alle Personen sind erfunden. Was auf den Tafeln und Plakaten steht, ist belegt.', 'This story, the time capsule and all characters are made up. What the signs and posters say is documented.');
 
 export const figur = (id: string) => CHARAKTERE.find((c) => c.id === id)!;
@@ -376,6 +377,7 @@ export class Geschichte {
     sprich(c, [...uebergabe, sagt(stand.wende ? a.spaeter : a.woher), ...(weiter ? [sagt(weiter.spur)] : [])], () => {
       stand.siegel.push(a.id);
       if (weiter) stand.spuren.push(weiter.id);
+      speichere(); // merke() speichert nur beim ersten Gespräch
       merke();
       this.zeigeSiegel(a);
     });
@@ -428,7 +430,7 @@ export class Geschichte {
 
   /** Die Zeitkapsel am Dach. */
   kapsel() {
-    if (stand.kapsel) { if (stand.beitrag) zeigeBrief(); else this.finale(); return; }
+    if (stand.kapsel) { if (stand.beitrag) zeigeBrief(!!this.eigenes); else this.finale(); return; }
     const x = t();
     if (!this.alleSiegel || !stand.wende || !this.ganz('atrium')) {
       const w = oeffneFenster({ titel: x.kapsel, klasse: 'schmal' });
@@ -533,7 +535,7 @@ export class Geschichte {
       if (this.eigenes.schluss) w.inhalt.append(el('blockquote', 'lehrwort', this.eigenes.schluss));
       if (this.offene.length) w.inhalt.append(el('p', '', x.endeOffen(this.offene.length)));
     }
-    w.inhalt.append(el('p', 'hilfe', l(ERFUNDEN)));
+    w.inhalt.append(el('p', 'hilfe', l(this.eigenes ? ERFUNDEN_QUEST : ERFUNDEN)));
     const fertig = knopf(x.endeWeiter, 'haupt', w.schliessen);
     w.fuss.append(knopf(x.abschluss, '', () => { w.schliessen(); this.regie.abschlusscode(); }, 'code'), fertig);
     setTimeout(() => fertig.focus(), 30);
@@ -566,9 +568,9 @@ export function siegelLeiste(): HTMLElement {
   }));
 }
 
-function zeigeBrief() {
+function zeigeBrief(quest: boolean) {
   const x = t(), w = oeffneFenster({ titel: x.briefTitel, klasse: 'brief' });
-  w.inhalt.append(el('div', 'briefpapier', BRIEF.map((b) => l(b)).join('\n\n')), el('p', '', x.endeText(beitragText())), el('p', 'hilfe', l(ERFUNDEN)));
+  w.inhalt.append(el('div', 'briefpapier', BRIEF.map((b) => l(b)).join('\n\n')), el('p', '', x.endeText(beitragText())), el('p', 'hilfe', l(quest ? ERFUNDEN_QUEST : ERFUNDEN)));
   const b = knopf(x.weiter, 'haupt', w.schliessen);
   w.fuss.append(b); setTimeout(() => b.focus(), 30);
 }
@@ -623,6 +625,6 @@ export function kapselbuch(g: Geschichte): HTMLElement {
     blatt.replaceChildren(papier, el('p', 'hilfe', `${x.buchTeile(b.da)} ${b.info}`));
   };
   zeige(wahl);
-  kasten.append(el('div', 'buch-stand', el('span', '', x.buchSiegel(stand.siegel.length)), siegelLeiste()), el('div', 'buch-reihe', liste, blatt), el('p', 'hilfe', l(ERFUNDEN)));
+  kasten.append(el('div', 'buch-stand', el('span', '', x.buchSiegel(stand.siegel.length)), siegelLeiste()), el('div', 'buch-reihe', liste, blatt), el('p', 'hilfe', l(g.eigenes ? ERFUNDEN_QUEST : ERFUNDEN)));
   return kasten;
 }

@@ -1,5 +1,5 @@
 /* Quest-Werkstatt. Baut auf stil.css und seite.css auf. */
-.seite nav { align-items: center; margin-bottom: 1.3rem; }
+
 .seite main button.gross { min-height: 3.2rem; font-size: 1.1rem; padding-inline: 1.3em; }
 .seite main button.nur-symbol, .fenster button.nur-symbol { width: 2.6rem; padding: 0; justify-content: center; }
 .nur-symbol span { display: none; }

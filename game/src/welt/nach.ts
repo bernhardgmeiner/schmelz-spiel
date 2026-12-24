@@ -52,15 +52,15 @@ const TIEF_FS = KOPF + /* glsl */ `uniform sampler2D tTiefe; uniform float uNah,
 void main(){ float d=texture2D(tTiefe,vUv).x; float z=d*2.-1.; gl_FragColor=vec4(d>=.99999?1e4:2.*uNah*uFern/(uFern+uNah-z*(uFern-uNah)),0.,0.,1.); }`;
 /** Kontaktschatten: Wie viel der Halbkugel über dem Punkt ist von naher Geometrie verdeckt? Zweiter Wert: Tiefe fürs Glätten */
 const AO_FS = KOPF + /* glsl */ `uniform sampler2D tZ; uniform vec2 uPx, uPr; uniform float uRadius;
-vec3 ort(vec2 uv){ float z=texture2D(tZ,uv).x; return vec3((uv*2.-1.)*z/uPr,-z); }
-void main(){ float z0=texture2D(tZ,vUv).x; if(z0>300.){ gl_FragColor=vec4(1.,z0,0.,1.); return; }
+vec3 ort(vec2 uv){ float z=textureLod(tZ,uv,0.).x; return vec3((uv*2.-1.)*z/uPr,-z); }
+void main(){ float z0=textureLod(tZ,vUv,0.).x; if(z0>300.){ gl_FragColor=vec4(1.,z0,0.,1.); return; }
   vec3 p=ort(vUv); vec3 px=ort(vUv+vec2(uPx.x,0.))-p, mx=p-ort(vUv-vec2(uPx.x,0.)), py=ort(vUv+vec2(0.,uPx.y))-p, my=p-ort(vUv-vec2(0.,uPx.y));
   vec3 dx=abs(px.z)<abs(mx.z)?px:mx, dy=abs(py.z)<abs(my.z)?py:my; vec3 n=normalize(cross(dx,dy));
   float w=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.2832; float rad=uRadius*min(1.,z0*.3+.2);
   vec3 t=normalize(cross(n,vec3(.31,.72,.62))); vec3 b=cross(n,t); float s=0.;
   for(int i=0;i<PROBEN;i++){ float fi=(float(i)+.5)/float(PROBEN); float a=w+fi*6.2832*2.618; float r=sqrt(fi);
     vec3 q=p+(t*cos(a)*r+b*sin(a)*r+n*(sqrt(1.-fi*.85)*(1.-r)*.9+.06))*rad; vec2 uv=(q.xy*uPr/-q.z)*.5+.5;
-    float z=texture2D(tZ,uv).x; float diff=-q.z-z; s+=step(.02*rad+.006,diff)*smoothstep(0.,1.,rad/(abs(z0-z)+1e-4)); }
+    float z=textureLod(tZ,uv,0.).x; float diff=-q.z-z; s+=step(.02*rad+.006,diff)*smoothstep(0.,1.,rad/(abs(z0-z)+1e-4)); }
   gl_FragColor=vec4(1.-s/float(PROBEN),z0,0.,1.); }`;
 /** Glätten in einer Richtung, ohne über Kanten zu wischen (zweimal: waagrecht, senkrecht) */
 const WEICH_FS = KOPF + /* glsl */ `uniform sampler2D tAo; uniform vec2 uPx;

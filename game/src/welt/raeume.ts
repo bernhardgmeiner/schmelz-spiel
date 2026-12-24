@@ -8,7 +8,7 @@ import { computer, deko, F, kram, lautsprecher, licht, moebel, pflanze, projekto
 import { oesterreichkarte, periodensystem, themenplakat, weltkarte, kunstbild } from './schmuck';
 
 const [XI, XA] = RAUM_X, O = -Math.PI / 2, W = Math.PI / 2, S = Math.PI;
-const GRAU_BODEN = 0x8d9499, VORHANG = 0x3d8a52, TUERKIS = 0x5fc0b8, HELLGELB = 0xf3e6a6, MINT = 0xbfe0c4;
+const GRAU_BODEN = 0x8d9499, VORHANG = 0x5f7f68, TUERKIS = 0x8fbab4, HELLGELB = 0xede3bd, MINT = 0xcbdccb;
 type Z = CanvasRenderingContext2D;
 
 export function baueRaeume(b: Bauer, haenge: Haenge) {
@@ -230,7 +230,7 @@ function sekretariat(b: Bauer, haenge: Haenge) {
 // ---------- 2. Stock: Klasse 2B, grün-blau, Frühling ----------
 function klasse2B(b: Bauer, haenge: Haenge) {
   const y = OG2, z0 = 10, z1 = 22.5;
-  raum(b, XI, XA, z0, z1, { boden: GRAU_BODEN, farben: [0xf4f2ea, 0x7fbf6a, 0x5b9fd0, 0xd9593a], seite: 1, y, tueren: [16], vorhang: VORHANG, h: 3.5 });
+  raum(b, XI, XA, z0, z1, { boden: GRAU_BODEN, farben: [0xf4f2ea, 0xa3bd92, 0x86a9c4, 0xc07a62], seite: 1, y, tueren: [16], vorhang: VORHANG, h: 3.5 });
   tafel(b, haenge, 17.7, y, z1, S, 3.4, (g: Z, w, h) => { g.fillStyle = 'rgba(255,255,255,.92)'; g.font = `600 ${h * 0.12}px ${SCHRIFT}`; g.fillText('Good morning, 2B!', w * 0.05, h * 0.2); g.font = `500 ${h * 0.09}px ${SCHRIFT}`; ['1  Homework check', '2  Simple past: was / were', '3  Partner talk'].forEach((t, i) => g.fillText(t, w * 0.07, h * (0.4 + i * 0.15))); });
   reihen(b, 1, y, 12.3, 5, 1.5, [16.1, 18.9], F.ERLE, 0x5a3a24, F.ERLE, 0x2f62a8, true, 3);
   tisch(b, 19.5, y, 20.9, 1.4, 0.7, F.ERLE, 0x5a3a24, 0.74, true); stuhl(b, 19.5, y, 21.55, 0, F.ERLE, 0x2f62a8); kram(b, 19.4, y + 0.745, 20.9, 6);
@@ -247,7 +247,7 @@ function klasse2B(b: Bauer, haenge: Haenge) {
 // ---------- 2. Stock: Klasse 6A, orange, gelbe Trennwände ----------
 function klasse6A(b: Bauer, haenge: Haenge) {
   const y = OG2, z0 = 24, z1 = 36.5;
-  raum(b, -XA, -XI, z0, z1, { boden: GRAU_BODEN, farben: [0xf4f2ea, 0xe8925a, 0xe8925a, 0xf4f2ea], seite: -1, y, tueren: [30], vorhang: VORHANG, h: 3.5 });
+  raum(b, -XA, -XI, z0, z1, { boden: GRAU_BODEN, farben: [0xf4f2ea, 0xdba982, 0xdba982, 0xf4f2ea], seite: -1, y, tueren: [30], vorhang: VORHANG, h: 3.5 });
   tafel(b, haenge, -17.6, y, z1, S, 3.6, (g: Z, w, h) => { // Wiener Grätzel
     g.fillStyle = '#1c3f94'; g.font = `700 ${h * 0.1}px ${SCHRIFT}`; g.fillText('Wiener Grätzel: Wer kennt sie?', w * 0.04, h * 0.14); g.font = `500 ${h * 0.082}px ${SCHRIFT}`;
     ['Nibelungenviertel', 'Spittelberg', 'Cottageviertel', 'Karmeliterviertel', 'Servitenviertel', 'Großfeldsiedlung', 'Kreta', 'Schleifmühlviertel', 'Wulzendorf', 'St. Marx', 'Seestadt'].forEach((t, i) => { g.fillStyle = i ? ['#1f2a36', '#b3261e', '#17703f'][i % 3] : '#b3261e'; g.fillText(`• ${t}`, w * (0.05 + Math.floor(i / 6) * 0.48), h * (0.29 + (i % 6) * 0.115)); });

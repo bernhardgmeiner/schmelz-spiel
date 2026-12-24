@@ -17,7 +17,7 @@ const TABELLE: Stimmung[] = [
   { h: 7, oben: 0x3b76ba, horizont: 0xf6cfa6, sonne: 0xffbd7c, staerke: 4.0, hemiOben: 0xb4cdf6, hemiUnten: 0x8f7a68, hemi: 1.25, nacht: 0.15 },
   { h: 9.5, oben: 0x2c70be, horizont: 0xc3dcec, sonne: 0xfff1da, staerke: 5.6, hemiOben: 0xc9dcfa, hemiUnten: 0x9a9384, hemi: 1.55, nacht: 0 },
   { h: 16, oben: 0x2b6cba, horizont: 0xc8deea, sonne: 0xffedcf, staerke: 5.5, hemiOben: 0xc9dcfa, hemiUnten: 0x9a9384, hemi: 1.55, nacht: 0 },
-  { h: 18.8, oben: 0x315292, horizont: 0xf7a56a, sonne: 0xff8a45, staerke: 3.6, hemiOben: 0xa3a8dc, hemiUnten: 0x7c6258, hemi: 1.0, nacht: 0.45 },
+  { h: 18.8, oben: 0x3a5f98, horizont: 0xf2bd8c, sonne: 0xffa662, staerke: 3.6, hemiOben: 0xa9b6d8, hemiUnten: 0x7e6c5e, hemi: 1.0, nacht: 0.45 },
   { h: 20.5, oben: 0x121e44, horizont: 0x5f4a72, sonne: 0xa8a8e8, staerke: 0.4, hemiOben: 0x5f6cae, hemiUnten: 0x2c2a40, hemi: 0.52, nacht: 0.95 },
   { h: 24, oben: 0x050b20, horizont: 0x141f3e, sonne: 0x9db7ff, staerke: 0.34, hemiOben: 0x55689c, hemiUnten: 0x23283c, hemi: 0.5, nacht: 1 },
 ];

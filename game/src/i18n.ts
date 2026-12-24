@@ -240,7 +240,7 @@ const texte = {
     siegel: 'Seals', tafeln: 'Signs',
     tafelFund: 'Sign read',
     tafelFundUnter: 'The text is now in the book',
-    tafelnStand: (n: number, g: number) => `There are information signs indoors and outdoors. Everything on them is true and has a source. ${n} of ${g} read.`,
+    tafelnStand: (n: number, g: number) => `There are information signs indoors and outdoors. What they say is based on sources. ${n} of ${g} read.`,
     fundeStand: (n: number, g: number) => `Little things from 1973 that got left behind in the building and the garden. ${n} of ${g} found. The finds are made up.`,
     nichtGefunden: 'Not found yet',
     haut: 'Skin', haar: 'Hair colour', frisur: 'Hairstyle', jacke: 'Jacket', hose: 'Trousers', rucksack: 'Backpack',

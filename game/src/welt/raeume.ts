@@ -76,7 +76,7 @@ function labor(b: Bauer, haenge: Haenge) {
   const y = BODEN, z0 = 10, z1 = 22.5, r = pseudoZufall(77);
   raum(b, -XA, -XI, z0, z1, { boden: 0x9aa4a8, farben: [0xf4f2ea, 0xf4f2ea, MINT, 0xf4f2ea], seite: -1, tueren: [16] });
   tafel(b, haenge, -17.6, y, z0, 0, 3.8, (g: Z, w, h) => {
-    g.fillStyle = 'rgba(255,255,255,.92)'; g.font = `600 ${h * 0.14}px ${SCHRIFT}`; g.fillText('6 CO₂ + 6 H₂O → C₆H₁₂O₆ + 6 O₂', w * 0.05, h * 0.3, w * 0.9); g.font = `500 ${h * 0.12}px ${SCHRIFT}`; g.fillStyle = '#ffe08a'; g.fillText('Fotosynthese: Licht wird zu Zucker', w * 0.05, h * 0.58, w * 0.9);
+    g.fillStyle = 'rgba(255,255,255,.92)'; g.font = `600 ${h * 0.14}px ${SCHRIFT}`; g.fillText('6 CO₂ + 6 H₂O → C₆H₁₂O₆ + 6 O₂', w * 0.05, h * 0.3, w * 0.9); g.font = `500 ${h * 0.12}px ${SCHRIFT}`; g.fillStyle = '#ffe08a'; g.fillText('Fotosynthese: Mit Licht entsteht Zucker', w * 0.05, h * 0.58, w * 0.9);
   });
   projektor(b, -17.6, y + 3.1, z0, 0);
   const glas = [0x3fb8ae, 0xd95a72, 0xe8bd3a, 0x7fb64a, 0x8f70c8], GL = 0xdceef2;
@@ -150,7 +150,9 @@ function musiksaal(b: Bauer, haenge: Haenge) {
   (['walzer', 'kammerton', 'stimmen', 'dynamik', 'familien', 'durmoll'] as Plakat[]).forEach((n, i) => haenge(plakat(n), -20.4 + i * 1.1, y + 2.75, z1 - 0.02, S));
   tafel(b, haenge, -17.5, y0, z0, 0, 3.4, (g: Z, w, h) => {
     g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 3; for (const o of [0.2, 0.62]) for (let k = 0; k < 5; k++) { g.beginPath(); g.moveTo(w * 0.05, h * (o + k * 0.045)); g.lineTo(w * 0.95, h * (o + k * 0.045)); g.stroke(); }
-    g.fillStyle = '#fff'; for (let k = 0; k < 9; k++) { const x = w * (0.18 + k * 0.085), q = h * (0.38 - k * 0.0225); g.save(); g.translate(x, q); g.rotate(-0.35); g.beginPath(); g.ellipse(0, 0, 13, 9, 0, 0, 7); g.fill(); g.restore(); g.beginPath(); g.moveTo(x + 11, q - 3); g.lineTo(x + 11, q - 62); g.stroke(); } g.font = `600 ${h * 0.1}px ${SCHRIFT}`; g.fillText('C-Dur', w * 0.05, h * 0.12);
+    g.fillStyle = '#fff'; for (let k = 0; k < 8; k++) { const x = w * (0.2 + k * 0.09), q = h * (0.425 - k * 0.0225), ab = k > 5 ? -1 : 1; if (!k) { g.beginPath(); g.moveTo(x - 24, q); g.lineTo(x + 24, q); g.stroke(); } g.save(); g.translate(x, q); g.rotate(-0.35); g.beginPath(); g.ellipse(0, 0, 13, 9, 0, 0, 7); g.fill(); g.restore(); g.beginPath(); g.moveTo(x + 11 * ab, q - 3 * ab); g.lineTo(x + 11 * ab, q - 62 * ab); g.stroke(); }
+    // Violinschlüssel: Die Schnecke liegt um die g-Linie
+    { const x = w * 0.105, z = h * 0.045, gl = h * 0.335; g.lineWidth = 4; g.beginPath(); g.moveTo(x + z * 0.1, gl + z * 0.45); g.bezierCurveTo(x - z * 0.7, gl + z * 0.3, x - z * 0.4, gl - z * 0.75, x + z * 0.3, gl - z * 0.6); g.bezierCurveTo(x + z * 1.2, gl - z * 0.3, x + z * 0.9, gl + z, x, gl + z); g.bezierCurveTo(x - z * 1.6, gl + z, x - z * 1.5, gl - z * 0.9, x - z * 0.2, gl - z * 2); g.bezierCurveTo(x + z * 0.8, gl - z * 2.9, x + z * 0.6, gl - z * 4.2, x + z * 0.2, gl - z * 4); g.bezierCurveTo(x - z * 0.5, gl - z * 3.6, x - z * 0.1, gl - z * 2, x + z * 0.35, gl + z * 1.6); g.bezierCurveTo(x + z * 0.45, gl + z * 2.4, x - z * 0.5, gl + z * 2.5, x - z * 0.55, gl + z * 1.9); g.stroke(); } g.font = `600 ${h * 0.1}px ${SCHRIFT}`; g.fillText('C-Dur', w * 0.05, h * 0.12);
   });
   // Runder blauer Tisch auf braunem Teppich
   b.zylinder(-17.3, y0 + 0.002, 27.6, 1.75, 1.75, 0.014, 0x6d4530, { ...deko, seiten: 48, stoff: 'gewebe' }); for (const r of [1.62, 1.2]) b.form(new THREE.RingGeometry(r - 0.03, r + 0.03, 48).rotateX(-Math.PI / 2), new THREE.Matrix4().makeTranslation(-17.3, y0 + 0.018, 27.6), 0xe6d8b8, { ...deko, stoff: 'gewebe' });

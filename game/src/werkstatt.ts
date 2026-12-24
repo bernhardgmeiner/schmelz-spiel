@@ -15,7 +15,7 @@ import { bereinige, bereinigeZeilen, GRENZEN, leereQuest, neueKennung, type Ques
 import { alle, entferne, hole, lege } from './aufgaben/speicher';
 import { beiSprachwechsel, l, setzeSprache, sprache, t } from './i18n';
 import { el, frage, knopf, meldung, oeffneFenster } from './ui/dom';
-import { gemerkterText, meldeUebernommen, schrittMaterial, uebernimmOffenes, vergissText, ziehTextUm } from './werkstatt/material';
+import { gemerkterText, meldeUebernommen, schrittMaterial, restUnveraendert, textUngesichert, uebernimmOffenes, vergissText, ziehTextUm } from './werkstatt/material';
 import { schrittQuest, schrittWeitergeben } from './werkstatt/weitergeben';
 
 const T = (de: string, en: string) => l({ de, en });
@@ -26,6 +26,10 @@ let quest: Quest | null = null, schritt = 1, speicherGeht = true, uhr = 0;
 const anzeige = el('span', 'gespeichert');
 /** Fassung, die dieser Tab zuletzt gelesen oder geschrieben hat: Steht im Speicher eine andere, war ein zweiter Tab am Werk */
 let gesehen = 0, reihe: Promise<unknown> = Promise.resolve();
+/** Quests, die der Browser nicht speichern konnte. Sie bleiben in der Übersicht, solange die Seite offen ist. */
+const nurHier = new Map<string, Quest>(), fassungVon = new Map<string, number>();
+const hatInhalt = (q: Quest) => !!(q.zeilen.length || q.titel || q.gruss || q.schluss || q.tabelle || gemerkterText(q.id).trim());
+const holeQuest = async (id: string) => nurHier.get(id) ?? await hole('bibliothek', id).catch(() => null);
 
 function merke() {
   clearTimeout(uhr);
@@ -45,9 +49,10 @@ async function schreibe() {
       meldung(T('In zwei Fenstern geändert', 'Changed in two windows'), T('Diese Fassung ist jetzt eine eigene Kopie. Die andere bleibt, wie sie ist.', 'This version is now a separate copy. The other one stays as it is.'));
     }
     const fassung = structuredClone(q);
-    await lege('bibliothek', fassung); gesehen = fassung.geaendert;
+    await lege('bibliothek', fassung); gesehen = fassung.geaendert; nurHier.delete(q.id);
     speicherGeht = true; anzeige.textContent = T('In diesem Browser gespeichert', 'Saved in this browser');
   } catch {
+    if (hatInhalt(q)) { nurHier.set(q.id, q); fassungVon.set(q.id, gesehen); }
     if (speicherGeht) meldung(T('Speichern geht hier nicht', 'Saving does not work here'), T('Lade deine Quest in Schritt 3 als Datei herunter, bevor du die Seite schließt.', 'Download your quest as a file in step 3 before you close the page.'));
     speicherGeht = false; anzeige.textContent = T('Nicht gespeichert', 'Not saved');
   }
@@ -56,10 +61,17 @@ addEventListener('visibilitychange', async () => {
   if (document.hidden) { if (uhr) void sichere(); return; }
   // Zurück aus einem anderen Tab: Hat der weitergeschrieben und dieser nicht, gilt die neue Fassung
   const q = quest;
-  if (!q || uhr) return;
+  if (!q || uhr || nurHier.has(q.id)) return;
   await reihe;
   const da = await hole('bibliothek', q.id).catch(() => null);
   if (da && da.geaendert > gesehen && quest === q && !uhr && !document.querySelector('.fenster')) { quest = da; gesehen = da.geaendert; zeige(); }
+});
+
+// Schließen oder Neuladen: Der Browser fragt nach, wenn etwas nur in dieser Seite steht
+addEventListener('beforeunload', (e) => {
+  if (uhr) void sichere();
+  if (!nurHier.size && !textUngesichert()) return;
+  e.preventDefault(); e.returnValue = '';
 });
 
 /** neu: eigener Eintrag im Verlauf, damit die Zurück-Taste einen Schritt zurückgeht und nicht aus der Werkstatt hinaus */
@@ -67,11 +79,12 @@ function adresse(neu = false) {
   const p = location.pathname + (quest ? `?quest=${quest.id}${schritt > 1 ? `&schritt=${schritt}` : ''}` : '');
   if (neu && p !== location.pathname + location.search) history.pushState(null, '', p); else history.replaceState(null, '', p);
 }
-function oeffne(q: Quest, s = 1, neu = true) { quest = q; gesehen = q.geaendert; schritt = s; if (neu) adresse(true); zeige(true); }
+function oeffne(q: Quest, s = 1, neu = true) { quest = q; gesehen = nurHier.has(q.id) ? fassungVon.get(q.id)! : q.geaendert; schritt = s; if (neu) adresse(true); zeige(true); }
 async function schliesse(neu = true) {
   const q = quest;
   if (q) {
-    if (q.zeilen.length || q.titel || q.tabelle || gemerkterText(q.id).trim()) { if (uhr) await sichere(); else await reihe; }
+    // Geht das Speichern nicht, legt schreibe() die Quest in nurHier ab
+    if (hatInhalt(q)) { if (uhr) await sichere(); else await reihe; }
     else if (speicherGeht) { clearTimeout(uhr); uhr = 0; await reihe; await entferne('bibliothek', q.id).catch(() => {}); }
   }
   quest = null; if (neu) adresse(true); zeige(true);
@@ -80,8 +93,10 @@ const ausAdresse = () => { const p = new URLSearchParams(location.search); retur
 addEventListener('popstate', async () => {
   const { id, s } = ausAdresse();
   if (quest && id === quest.id) { schritt = s; zeige(true); return; }
+  // Eine Aufgabe ist gerade offen: Die Zurück-Taste nimmt sie nicht weg
+  if (quest && document.querySelector('.formular-fenster')) { history.pushState(null, '', `${location.pathname}?quest=${quest.id}${schritt > 1 ? `&schritt=${schritt}` : ''}`); return; }
   await schliesse(false);
-  const q = id ? await hole('bibliothek', id).catch(() => null) : null;
+  const q = id ? await holeQuest(id) : null;
   if (q) oeffne(q, s, false);
 });
 
@@ -101,11 +116,11 @@ const SCHRITTE = (): string[] => [T('Material', 'Material'), T('Quest', 'Quest')
 function geheZu(n: number) {
   if (!quest) return;
   if (schritt === 1) {
-    const r = uebernimmOffenes(quest);
+    const r = quest.zeilen.length && restUnveraendert() ? null : uebernimmOffenes(quest);
     if (r?.erkannt) { merke(); meldeUebernommen(r); }
     // Hier fehlt noch etwas: stehen bleiben und zeigen, was. Der nächste Klick geht weiter.
     if (r && !r.erkannt && !quest.zeilen.length) { meldung(T('Noch keine Aufgabe erkannt', 'No task recognised yet'), T('Dein Text steht noch im Feld. Rechts siehst du, was fehlt.', 'Your text is still in the field. The preview shows what is missing.')); return; }
-    if (r?.erkannt && r.ohneLoesung) { zeige(); seite.querySelector('.aufgaben')?.scrollIntoView({ block: 'start' }); seite.querySelector<HTMLElement>('.nachtrag :is(button, input, select)')?.focus({ preventScroll: true }); return; }
+    if (r?.neu && r.ohneLoesung) { zeige(); seite.querySelector('.aufgaben')?.scrollIntoView({ block: 'start' }); seite.querySelector<HTMLElement>('.nachtrag :is(button, input, select)')?.focus({ preventScroll: true }); return; }
   }
   schritt = n; adresse(true); zeige(true);
   (seite.querySelector('h1') as HTMLElement | null)?.focus({ preventScroll: true });
@@ -132,7 +147,7 @@ function zeigeSchritte(q: Quest) {
 async function zeigeStart() {
   const liste = el('div', 'quest-karten');
   const datei = el('input'); datei.type = 'file'; datei.accept = '.json,.schmelz,application/json,text/plain'; datei.hidden = true;
-  datei.onchange = () => { const f = datei.files?.[0]; datei.value = ''; if (f) void hole_(() => leseDatei(f)); };
+  datei.onchange = () => { const f = datei.files?.[0]; datei.value = ''; if (f) void hole_(() => leseDatei(f, (n) => meldung(n === 1 ? T('Eine Aufgabe fehlt', 'One task is missing') : T(`${n} Aufgaben fehlen`, `${n} tasks are missing`), T(`Eine Quest hat höchstens ${GRENZEN.aufgaben} Aufgaben, und unbekannte Aufgabenarten kommen nicht mit. Heb die Datei auf.`, `A quest has at most ${GRENZEN.aufgaben} tasks, and unknown task types are left out. Keep the file.`)))); };
   const h1 = el('h1', '', t().werkstatt); h1.tabIndex = -1;
   const karte = (nr: string, titel: string, text: string) => el('li', '', el('b', '', nr), el('div', '', el('strong', '', titel), el('span', '', text)));
   seite.replaceChildren(kopf(), h1,
@@ -149,18 +164,21 @@ async function zeigeStart() {
       knopf(T('Link oder Datei öffnen', 'Open a link or file'), 'gross', () => fensterOeffnen(datei)), datei),
     liste,
     el('p', 'hinweis-klein', T('Deine Quests liegen nur in diesem Browser. Lade wichtige Quests als Datei herunter, dann hast du sie auch auf anderen Geräten.', 'Your quests are only stored in this browser. Download important quests as a file, then you also have them on other devices.')));
-  let quests: Quest[] = [];
-  try { quests = await alle('bibliothek'); } catch { liste.replaceChildren(el('p', 'warnkasten', T('Dieser Browser lässt das Speichern nicht zu, zum Beispiel in einem privaten Fenster. Du kannst trotzdem arbeiten, sicher deine Quest aber als Datei.', 'This browser does not allow storing data, for example in a private window. You can still work, but save your quest as a file.'))); return; }
-  if (quest || !quests.length) return;
-  liste.replaceChildren(el('h2', '', T('Deine Quests', 'Your quests')), ...quests.map((q) => {
+  let quests: Quest[] = [], warnung: HTMLElement | null = null;
+  try { quests = await alle('bibliothek'); } catch { warnung = (el('p', 'warnkasten', T('Dieser Browser lässt das Speichern nicht zu, zum Beispiel in einem privaten Fenster. Du kannst trotzdem arbeiten, sicher deine Quest aber als Datei.', 'This browser does not allow storing data, for example in a private window. You can still work, but save your quest as a file.'))); }
+  quests = [...nurHier.values(), ...quests.filter((q) => !nurHier.has(q.id))];
+  if (quest) return;
+  if (warnung) liste.replaceChildren(warnung);
+  if (!quests.length) return;
+  liste.replaceChildren(...(warnung ? [warnung] : []), el('h2', '', T('Deine Quests', 'Your quests')), ...quests.map((q) => {
     const titel = knopf(q.titel || t().ohneTitel, 'quest-titel', () => oeffne(q));
     const spiel = el('a', 'knopf-klein', T('Spielen', 'Play')); spiel.href = `./index.html?probe=${q.id}`; spiel.target = '_blank';
     const n = q.zeilen.length;
-    return el('div', 'quest-karte', el('div', '', titel, el('small', '', `${n === 1 ? T('1 Aufgabe', '1 task') : T(`${n} Aufgaben`, `${n} tasks`)} · ${new Intl.DateTimeFormat(sprache() === 'de' ? 'de-AT' : 'en-GB', { dateStyle: 'medium' }).format(q.geaendert)}${gemerkterText(q.id).trim() ? ` · ${T('Text noch nicht übernommen', 'text not added yet')}` : ''}`)),
-      el('div', 'reihe', n ? spiel : null, knopf(T('Bearbeiten', 'Edit'), 'klein', () => oeffne(q)),
+    return el('div', 'quest-karte', el('div', '', titel, el('small', '', `${n === 1 ? T('1 Aufgabe', '1 task') : T(`${n} Aufgaben`, `${n} tasks`)} · ${new Intl.DateTimeFormat(sprache() === 'de' ? 'de-AT' : 'en-GB', { dateStyle: 'medium' }).format(q.geaendert)}${gemerkterText(q.id).trim() ? ` · ${T('Text noch nicht übernommen', 'text not added yet')}` : ''}${nurHier.has(q.id) ? ` · ${T('nicht gespeichert, nur solange diese Seite offen ist', 'not saved, only while this page is open')}` : ''}`)),
+      el('div', 'reihe', n && !nurHier.has(q.id) ? spiel : null, knopf(T('Bearbeiten', 'Edit'), 'klein', () => oeffne(q)),
         knopf(T('Weitergeben', 'Share'), 'klein', () => oeffne(q, 3)),
-        knopf(T('Kopie', 'Copy'), 'klein', async () => { await lege('bibliothek', { ...structuredClone(q), id: neueKennung(), titel: kopieName(q.titel), geaendert: Date.now() }); zeige(); }),
-        knopf(T('Löschen', 'Delete'), 'klein warn', () => frage(T('Quest löschen?', 'Delete quest?'), T(`„${q.titel || t().ohneTitel}“ verschwindet aus diesem Browser und lässt sich nicht zurückholen. Links und Dateien, die du schon verteilt hast, funktionieren weiter.`, `“${q.titel || t().ohneTitel}” disappears from this browser and cannot be restored. Links and files you have already shared keep working.`), T('Löschen', 'Delete'), async () => { await entferne('bibliothek', q.id); vergissText(q.id); zeige(); }))));
+        knopf(T('Kopie', 'Copy'), 'klein', async () => { const k = { ...structuredClone(q), id: neueKennung(), titel: kopieName(q.titel), geaendert: Date.now() }; await lege('bibliothek', k).catch(() => nurHier.set(k.id, k)); zeige(); }),
+        knopf(T('Löschen', 'Delete'), 'klein warn', () => frage(T('Quest löschen?', 'Delete quest?'), T(`„${q.titel || t().ohneTitel}“ verschwindet aus diesem Browser und lässt sich nicht zurückholen. Links und Dateien, die du schon verteilt hast, funktionieren weiter.`, `“${q.titel || t().ohneTitel}” disappears from this browser and cannot be restored. Links and files you have already shared keep working.`), T('Löschen', 'Delete'), async () => { nurHier.delete(q.id); await entferne('bibliothek', q.id).catch(() => {}); vergissText(q.id); zeige(); }))));
   }));
 }
 const kopieName = (s: string) => `${(s || t().ohneTitel).slice(0, GRENZEN.titel - 9)} (${T('Kopie', 'copy')})`;
@@ -183,7 +201,7 @@ const meldetFehler = (e: unknown) => {
 async function hole_(f: () => Promise<Quest>) {
   let q: Quest;
   try { q = await f(); } catch (e) { meldetFehler(e); return; }
-  const da = await hole('bibliothek', q.id).catch(() => null);
+  const da = await holeQuest(q.id);
   if (da && alsDatei(da) === alsDatei(q)) { oeffne(da); return; }
   if (da) { q.id = neueKennung(); q.titel = kopieName(q.titel); meldung(T('Als Kopie geöffnet', 'Opened as a copy'), T('In diesem Browser gibt es schon eine andere Fassung dieser Quest.', 'This browser already has a different version of this quest.')); }
   oeffne(q); merke();

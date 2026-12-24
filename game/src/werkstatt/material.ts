@@ -2,14 +2,16 @@
 
 import { BEISPIEL, KI_PROMPT, MUSTER } from '../aufgaben/beispiel';
 import { ladeDialoge, ladeEinstellungen, ladeZeilen, TYPEN, type AufgabenTyp, type DialogSchritt, type Zeile } from '../aufgaben/daten';
-import { liesMaterial, mitBruch, ohneStrich, type Gelesen } from '../aufgaben/lesen';
+import { liesMaterial, mitBruch, ohneStrich, type Gelesen, type Hinweis } from '../aufgaben/lesen';
 import { QuestFehler } from '../aufgaben/packen';
 import { brauchtLoesung, luecken, maengel, teile, TYPNAMEN } from '../aufgaben/pruefen';
 import { bereinigeZeile, googleAdresse, GRENZEN, neueKennung, type Quest } from '../aufgaben/quest';
 import { ladeSheet } from '../aufgaben/sheet';
 import { l, t } from '../i18n';
 import { el, frage, knopf, meldung, oeffneFenster } from '../ui/dom';
+import { deuteZahl, lesartZeile, zahlSprache } from './zahlfeld';
 import { bearbeite, leereZeile, vorschau } from './formular';
+import { lesarten, leseLoesung, zeigeZahl } from '../aufgaben/zahl';
 
 const T = (de: string, en: string) => l({ de, en });
 export interface Umgebung {
@@ -24,48 +26,79 @@ let weg: Weg = 'text';
 let offen = '', offenFuer = '', zwei: 'paare' | 'fragen' | '' = '';
 /** zuletzt übernommener Text, falls man ihn noch einmal braucht */
 let zuletzt = '';
+/** Was nach dem Übernehmen im Feld geblieben ist: „Weiter“ versucht es nicht noch einmal */
+let rest = '';
+export const restUnveraendert = () => !!rest && offen.trim() === rest;
+/** Texte, die der Browser nicht speichern konnte (zu lang oder gesperrt). Sie stehen nur in dieser Seite. */
+const nurHier = new Map<string, string>();
+export const textUngesichert = () => nurHier.size > 0;
 
 // Der Text im Feld übersteht Neuladen und die Zurück-Taste, bis er übernommen ist
 const TEXT = 'schmelz:material:';
-function merkeText(id: string, s: string) { offen = s; try { if (s.trim()) localStorage.setItem(TEXT + id, s); else localStorage.removeItem(TEXT + id); } catch { /* zu lang oder gesperrt: dann nur, solange die Seite offen ist */ } }
+function merkeText(id: string, s: string) { offen = s; nurHier.delete(id); try { if (s.trim()) localStorage.setItem(TEXT + id, s); else localStorage.removeItem(TEXT + id); } catch { if (s.trim()) nurHier.set(id, s); } }
 /** Die Quest hat eine neue Kennung bekommen, der offene Text geht mit. */
-export function ziehTextUm(alt: string, neu: string) { if (offenFuer !== alt) return; offenFuer = neu; merkeText(neu, offen); }
-export const gemerkterText = (id: string) => { try { return localStorage.getItem(TEXT + id) ?? ''; } catch { return ''; } };
-export const vergissText = (id: string) => { if (offenFuer === id) offenFuer = offen = ''; try { localStorage.removeItem(TEXT + id); } catch { /* nichts gemerkt */ } };
+export function ziehTextUm(alt: string, neu: string) { if (offenFuer !== alt) return; offenFuer = neu; nurHier.delete(alt); merkeText(neu, offen); }
+export const gemerkterText = (id: string) => { if (nurHier.has(id)) return nurHier.get(id)!; try { return localStorage.getItem(TEXT + id) ?? ''; } catch { return ''; } };
+export const vergissText = (id: string) => { nurHier.delete(id); if (offenFuer === id) offenFuer = offen = ''; try { localStorage.removeItem(TEXT + id); } catch { /* nichts gemerkt */ } };
 
 export const aufgabenZahl = (n: number) => (n === 1 ? T('1 Aufgabe', '1 task') : T(`${n} Aufgaben`, `${n} tasks`));
-/** Woran man dieselbe Aufgabe erkennt, auch wenn Paare oder Schritte inzwischen geordnet sind. */
-const inhalt = (z: Zeile) => JSON.stringify([z.typ, z.frage, z.typ === 'zuordnen' ? teile(z.antworten).map((x) => x.split('=')[0].trim()) : z.typ === 'reihenfolge' ? teile(z.antworten).sort() : z.antworten]);
-const nimm = (q: Quest, alle: Zeile[]): number => {
+const gleicheMenge = (a: string[], b: string[]) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
+const links = (x: string) => x.replace(/\s*=.*$/s, ''), rechts = (x: string) => x.replace(/^[^=]*=?\s*/, '');
+/** Steht alles aus z schon in da? Dann geht nichts verloren, wenn z wegbleibt. Fehlt z eine Lösung oder ein Tipp, den da inzwischen hat, ist es dieselbe Aufgabe. */
+export function enthalten(z: Zeile, da: Zeile): boolean {
+  if (z.typ !== da.typ || z.frage !== da.frage || ['medien', 'titel', 'hinweis', 'wissen', 'quelle'].some((s) => z[s] && z[s] !== da[s])) return false;
+  const a = teile(z.antworten), b = teile(da.antworten), r = teile(z.richtig), s = teile(da.richtig);
+  if (z.typ === 'zuordnen') {
+    // Vom Blatt kommen die Paare gemischt, die Gegenstücke stehen dann einzeln in „richtig“
+    if (!r.length) return gleicheMenge(a, b);
+    return gleicheMenge(a.map(links), b.map(links)) && gleicheMenge(r, s.length ? s : b.map(rechts));
+  }
+  if (z.typ === 'reihenfolge') return r[0] === '?' ? gleicheMenge(a, b) : z.antworten === da.antworten;
+  return z.antworten === da.antworten && (z.typ === 'multiple_choice' ? !r.length || gleicheMenge(r, s) : r.every((x, i) => !x || x === s[i]));
+}
+/** fertig: Nummern der Zeilen, die jetzt in der Liste stehen. jede: auch Gleiches noch einmal (von Hand geschrieben oder angehakt) */
+export function nimm(q: Quest, alle: Zeile[], jede = false): { neu: number; doppelt: number; fertig: Set<number> } {
   // Zweimal dasselbe eingefügt: Was schon in der Liste steht, kommt nicht noch einmal
-  const da = new Set(q.zeilen.map(inhalt)), zeilen = alle.filter((z) => !da.has(inhalt(z)));
-  const ids = new Set(q.zeilen.map((z) => z.id)), frei = GRENZEN.aufgaben - q.zeilen.length;
-  const neue = zeilen.slice(0, Math.max(0, frei)).map((z) => bereinigeZeile(z, ids)).filter((z): z is Zeile => !!z);
-  q.zeilen.push(...neue);
-  if (neue.length < zeilen.length) meldung(T(`Höchstens ${GRENZEN.aufgaben} Aufgaben je Quest`, `At most ${GRENZEN.aufgaben} tasks per quest`), T('Der Rest wurde nicht übernommen. Mach daraus eine zweite Quest.', 'The rest was not added. Make a second quest from it.'));
-  return neue.length;
-};
+  const vorher = [...q.zeilen], ids = new Set(q.zeilen.map((z) => z.id)), fertig = new Set<number>();
+  let neu = 0, doppelt = 0;
+  alle.forEach((z, i) => {
+    if (!jede && vorher.some((da) => enthalten(z, da))) { doppelt++; fertig.add(i); return; }
+    if (q.zeilen.length >= GRENZEN.aufgaben) return;
+    const y = bereinigeZeile(z, ids); if (!y) return;
+    q.zeilen.push(y); neu++; fertig.add(i);
+  });
+  return { neu, doppelt, fertig };
+}
+const VOLL = () => [T(`Höchstens ${GRENZEN.aufgaben} Aufgaben je Quest`, `At most ${GRENZEN.aufgaben} tasks per quest`), T('Der Rest wurde nicht übernommen. Mach daraus eine zweite Quest.', 'The rest was not added. Make a second quest from it.')] as const;
 /** Wer „Weiter“ drückt, ohne vorher zu übernehmen, verliert nichts. null: Es gab keinen Text. erkannt 0: Der Text bleibt im Feld. */
-export function uebernimmOffenes(q: Quest): { neu: number; erkannt: number; ohneLoesung: number } | null {
+export interface Uebernommen { neu: number; erkannt: number; ohneLoesung: number; doppelt: number; /** Im Feld steht noch, was nicht mitkam */ rest: boolean }
+export function uebernimmOffenes(q: Quest): Uebernommen | null {
   if (!offen.trim() || offenFuer !== q.id || q.tabelle) return null;
   const g = liesMaterial(offen, zwei), erkannt = g.zeilen.length;
-  if (!erkannt) return { neu: 0, erkannt, ohneLoesung: 0 };
-  const neu = nimm(q, g.zeilen); q.titel ||= g.titel.slice(0, GRENZEN.titel);
-  if (neu || q.zeilen.length < GRENZEN.aufgaben) { zuletzt = offen; merkeText(q.id, ''); zwei = ''; }
-  return { neu, erkannt, ohneLoesung: q.zeilen.filter((z) => maengel(z).length).length };
+  if (!erkannt) return { neu: 0, erkannt, ohneLoesung: 0, doppelt: 0, rest: true };
+  const { neu, doppelt, fertig } = nimm(q, g.zeilen); q.titel ||= g.titel.slice(0, GRENZEN.titel);
+  const bleibt = g.rest((i) => fertig.has(i)).trim();
+  // Aus einer Tabelle mit zwei Spalten soll auch der Rest dasselbe werden
+  if (neu || doppelt) { zuletzt = offen; if (!bleibt) zwei = ''; else if (g.zweispaltig) zwei ||= g.zeilen[0].typ === 'zuordnen' ? 'paare' : 'fragen'; merkeText(q.id, bleibt); }
+  rest = neu || doppelt ? bleibt : offen.trim();
+  return { neu, erkannt, doppelt, rest: !!bleibt, ohneLoesung: q.zeilen.filter((z) => maengel(z).length).length };
 }
 /** Was nach dem Übernehmen zu sagen ist, gleich für beide Knöpfe. */
-export function meldeUebernommen(r: { neu: number; erkannt: number; ohneLoesung: number }) {
-  if (r.neu < r.erkannt && !r.neu) meldung(T('Nichts Neues', 'Nothing new'), T('Diese Aufgaben stehen schon in der Liste, oder sie ist voll.', 'These tasks are already in the list, or the list is full.'));
-  else meldung(T(`${aufgabenZahl(r.neu)} übernommen`, `${aufgabenZahl(r.neu)} added`), r.ohneLoesung ? T('Trag in der Liste die fehlenden Lösungen ein.', 'Fill in the missing solutions in the list.') : T('Du findest sie unten in der Liste.', 'You find them in the list below.'));
+export function meldeUebernommen(r: Uebernommen) {
+  const zuviel = r.neu + r.doppelt < r.erkannt;
+  if (!r.neu && !zuviel) { meldung(T('Nichts Neues', 'Nothing new'), T('Diese Aufgaben stehen schon in der Liste.', 'These tasks are already in the list.')); return; }
+  if (zuviel) meldung(VOLL()[0], T(`${r.neu ? `${aufgabenZahl(r.neu)} übernommen. ` : ''}Der Rest steht noch im Textfeld. Mach daraus eine zweite Quest.`, `${r.neu ? `${aufgabenZahl(r.neu)} added. ` : ''}The rest is still in the text field. Make a second quest from it.`));
+  else if (r.rest) meldung(T(`${aufgabenZahl(r.neu)} übernommen`, `${aufgabenZahl(r.neu)} added`), T('Was nicht mitkam, steht noch im Textfeld.', 'What was left out is still in the text field.'));
+  if (r.doppelt) meldung(r.doppelt === 1 ? T('Eine Aufgabe war schon da', 'One task was already there') : T(`${r.doppelt} Aufgaben waren schon da`, `${r.doppelt} tasks were already there`), T('Sie stehen nicht doppelt in der Liste.', 'They are not in the list twice.'));
+  if (!zuviel && !r.rest) meldung(T(`${aufgabenZahl(r.neu)} übernommen`, `${aufgabenZahl(r.neu)} added`), r.ohneLoesung ? T('Trag in der Liste die fehlenden Lösungen ein.', 'Fill in the missing solutions in the list.') : T('Du findest sie unten in der Liste.', 'You find them in the list below.'));
 }
 const bilder = (q: Quest, ausser?: Zeile) => q.zeilen.reduce((s, z) => s + (z !== ausser && z.medien.startsWith('data:') ? z.medien.length : 0), 0);
 
 export function schrittMaterial(q: Quest, u: Umgebung): HTMLElement {
-  if (offenFuer !== q.id) { offen = gemerkterText(q.id); offenFuer = q.id; zwei = ''; zuletzt = ''; weg = 'text'; }
+  if (offenFuer !== q.id) { offen = gemerkterText(q.id); offenFuer = q.id; zwei = ''; zuletzt = rest = ''; weg = 'text'; }
   const box = el('div', 'schritt');
   const flaeche = el('section', 'kasten eingabe'), liste = el('section', 'aufgaben');
-  const stand = () => u.weiter(q.zeilen.length > 0 && (weg !== 'text' || !offen.trim()), !q.tabelle && !!offen.trim());
+  const stand = () => { const neuerText = !!offen.trim() && !restUnveraendert(); u.weiter(q.zeilen.length > 0 && (weg !== 'text' || !neuerText), !q.tabelle && neuerText); };
   const zeichneListe = () => { maleListe(liste, q, u, zeichneListe); stand(); };
   if (q.tabelle) box.append(sheetVerbunden(q, u), liste);
   else {
@@ -80,7 +113,10 @@ export function schrittMaterial(q: Quest, u: Umgebung): HTMLElement {
       }));
       if (fokus) reiter.querySelector<HTMLElement>('.an')?.focus();
       // Aus der KI zurück: Der alte Text ist markiert, Einfügen ersetzt ihn
-      flaeche.replaceChildren(...(weg === 'text' ? wegText(q, u, zeichneListe, stand, () => { weg = 'ki'; male(true); }) : weg === 'ki' ? wegKi(() => { weg = 'text'; male(); const f = flaeche.querySelector('textarea'); f?.focus(); f?.select(); }) : weg === 'tabelle' ? wegTabelle(q, u, (s) => { merkeText(q.id, s); weg = 'text'; male(); }) : wegEinzeln(q, u, zeichneListe)));
+      flaeche.replaceChildren(...(weg === 'text' ? wegText(q, u, zeichneListe, stand, () => { weg = 'ki'; male(true); }) : weg === 'ki' ? wegKi(() => { weg = 'text'; male(); const f = flaeche.querySelector('textarea'); f?.focus(); f?.select(); }) : weg === 'tabelle' ? wegTabelle(q, u, (s) => {
+        const los = () => { if (offen.trim()) zuletzt = offen; merkeText(q.id, s); zwei = ''; weg = 'text'; male(); };
+        if (offen.trim() && offen.trim() !== s.trim()) frage(T('Text im Feld ersetzen?', 'Replace the text in the field?'), T('Unter „Einfügen“ steht noch Text, den du nicht übernommen hast. Die Datei tritt an seine Stelle. Geh zurück, wenn du ihn noch brauchst.', 'There is still text under “Paste” that you have not added. The file takes its place. Go back if you still need it.'), T('Ersetzen', 'Replace'), los); else los();
+      }) : wegEinzeln(q, u, zeichneListe)));
       stand();
     };
     male();
@@ -170,7 +206,16 @@ export function kurzLoesung(z: Zeile): HTMLElement {
   else if (z.typ === 'reihenfolge') a.forEach((x, i) => p.append(el('span', '', `${i + 1}. ${x}`)));
   else if (z.typ === 'dialog') a.forEach((x) => p.append(el('span', x[0] === '*' ? 'ok' : '', x.replace(/^[*-]/, ''))));
   else if (z.typ === 'bild_klick') p.append(el('span', '', T('Stelle im Bild', 'Spot in the picture')));
-  else r.forEach((x) => p.append(el('span', 'ok', x.replace(/\//g, ' / '))));
+  else if (z.typ === 'zahl') {
+    const n = leseLoesung(r[0] ?? '', zahlSprache(z)), zeig = (x: (typeof n & object)['werte'][number]) => zeigeZahl(x, zahlSprache(z));
+    p.append(el('span', 'ok', n ? n.werte.map(zeig).join(T(' oder ', ' or ')) + (n.ab ? ` ± ${zeig(n.ab)}` : '') : r[0] ?? '?'));
+    if (n && n.werte.length > 1) p.append(el('small', '', T('Die Zahl ist mehrdeutig, beides gilt. Leg sie unter „Ändern“ fest.', 'The number is ambiguous, both count. Settle it under “Edit”.')));
+  } else r.forEach((x) => {
+    p.append(el('span', 'ok', x.replace(/\//g, ' / ')));
+    // Im Lückentext bleibt „1.000“ stehen. Hier steht, was damit gemeint ist.
+    const n = a.length ? [] : x.split('/').map((y) => lesarten(y, zahlSprache(z))).filter((y, i) => /[\s.,'’]\d{3}/.test(x.split('/')[i]) && y.length).flat();
+    if (n.length) p.append(el('small', '', T('zählt als ', 'counts as ') + n.map((y) => zeigeZahl(y, zahlSprache(z))).join(T(' und ', ' and '))));
+  });
   return p;
 }
 
@@ -199,7 +244,7 @@ function wegTabelle(q: Quest, u: Umgebung, text: (s: string) => void): HTMLEleme
     const b = await f.arrayBuffer(); let s = new TextDecoder('utf-8').decode(b);
     if (s.includes('\ufffd')) s = new TextDecoder('windows-1252').decode(b); // Excel speichert CSV oft ohne UTF-8
     if (/^PK|^%PDF/.test(s)) { meldung(T('Diese Datei lässt sich nicht direkt lesen', 'This file cannot be read directly'), T('Öffne sie, markier alles, kopier es und füg es unter „Einfügen“ ein.', 'Open it, select everything, copy it and paste it under “Paste”.')); return; }
-    text(s);
+    text(s.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n'));
   };
   const adresse = el('input'); adresse.type = 'text'; adresse.placeholder = 'https://docs.google.com/spreadsheets/d/e/…'; adresse.setAttribute('aria-label', T('Adresse des Google Sheets', 'Address of the Google Sheet'));
   const status = el('p', 'hinweis-klein'); status.setAttribute('role', 'status');
@@ -208,12 +253,17 @@ function wegTabelle(q: Quest, u: Umgebung, text: (s: string) => void): HTMLEleme
     if (!url) { status.textContent = T('Das ist nicht die Adresse zum Veröffentlichen. Sie beginnt mit https://docs.google.com/spreadsheets/d/e/', 'This is not the publishing address. It starts with https://docs.google.com/spreadsheets/d/e/'); return; }
     status.textContent = T('Die Tabelle wird geladen …', 'Loading the table …');
     try {
-      const z = await ladeSheet(url);
+      let fehlen: Hinweis[] = [];
+      const z = await ladeSheet(url, (h) => { fehlen = h; });
       if (!z.length) { status.textContent = T('In der Tabelle wurde keine Aufgabe erkannt.', 'No task was recognised in the table.'); return; }
       if (verbinden) {
-        const los = () => { q.tabelle = url; q.zeilen = z; u.merke(); u.neuZeichnen(); };
+        const los = () => { q.tabelle = url; q.zeilen = z; u.merke(); u.neuZeichnen(); meldeSheet(fehlen); };
         if (q.zeilen.length) frage(T('Aufgaben ersetzen?', 'Replace tasks?'), T('Eine verbundene Quest hat nur die Aufgaben aus dem Sheet. Die Aufgaben in der Liste fallen weg.', 'A connected quest only has the tasks from the sheet. The tasks in the list are removed.'), T('Ersetzen', 'Replace'), los); else los();
-      } else { const n = nimm(q, z); u.merke(); u.neuZeichnen(); meldung(T(`${aufgabenZahl(n)} übernommen`, `${aufgabenZahl(n)} added`)); }
+      } else {
+        const n = nimm(q, z); u.merke(); u.neuZeichnen(); meldung(T(`${aufgabenZahl(n.neu)} übernommen`, `${aufgabenZahl(n.neu)} added`), n.doppelt ? T('Was schon in der Liste stand, kommt nicht noch einmal.', 'What was already in the list is not added again.') : '');
+        if (n.fertig.size < z.length) meldung(...VOLL());
+        meldeSheet(fehlen);
+      }
     } catch (e) { status.textContent = e instanceof QuestFehler && e.art === 'gross' ? T('Diese Tabelle ist zu groß.', 'This table is too large.') : T('Die Tabelle ist nicht erreichbar. Ist sie veröffentlicht?', 'The table cannot be reached. Is it published?'); }
   };
   return [el('div', 'zweispaltig gleich',
@@ -226,12 +276,14 @@ function wegTabelle(q: Quest, u: Umgebung, text: (s: string) => void): HTMLEleme
       adresse, el('div', 'reihe', knopf(T('Verbinden', 'Connect'), 'haupt', () => void lade(true)), knopf(T('Nur einmal übernehmen', 'Import once'), '', () => void lade(false))), status,
       el('p', 'hinweis-klein', T('Verbunden heißt: Änderungen im Sheet gelten beim nächsten Start des Spiels, der Link bleibt gleich. Dafür lädt das Spiel die Tabelle bei jedem Start von Google. Ein veröffentlichtes Sheet kann jede Person mit der Adresse lesen, auch die Lösungen.', 'Connected means: changes in the sheet apply the next time the game starts, the link stays the same. For this, the game loads the table from Google at every start. Anyone with the address can read a published sheet, including the solutions.'))))];
 }
+/** Zeilen, die das Spiel im Sheet nicht lesen kann oder die zu viel sind */
+const meldeSheet = (h: Hinweis[]) => { if (h.length) meldung(T('Nicht alles aus dem Sheet kommt mit', 'Not everything from the sheet is included'), h.slice(0, 2).map((x) => T(`Zeile ${x.zeile}: ${x.text}`, `Row ${x.zeile}: ${x.text}`)).join(' ') + (h.length > 2 ? T(` Und ${h.length - 2} weitere Stellen.`, ` And ${h.length - 2} more places.`) : '')); };
 function sheetVerbunden(q: Quest, u: Umgebung): HTMLElement {
   const status = el('p', 'hinweis-klein'); status.setAttribute('role', 'status');
   return el('section', 'kasten', el('h2', '', T('Mit einem Google Sheet verbunden', 'Connected to a Google Sheet')),
     el('p', '', T('Die Aufgaben kommen bei jedem Start aus dem Sheet. Ändern kannst du sie dort.', 'The tasks come from the sheet at every start. You can change them there.')), el('p', 'adresse-zeile', q.tabelle),
     el('div', 'reihe', knopf(T('Neu laden', 'Reload'), 'haupt', async () => {
-      try { const z = await ladeSheet(q.tabelle); if (z.length) q.zeilen = z; u.merke(); u.neuZeichnen(); meldung(T(`${aufgabenZahl(z.length)} geladen`, `${aufgabenZahl(z.length)} loaded`)); } catch { status.textContent = T('Die Tabelle ist gerade nicht erreichbar.', 'The table cannot be reached right now.'); }
+      try { let fehlen: Hinweis[] = []; const z = await ladeSheet(q.tabelle, (h) => { fehlen = h; }); if (z.length) q.zeilen = z; u.merke(); u.neuZeichnen(); meldung(T(`${aufgabenZahl(z.length)} geladen`, `${aufgabenZahl(z.length)} loaded`)); meldeSheet(fehlen); } catch { status.textContent = T('Die Tabelle ist gerade nicht erreichbar.', 'The table cannot be reached right now.'); }
     }), knopf(T('Verbindung lösen, Aufgaben behalten', 'Disconnect, keep the tasks'), '', () => { q.tabelle = ''; u.merke(); u.neuZeichnen(); })), status);
 }
 
@@ -239,7 +291,7 @@ function sheetVerbunden(q: Quest, u: Umgebung): HTMLElement {
 function wegEinzeln(q: Quest, u: Umgebung, fertig: () => void): HTMLElement[] {
   const namen = TYPNAMEN();
   return [el('h2', '', T('Welche Aufgabe soll es sein?', 'What kind of task do you want?')),
-    el('div', 'typen', ...TYPEN.map((typ) => knopf(namen[typ], '', () => bearbeite(leereZeile(typ), true, GRENZEN.bilder - bilder(q), (z) => { if (nimm(q, [z])) { u.merke(); fertig(); } })))),
+    el('div', 'typen', ...TYPEN.map((typ) => knopf(namen[typ], '', () => q.zeilen.length >= GRENZEN.aufgaben ? meldung(VOLL()[0], T('Entfern zuerst eine Aufgabe oder mach eine zweite Quest.', 'Remove a task first or make a second quest.')) : bearbeite(leereZeile(typ), true, GRENZEN.bilder - bilder(q), (z) => { if (nimm(q, [z], true).neu) { u.merke(); fertig(); } })))),
     el('h2', '', T('Oder aus dem Spiel nehmen', 'Or take some from the game')),
     el('p', '', T('Die Aufgaben, die im Spiel schon eingebaut sind, kannst du mit deinen mischen.', 'You can mix the tasks that are already built into the game with your own.')),
     knopf(T('Aufgaben des Spiels ansehen', 'Browse the built-in tasks'), '', () => void ausSpiel(q, u, fertig))];
@@ -267,7 +319,7 @@ async function ausSpiel(q: Quest, u: Umgebung, fertig: () => void) {
     return maengel(k).length ? [] : [k];
   });
   const w = oeffneFenster({ titel: T('Aufgaben des Spiels', 'Built-in tasks'), klasse: 'weit' }), gewaehlt = new Set<Zeile>();
-  const los = knopf('', 'haupt', () => { w.schliessen(); nimm(q, [...gewaehlt]); u.merke(); fertig(); });
+  const los = knopf('', 'haupt', () => { w.schliessen(); if (nimm(q, [...gewaehlt], true).neu < gewaehlt.size) meldung(...VOLL()); u.merke(); fertig(); });
   const stand = () => { los.disabled = !gewaehlt.size; los.lastElementChild!.textContent = T(`${aufgabenZahl(gewaehlt.size)} übernehmen`, `Add ${aufgabenZahl(gewaehlt.size)}`); };
   for (const fach of [...new Set(brauchbar.map((z) => z.fach))].sort()) {
     w.inhalt.append(el('details', 'fach', el('summary', '', `${fach} (${brauchbar.filter((z) => z.fach === fach).length})`), ...brauchbar.filter((z) => z.fach === fach).map((z) => {
@@ -351,16 +403,21 @@ function nachtragen(z: Zeile, wort: string, fertig: () => void): HTMLElement {
       knopf(T('Passt so, wie es auf dem Blatt steht', 'Correct as it stands on the sheet'), 'klein', () => { rechts.forEach((r, i) => { wahl[i] = felder[i].value = r; }); sichern(); }));
     return box;
   }
-  const n = z.typ === 'zahl' ? 1 : luecken(z.frage), liste = teile(z.antworten), r = Array.from({ length: n }, (_, i) => teile(z.richtig)[i] ?? '');
+  const lesart = el('div', 'lesart'), n = z.typ === 'zahl' ? 1 : luecken(z.frage), liste = teile(z.antworten), r = Array.from({ length: n }, (_, i) => teile(z.richtig)[i] ?? '');
   for (let i = 0; i < n; i++) {
     const name = n > 1 ? T(`Lücke ${i + 1}`, `Gap ${i + 1}`) : T('Lösung', 'Solution');
     let f: HTMLInputElement | HTMLSelectElement;
     if (liste.length) { f = el('select'); f.append(new Option(name, ''), ...liste.map((x) => new Option(x, x))); }
     else { f = el('input'); f.type = 'text'; f.placeholder = name; f.maxLength = GRENZEN.kurz; f.autocomplete = 'off'; }
     f.value = r[i]; f.setAttribute('aria-label', `${wort}: ${name}`);
-    f.oninput = () => { r[i] = mitBruch(ohneStrich(f.value.trim())); z.richtig = r.join('|'); fertig(); };
+    f.oninput = () => {
+      if (z.typ === 'zahl') { const d = deuteZahl(f.value, zahlSprache(z)); r[0] = d.richtig; lesart.replaceChildren(...lesartZeile(d, f.value, zahlSprache(z), (x) => { z.richtig = x; fertig(); })); }
+      else r[i] = mitBruch(ohneStrich(f.value.trim()));
+      z.richtig = r.join('|'); fertig();
+    };
     box.append(f);
   }
+  if (z.typ === 'zahl') box.append(lesart);
   return box;
 }
 function rueckgaengig(box: HTMLElement, q: Quest, z: Zeile, i: number, geaendert: () => void) {

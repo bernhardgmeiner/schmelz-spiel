@@ -82,7 +82,7 @@ document.addEventListener('keydown', (e) => {
   else if (!e.shiftKey && jetzt === letzte) { erste.focus(); e.preventDefault(); }
 }, true);
 
-export function oeffneFenster(o: { titel: string; unter?: string; klasse?: string; beiZu?: () => void; zubar?: boolean }): Fenster {
+export function oeffneFenster(o: { titel: string; unter?: string; klasse?: string; beiZu?: () => void; zubar?: boolean; /** false hält das Fenster offen, zum Beispiel für eine Rückfrage */ vorZu?: () => boolean }): Fenster {
   const zurueck = document.activeElement as HTMLElement | null;
   const hinter = el('div', `fenster-hintergrund ${o.klasse ?? ''}`);
   const f = el('div', 'fenster');
@@ -92,7 +92,7 @@ export function oeffneFenster(o: { titel: string; unter?: string; klasse?: strin
   const titel = el('div', 'fenster-titelbox', o.unter ? el('div', 'fenster-unter', o.unter) : null, el('h2', 'fenster-titel', o.titel));
   let offen = true;
   const schliessen = () => {
-    if (!offen) return;
+    if (!offen || o.vorZu?.() === false) return;
     offen = false;
     hinter.remove();
     stapel.splice(stapel.findIndex((x) => x.wurzel === f), 1);

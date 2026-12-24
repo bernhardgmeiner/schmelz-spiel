@@ -169,3 +169,5 @@ canvas.qr { display: block; width: min(17rem, 100%); height: auto; image-renderi
   .wege { display: grid; grid-template-columns: 1fr 1fr; }
   .seite main .wege button { justify-content: center; text-align: center; background: rgba(255, 255, 255, .45); }
 }
+.lesart { flex: 1 1 100%; }
+.lesart-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .8rem; margin: .3rem 0 0; }

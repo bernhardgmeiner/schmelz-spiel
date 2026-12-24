@@ -19,8 +19,8 @@ export interface FigurOpt extends alt.FigurOpt {
   koerper?: string;
   /** Alter in Jahren, grob: bestimmt den Grundkörper, wenn keiner genannt ist */
   alter?: number;
-  /** 'w' oder 'm' für die Wahl des Grundkörpers */
-  art?: 'w' | 'm';
+  /** 'w', 'm' oder 'd' (androgyn) für die Wahl des Grundkörpers */
+  art?: 'w' | 'm' | 'd';
 }
 export type Haltung = 'stehen' | 'arme' | 'handy' | 'lehnen';
 
@@ -73,8 +73,21 @@ export async function figurenEingesetzt(ms: number) {
 }
 export const figurenBereit = () => !!verzeichnis && !!bewegung;
 
-/** Grundkörper, die sich die Spieler:in aussuchen kann */
-export const KOERPER: [string, { de: string; en: string }][] = [['ja', { de: 'A', en: 'A' }], ['jm', { de: 'B', en: 'B' }], ['kw', { de: 'C', en: 'C' }], ['km', { de: 'D', en: 'D' }]];
+/** Was die Spieler:in über den Körper ihrer Figur festlegt. Liegt in stand.figur, also nur im Browser; der Abschlusscode kennt es nicht. */
+export type Geschlecht = 'w' | 'm' | 'd';
+export type Altersstufe = 'k' | 'j';
+export type Wahl = typeof stand.figur & { koerper?: string; /** Körper steht fest, aber kein Geschlecht gewählt */ ohne?: boolean; /** Die Frage vor dem ersten Start ist erledigt */ gefragt?: boolean };
+export const GESCHLECHTER: [Geschlecht, { de: string; en: string }][] = [['w', { de: 'Weiblich', en: 'Female' }], ['m', { de: 'Männlich', en: 'Male' }], ['d', { de: 'Divers', en: 'Non-binary' }]];
+export const ALTERSSTUFEN: [Altersstufe, { de: string; en: string }][] = [['k', { de: 'Jünger', en: 'Younger' }], ['j', { de: 'Älter', en: 'Older' }]];
+const KOERPER: Record<Altersstufe, Record<Geschlecht, string>> = { k: { w: 'kw', m: 'km', d: 'kd' }, j: { w: 'ja', m: 'jm', d: 'jd' } };
+/** Ohne eigene Wahl steht eine Figur da, die niemandem ein Geschlecht zuschreibt. */
+const OHNE_WAHL = 'jd';
+export const koerperFuer = (g: Geschlecht, a: Altersstufe) => KOERPER[a][g];
+/** Geschlecht und Altersstufe eines gespeicherten Körpers; g ist null, solange nichts gewählt wurde. Alte Spielstände (ja, jm, kw, km) gelten weiter. */
+export function koerperWahl(w: Wahl): { g: Geschlecht | null; a: Altersstufe } {
+  for (const a of ['k', 'j'] as const) for (const g of ['w', 'm', 'd'] as const) if (KOERPER[a][g] === w.koerper) return { g: w.ohne ? null : g, a };
+  return { g: null, a: 'j' };
+}
 /** Alter und Gestalt der benannten (erfundenen) Personen aus orte.ts */
 export const PERSONEN: Record<string, Partial<FigurOpt>> = {
   brandl: { alter: 60, art: 'w' }, novak: { alter: 36, art: 'w' }, yildiz: { alter: 41, art: 'w' }, okafor: { alter: 38, art: 'w' },
@@ -82,7 +95,7 @@ export const PERSONEN: Record<string, Partial<FigurOpt>> = {
 };
 export function ausWahl(w: Parameters<typeof alt.ausWahl>[0]): FigurOpt {
   const k = (w as { koerper?: string }).koerper;
-  return { ...alt.ausWahl(w), hut: 'keiner', koerper: k ?? KOERPER[0][0] };
+  return { ...alt.ausWahl(w), hut: 'keiner', koerper: k ?? OHNE_WAHL };
 }
 
 // ---------------------------------------------------------------- Laden
@@ -145,7 +158,7 @@ function waehle(o: FigurOpt): string {
   if (o.koerper && v[o.koerper]) return o.koerper;
   // ohne Altersangabe: Schüler:innen, die kleineren sind Unterstufe
   const samen = (o.haar * 7 + o.jacke * 13 + o.hose * 3 + o.haut) >>> 0, alter = o.alter ?? ((o.groesse ?? 1) < 0.94 ? 11 : 15);
-  const art = o.art ?? (['lang', 'dutt', 'zopf', 'tuch', 'bob'].includes(o.frisur) ? 'w' : ['undercut', 'glatze'].includes(o.frisur) ? 'm' : samen % 2 ? 'w' : 'm');
+  const art = o.art ?? (samen % 9 === 4 ? 'd' : ['lang', 'dutt', 'zopf', 'tuch', 'bob'].includes(o.frisur) ? 'w' : ['undercut', 'glatze'].includes(o.frisur) ? 'm' : samen % 2 ? 'w' : 'm');
   const fern = (id: string) => Math.abs((v[id].alter ?? alter) - alter) + (v[id].art && v[id].art !== art ? 100 : 0);
   return ids.reduce((a, b) => (fern(b) < fern(a) ? b : a));
 }

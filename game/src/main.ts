@@ -20,7 +20,7 @@ import { Spieler } from './spieler';
 import { el, fensterOffen, knopf, meldung, oeffneFenster, setzeFensterWechsel, symbol } from './ui/dom';
 import { Fotomodus } from './ui/foto';
 import { setzeGespraechKamera } from './ui/gespraech';
-import { paketName, zeigeCode, zeigeEinstellungen, zeigeFigur, zeigeHilfe, zeigeJournal, zeigeKarte, zeigeLehrkraefte, zeigeMenue, zeigeTafel, type Spielsicht } from './ui/seiten';
+import { figurOffen, paketName, zeigeCode, zeigeEinstellungen, zeigeFigur, zeigeHilfe, zeigeJournal, zeigeKarte, zeigeLehrkraefte, zeigeMenue, zeigeTafel, type Spielsicht } from './ui/seiten';
 import { baueWelt, type Welt } from './welt';
 import { DACH_Y, stockwerk } from './welt/masse';
 import { bildketteMoeglich, bildtonEinrichten, Nach } from './welt/nach';
@@ -190,7 +190,7 @@ const sicht: Spielsicht = {
   ort: () => { const p = spieler.position; return { x: p.x, y: p.y, z: p.z, blick: spieler.figur.gruppe.rotation.y }; },
   reise,
   neueFigur: () => spieler.neueFigur(),
-  figurKamera: (an) => { figurAnsicht = an; if (gestartet) spieler.kameraFrei = an; },
+  figurKamera: (an) => { figurAnsicht = an; if (gestartet) spieler.kameraFrei = an; else ersterBlick = true; }, // vom Startbild aus ohne Kamerafahrt durch die Figur
   einstellungGeaendert: (k) => {
     if (k === 'qualitaet') setzeStufe(wunschStufe());
     if (k === 'zeit') welt!.himmel.setze();
@@ -226,7 +226,8 @@ let startBereit = false;
 function baueStart() {
   startTexte();
   const schon = stand.einfuehrung;
-  const los = knopf(schon ? t().weiterspielen : t().start, 'haupt gross', starte);
+  // Vor dem ersten Start einmal nach der Figur fragen (überspringbar); danach steht sie im Menü unter „Figur“
+  const los = knopf(schon ? t().weiterspielen : t().start, 'haupt gross', () => (figurOffen() ? zeigeFigur(sicht, starte) : starte()));
   $('start-knoepfe').replaceChildren(los, knopf(t().figur, '', () => zeigeFigur(sicht), 'figur'));
   $('start-neben').replaceChildren(
     knopf(t().sprache, 'still', () => setzeSprache(sprache() === 'de' ? 'en' : 'de'), 'sprache'),

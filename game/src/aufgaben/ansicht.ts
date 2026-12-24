@@ -272,7 +272,7 @@ function bildKlick(a: Aufgabe): Pruefer {
 
 // ---------- Fenster ----------
 
-const unterzeile = (a: Aufgabe) => [a.fach, a.figur].filter(Boolean).join(' · ');
+const unterzeile = (a: Aufgabe) => [a.fach, a.titel ? a.figur : ''].filter(Boolean).join(' · ');
 
 function wissenKasten(text: string): HTMLElement {
   return el('div', 'wissen', el('strong', '', t().gutZuWissen), el('p', '', text));

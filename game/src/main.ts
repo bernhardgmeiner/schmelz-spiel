@@ -701,12 +701,23 @@ function freieKamera(dt: number, zeit: number) {
 // ---------- Schleife ----------
 const uhr = new THREE.Clock();
 let angehalten = false, zeit = 0, bilder = 0, messung = 0, traege = 0, ruhigeZeit = 0, dichteMax = 1, bildNr = 0;
+/**
+ * Bremse: Der Browser nimmt Bilder schneller an, als eine schwache Grafikkarte sie zeichnet. Dann staut es sich, und nach ein paar
+ * Sekunden steht das Bild für eine halbe bis mehrere Sekunden. Deshalb geht ein neues Bild erst hinaus, wenn höchstens eines noch in Arbeit ist.
+ */
+const zaeune: { z: WebGLSync; t: number }[] = [];
 function schleife() {
   requestAnimationFrame(schleife);
+  const gl = renderer.capabilities.isWebGL2 ? (renderer.getContext() as WebGL2RenderingContext) : null;
+  if (gl && !grafikWeg) {
+    while (zaeune.length && (gl.getSyncParameter(zaeune[0].z, gl.SYNC_STATUS) === gl.SIGNALED || performance.now() - zaeune[0].t > 400)) gl.deleteSync(zaeune.shift()!.z);
+    if (zaeune.length >= 2) return;
+  }
   const roh = uhr.getDelta();
   if (angehalten || grafikWeg) return;
   messe(roh);
   bild(Math.min(roh, 1 / 20));
+  if (gl) { const z = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); if (z) { zaeune.push({ z, t: performance.now() }); gl.flush(); } }
 }
 /**
  * Automatische Qualität: Ein scharfes Bild mit ruhigen 30 Bildern zählt mehr als ein weiches mit 60. Erst kleiner rechnen, dann eine Stufe herunter.

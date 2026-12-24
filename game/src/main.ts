@@ -144,7 +144,7 @@ async function laden() {
   stationen.forEach((s) => setzeStatus(s, fortschritt.istGeloest(s.aufgabe.id)));
   bewohner = baueCharaktere(szene);
   tafeln = baueTafeln(szene);
-  punkte = bauePunkte(szene, Object.fromEntries(Object.entries(SPIELNAMEN).map(([k, v]) => [k, l(v)])));
+  punkte = bauePunkte(szene);
   kipferl = new Kipferl(szene, () => stand.kipferl);
   fest = new Fest(szene);
   spieler = new Spieler(szene, physik, kamera, BEREICHE[0].reise, BEREICHE[0].blick);
@@ -232,26 +232,27 @@ function starte() {
   $('hud').hidden = false;
   document.body.classList.remove('im-start');
   spieler.kameraFrei = false;
-  spieler.versetze(BEREICHE[0].reise, BEREICHE[0].blick);
+  if (stand.ort && stand.einfuehrung) spieler.versetze([stand.ort[0], stand.ort[1], stand.ort[2]], stand.ort[3]);
+  else spieler.versetze(BEREICHE[0].reise, BEREICHE[0].blick);
   eingabeRegeln();
   hud();
   if (!stand.einfuehrung) { stand.einfuehrung = true; speichere(); tippNr = 0; }
 }
 
 // ---------- Einführung: drei kurze Tipps ----------
-let tippNr = -1, tippWeg = 0;
+let tippNr = -1, tippWeg = 0, tippBlick = 0;
 const tippStart = new THREE.Vector3();
 function tipps(dt: number) {
   const e = $('tipp');
   if (tippNr < 0 || !spielBereit() || mini.laeuft) { e.hidden = true; return; }
   const T = eingabe.touch
-    ? [{ de: 'Linker Daumen auf den Bildschirm: gehen', en: 'Left thumb on the screen: walk' }, { de: 'Rechter Daumen: umsehen', en: 'Right thumb: look around' }, { de: 'Geh zu Frau Brandl vor dem Eingang', en: 'Walk to Frau Brandl by the entrance' }]
-    : [{ de: 'Gehen mit W A S D, laufen mit Umschalt', en: 'Walk with W A S D, run with Shift' }, { de: 'Zieh mit der Maus, um dich umzusehen', en: 'Drag the mouse to look around' }, { de: 'Geh zu Frau Brandl vor dem Eingang', en: 'Walk to Frau Brandl by the entrance' }];
-  if (tippNr === 2 && (!geschichte.aktiv || stand.gesprochen.includes('brandl'))) { tippNr = -1; return; }
+    ? [{ de: 'Linker Daumen auf den Bildschirm: gehen', en: 'Left thumb on the screen: walk' }, { de: 'Rechter Daumen: umsehen', en: 'Right thumb: look around' }, { de: 'Tipp aufs Ziel links oben: Weg zeigen', en: 'Tap the goal at the top left: show the way' }]
+    : [{ de: 'Gehen mit W A S D, laufen mit Umschalt', en: 'Walk with W A S D, run with Shift' }, { de: 'Zieh mit der Maus, um dich umzusehen', en: 'Drag the mouse to look around' }, { de: 'H zeigt dir den Weg', en: 'Press H to see the way' }];
+  if (tippNr === 2 && tippWeg > 7) { tippNr = -1; return; }
   if (tippNr === 0 && tippWeg === 0) tippStart.copy(spieler.position);
   tippWeg += dt;
-  const erledigt = tippNr === 0 ? spieler.position.distanceTo(tippStart) > 2 : tippNr === 1 ? Math.abs(eingabe.blickX) > 0.01 && tippWeg > 1 : false;
-  if (erledigt || (tippNr < 2 && tippWeg > 14)) { tippNr++; tippWeg = 0.001; return; }
+  const erledigt = tippNr === 0 ? spieler.position.distanceTo(tippStart) > 2 : tippNr === 1 ? tippWeg > 1.5 && Math.abs(spieler.gierwinkel - tippBlick) > 0.5 : false;
+  if (erledigt || (tippNr < 2 && tippWeg > 14)) { tippNr++; tippWeg = 0.001; tippBlick = spieler.gierwinkel; return; }
   e.hidden = false;
   if (e.textContent !== l(T[tippNr])) e.textContent = l(T[tippNr]);
 }
@@ -264,20 +265,27 @@ function baueHud() {
     b.onclick = () => { klang.klick(); b.blur(); f(); };
     return b;
   };
-  $('hud-knoepfe').replaceChildren(
-    rund(t().karte, 'karte', 'M', () => taste('KeyM')), rund(t().journal, 'journal', 'J', () => taste('KeyJ')),
-    rund(t().foto, 'foto', 'P', () => taste('KeyP')), rund(t().menue, 'menue', 'Esc', () => taste('Escape')));
+  $('hud-knoepfe').replaceChildren(...(eingabe.touch ? [rund(t().karte, 'karte', 'M', () => taste('KeyM'))] : []), rund(t().menue, 'menue', 'Esc', () => taste('Escape')));
   $('sprung').replaceChildren(symbol('sprung'));
-  $('hud-ziel').onclick = () => { if (spielBereit()) { klang.klick(); if (geschichte.aktiv) zeigeJournal(sicht, 'auftraege'); else zeigeKarte(sicht); } };
+  $('hud-ziel').onclick = () => { if (spielBereit()) { klang.klick(); zeigeWeg(); } };
 }
 function hud() {
   if (!gestartet) return;
-  const chip = (id: string, sym: Parameters<typeof symbol>[0], text: string, name: string) => { $(id).replaceChildren(symbol(sym), text); $(id).title = name; };
-  chip('z-punkte', 'pokal', String(fortschritt.punkte), t().punkte);
-  chip('z-stationen', 'raute', `${fortschritt.anzahlGeloest}/${aufgaben.length}`, t().stationen);
-  chip('z-kipferl', 'kipferl', `${stand.kipferl.length}/${KIPFERL.length}`, t().kipferl);
   zielNeu = 0;
 }
+
+// ---------- Wegweiser: auf Wunsch (H oder Tipp aufs Ziel), von selbst erst, wenn man länger nicht weiterkommt ----------
+let wegZeit = 0, ohneFortschritt = 0, wegStand = '';
+function zeigeWeg() { wegZeit = 8; }
+function wegAn(dt: number): boolean {
+  const jetzt = `${zielText}|${fortschritt.anzahlGeloest}|${stand.gesprochen.length}`;
+  if (jetzt !== wegStand) { wegStand = jetzt; ohneFortschritt = 0; $('hud-ziel').classList.remove('ruht'); ruheIn = 5; }
+  ohneFortschritt += dt; wegZeit -= dt; ruheIn -= dt;
+  if (ruheIn <= 0) $('hud-ziel').classList.toggle('ruht', wegZeit <= 0);
+  if (ohneFortschritt > 75) { ohneFortschritt = 0; if (stand.einst.hilfe === 'bedarf') wegZeit = 8; }
+  return stand.einst.hilfe === 'immer' || (stand.einst.hilfe === 'bedarf' && wegZeit > 0);
+}
+let ruheIn = 5;
 
 let ziel: ReturnType<Geschichte['ziel']> | null = null, zielNeu = 0, zielText = '';
 function zielAnzeige(dt: number, pos: THREE.Vector3) {
@@ -295,7 +303,7 @@ function zielAnzeige(dt: number, pos: THREE.Vector3) {
     }
   }
   const w = $('wegweiser');
-  const zeigen = !!ziel?.ort && stand.einst.wegweiser && spielBereit() && !mini.laeuft;
+  const zeigen = !!ziel?.ort && spielBereit() && wegAn(dt) && !mini.laeuft;
   w.classList.toggle('an', zeigen);
   if (!zeigen) return;
   let [zx, zy, zz] = ziel!.ort!;
@@ -323,7 +331,8 @@ function zielAnzeige(dt: number, pos: THREE.Vector3) {
 let miniUhr = 0;
 function minikarte(dt: number, pos: THREE.Vector3) {
   miniUhr -= dt;
-  if (miniUhr > 0 || eingabe.touch || innerWidth < 900) return;
+  $('minikarte').hidden = !stand.einst.minikarte;
+  if (miniUhr > 0 || !stand.einst.minikarte || eingabe.touch || innerWidth < 900) return;
   miniUhr = 0.07;
   const c = $<HTMLCanvasElement>('minikarte'), g = c.getContext('2d')!, m = 5.2;
   const stock = stockwerk(pos.y);
@@ -354,13 +363,23 @@ function minikarte(dt: number, pos: THREE.Vector3) {
   g.restore();
 }
 
+// Ort merken, damit man dort weitermacht, wo man aufgehört hat
+let merkUhr = 0;
+function merkeOrt(dt: number, pos: THREE.Vector3) {
+  merkUhr += dt;
+  if (merkUhr < 4 || spieler.geschwindigkeit > 6 || Math.abs(pos.y - boden(pos)) > 0.25) return;
+  merkUhr = 0; const f = (x: number) => Math.round(x * 100) / 100;
+  stand.ort = [f(pos.x), f(pos.y + 0.05), f(pos.z), f(spieler.gierwinkel)]; speichere();
+}
+const boden = (p: THREE.Vector3) => { const h = physik.castRay(new RAPIER.Ray({ x: p.x, y: p.y + 0.3, z: p.z }, { x: 0, y: -1, z: 0 }), 2, true, RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC); return h ? p.y + 0.3 - h.timeOfImpact : -99; };
+
 let ortId = '', ortTimer = 0;
 function ortAnzeige(pos: THREE.Vector3) {
   const b = bereichBei(pos.x, pos.y, pos.z);
   if (!b || b.id === ortId) return;
   ortId = b.id;
   const e = $('ortsname');
-  e.textContent = l(b.name); e.style.setProperty('--farbe', b.farbe);
+  e.textContent = l(b.name);
   e.classList.add('an');
   clearTimeout(ortTimer);
   ortTimer = window.setTimeout(() => e.classList.remove('an'), 2400);
@@ -400,7 +419,6 @@ function sammle(pos: THREE.Vector3) {
   stand.kipferl.push(i); speichere();
   klang.kipferl();
   const n = stand.kipferl.length;
-  fest.wirfKonfetti(pos, 24);
   meldung(t().kipferlFund(n, KIPFERL.length), '', 'kipferl');
   const h = HUETE.find(([, ab]) => ab === n && ab > 0);
   if (h) meldung(hutName(h[0]), t().neuerHut, 'figur');
@@ -408,16 +426,21 @@ function sammle(pos: THREE.Vector3) {
 }
 
 // ---------- Was ist in Reichweite? ----------
-interface Nah { d: number; text: string; f: () => void; id: string }
+interface Nah { d: number; text: string; f: () => void; id: string; p: THREE.Vector3; h: number; wert: number }
 function inReichweite(pos: THREE.Vector3): Nah | null {
   let best: Nah | null = null;
-  const pruefe = (p: THREE.Vector3, r: number, id: string, text: () => string, f: () => void) => {
+  const vx = -Math.sin(spieler.gierwinkel), vz = -Math.cos(spieler.gierwinkel);
+  const pruefe = (p: THREE.Vector3, r: number, id: string, text: () => string, f: () => void, h = 1.2) => {
     if (Math.abs(p.y - pos.y) > 1.6) return;
     const d = Math.hypot(p.x - pos.x, p.z - pos.z);
-    if (d < r && (!best || d < best.d)) best = { d, id, text: text(), f };
+    if (d >= r) return;
+    // Was die Kamera ansieht, gewinnt gegen das bloß Nähere
+    const c = d < 0.45 ? 1 : ((p.x - pos.x) * vx + (p.z - pos.z) * vz) / d;
+    const wert = d * (1.6 - c) * (nahe?.id === id ? 0.85 : 1); // wer schon im Blick ist, bleibt es
+    if (!best || wert < best.wert) best = { d, id, text: text(), f, p, h, wert };
   };
-  for (const s of stationen) pruefe(s.pos, 1.9, s.aufgabe.id, () => s.aufgabe.titel || t().oeffnen, () => void oeffne(s));
-  for (const b of bewohner) pruefe(b.pos, 2.2, b.c.id, () => t().reden(b.c.name), () => geschichte.rede(b.c));
+  for (const s of stationen) pruefe(s.pos, 1.9, s.aufgabe.id, () => (s.figur ? l({ de: 'Ansprechen', en: 'Talk' }) : l({ de: 'Untersuchen', en: 'Examine' })), () => void oeffne(s), s.figur ? 1.72 : 1.3);
+  for (const b of bewohner) pruefe(b.pos, 2.2, b.c.id, () => t().reden(b.c.name), () => geschichte.rede(b.c), 1.85);
   for (const x of tafeln) pruefe(x.pos, 1.7, x.id, () => t().lesen, () => liesTafel(x.id));
   for (const p of punkte) {
     if (p.id === 'lift') pruefe(p.pos, 1.8, 'lift', () => t().liftNehmen, lift);
@@ -436,14 +459,49 @@ function aktionsKnopf(n: Nah | null) {
   if (n) k.lastElementChild!.textContent = n.text;
 }
 
+let inspekt: Station | null = null;
+// Kleine Punkte an allem, was man ansprechen kann; der Aktionsknopf sitzt am Ding selbst
+const punktEl: HTMLElement[] = [];
+const vAnker = new THREE.Vector3();
+function anker(an: boolean, pos: THREE.Vector3) {
+  const k = $('aktion');
+  let n = 0;
+  const zeige = (p: THREE.Vector3, h: number, art: string, id: string) => {
+    if (Math.abs(p.y - pos.y) > 1.6) return;
+    const d = Math.hypot(p.x - pos.x, p.z - pos.z);
+    if (d > 11 || (d > 6 && !welt!.zeigt(p))) return;
+    vAnker.set(p.x, p.y + h, p.z).applyMatrix4(kamera.matrixWorldInverse);
+    if (vAnker.z > -0.3) return;
+    vAnker.applyMatrix4(kamera.projectionMatrix);
+    if (Math.abs(vAnker.x) > 1 || Math.abs(vAnker.y) > 1) return;
+    const x = ((vAnker.x + 1) / 2) * innerWidth, y = ((1 - vAnker.y) / 2) * innerHeight;
+    if (nahe?.id === id && !eingabe.touch) { k.classList.add('welt'); k.style.left = x + 'px'; k.style.top = y + 'px'; return; }
+    let e = punktEl[n];
+    if (!e) { e = el('i', 'ankerpunkt'); $('hud').append(e); punktEl.push(e); }
+    n++;
+    e.className = 'ankerpunkt ' + art + (nahe?.id === id ? ' nah' : '');
+    e.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+    e.style.opacity = String(Math.min(1, (11 - d) / 3.5));
+  };
+  if (an) {
+    for (const s of stationen) zeige(s.pos, s.figur ? 1.72 : 1.3, fortschritt.istGeloest(s.aufgabe.id) ? 'fertig' : 'offen', s.aufgabe.id);
+    for (const b of bewohner) zeige(b.pos, 1.85, geschichte.ruft(b.c.id) ? 'ruft' : 'person', b.c.id);
+    for (const x of tafeln) zeige(x.pos, 1.2, stand.tafeln.includes(x.id) ? 'fertig' : 'lesen', x.id);
+    for (const p of punkte) zeige(p.pos, 1.2, 'spiel', p.id);
+  }
+  if (!nahe || eingabe.touch) k.classList.remove('welt');
+  for (let i = n; i < punktEl.length; i++) punktEl[i].style.opacity = '0';
+}
+
 async function oeffne(s: Station) {
   const vorher = fortschritt.istGeloest(s.aufgabe.id);
+  inspekt = s; spieler.kameraFrei = true; spieler.figur.gruppe.visible = false;
   const erg = await zeigeAufgabe(s.aufgabe, dialoge, vorher);
+  inspekt = null; spieler.kameraFrei = false; spieler.figur.gruppe.visible = true;
   if (!erg.geloest || vorher) return;
   const p = fortschritt.loese(s.aufgabe, erg.versuche);
   setzeStatus(s, true);
-  if (erg.versuche <= 1) fest.wirfKonfetti(s.pos, 70);
-  meldung(t().punkteErhalten(p), s.aufgabe.titel || s.aufgabe.fach, 'raute');
+  void p;
   if (geschichte.aktiv && !stand.siegel.includes(s.bereich)) {
     const z = geschichte.zaehle(s.bereich), c = bewohner.find((b) => b.c.bereich === s.bereich && b.c.id !== 'brandl');
     if (c && z.geloest === z.noetig) meldung(t().reden(c.c.name), l({ de: 'Das Siegel ist bereit', en: 'The seal is ready' }), 'journal');
@@ -493,7 +551,7 @@ function taste(c: string) {
   if (c === 'KeyM') zeigeKarte(sicht);
   if (c === 'KeyJ') zeigeJournal(sicht);
   if (c === 'KeyP') starteFoto();
-  if (c === 'KeyH') zeigeHilfe(sicht);
+  if (c === 'KeyH') zeigeWeg();
   if (c === 'Escape') zeigeMenue(sicht);
 }
 eingabe.beiTaste = taste;
@@ -503,7 +561,13 @@ beiSprachwechsel(() => { startTexte(); if (!spieler) return; baueStart(); baueHu
 
 // ---------- Gesprächskamera ----------
 let gespraech: Charakter | null = null;
-setzeGespraechKamera((c) => { gespraech = c; spieler.kameraFrei = !!c; });
+setzeGespraechKamera((c) => {
+  gespraech = c; spieler.kameraFrei = !!c; gSeite = 0;
+  document.body.classList.toggle('im-gespraech', !!c);
+  if (c) spieler.figur.gruppe.rotation.y = Math.atan2(c.ort[0] - spieler.position.x, c.ort[2] - spieler.position.z) + Math.PI;
+});
+let gSeite = 0;
+const frei = (von: THREE.Vector3, nach: THREE.Vector3) => { const r = nach.clone().sub(von), l = r.length(); return !physik.castRay(new RAPIER.Ray(von, r.normalize()), l + 0.25, true); };
 const kZiel = new THREE.Vector3(), kBlick = new THREE.Vector3(), kBlickAkt = new THREE.Vector3(); let ersterBlick = true;
 function freieKamera(dt: number, zeit: number) {
   let schnell = 5;
@@ -516,11 +580,28 @@ function freieKamera(dt: number, zeit: number) {
     const halb = 2.7 * Math.tan(THREE.MathUtils.degToRad(kamera.fov / 2)) * kamera.aspect;
     kZiel.copy(g.position).addScaledVector(vorn, schmal ? 3.4 : 2.7).add(new THREE.Vector3(0, 1.35, 0));
     kBlick.copy(g.position).add(new THREE.Vector3(0, schmal ? 0.1 : 0.95, 0)).addScaledVector(quer, schmal ? 0 : halb * anteil);
+  } else if (inspekt) {
+    // Nah an das Ding heran, das Ding steht links, die Aufgabe rechts daneben
+    const s = inspekt, dr = s.figur ? Math.atan2(spieler.position.x - s.pos.x, spieler.position.z - s.pos.z) + Math.PI : s.gruppe.rotation.y;
+    const vorn = new THREE.Vector3(-Math.sin(dr), 0, -Math.cos(dr)), quer = new THREE.Vector3(-vorn.z, 0, vorn.x);
+    const hoch = innerWidth < 760 && innerHeight > innerWidth, d = s.figur ? 2.0 : 1.35, kopf = s.figur ? 1.5 : 1.08;
+    const fov = 40; if (Math.abs(kamera.fov - fov) > 0.01) { kamera.fov = fov; kamera.updateProjectionMatrix(); }
+    const halbH = d * Math.tan(THREE.MathUtils.degToRad(fov / 2)), halbB = halbH * kamera.aspect;
+    kZiel.copy(s.pos).addScaledVector(vorn, d).add(new THREE.Vector3(0, kopf + 0.32, 0));
+    kBlick.copy(s.pos).add(new THREE.Vector3(0, kopf - (hoch ? halbH * 0.55 : 0), 0)).addScaledVector(quer, hoch ? 0 : -halbB * 0.42);
+    kZiel.addScaledVector(quer, hoch ? 0 : -halbB * 0.42);
+    schnell = 6;
   } else if (gespraech) {
-    const c = new THREE.Vector3(...gespraech.ort), p = spieler.position, r = p.clone().sub(c).setY(0).normalize();
-    r.applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.5);
-    kZiel.copy(c).addScaledVector(r, 2.1).add(new THREE.Vector3(0, 1.62, 0));
-    kBlick.copy(c).add(new THREE.Vector3(0, 1.08, 0));
+    // Über die Schulter, Figur am Bildrand, das Gegenüber im rechten Drittel
+    const c = new THREE.Vector3(...gespraech.ort), p = spieler.position, hin = c.clone().sub(p).setY(0).normalize(), quer = new THREE.Vector3(-hin.z, 0, hin.x);
+    const kopf = p.clone().add(new THREE.Vector3(0, 1.5, 0));
+    const ort = (seite: number) => p.clone().addScaledVector(hin, -1.0).addScaledVector(quer, 0.86 * seite).add(new THREE.Vector3(0, 1.66, 0));
+    if (!gSeite) gSeite = innerHeight > innerWidth ? 2 : frei(kopf, ort(1)) ? 1 : frei(kopf, ort(-1)) ? -1 : 2;
+    if (gSeite === 2) { kZiel.copy(kopf).addScaledVector(hin, 0.25); } else kZiel.copy(ort(gSeite));
+    kBlick.copy(c).add(new THREE.Vector3(0, 1.42, 0)).addScaledVector(quer, -0.38 * (gSeite === 2 ? 0 : gSeite));
+    spieler.figur.gruppe.visible = gSeite !== 2;
+    const fov = 36; if (Math.abs(kamera.fov - fov) > 0.01) { kamera.fov = fov; kamera.updateProjectionMatrix(); }
+    schnell = 4;
   } else if (!gestartet) {
     const w = stand.einst.ruhig ? 0 : Math.sin(zeit * 0.06) * 0.35;
     kZiel.set(4 + Math.sin(w) * 9, 2.6 + Math.cos(w) * 0.6, -19.5);
@@ -565,7 +646,7 @@ function messe(dt: number) {
 function bild(dt: number) {
   zeit += dt;
   eingabe.lesen();
-  if (!gestartet || figurAnsicht || gespraech) spieler.kameraFrei = true;
+  if (!gestartet || figurAnsicht || gespraech || inspekt) spieler.kameraFrei = true;
   mini.update(dt, zeit);
   spieler.update(dt, eingabe, zeit);
   const pos = spieler.position;
@@ -579,14 +660,13 @@ function bild(dt: number) {
   welt!.sichtbarkeit(kamera.position);
   animiere(stationen, zeit, mitte, welt!.zeigt);
   animiereCharaktere(bewohner, zeit, mitte, (id) => geschichte.ruft(id), gespraech?.id ?? null, welt!.zeigt);
-  tafeln.forEach((x, i) => { x.marke.rotation.y = zeit + i; x.marke.visible = !stand.tafeln.includes(x.id); });
-  punkte.forEach((p) => { if (p.raute) { p.raute.rotation.y = zeit * 1.2; p.raute.parent!.visible = !mini.laeuft; } });
   kipferl.update(zeit);
   fest.update(dt);
   if (gestartet) {
     const frei = spielBereit() && !mini.laeuft;
-    if (frei) { sammle(pos); ortAnzeige(pos); }
+    if (frei) { sammle(pos); ortAnzeige(pos); merkeOrt(dt, pos); }
     aktionsKnopf(frei ? inReichweite(pos) : null);
+    anker(frei, pos);
     zielAnzeige(dt, pos);
     minikarte(dt, pos);
     tipps(dt);

@@ -9,17 +9,13 @@ import { bildflaeche, SCHRIFT } from '../welt/bauer';
 import { belege } from '../welt/stoffe';
 import { bereich, bereichBei, CHARAKTERE, KIPFERL, PLAETZE, PUNKTE, TAFELN, type Charakter, type P3 } from './orte';
 
-const OFFEN = 0xffa62b, GELOEST = 0x3fae72;
-
 export interface Station {
   aufgabe: Aufgabe;
   platz: string;
   bereich: string;
   pos: THREE.Vector3;
   gruppe: THREE.Group;
-  raute: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-  licht: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-  schild: THREE.Sprite;
+  anzeige?: THREE.Mesh;
   figur?: Figur;
 }
 
@@ -62,23 +58,6 @@ export function etikett(text: string, farbe = '#17324a'): THREE.Sprite {
   return s;
 }
 
-const verlauf = (() => {
-  let t: THREE.Texture | null = null;
-  return () => {
-    if (t) return t;
-    const c = document.createElement('canvas'); c.width = 4; c.height = 64;
-    const g = c.getContext('2d')!, v = g.createLinearGradient(0, 0, 0, 64);
-    v.addColorStop(0, 'rgba(255,255,255,0)'); v.addColorStop(1, 'rgba(255,255,255,1)');
-    g.fillStyle = v; g.fillRect(0, 0, 4, 64);
-    return (t = new THREE.CanvasTexture(c));
-  };
-})();
-
-/** Rautenförmiger Lichtschacht: das Bodenmuster des Atriums als Wegzeichen */
-const schachtGeo = new THREE.CylinderGeometry(0.66, 0.66, 1.25, 4, 1, true).translate(0, 0.63, 0);
-const rahmenGeo = new THREE.RingGeometry(0.74, 0.81, 4).rotateX(-Math.PI / 2);
-const rautenGeo = new THREE.OctahedronGeometry(0.13, 0).scale(0.85, 1.35, 0.85);
-
 /** Material, das draußen Sonne und drinnen das Raumlicht bekommt */
 const ding = (farbe: number, stoff: 'glatt' | 'holz' | 'metall' = 'glatt') => belege(new THREE.MeshLambertMaterial({ color: farbe }), { art: 'beide', stoff });
 /** Lernterminal: Bodenplatte, Säule und schräges Tablet in einem Netz */
@@ -86,21 +65,12 @@ const saeuleGeo = (() => { const t = [new THREE.CylinderGeometry(0.23, 0.25, 0.0
 const schirmGeo = new THREE.PlaneGeometry(0.57, 0.37).rotateY(Math.PI).rotateX(0.95).translate(0, 1.0525, 0.0116);
 function schirm(fach: string, farbe: string): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> {
   const c = document.createElement('canvas'); c.width = 512; c.height = 332; const g = c.getContext('2d')!, v = g.createLinearGradient(0, 0, 512, 332);
-  v.addColorStop(0, farbe); v.addColorStop(1, '#17324a'); g.fillStyle = v; g.fillRect(0, 0, 512, 332); g.fillStyle = 'rgba(255,255,255,.08)'; for (let i = 0; i < 6; i++) { g.save(); g.translate(60 + i * 92, 60 + ((i * 97) % 200)); g.rotate(Math.PI / 4); g.fillRect(-34, -34, 68, 68); g.restore(); }
-  g.save(); g.translate(256, 112); g.rotate(Math.PI / 4); g.fillStyle = '#fdf8ee'; g.fillRect(-38, -38, 76, 76); g.restore(); g.fillStyle = farbe; g.beginPath(); g.moveTo(244, 88); g.lineTo(276, 112); g.lineTo(244, 136); g.fill();
-  g.fillStyle = '#fdf8ee'; g.textAlign = 'center'; let gr = 54; do { g.font = `700 ${gr}px ${SCHRIFT}`; gr -= 3; } while (g.measureText(fach).width > 450 && gr > 18); g.fillText(fach, 256, 244);
-  g.fillStyle = 'rgba(253,248,238,.75)'; g.font = `400 26px ${SCHRIFT}`; g.fillText('Station', 256, 288);
+  v.addColorStop(0, '#1b242d'); v.addColorStop(1, '#0d1319'); g.fillStyle = v; g.fillRect(0, 0, 512, 332);
+  g.fillStyle = farbe; g.fillRect(44, 60, 6, 212); g.fillStyle = '#eef2f4'; g.textAlign = 'left'; let gr = 58; do { g.font = `600 ${gr}px ${SCHRIFT}`; gr -= 3; } while (g.measureText(fach).width > 390 && gr > 18); g.fillText(fach, 76, 104);
+  g.fillStyle = 'rgba(238,242,244,.22)'; for (let i = 0; i < 4; i++) g.fillRect(76, 146 + i * 34, [350, 310, 372, 190][i], 10);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return new THREE.Mesh(schirmGeo, new THREE.MeshBasicMaterial({ map: t }));
 }
 
-function leuchtfeld(farbe: number) {
-  const mat = new THREE.MeshBasicMaterial({ color: farbe, map: verlauf(), transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
-  const licht = new THREE.Mesh(schachtGeo, mat);
-  const rahmen = new THREE.Mesh(rahmenGeo, new THREE.MeshBasicMaterial({ color: farbe, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false }));
-  rahmen.position.y = 0.04; rahmen.name = 'rahmen';
-  const raute = new THREE.Mesh(rautenGeo, new THREE.MeshBasicMaterial({ color: farbe, toneMapped: false }));
-  return { licht, rahmen, raute };
-}
 
 export function baueStationen(szene: THREE.Scene, zuteilung: [Aufgabe, string][]): Station[] {
   const stahl = ding(0x4a545c, 'metall');
@@ -109,23 +79,18 @@ export function baueStationen(szene: THREE.Scene, zuteilung: [Aufgabe, string][]
     const ber = platz.startsWith('aula') ? 'atrium' : (bereichBei(pos.x, pos.y, pos.z)?.id ?? 'vorplatz');
     const gruppe = new THREE.Group();
     gruppe.position.copy(pos);
-    const { licht, rahmen, raute } = leuchtfeld(OFFEN);
-    const schild = etikett(aufgabe.figur || aufgabe.fach || 'Station', bereich(ber).farbe);
-    let f: Figur | undefined;
+    let f: Figur | undefined, anzeige: THREE.Mesh | undefined;
     if (aufgabe.figur) {
       const h = [...aufgabe.figur].reduce((s, z) => s * 31 + z.charCodeAt(0), nr) >>> 0;
       f = baueFigur({ haut: HAUT[h % 6], haar: HAAR[h % 5], frisur: FRISUREN[h % 6], jacke: JACKE[(h >> 3) % JACKE.length], hose: HOSE[(h >> 5) % HOSE.length] }, 0.5);
       f.gruppe.rotation.y = 0;
       gruppe.add(f.gruppe);
-      raute.position.y = 2.15; schild.position.y = 2.62; licht.visible = false;
     } else {
       const saeule = new THREE.Mesh(saeuleGeo, stahl); saeule.castShadow = true;
-      gruppe.add(saeule, schirm(aufgabe.fach || 'Station', bereich(ber).farbe)); gruppe.rotation.y = blickAuf(pos);
-      raute.position.y = 1.55; schild.position.y = 1.98;
+      anzeige = schirm(aufgabe.fach || 'Station', bereich(ber).farbe) as THREE.Mesh; gruppe.add(saeule, anzeige); gruppe.rotation.y = blickAuf(pos);
     }
-    gruppe.add(licht, rahmen, raute, schild);
     szene.add(gruppe);
-    return { aufgabe, platz, bereich: ber, pos, gruppe, raute, licht, schild, figur: f };
+    return { aufgabe, platz, bereich: ber, pos, gruppe, anzeige, figur: f };
   });
 }
 
@@ -135,12 +100,10 @@ function blickAuf(p: THREE.Vector3): number {
   return Math.hypot(dx, dz) < 0.5 ? 0 : Math.atan2(-dx, -dz);
 }
 
+/** Erledigte Terminals dimmen ihren Schirm. */
 export function setzeStatus(s: Station, geloest: boolean) {
-  const c = geloest ? GELOEST : OFFEN;
-  s.licht.material.color.setHex(c); s.licht.material.opacity = geloest ? 0.08 : 0.3;
-  s.raute.material.color.setHex(c);
-  const r = s.gruppe.getObjectByName('rahmen') as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-  r.material.color.setHex(c); r.material.opacity = geloest ? 0.35 : 0.9;
+  const m = s.anzeige?.material as THREE.MeshBasicMaterial | undefined;
+  m?.color.setScalar(geloest ? 0.32 : 1);
 }
 
 export function animiere(stationen: Station[], zeit: number, pos: THREE.Vector3, zeigt: (p: THREE.Vector3) => boolean) {
@@ -148,9 +111,6 @@ export function animiere(stationen: Station[], zeit: number, pos: THREE.Vector3,
     const d = s.pos.distanceTo(pos);
     s.gruppe.visible = d < 85 && zeigt(s.pos);
     if (!s.gruppe.visible) continue;
-    s.schild.visible = d < 13;
-    s.raute.rotation.y = zeit * 1.3;
-    s.raute.position.y = (s.figur ? 2.05 : 1.55) + Math.sin(zeit * 2.2 + s.pos.x) * 0.06;
     if (s.figur) {
       bewege(s.figur, 0, 0, zeit + s.pos.x);
       if (d < 7) dreheZu(s.figur, s.pos, pos, 0.06);
@@ -164,19 +124,15 @@ function dreheZu(f: Figur, von: THREE.Vector3, zu: THREE.Vector3, k: number) {
 }
 
 // ---------- Charaktere der Geschichte ----------
-export interface Bewohner { c: Charakter; f: Figur; zeichen: THREE.Mesh; schild: THREE.Sprite; pos: THREE.Vector3 }
+export interface Bewohner { c: Charakter; f: Figur; pos: THREE.Vector3; gruss: number }
 
 export function baueCharaktere(szene: THREE.Scene): Bewohner[] {
   return CHARAKTERE.map((c) => {
     const f = baueFigur(c.aussehen, 0.75);
     const pos = new THREE.Vector3(...c.ort);
     f.gruppe.position.copy(pos); f.gruppe.rotation.y = c.blick;
-    const zeichen = new THREE.Mesh(rautenGeo, new THREE.MeshBasicMaterial({ color: 0xe0483b, toneMapped: false }));
-    const schild = etikett(c.name, bereich(c.bereich).farbe);
-    schild.position.copy(pos).add(new THREE.Vector3(0, 2.18, 0));
-    zeichen.position.copy(pos).add(new THREE.Vector3(0, 2.75, 0));
-    szene.add(f.gruppe, zeichen, schild);
-    return { c, f, zeichen, schild, pos };
+    szene.add(f.gruppe);
+    return { c, f, pos, gruss: 0 };
   });
 }
 
@@ -184,15 +140,13 @@ export function animiereCharaktere(liste: Bewohner[], zeit: number, pos: THREE.V
   liste.forEach((b, i) => {
     const d = b.pos.distanceTo(pos), sichtbar = d < 75 && (d < 6 || zeigt(b.pos));
     b.f.gruppe.visible = sichtbar;
-    b.schild.visible = sichtbar && d < 14 && !imGespraech;
     const r = ruft(b.c.id) && !imGespraech;
-    b.zeichen.visible = sichtbar && r;
     if (!sichtbar) return;
-    b.zeichen.rotation.y = zeit * 1.6;
-    b.zeichen.position.y = b.pos.y + 2.72 + Math.abs(Math.sin(zeit * 2.4)) * 0.16;
     bewege(b.f, 0, 0, zeit + i * 1.7);
     if (d < 6) dreheZu(b.f, b.pos, pos, 0.08);
-    if (r && d < 16) { b.f.arme[1].rotation.set(0.25, 0, 2.35); b.f.ellbogen[1].rotation.set(0.2, 0, 0.55 + Math.sin(zeit * 7) * 0.38); } // winkt
+    // Winkt einmal kurz, wenn man in die Nähe kommt
+    if (d > 12) b.gruss = 0; else if (r && d < 8 && !b.gruss) b.gruss = zeit;
+    if (r && b.gruss && zeit - b.gruss < 2.2) { b.f.arme[1].rotation.set(0.25, 0, 2.35); b.f.ellbogen[1].rotation.set(0.2, 0, 0.55 + Math.sin(zeit * 7) * 0.38); }
   });
 }
 
@@ -231,7 +185,7 @@ export class Kipferl {
 }
 
 // ---------- Tafeln ----------
-export function baueTafeln(szene: THREE.Scene): { id: string; pos: THREE.Vector3; marke: THREE.Mesh }[] {
+export function baueTafeln(szene: THREE.Scene): { id: string; pos: THREE.Vector3 }[] {
   const holz = ding(0x8f6842, 'holz');
   return TAFELN.map(([id, [x, y, z], blick]) => {
     const g = new THREE.Group();
@@ -245,28 +199,21 @@ export function baueTafeln(szene: THREE.Scene): { id: string; pos: THREE.Vector3
     });
     platte.position.set(0, 1.16, 0); platte.rotation.x = 0.35; bild.position.set(0, 1.172, -0.034); bild.rotation.set(-0.35, Math.PI, 0);
     pfosten.castShadow = platte.castShadow = true;
-    const marke = new THREE.Mesh(rautenGeo, new THREE.MeshBasicMaterial({ color: 0x4fa3e0, toneMapped: false }));
-    marke.scale.setScalar(0.6); marke.position.y = 1.85;
-    g.add(pfosten, platte, bild, marke);
+    g.add(pfosten, platte, bild);
     g.position.set(x, y, z); g.rotation.y = blick;
     szene.add(g);
-    return { id, pos: new THREE.Vector3(x, y, z), marke };
+    return { id, pos: new THREE.Vector3(x, y, z) };
   });
 }
 
 // ---------- Lift, Minispiele, Kapsel ----------
-export interface Punkt { id: string; pos: THREE.Vector3; raute?: THREE.Mesh }
+export interface Punkt { id: string; pos: THREE.Vector3 }
 
-export function bauePunkte(szene: THREE.Scene, namen: Record<string, string>): Punkt[] {
+export function bauePunkte(szene: THREE.Scene): Punkt[] {
   const liste: Punkt[] = PUNKTE.lift.map((p) => ({ id: 'lift', pos: new THREE.Vector3(...p) }));
   for (const id of ['quiz', 'klavier', 'freiwurf', 'lauf', 'flug'] as const) {
     const pos = new THREE.Vector3(...(PUNKTE[id] as P3));
-    const { licht, rahmen, raute } = leuchtfeld(0xd94fa0);
-    licht.material.opacity = 0.22;
-    const g = new THREE.Group(); g.position.copy(pos);
-    const schild = etikett(namen[id], '#a8327a'); schild.position.y = 2.25; raute.position.y = 1.6;
-    g.add(licht, rahmen, raute, schild); szene.add(g);
-    liste.push({ id, pos, raute });
+    liste.push({ id, pos });
   }
   // Zeitkapsel
   const k = new THREE.Group();

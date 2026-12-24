@@ -25,7 +25,9 @@ export interface Einstellungen {
   jahreszeit: Jahreszeit;
   schrift: number;
   ruhig: boolean;
-  wegweiser: boolean;
+  hilfe: 'immer' | 'bedarf' | 'aus';
+  minikarte: boolean;
+  kameraFolgt: boolean;
 }
 
 export interface SpielStand {
@@ -41,6 +43,8 @@ export interface SpielStand {
   figur: FigurWahl;
   einst: Einstellungen;
   einfuehrung: boolean;
+  /** Letzter Aufenthaltsort: x, y, z, Blickrichtung */
+  ort: [number, number, number, number] | null;
 }
 
 const SCHLUESSEL = 'schmelz:v2:spiel';
@@ -49,14 +53,14 @@ export const STANDARD_EINST: Einstellungen = {
   musik: 0.35, effekte: 0.7, maus: 1, umkehrenY: false, mausFangen: false,
   qualitaet: 'auto', zeit: 'tag', jahreszeit: 'auto', schrift: 1,
   ruhig: typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches,
-  wegweiser: true,
+  hilfe: 'bedarf', minikarte: false, kameraFolgt: true,
 };
 
 function neu(): SpielStand {
   return {
     siegel: [], gesprochen: [], kapsel: false, kipferl: [], tafeln: [], fund: [], fundFertig: false, besucht: [], best: {},
     figur: { haut: 1, haar: 1, frisur: 'kurz', jacke: 0, hose: 0, rucksack: 0, hut: 'keiner' },
-    einst: { ...STANDARD_EINST }, einfuehrung: false,
+    einst: { ...STANDARD_EINST }, einfuehrung: false, ort: null,
   };
 }
 

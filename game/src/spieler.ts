@@ -12,10 +12,13 @@ import type { P3 } from './spiel/orte';
 
 const RADIUS = 0.32;
 const HALBE_HOEHE = 0.5; // Zylinderteil der Kapsel
+/** Bezugswerte der Gangart; Minispiele rechnen damit. */
 const GEHEN = 3.4;
 const LAUFEN = 7.0;
+/** Tempo und Kamera im freien Spiel: drinnen ruhiger als draußen */
+const FREI = { gehInnen: 2.9, laufInnen: 4.8, gehAussen: 3.5, laufAussen: 6.2, sprung: 5.2, schulter: 0.38, folgt: 0.9, folgtMax: 1.1, abstandInnen: 3.0, abstand: 3.8 };
+const wickel = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const SCHWERKRAFT = -20;
-const SPRUNG = 7.2;
 
 export class Spieler {
   figur!: Figur;
@@ -47,6 +50,9 @@ export class Spieler {
   private blickpunkt = new THREE.Vector3();
   private tempo = new THREE.Vector3();
   private zuletztSchritt = 0;
+  private ohneBlick = 9;
+  private seiteAkt = 0;
+  private sprungMerker = 0;
 
   constructor(private szene: THREE.Scene, private physik: RAPIER.World, private kamera: THREE.PerspectiveCamera, start: P3, blick: number) {
     this.koerper = physik.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
@@ -88,7 +94,7 @@ export class Spieler {
     if (!this.kameraFrei) {
       const inv = stand.einst.umkehrenY ? -1 : 1;
       this.gierwinkel -= e.blickX * stand.einst.maus;
-      this.neigung = THREE.MathUtils.clamp(this.neigung + e.blickY * stand.einst.maus * inv, -0.45, 1.15);
+      this.neigung = THREE.MathUtils.clamp(this.neigung + e.blickY * stand.einst.maus * inv, -0.35, 0.95);
       this.abstand = THREE.MathUtils.clamp(this.abstand + e.zoom, 1.8, 10);
     }
     const an = this.steuerbar;
@@ -98,12 +104,15 @@ export class Spieler {
     if (an) wunsch.addScaledVector(vor, e.vor).addScaledVector(rechts, e.seite);
     const s = Math.min(1, wunsch.length());
     if (s > 0.01) wunsch.normalize();
-    const v = (e.laufen ? LAUFEN : GEHEN) * s * this.tempoFaktor;
+    const frei = this.tempoFaktor === 1;
+    const v = (frei ? (e.laufen ? (this.innen ? FREI.laufInnen : FREI.laufAussen) : (this.innen ? FREI.gehInnen : FREI.gehAussen)) : (e.laufen ? LAUFEN : GEHEN)) * s * this.tempoFaktor;
+    this.ohneBlick = Math.abs(e.blickX) + Math.abs(e.blickY) > 1e-4 ? 0 : this.ohneBlick + dt;
     this.tempo.lerp(wunsch.clone().multiplyScalar(v), 1 - Math.exp(-dt * (!this.amBoden ? 3.5 : s > 0.01 ? 9 : 13)));
 
     // Springen mit kleiner Nachsicht nach der Kante
     this.luftzeit = this.amBoden ? 0 : this.luftzeit + dt;
-    if (an && e.springen && this.luftzeit < 0.12) { this.fallen = SPRUNG; this.luftzeit = 1; klang.sprung(); this.regler.disableSnapToGround(); }
+    this.sprungMerker = e.springen ? 0.1 : this.sprungMerker - dt;
+    if (an && this.sprungMerker > 0 && this.luftzeit < 0.12) { this.fallen = FREI.sprung; this.sprungMerker = 0; this.luftzeit = 1; klang.sprung(); this.regler.disableSnapToGround(); }
     else if (this.amBoden && this.fallen <= 0) { this.fallen = -1; this.regler.enableSnapToGround(0.4); }
     else this.fallen = Math.max(this.fallen + SCHWERKRAFT * dt, -30);
 
@@ -128,6 +137,11 @@ export class Spieler {
       const ziel = Math.atan2(wunsch.x, wunsch.z) + Math.PI, d = ziel - g.rotation.y;
       const dreh = Math.atan2(Math.sin(d), Math.cos(d)) * (1 - Math.exp(-dt * 11));
       g.rotation.y += dreh;
+      // Kamera dreht sich sanft hinter die Figur, wenn man nicht selbst schaut
+      if (frei && stand.einst.kameraFolgt && !this.kameraFrei && this.ohneBlick > (e.touch ? 1.5 : 0.7) && this.amBoden) {
+        const ab = wickel(ziel - this.gierwinkel);
+        if (Math.abs(ab) < 2.5) this.gierwinkel += THREE.MathUtils.clamp(ab * FREI.folgt, -FREI.folgtMax, FREI.folgtMax) * dt * Math.min(1, this.geschwindigkeit / 2.5);
+      }
       // In die Kurve legen
       this.neigt = THREE.MathUtils.lerp(this.neigt, THREE.MathUtils.clamp((dreh / Math.max(dt, 1e-3)) * this.geschwindigkeit * 0.0065, -0.16, 0.16), Math.min(1, dt * 7));
     } else this.neigt = THREE.MathUtils.lerp(this.neigt, 0, Math.min(1, dt * 7));
@@ -153,15 +167,23 @@ export class Spieler {
   private kameraNachziehen(dt: number) {
     const ziel = this.figur.gruppe.position.clone().add(new THREE.Vector3(0, 1.62, 0));
     // Weich nachziehen, die Kamera hängt beim Antritt leicht zurück
-    const folge = 1 - Math.exp(-dt * 20);
+    const folge = 1 - Math.exp(-dt * 12);
     this.blickpunkt.x += (ziel.x - this.blickpunkt.x) * folge; this.blickpunkt.z += (ziel.z - this.blickpunkt.z) * folge;
     this.nick *= Math.exp(-dt * 8);
     const ruhig = stand.einst.ruhig, lauf = THREE.MathUtils.clamp((this.geschwindigkeit - GEHEN) / (LAUFEN - GEHEN), 0, 1);
-    this.weite = THREE.MathUtils.lerp(this.weite, ruhig ? 0 : lauf * 7, Math.min(1, dt * 4));
+    this.weite = THREE.MathUtils.lerp(this.weite, ruhig ? 0 : lauf * 4, Math.min(1, dt * 4));
     if (Math.abs(this.kamera.fov - this.sichtfeld - this.weite) > 0.02) { this.kamera.fov = this.sichtfeld + this.weite; this.kamera.updateProjectionMatrix(); }
     this.blickpunkt.y = THREE.MathUtils.lerp(this.blickpunkt.y, ziel.y, Math.min(1, dt * 12));
+    {
+      // Schulterblick, Figur steht links der Mitte; an Wänden rückt die Kamera zur Mitte
+      const re = new THREE.Vector3(Math.cos(this.gierwinkel), 0, -Math.sin(this.gierwinkel));
+      const hs = this.physik.castRay(new RAPIER.Ray(this.blickpunkt, re), FREI.schulter + 0.3, true, undefined, FILTER_KAMERA, this.form, this.koerper);
+      const soll = hs ? Math.max(0, hs.timeOfImpact - 0.3) : FREI.schulter;
+      this.seiteAkt = THREE.MathUtils.lerp(this.seiteAkt, soll, Math.min(1, dt * 6));
+      this.blickpunkt.addScaledVector(re, this.seiteAkt);
+    }
     const r = new THREE.Vector3(Math.sin(this.gierwinkel) * Math.cos(this.neigung), Math.sin(this.neigung), Math.cos(this.gierwinkel) * Math.cos(this.neigung));
-    const wunsch = this.innen ? Math.min(this.abstand, 3.8) : this.abstand;
+    const wunsch = this.innen ? Math.min(this.abstand, FREI.abstandInnen) : Math.max(1.8, this.abstand - 0.8);
     const h = this.physik.castRay(new RAPIER.Ray(this.blickpunkt, r), wunsch + 0.3, true, undefined, FILTER_KAMERA, this.form, this.koerper);
     const frei = h ? Math.max(0.5, h.timeOfImpact - 0.28) : wunsch;
     this.aktAbstand = frei < this.aktAbstand ? THREE.MathUtils.lerp(this.aktAbstand, frei, Math.min(1, dt * 25)) : THREE.MathUtils.lerp(this.aktAbstand, frei, Math.min(1, dt * 4));
@@ -170,5 +192,6 @@ export class Spieler {
     if (!ruhig) this.kamera.position.y += Math.abs(Math.cos(this.schritt)) * 0.022 * lauf - this.nick;
     this.kamera.lookAt(this.blickpunkt.x, this.blickpunkt.y - (ruhig ? 0 : this.nick * 0.6), this.blickpunkt.z);
     this.figur.gruppe.visible = this.aktAbstand > 0.95;
+    this.blickpunkt.addScaledVector(new THREE.Vector3(Math.cos(this.gierwinkel), 0, -Math.sin(this.gierwinkel)), -this.seiteAkt);
   }
 }

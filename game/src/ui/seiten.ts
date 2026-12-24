@@ -191,14 +191,14 @@ export function zeigeEinstellungen(sp: Spielsicht) {
     if (k === 'effekte') i.onchange = () => spieleNoten('E5');
     return el('label', 'zeile', el('span', '', name), i);
   };
-  const wahl = <K extends 'qualitaet' | 'zeit' | 'jahreszeit'>(name: string, k: K, werte: [Einstellungen[K], string][], danach?: () => void) => {
+  const wahl = <K extends 'qualitaet' | 'zeit' | 'jahreszeit' | 'hilfe'>(name: string, k: K, werte: [Einstellungen[K], string][], danach?: () => void) => {
     const sel = el('select');
     werte.forEach(([v, n]) => sel.append(new Option(n, v)));
     sel.value = e[k];
     sel.onchange = () => { setze(k, sel.value as Einstellungen[K]); danach?.(); };
     return el('label', 'zeile', el('span', '', name), sel);
   };
-  const schalter = (name: string, k: 'umkehrenY' | 'mausFangen' | 'ruhig' | 'wegweiser') => {
+  const schalter = (name: string, k: 'umkehrenY' | 'mausFangen' | 'ruhig' | 'minikarte' | 'kameraFolgt') => {
     const i = el('input');
     i.type = 'checkbox'; i.className = 'schalter'; i.checked = e[k];
     i.onchange = () => setze(k, i.checked);
@@ -215,9 +215,11 @@ export function zeigeEinstellungen(sp: Spielsicht) {
     wahl(x.zeit, 'zeit', [['tag', x.tag], ['morgen', x.morgen], ['abend', x.abend], ['nacht', x.nacht], ['echt', x.echt]]),
     wahl(x.jahreszeit, 'jahreszeit', [['auto', x.jzAuto], ['fruehling', x.fruehling], ['sommer', x.sommer], ['herbst', x.herbst], ['winter', x.winter]], () => { laden.hidden = jahreszeit() === jzVorher; }),
     laden,
-    el('h3', '', x.steuerungTitel), regler(x.maus, 'maus', 0.3, 2.5, 0.1), schalter(x.umkehren, 'umkehrenY'),
+    el('h3', '', x.steuerungTitel), regler(x.maus, 'maus', 0.3, 2.5, 0.1), schalter(l({ de: 'Kamera folgt mir', en: 'Camera follows me' }), 'kameraFolgt'), schalter(x.umkehren, 'umkehrenY'),
     ...(sp.touch() ? [] : [schalter(x.mausFangen, 'mausFangen')]),
-    el('h3', '', l({ de: 'Lesbarkeit', en: 'Readability' })), regler(x.schriftgroesse, 'schrift', 0.85, 1.4, 0.05), schalter(x.ruhig, 'ruhig'), schalter(x.wegweiser, 'wegweiser'),
+    el('h3', '', l({ de: 'Lesbarkeit', en: 'Readability' })), regler(x.schriftgroesse, 'schrift', 0.85, 1.4, 0.05), schalter(x.ruhig, 'ruhig'), 
+    el('h3', '', l({ de: 'Orientierung', en: 'Finding your way' })), wahl(x.wegweiser, 'hilfe', [['bedarf', l({ de: 'Bei Bedarf (Taste H)', en: 'On demand (key H)' })], ['immer', l({ de: 'Immer', en: 'Always' })], ['aus', l({ de: 'Aus', en: 'Off' })]]),
+    ...(sp.touch() ? [] : [schalter(l({ de: 'Minikarte', en: 'Minimap' }), 'minikarte')]),
   );
   w.fuss.append(knopf(x.fertig, 'haupt', w.schliessen));
 }

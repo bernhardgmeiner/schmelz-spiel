@@ -237,6 +237,8 @@ function sprich(c: Charakter, texte: Zweisprachig[], ende: () => void = () => {}
   };
   w.inhalt.append(text);
   w.fuss.append(punkte, weiter);
+  // E und Leertaste blättern weiter
+  w.wurzel.addEventListener('keydown', (e) => { if (e.code === 'KeyE') { e.preventDefault(); weiter.click(); } });
   zeige();
   setTimeout(() => weiter.focus(), 30);
 }

@@ -283,7 +283,7 @@ export function zeigeAufgabe(a: Aufgabe, dialoge: Map<string, DialogSchritt[]>, 
   return new Promise((fertig) => {
     let versuche = 0;
     let geloest = false;
-    const { inhalt, fuss, schliessen } = oeffneFenster({ titel: a.titel || t().station, unter: unterzeile(a), beiZu: () => fertig({ geloest, versuche }) });
+    const { inhalt, fuss, schliessen } = oeffneFenster({ titel: a.titel || t().station, unter: unterzeile(a), klasse: 'akte', beiZu: () => fertig({ geloest, versuche }) });
     if (a.sprache) inhalt.lang = a.sprache;
     if (a.typ !== 'lueckentext') inhalt.append(el('p', 'frage', a.frage));
     if (a.typ !== 'bild_klick') {
@@ -341,7 +341,7 @@ function zeigeDialog(a: Aufgabe, schritte: DialogSchritt[], schonGeloest: boolea
   return new Promise((fertig) => {
     let versuche = 1;
     let geloest = false;
-    const { inhalt, fuss, schliessen } = oeffneFenster({ titel: a.titel || a.figur || t().station, unter: unterzeile(a), beiZu: () => fertig({ geloest, versuche }) });
+    const { inhalt, fuss, schliessen } = oeffneFenster({ titel: a.titel || a.figur || t().station, unter: unterzeile(a), klasse: 'akte', beiZu: () => fertig({ geloest, versuche }) });
     if (a.sprache) inhalt.lang = a.sprache;
     const text = el('div', 'rueckmeldung', schonGeloest ? t().schonGeloest : '');
     text.setAttribute('aria-live', 'polite');

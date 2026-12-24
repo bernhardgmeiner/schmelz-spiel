@@ -29,6 +29,11 @@ export class Lagen {
     for (let i = 0; i < pos.length; i += 9) { const s = (pos[i + 5] - pos[i + 2]) * (pos[i + 6] - pos[i]) - (pos[i + 3] - pos[i]) * (pos[i + 8] - pos[i + 2]); if (s < 0) for (let k = 0; k < 3; k++) { const t = pos[i + 3 + k]; pos[i + 3 + k] = pos[i + 6 + k]; pos[i + 6 + k] = t; } }
     this.lege(pos, farbe, stoff, ebene);
   }
+  /** Unregelmäßiger Fleck Restschnee auf einer geräumten Fläche */
+  schnee(x: number, z: number, r: number, zufall: () => number) {
+    const n = 12, w0 = zufall() * 6.283, lang = 0.8 + zufall() * 0.6, c = Math.cos(w0), s = Math.sin(w0);
+    this.flaeche(Array.from({ length: n }, (_, i): P2 => { const w = (i / n) * 6.283, rr = r * (0.78 + zufall() * 0.34), p = Math.cos(w) * rr * lang, q = Math.sin(w) * rr; return [x + p * c - q * s, z + p * s + q * c]; }), 0xe6edf0, 'putz', 13);
+  }
   rechteck(x: number, z: number, b: number, t: number, farbe: number, stoff: Stoff, ebene: number, d = 0) {
     const s = Math.sin(d), c = Math.cos(d);
     this.flaeche(([[-b / 2, -t / 2], [b / 2, -t / 2], [b / 2, t / 2], [-b / 2, t / 2]] as P2[]).map(([p, q]) => [x + p * c + q * s, z - p * s + q * c]), farbe, stoff, ebene);

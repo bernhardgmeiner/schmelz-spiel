@@ -76,6 +76,7 @@ export class Bauer {
   stoff: Stoff = 'glatt';
   private stapel = new Map<string, THREE.BufferGeometry[]>();
   private wuerfel = new THREE.BoxGeometry(1, 1, 1);
+  private runde = new Map<string, THREE.BufferGeometry>();
   readonly spiegel = new Map<string, Spiegel>();
   readonly material = {
     matt: belege(new THREE.MeshLambertMaterial({ vertexColors: true }), { art: 'aussen' }),
@@ -116,8 +117,13 @@ export class Bauer {
   box(x: number, y: number, z: number, b: number, h: number, t: number, farbe: number, opt: BauOpt = {}) {
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(opt.kippX ?? 0, opt.drehung ?? 0, opt.kippZ ?? 0, 'YXZ'));
     const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y + h / 2, z), q, new THREE.Vector3(b, h, t));
-    if (opt.rund) this.form(new RoundedBoxGeometry(b, h, t, 1, Math.min(opt.rund, b / 2.02, h / 2.02, t / 2.02)), new THREE.Matrix4().compose(new THREE.Vector3(x, y + h / 2, z), q, new THREE.Vector3(1, 1, 1)), farbe, opt);
-    else this.form(this.wuerfel, m, farbe, opt);
+    if (opt.rund) {
+      // Gleiche Möbelteile kommen hundertfach vor: die teure Rundung nur einmal je Maß rechnen
+      const r = Math.min(opt.rund, b / 2.02, h / 2.02, t / 2.02), key = `${b.toFixed(4)}|${h.toFixed(4)}|${t.toFixed(4)}|${r.toFixed(4)}`;
+      let g = this.runde.get(key);
+      if (!g) this.runde.set(key, (g = new RoundedBoxGeometry(b, h, t, 1, r)));
+      this.form(g, new THREE.Matrix4().compose(new THREE.Vector3(x, y + h / 2, z), q, new THREE.Vector3(1, 1, 1)), farbe, opt);
+    } else this.form(this.wuerfel, m, farbe, opt);
     if (opt.kollision ?? true) this.kollision(x, y + h / 2, z, b, h, t, q, opt.moebel);
   }
 
@@ -166,10 +172,12 @@ export class Bauer {
   /** Beliebige Geometrie einfärben und einreihen. */
   form(geo: THREE.BufferGeometry, m: THREE.Matrix4, farbe: number, opt: BauOpt = {}) {
     const art = opt.art ?? this.standard, stoff = opt.stoff ?? this.stoff;
-    const roh = geo.clone();
-    if (!roh.index) roh.setIndex(Array.from({ length: roh.getAttribute('position').count }, (_, i) => i));
-    roh.clearGroups();
-    for (const n of Object.keys(roh.attributes)) if (n !== 'position' && n !== 'normal') roh.deleteAttribute(n);
+    // Nur Ort, Richtung und Reihenfolge übernehmen (ein ganzes clone() kopiert alles doppelt)
+    const kopie = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute) => (a as THREE.BufferAttribute).isBufferAttribute && !(a as unknown as { isInterleavedBufferAttribute?: boolean }).isInterleavedBufferAttribute
+      ? new THREE.BufferAttribute((a.array as Float32Array).slice(0, a.count * a.itemSize), a.itemSize, a.normalized) : a.clone() as THREE.BufferAttribute;
+    const roh = new THREE.BufferGeometry();
+    roh.setAttribute('position', kopie(geo.getAttribute('position'))); roh.setAttribute('normal', kopie(geo.getAttribute('normal')));
+    if (geo.index) roh.setIndex(kopie(geo.index)); else roh.setIndex(Array.from({ length: roh.getAttribute('position').count }, (_, i) => i));
     const pos = roh.getAttribute('position') as THREE.BufferAttribute, nor = roh.getAttribute('normal') as THREE.BufferAttribute;
     const n = pos.count, uv = new Float32Array(n * 2);
     // Holz läuft entlang der längsten Seite, alles andere liegt im Weltraster (Fugen gehen durch)

@@ -45,6 +45,23 @@ try {
   $('start-meldung').textContent = t().fehlerGrafik;
   throw e;
 }
+// Der Browser kann dem Spiel die Grafik entziehen (Treiber startet neu, Tablet im Hintergrund). Danach fehlen alle beim Laden
+// gerechneten Texturen und die Welt bliebe schwarz: Hinweis zeigen und an derselben Stelle neu laden.
+let grafikWeg = false;
+{
+  const NEU = 'schmelz-grafik-neu', laden = () => { try { sessionStorage.setItem(NEU, String(Date.now())); } catch { /* ohne Merker */ } location.reload(); };
+  renderer.domElement.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault(); if (grafikWeg) return; grafikWeg = true;
+    try { if (gestartet) { const p = spieler.position, f = (x: number) => Math.round(x * 100) / 100; stand.ort = [f(p.x), f(p.y + 0.05), f(p.z), f(spieler.gierwinkel)]; speichere(); } } catch { /* Stand bleibt, wie er zuletzt gespeichert wurde */ }
+    const d = document.createElement('div'), k = document.createElement('button'), p = document.createElement('p');
+    d.setAttribute('role', 'alertdialog'); d.style.cssText = 'position:fixed;inset:0;z-index:999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;background:rgba(16,22,34,.92);color:#fff;font:600 18px/1.45 system-ui,sans-serif;text-align:center';
+    p.textContent = t().grafikWeg; p.style.cssText = 'max-width:30em;margin:0';
+    k.textContent = t().neuLaden; k.style.cssText = 'font:inherit;padding:12px 26px;border:0;border-radius:10px;background:#f2a23a;color:#1b1b1b;cursor:pointer'; k.onclick = laden;
+    d.append(p, k); document.body.append(d); k.focus();
+  });
+  // Kommt die Grafik von selbst zurück, lädt das Spiel gleich neu; höchstens einmal je halber Minute, damit ein kaputter Treiber keine Endlosschleife auslöst
+  renderer.domElement.addEventListener('webglcontextrestored', () => { let zuletzt = 0; try { zuletzt = +(sessionStorage.getItem(NEU) ?? 0); } catch { /* ohne Merker */ } if (Date.now() - zuletzt > 30000) laden(); });
+}
 schattenFilter();
 // Die Fehlerprüfung der Grafikprogramme hält beim Laden sekundenlang auf und nützt nur beim Entwickeln
 renderer.debug.checkShaderErrors = import.meta.env.DEV;
@@ -67,19 +84,24 @@ let stufe = 1;
 /** Automatik: Anteil der Auflösung, passt sich laufend der Bildrate an */
 let dichte = 1;
 function setzeStufe(n: number) {
+  schonBis = performance.now() + 3000;
   stufe = n; setzeFigurenStufe(n); nach.stufe = n;
   setzeDichte(1);
   welt?.spiegelung(n > 0);
   welt?.himmel.schatten(STUFEN[n].schatten);
 }
-/** Mit zeitlicher Glättung ändert die Automatik nur, wie groß die Szene gerechnet wird: Das Bild selbst behält seine Größe, den Wechsel sieht man nicht. */
+/**
+ * Mit zeitlicher Glättung ändert die Automatik zuerst nur, wie groß die Szene gerechnet wird: Das Bild selbst behält seine Größe,
+ * den Wechsel sieht man nicht. Reicht das nicht (unter 0,8), wird auch die Zeichenfläche in groben Schritten kleiner: Auf schwachen
+ * Grafikkarten kostet jeder Durchgang über das volle Bild mehrere Millisekunden, die sich nur so sparen lassen.
+ */
 function setzeDichte(d: number) {
   dichte = d;
-  const hoch = nach.moeglich && stufe > 0, px = Math.min(devicePixelRatio, STUFEN[stufe].px) * (hoch ? 1 : d);
-  nach.massstab = hoch ? MASSSTAB[stufe] * d : 1; nach.schaerfe = hoch ? 0.42 + (1 - nach.massstab) * 0.7 : 0.28 + (1 - d) * 0.9;
+  const hoch = nach.moeglich && stufe > 0, flaeche = hoch ? Math.min(1, Math.max(0.75, Math.round((d / 0.8) * 20) / 20)) : d, px = Math.min(devicePixelRatio, STUFEN[stufe].px) * flaeche;
+  nach.massstab = hoch ? MASSSTAB[stufe] * Math.max(d, 0.8) : 1; nach.schaerfe = hoch ? 0.42 + (1 - nach.massstab) * 0.7 : 0.28 + (1 - d) * 0.9;
   if (Math.abs(gesetztPx - px) > 1e-3) { gesetztPx = px; renderer.setPixelRatio(px); groesse(); }
 }
-let gesetztPx = -1;
+let gesetztPx = -1, schonBis = 0;
 function groesse() {
   renderer.setSize(innerWidth, innerHeight);
   kamera.aspect = innerWidth / innerHeight;
@@ -155,6 +177,8 @@ async function laden() {
   if (quest) standFuerQuest(quest.paket);
   uebernimmTab();
   welt = w;
+  // Programme der Welt schon jetzt anmelden: Die Grafikkarte übersetzt sie, während Figuren und Stationen entstehen
+  setzeStufe(wunschStufe()); nach.bereite(szene, kamera);
   balken(0.8);
   let ladetext = t().bereit;
   if (quest) aufgaben = quest.aufgaben;
@@ -771,31 +795,53 @@ function freieKamera(dt: number, zeit: number) {
 // ---------- Schleife ----------
 const uhr = new THREE.Clock();
 let angehalten = false, zeit = 0, bilder = 0, messung = 0, traege = 0, ruhigeZeit = 0, dichteMax = 1, bildNr = 0;
+/**
+ * Bremse: Der Browser nimmt Bilder schneller an, als eine schwache Grafikkarte sie zeichnet. Dann staut es sich, und nach ein paar
+ * Sekunden steht das Bild für eine halbe bis mehrere Sekunden. Deshalb geht ein neues Bild erst hinaus, wenn höchstens eines noch in Arbeit ist.
+ */
+const zaeune: { z: WebGLSync; t: number }[] = [];
 function schleife() {
   requestAnimationFrame(schleife);
+  const gl = renderer.capabilities.isWebGL2 ? (renderer.getContext() as WebGL2RenderingContext) : null;
+  if (gl && !grafikWeg) {
+    while (zaeune.length && (gl.getSyncParameter(zaeune[0].z, gl.SYNC_STATUS) === gl.SIGNALED || performance.now() - zaeune[0].t > 400)) gl.deleteSync(zaeune.shift()!.z);
+    if (zaeune.length >= 2) return;
+  }
   const roh = uhr.getDelta();
-  if (angehalten) return;
+  if (angehalten || grafikWeg) return;
   messe(roh);
   bild(Math.min(roh, 1 / 20));
+  if (gl) { const z = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); if (z) { zaeune.push({ z, t: performance.now() }); gl.flush(); } }
 }
-/** Automatische Qualität: Ein scharfes Bild mit ruhigen 30 Bildern zählt mehr als ein weiches mit 60. Erst etwas kleiner rechnen, dann eine Stufe herunter. */
+/**
+ * Automatische Qualität: Ein scharfes Bild mit ruhigen 30 Bildern zählt mehr als ein weiches mit 60. Erst kleiner rechnen, dann eine Stufe herunter.
+ * Läuft es lange ruhig und schnell, geht es auch wieder hinauf (höchstens zweimal je Sitzung, damit es nicht pendelt).
+ * Nach dem Start, einem Stufenwechsel und jedem Stocken (Laden, Ortswechsel) wird ein paar Sekunden nicht gemessen.
+ */
 function messe(dt: number) {
-  if (stand.einst.qualitaet !== 'auto' || document.hidden || !gestartet || dt > 0.5) return;
+  if (stand.einst.qualitaet !== 'auto' || document.hidden || !gestartet) return;
+  const jetzt = performance.now();
+  if (dt > 0.25) { schonBis = Math.max(schonBis, jetzt + 2500); bilder = messung = 0; return; }
+  if (jetzt < schonBis) { bilder = messung = 0; return; }
   bilder++; messung += dt;
   if (messung < 0.8) return;
   const fps = bilder / messung, dauer = messung;
   bilder = messung = 0;
-  const kleinste = [0.6, 0.72, 0.8][stufe]; // mit zeitlicher Glättung fällt kleineres Rechnen kaum auf
+  const kleinste = 0.6;
+  schnelleZeit = fps > 38 ? schnelleZeit + dauer : fps < 36 ? 0 : schnelleZeit;
   if (fps < 29 && dichte > kleinste) {
     if (ruhigeZeit < 6) dichteMax = Math.max(kleinste, dichte - 0.05); // Diese Auflösung war zu viel
-    ruhigeZeit = 0; setzeDichte(Math.max(kleinste, dichte * THREE.MathUtils.clamp(Math.sqrt(fps / 34), 0.8, 0.95)));
+    ruhigeZeit = schnelleZeit = 0; setzeDichte(Math.max(kleinste, dichte * THREE.MathUtils.clamp(Math.sqrt(fps / 34), 0.8, 0.95)));
   } else if (fps > 42) {
     ruhigeZeit += dauer;
     if (ruhigeZeit > 5 && dichte < dichteMax - 0.01) { ruhigeZeit = 0; setzeDichte(Math.min(dichteMax, dichte + 0.08)); }
+    else if (ruhigeZeit > 40 && dichteMax < 1) { ruhigeZeit = 0; dichteMax = Math.min(1, dichteMax + 0.1); } // vielleicht war es nur fremde Last
   }
+  if (schnelleZeit > 30 && dichte > 0.99 && stufe < wunschStufe() && hinauf < 2) { hinauf++; schnelleZeit = 0; dichteMax = 1; setzeStufe(stufe + 1); }
   traege = fps < 26 && dichte <= kleinste + 0.01 ? traege + 1 : 0;
-  if (traege >= 3 && stufe > 0) { traege = 0; dichteMax = 1; setzeStufe(stufe - 1); }
+  if (traege >= 3 && stufe > 0) { traege = 0; dichteMax = 1; schnelleZeit = 0; setzeStufe(stufe - 1); }
 }
+let schnelleZeit = 0, hinauf = 0;
 
 function bild(dt: number) {
   zeit += dt;

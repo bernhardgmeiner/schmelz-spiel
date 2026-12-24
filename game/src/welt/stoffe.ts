@@ -77,7 +77,15 @@ void main(){ vec4 a=texture2D(muster,vUv);
 async function baueStapel(renderer: THREE.WebGLRenderer): Promise<[THREE.Texture, THREE.Texture]> {
   // Handys und Tablets bekommen die halbe Kantenlänge
   const px = matchMedia('(pointer: coarse)').matches ? 512 : 1024;
-  const lader = new THREE.TextureLoader(), hol = (n: string) => lader.loadAsync(`${import.meta.env.BASE_URL}stoffe/${n}.webp`).then((t) => { t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 1; return t; });
+  // Bilder abseits des Hauptfadens auspacken (createImageBitmap), sonst hält jedes den Aufbau beim Hochladen auf
+  const lader = new THREE.TextureLoader(), wickle = (t: THREE.Texture) => { t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 1; t.needsUpdate = true; return t; };
+  const hol = async (n: string): Promise<THREE.Texture> => {
+    const adr = `${import.meta.env.BASE_URL}stoffe/${n}.webp`;
+    try {
+      const a = await fetch(adr); if (!a.ok) throw new Error(String(a.status));
+      return wickle(new THREE.Texture(await createImageBitmap(await a.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }) as unknown as HTMLImageElement));
+    } catch { return wickle(await lader.loadAsync(adr)); }
+  };
   const fotos = new Map<number, Promise<[THREE.Texture, THREE.Texture] | null>>(FOTOS.map((s) => [stoffNr(s), Promise.all([hol(`${s}-f`), hol(`${s}-n`)]).catch(() => null)]));
   const flach = { depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter } as const;
   const rohZiel = new THREE.WebGLRenderTarget(px, px, { ...flach, type: THREE.HalfFloatType, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping }), ziel = new THREE.WebGLRenderTarget(px, px, flach);
@@ -144,7 +152,7 @@ export const gemeinsam = {
 /** Alle Lampen im Freien (Ort, Stärke). Der Himmel sucht laufend die acht nächsten aus. */
 export const LAMPEN: THREE.Vector4[] = [];
 export function naechsteLampen(p: THREE.Vector3) {
-  const ab = (l: THREE.Vector4) => Math.hypot(l.x - p.x, l.z - p.z) - (l.w > 1.5 ? 25 : 0), l = [...LAMPEN].sort((a, b) => ab(a) - ab(b)), ziel = gemeinsam.uLampen.value;
+  const ab = (l: THREE.Vector4) => Math.hypot(l.x - p.x, l.z - p.z) - (l.w > 1.5 ? 25 : l.w > 1.2 ? 12 : 0), l = [...LAMPEN].sort((a, b) => ab(a) - ab(b)), ziel = gemeinsam.uLampen.value;
   const grenze = l.length > ziel.length ? ab(l[ziel.length]) : 1e9; // die fernste blendet weich aus
   ziel.forEach((z, i) => { if (l[i]) z.copy(l[i]).setW(l[i].w * THREE.MathUtils.clamp((grenze - ab(l[i])) / 9, 0, 1)); else z.set(0, -99, 0, 0); });
 }
@@ -189,7 +197,7 @@ const KOPF_F = /* glsl */ `
 precision highp sampler3D; precision highp sampler2DArray;
 uniform sampler2DArray uFarbe, uStapel; uniform float uKachel[${EBENEN}]; uniform sampler3D uL0, uL1; uniform sampler2D uBoden, uMaske; uniform vec3 uGMin, uGGr, uHimmelF, uSonneR, uSonneF; uniform float uSpiegelAn, uNacht; uniform vec4 uLampen[8];
 // Warmes Licht der Laternen
-vec3 laternen(vec3 p, vec3 n){ float s=0.; for(int i=0;i<8;i++){ vec4 l=uLampen[i]; if(l.w<.01) continue; vec3 d=l.xyz-p; float q=dot(d,d), r=l.w>1.5?9000.:260.; if(q>r) continue; float f=1.-q/r; s+=l.w*max(dot(n,d)/sqrt(q)*.8+.2,0.)*f*f/(1.+q*(l.w>1.5?.0006:.05)); } return vec3(1.,.70,.40)*s; }
+vec3 laternen(vec3 p, vec3 n){ float s=0.; for(int i=0;i<8;i++){ vec4 l=uLampen[i]; if(l.w<.01) continue; vec3 d=l.xyz-p; float q=dot(d,d), r=l.w>1.5?9000.:l.w>1.2?1700.:260.; if(q>r) continue; float f=1.-q/r; s+=l.w*max(dot(n,d)/sqrt(q)*.8+.2,0.)*f*f/(1.+q*(l.w>1.5?.0006:l.w>1.2?.008:.05)); } return vec3(1.,.70,.40)*s; }
 #ifdef SPIEGEL
 uniform samplerCube uWuerfel; uniform vec3 uKMin, uKMax, uKPos;
 #endif

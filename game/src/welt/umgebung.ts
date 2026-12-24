@@ -40,8 +40,11 @@ export const HAUPTSTRASSE: P2[] = [[-190, -200], [-190.5, -120], [-191, -59], [-
 
 export interface Draussen { gruppe: THREE.Group; update: (p: THREE.Vector3) => void }
 
-export async function baueUmgebung(b: Bauer, physik: RAPIER.World, himmel: Himmel, renderer: THREE.WebGLRenderer): Promise<Draussen> {
-  const [karte, luft] = await Promise.all([ladeKarte(), ladeBild('daten/boden.jpg')]);
+/** Karte und Luftbild schon beim Start anfordern. */
+export const ladeDraussen = () => Promise.all([ladeKarte(), ladeBild('daten/boden.jpg')]);
+
+export async function baueUmgebung(b: Bauer, physik: RAPIER.World, himmel: Himmel, renderer: THREE.WebGLRenderer, daten = ladeDraussen()): Promise<Draussen> {
+  const [karte, luft] = await daten;
   const zeit = jahreszeit(), winter = zeit === 'winter', zufall = pseudoZufall(15), gruppe = new THREE.Group(), lagen = new Lagen(), maske = new Maske();
   bodenPhysik(physik);
   karte.huetten = karte.huetten.filter(([x, z]) => Math.abs(x) > 19 || z < 82 || z > 116); // Dort liegt im Spiel der Schulgarten
@@ -153,7 +156,10 @@ function vorplatz(b: Bauer, winter: boolean) {
 function universitaet(b: Bauer, l: Lagen, gruppe: THREE.Group, winter: boolean) {
   const { r: R, zN, zS, x: SX } = STADION, W = winter ? 0x8fa6b2 : 0xf2efe6, ring = (r: number): P2[] => Array.from({ length: 128 }, (_, i) => bahnPunkt(r, i / 128));
   l.band(ring(R + 1.6), 3.2, winter ? 0xd9dfe2 : 0xb0a996, 'beton', 7, 0, true);
-  l.flaeche(ring(R), TARTAN, 'tartan', 8); l.flaeche(ring(R - 10), winter ? 0xe6edf0 : 0x5f8c3c, winter ? 'putz' : 'gras', 9);
+  // Im Winter ist die Bahn geräumt, aber nicht blank: blasser, mit Restschnee vor allem an den Rändern
+  l.flaeche(ring(R), winter ? new THREE.Color(TARTAN).lerp(new THREE.Color(0xe6ebef), 0.5).getHex() : TARTAN, 'tartan', 8);
+  if (winter) { const z = pseudoZufall(77); for (let i = 0; i < 320; i++) { const u = z() < 0.62 ? (z() < 0.5 ? z() * 0.16 : 1 - z() * 0.16) : z(), [x, y] = bahnPunkt(R - 10 * u, z()); l.schnee(x, y, 0.25 + z() * z() * 1.0, z); } }
+  l.flaeche(ring(R - 10), winter ? 0xe6edf0 : 0x5f8c3c, winter ? 'putz' : 'gras', 9);
   for (let k = 0; k <= 8; k++) l.band(ring(R - 10 + k * 1.25), 0.06, 0xf2ece0, 'putz', 11, 0, true);
   const fz = (zN + zS) / 2, fl = 100, fb = 58;
   if (!winter) for (let k = 0; k < 10; k += 2) l.rechteck(SX, fz - fl / 2 + (k + 0.5) * 10, fb, 10, 0x6d9a46, 'gras', 10);
@@ -311,16 +317,16 @@ function huegel(gruppe: THREE.Group, winter: boolean) {
 
 function laternen(b: Bauer, himmel: Himmel) {
   const kugeln: [number, number, number][] = [];
-  const l = (x: number, z: number) => { b.zylinder(x, 0, z, 0.05, 0.09, 3.7, 0x3a4a56, { kollision: true, seiten: 8 }); b.zylinder(x, 3.95, z, 0.26, 0.2, 0.07, 0x3a4a56); kugeln.push([x, 3.8, z]); };
+  const hell: number[] = [], l = (x: number, z: number, staerke = 1) => { b.zylinder(x, 0, z, 0.05, 0.09, 3.7, 0x3a4a56, { kollision: true, seiten: 8 }); b.zylinder(x, 3.95, z, 0.26, 0.2, 0.07, 0x3a4a56); kugeln.push([x, 3.8, z]); hell.push(staerke); };
   for (const s of [-1, 1]) { l(s * 5.6, -11); l(s * 14.6, -10); l(s * 5.6, -20.5); }
   for (let x = -120; x <= 130; x += 25) if (Math.abs(x) > 10) l(x, -21.2);
   for (let z = 0; z < 120; z += 24) { l(44, z); if (z < 80) l(-45.6, z); }
   for (const x of [-15, 15]) { l(x, 88.4); l(x, 111); }
-  for (const z of [13, 49.4]) { l(-61.8, z); l(-99.9, z); } // Sportplatz
+  for (const z of [13, 49.4]) { l(-61.8, z, 1.5); l(-99.9, z, 1.5); } // Sportplatz: wenige Laternen für eine große Fläche, darum reichen sie weiter (Stärke über 1,2, siehe laternen() in stoffe.ts)
   const mat = new THREE.MeshLambertMaterial({ color: 0xfff6e0, emissive: 0xffd98a, emissiveIntensity: 0 });
   himmel.leuchtend.push({ mat, staerke: 1.6 });
   const inst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.19, 10, 8), mat, kugeln.length);
-  for (const [x, y, z] of kugeln) LAMPEN.push(new THREE.Vector4(x, y, z, 1));
+  kugeln.forEach(([x, y, z], i) => LAMPEN.push(new THREE.Vector4(x, y, z, hell[i])));
   for (const x of [-2.5, 2.5]) LAMPEN.push(new THREE.Vector4(x, 3, -1.8, 0.8)); // Licht aus der Eingangshalle
   LAMPEN.push(new THREE.Vector4(0, 2.9, 85.5, 0.8), new THREE.Vector4(-4, 11.2, 14.5, 0.2), new THREE.Vector4(4, 11.2, 14.5, 0.2));
   const m = new THREE.Matrix4();

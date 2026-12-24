@@ -160,9 +160,9 @@ export function raum(b: Bauer, x0: number, x1: number, z0: number, z1: number, o
     for (const [q, d] of [[br, 0.07], [ho - 0.07, 0.07], [ho - 0.62, 0.06]]) b.box(ax + s * 0.11, y + q, z, 0.09, d, fb, F.WEISS, deko);
     b.stab([ax + s * 0.04, y + 1.75, z + 0.09], [ax + s * 0.04, y + 1.6, z + 0.09], 0.02, F.ALU, deko);
     heizkoerper(b, ax - s * 0.1, y, z, Math.min(2.2, fb), 'z', s);
-    if (o.vorhang) for (const q of [-1, 1]) vorhang(b, 'z', ax - s * 0.3, z + q * (fb / 2 + 0.12) - 0.26, z + q * (fb / 2 + 0.12) + 0.26, y + 0.35, ho - 0.2, o.vorhang, 0.055, 8);
+    if (o.vorhang) for (const q of [-1, 1]) vorhang(b, 'z', ax - s * 0.35, z + q * (fb / 2 + 0.12) - 0.26, z + q * (fb / 2 + 0.12) + 0.26, y + 0.35, ho - 0.2, o.vorhang, 0.055, 8);
   }
-  if (o.vorhang) b.box(ax - s * 0.3, y + ho + 0.16, mz, 0.04, 0.03, tz - 0.1, F.ALU, deko);
+  if (o.vorhang) b.box(ax - s * 0.35, y + ho + 0.16, mz, 0.04, 0.03, tz - 0.1, F.ALU, deko);
   b.box(ax - s * 0.06, y + br - 0.04, mz, 0.4, 0.045, tz - 0.006, 0xf1efe8, { ...deko, stoff: 'glatt' });
   const reihen = bx > 5 ? [-0.25, 0.25] : [0];
   for (const r of reihen) for (let z = z0 + 2; z < z1 - 0.9; z += 3.1) rasterleuchte(b, mx + r * bx, y + h, Math.min(z, z1 - 1.3), 2.5, 'z');
@@ -218,7 +218,18 @@ export function uhr(b: Bauer, x: number, y: number, z: number, d = 0, r = 0.36) 
   b.form(new THREE.CylinderGeometry(r, r, 0.07, 36).rotateX(Math.PI / 2), M(0), F.SCHWARZ, deko);
   b.form(new THREE.CylinderGeometry(r * 0.92, r * 0.92, 0.02, 36).rotateX(Math.PI / 2), M(0.032), 0xfdfcf6, deko);
   for (let i = 0; i < 12; i++) b.form(new THREE.BoxGeometry(i % 3 ? 0.012 : 0.026, r * 0.15, 0.006).translate(0, r * 0.78, 0).rotateZ((i * Math.PI) / 6), M(0.045), 0x1a1a1c, deko);
-  for (const [l, w, t] of [[0.5, -0.95, 0.03], [0.72, 0.42, 0.02]]) b.form(new THREE.BoxGeometry(t, r * l, 0.006).translate(0, r * l * 0.4, 0).rotateZ(w), M(0.052), 0x1a1a1c, deko);
+  UHREN.push({ m: M(0.052), r });
+}
+const UHREN: { m: THREE.Matrix4; r: number }[] = [];
+/** Zeiger aller Wanduhren in einem Netz (ein Zeichenaufruf). stelle() dreht sie auf die Stunde. Schwarz bleibt schwarz, darum ohne Raumlicht. */
+export function uhrZeiger(): { netz: THREE.InstancedMesh; stelle: (stunde: number) => void } {
+  const netz = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 0.006).translate(0, 0.4, 0), new THREE.MeshBasicMaterial({ color: 0x1a1a1c, fog: false }), UHREN.length * 2), q = new THREE.Matrix4(); let alt = -1;
+  netz.frustumCulled = false; netz.matrixAutoUpdate = false; netz.name = 'uhrzeiger';
+  return { netz, stelle: (stunde) => {
+    const min = Math.floor(stunde * 60 + 0.01); if (min === alt) return; alt = min;
+    UHREN.forEach(({ m, r }, i) => [[0.5, min / 720, 0.03], [0.72, min / 60, 0.02]].forEach(([l, w, t], k) => netz.setMatrixAt(i * 2 + k, q.makeRotationZ(-w * Math.PI * 2).scale(new THREE.Vector3(t, r * l, 1)).premultiply(m))));
+    netz.instanceMatrix.needsUpdate = true;
+  } };
 }
 
 /** Grüne Kreidetafel auf Pylonen, davor Ablage. n = Blickrichtung der Tafel. */

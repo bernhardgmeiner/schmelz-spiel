@@ -10,6 +10,8 @@ import { baueInnen } from './innen';
 import { baueUmgebung, ladeDraussen } from './umgebung';
 import { Leben } from './leben';
 import { Raumlicht } from './licht';
+import { uhrZeiger } from './moebel';
+import { stunde } from '../kern/stand';
 import { imDachhof, imHaus, stockwerk } from './masse';
 import { festsetzen } from './matrizen';
 import { gemeinsam, ladeStoffe, programmeFertig } from './stoffe';
@@ -87,7 +89,7 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
   const zonen = bauer.fertig();
   zonen.get('dachhof')!.add(oberlicht);
   zonen.get('aussen')!.add(draussen.gruppe);
-  const leben = new Leben(szene);
+  const leben = new Leben(szene), zeiger = uhrZeiger(); let zeigerUhr = 0; szene.add(zeiger.netz);
   himmel.setze();
 
   // Undurchsichtiges im Haus zuerst nur in die Tiefe zeichnen: Verdecktes kostet dann nichts mehr
@@ -162,6 +164,7 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
         const e = s.matrixWorld.elements, dx = e[12] - k.x, dy = e[13] - k.y, dz = e[14] - k.z; s.visible = dx * dx + dy * dy + dz * dz < w;
       }
       raum = raumBei(k.x, k.y, k.z);
+      zeiger.netz.visible = raum !== 'aussen' || (k.z > -30 && k.z < 1 && Math.abs(k.x) < 6); if (zeigerUhr++ % 30 === 0) zeiger.stelle(stunde()); // die große Uhr sieht man auch vom Eingang aus
       const neu = new Set(sichtVon(raum, k));
       if (neu.size !== sichtbar.size || [...neu].some((n) => !sichtbar.has(n))) { sichtbar = neu; zeige(neu); himmel.schattenNeu = true; }
       schatten = neu.has('aussen') || neu.has('dachhof');

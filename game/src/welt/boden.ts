@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { GRUPPE_WAND, pseudoZufall } from './bauer';
 import { LUFT, type P2 } from './karte';
 import { ATRIUM } from './masse';
-import { belege, stoffNr, type Stoff } from './stoffe';
+import { belege, beleuchte, stoffNr, type Stoff } from './stoffe';
 import type { Jahreszeit } from './jahr';
 
 /** Flache Schichten am Boden. Höhere Ebene liegt oben, ohne zu flimmern. */
@@ -39,7 +39,7 @@ export class Lagen {
       for (const [p, q] of [[-1, -1], [-1, 1], [1, 1], [-1, -1], [1, 1], [1, -1]]) { const a = p * r * lang, b = q * r; pos.push(x + a * c + b * s, y, z - a * s + b * c); uv.push(u0 + (p + 1) / 4, v0 + (q + 1) / 4); f.push(hell, hell, hell); nor.push(0, 1, 0); }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(f, 3));
-    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: schneeBild(), vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -9, polygonOffsetUnits: -90 }));
+    const m = new THREE.Mesh(g, beleuchte(new THREE.MeshLambertMaterial({ map: schneeBild(), vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -9, polygonOffsetUnits: -90 })));
     m.receiveShadow = true; m.renderOrder = 1.1; m.matrixAutoUpdate = false; return m;
   }
   rechteck(x: number, z: number, b: number, t: number, farbe: number, stoff: Stoff, ebene: number, d = 0) {
@@ -74,7 +74,7 @@ export class Lagen {
 
 /** Vier Schneeflecken in einem Bild: innen geschlossene, leicht wellige Decke, außen löst sie sich in Körner und Matsch auf */
 function schneeBild(): THREE.Texture {
-  const S = 512, H = S / 2, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d')!, d = g.createImageData(S, S), r = pseudoZufall(91);
+  const S = 512, H = S / 2, d = new Uint8Array(S * S * 4), r = pseudoZufall(91);
   const N = 64, feld = Float32Array.from({ length: N * N }, () => r()), weich = (t: number) => t * t * (3 - 2 * t);
   const rausch = (x: number, y: number) => { const i = Math.floor(x), j = Math.floor(y), a = weich(x - i), b = weich(y - j), q = (m: number, n: number) => feld[((n % N) + N) % N * N + ((m % N) + N) % N]; return (q(i, j) * (1 - a) + q(i + 1, j) * a) * (1 - b) + (q(i, j + 1) * (1 - a) + q(i + 1, j + 1) * a) * b; };
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
@@ -82,9 +82,10 @@ function schneeBild(): THREE.Texture {
     const grob = rausch(u * 1.7 + o, v * 1.7 + o) * 0.6 + rausch(u * 4.3 + o, v * 4.3 - o) * 0.28 + rausch(u * 11 - o, v * 11 + o) * 0.12, korn = rausch(u * 34 + o, v * 34) * 0.5 + r() * 0.5;
     const dicke = 0.5 - Math.hypot(u, v) * 0.95 + (grob - 0.3) * 1.15, rand = THREE.MathUtils.smoothstep(1 - Math.max(Math.abs(u), Math.abs(v)), 0.02, 0.2);
     const a = THREE.MathUtils.smoothstep(dicke + (korn - 0.5) * 0.34, 0, 0.34) * rand, hell = 0.86 + 0.14 * THREE.MathUtils.smoothstep(dicke, 0.05, 0.5) - (1 - grob) * 0.05 + (korn - 0.5) * 0.05, i = (y * S + x) * 4;
-    d.data[i] = 232 * hell; d.data[i + 1] = 239 * hell; d.data[i + 2] = Math.min(255, 246 * hell); d.data[i + 3] = 245 * a;
+    d[i] = 232 * hell; d[i + 1] = 239 * hell; d[i + 2] = Math.min(255, 246 * hell); d[i + 3] = 245 * a;
   }
-  g.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 8; return t;
+  // Als Rohdaten statt über eine Zeichenfläche: Die vergisst die Farbe durchsichtiger Bildpunkte, und der Rand der Flecken wird schmutzig dunkel
+  const t = new THREE.DataTexture(d, S, S); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 8; t.needsUpdate = true; return t;
 }
 
 /** Wiese in den Farben des Luftbilds, je Jahreszeit umgefärbt */

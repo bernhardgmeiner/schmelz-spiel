@@ -1,7 +1,7 @@
 // Schmuck und Bilder: Formen unter dem Oberlicht, Christbaum, Pinnwand, Karten, Plakate.
 
 import * as THREE from 'three';
-import { Bauer, bildSpaeter, pseudoZufall, SCHRIFT, type BauOpt } from './bauer';
+import { Bauer, bildSpaeter, NICHT_DRAUF, pseudoZufall, SCHRIFT, type BauOpt } from './bauer';
 
 const deko: BauOpt = { kollision: false };
 const licht: BauOpt = { kollision: false, art: 'leucht' };
@@ -99,7 +99,7 @@ export function oesterreichkarte(b = 2.1, h = 1.2): THREE.Mesh {
 }
 
 /** Winterbeet: Die Erde ist mit Tannenreisig abgedeckt, dazwischen liegt Schnee. */
-function reisig(b: Bauer, x: number, y: number, z: number, br: number, t: number, n: number, saat: number) {
+export function reisig(b: Bauer, x: number, y: number, z: number, br: number, t: number, n: number, saat: number) {
   const r = pseudoZufall(saat * 53 + 11), o: BauOpt = { kollision: false, verlauf: false, schatten: false }, m = new THREE.Matrix4(), q = new THREE.Quaternion();
   // Ein Zweig: Mittelrippe mit Nadeln zu beiden Seiten, flach, die Spitze hängt etwas
   const zweig = (nadeln: number) => {
@@ -119,9 +119,9 @@ function reisig(b: Bauer, x: number, y: number, z: number, br: number, t: number
   }
 }
 /** Bepflanzung: Blätter und Blüten statt Kugeln, im Winter Reisig. Mitte, Breite, Tiefe, Anzahl */
-export function blumen(b: Bauer, x: number, y: number, z: number, br: number, t: number, n: number, winter = false, saat = 1) {
+export function blumen(b: Bauer, x: number, y: number, z: number, br: number, t: number, n: number, winter = false, saat = 1, farben?: number[]) {
   if (winter) { reisig(b, x, y, z, br, t, Math.round(br * t * 30) + 6, saat); return; }
-  const r = pseudoZufall(saat * 97 + 5), o: BauOpt = { kollision: false, verlauf: false, schatten: false }, F = [0xe0556e, 0xf0c23a, 0xf6f0e6, 0x8d62c0, 0xe98336, 0xd8456a];
+  const r = pseudoZufall(saat * 97 + 5), o: BauOpt = { kollision: false, verlauf: false, schatten: false }, F = farben ?? [0xe0556e, 0xf0c23a, 0xf6f0e6, 0x8d62c0, 0xe98336, 0xd8456a];
   const blatt = new THREE.Shape(); blatt.moveTo(0, 0); blatt.quadraticCurveTo(0.034, 0.07, 0, 0.17); blatt.quadraticCurveTo(-0.034, 0.07, 0, 0); const B0 = new THREE.ShapeGeometry(blatt, 3), B1 = B0.clone().rotateY(Math.PI);
   const bluete = new THREE.Shape(); for (let i = 0; i <= 20; i++) { const w = (i / 20) * Math.PI * 2, q = 0.03 + 0.026 * Math.abs(Math.cos(w * 2.5)); if (i) bluete.lineTo(Math.cos(w) * q, Math.sin(w) * q); else bluete.moveTo(q, 0); } const K = new THREE.ShapeGeometry(bluete).rotateX(-Math.PI / 2), M = new THREE.CircleGeometry(0.014, 6).rotateX(-Math.PI / 2);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion();
@@ -134,7 +134,7 @@ export function blumen(b: Bauer, x: number, y: number, z: number, br: number, t:
 /** Geschnittene Hecke mit Blättern an der Oberfläche */
 export function hecke(b: Bauer, x: number, z: number, br: number, h: number, t: number, saat = 1) {
   const r = pseudoZufall(saat * 31 + 2), o: BauOpt = { kollision: false, verlauf: false, schatten: false };
-  b.box(x, 0, z, br, h, t, 0x39592f, { stoff: 'gras', rund: 0.12 });
+  b.box(x, 0, z, br, h, t, 0x39592f, { stoff: 'gras', rund: 0.12, kollision: false }); b.kollision(x, NICHT_DRAUF / 2, z, br, NICHT_DRAUF, t, undefined, true);
   const s = new THREE.Shape(); s.moveTo(0, -0.05); s.quadraticCurveTo(0.036, 0, 0, 0.055); s.quadraticCurveTo(-0.036, 0, 0, -0.05); const G0 = new THREE.ShapeGeometry(s, 2), m = new THREE.Matrix4(), q = new THREE.Quaternion(), n = Math.round((br * h * 2 + br * t + h * t * 2) * 62);
   for (let i = 0; i < n; i++) { const u = r() * (br * h * 2 + br * t + h * t * 2), p = new THREE.Vector3(), a = new THREE.Vector3(); if (u < br * h * 2) { a.set(0, 0, u < br * h ? 1 : -1); p.set((r() - 0.5) * br, r() * h, (a.z * t) / 2); } else if (u < br * h * 2 + br * t) { a.set(0, 1, 0); p.set((r() - 0.5) * br, h, (r() - 0.5) * t); } else { a.set(r() > 0.5 ? 1 : -1, 0, 0); p.set((a.x * br) / 2, r() * h, (r() - 0.5) * t); }
     const d = a.clone().add(new THREE.Vector3(r() - 0.5, r() - 0.2, r() - 0.5)).normalize(); q.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), r() * 6)); m.compose(p.addScaledVector(a, 0.02 + r() * 0.04).add(new THREE.Vector3(x, 0, z)), q, new THREE.Vector3(1.1, 1.1, 1.1)); b.form(G0, m, [0x4f8240, 0x629a4a, 0x41703a, 0x74a653][Math.floor(r() * 4)], o); }

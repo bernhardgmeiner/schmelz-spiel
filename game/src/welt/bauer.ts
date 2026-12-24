@@ -7,6 +7,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { belege, fensterMaterial, scheibenMaterial, glasMaterial, stoffNr, type Spiegel, type Stoff } from './stoffe';
+import { kontaktSchatten } from './kontakt';
 
 /** matt = Außenlicht · innen = vorberechnetes Raumlicht · leucht = Lampen · glas · fenster = Tageslicht durchs Fenster */
 export type Art = 'matt' | 'innen' | 'leucht' | 'glas' | 'fenster' | 'scheibe';
@@ -79,6 +80,9 @@ export const RAEUME: Record<string, [number[], number[], number[]]> = {
   'innen-turnsaal': [[-9.7, 0.3, 57], [9.7, 6.4, 82.8], [0, 2.4, 70]],
 };
 
+/** Helle Tagesräume mit hellen Wänden: etwas mehr Unterschied zwischen Licht und Schatten */
+const KONTRAST: Record<string, number> = { 'innen-klasse2': 0.4, 'innen-klasse3': 0.4, 'innen-labor': 0.4 };
+
 const v3 = (a: number[]) => new THREE.Vector3(a[0], a[1], a[2]);
 
 /** Hält Anstriche und Beläge im Bereich echter Oberflächen: kein reines Weiß, keine Leuchtfarben. */
@@ -115,7 +119,7 @@ export class Bauer {
     let m = this.innenMat.get(zone);
     if (!m) {
       const r = RAEUME[zone] ?? RAEUME['innen-atrium'];
-      const sp: Spiegel = { uWuerfel: { value: null }, uKMin: { value: v3(r[0]) }, uKMax: { value: v3(r[1]) }, uKPos: { value: v3(r[2]) } };
+      const sp: Spiegel = { uKontrast: { value: KONTRAST[zone] ?? 0 }, uWuerfel: { value: null }, uKMin: { value: v3(r[0]) }, uKMax: { value: v3(r[1]) }, uKPos: { value: v3(r[2]) } };
       this.spiegel.set(zone, sp);
       m = belege(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }), { art: 'innen', spiegel: sp });
       this.innenMat.set(zone, m);
@@ -253,6 +257,7 @@ export class Bauer {
   /** Verschmilzt alles; danach sind die Netze in Gruppen je Zone abgelegt. */
   fertig(): Map<string, THREE.Group> {
     const zonen = new Map<string, THREE.Group>();
+    kontaktSchatten(this.stapel);
     for (const [k, geos] of this.stapel) {
       const [zone, art, s, weite] = k.split('|');
       const name = zone.split(':')[0];

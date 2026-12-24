@@ -95,14 +95,26 @@ void main(){ float s=0., g=0.; for(int y=0;y<8;y++) for(int x=0;x<16;x++){ vec2 
   float r=uRate*(abs(log2(ziel/max(alt,1e-3)))>.8?4.:1.); gl_FragColor=vec4(uNeu>.5?ziel:mix(alt,ziel,clamp(r,0.,1.)),0.,0.,1.); }`;
 // Bausteine für beide Fassungen der zeitlichen Glättung
 const FIGUREN = 4;
-const FIGUR = `uniform vec4 uFig[${FIGUREN}], uVers[${FIGUREN}], uFigO[${FIGUREN}]; uniform mat4 uInv; uniform int uAnz;`;
-/** Gehende Figuren bewegen sich anders als die Welt hinter ihnen. Punkte im Umkreis ihres Körpers werden mit ihrer eigenen Bewegung zurückgerechnet. */
-const MITLAUF = (umkreis = '') => `float figur=0.; for(int i=0;i<${FIGUREN};i++){ if(i>=uAnz) break; if(all(lessThan(abs(vUv-uFig[i].xy),uFig[i].zw))){ ${umkreis} vec4 X=uInv*vec4(vUv*2.-1.,z*2.-1.,1.); vec3 O=X.xyz/X.w-uFigO[i].xyz;
-    if(dot(O.xz,O.xz)<uFigO[i].w&&O.y>.1&&O.y<2.1){ vec4 pf=p-X.w*uVers[i]; if(pf.w>0.){ v=pf.xy/pf.w*.5+.5; figur=1.; } break; } } }`;
+const FIGUR = '\n#ifdef MIT_FIGUR\nuniform vec4 uVers, uFigO; uniform mat4 uInv;\n#endif\n';
+/**
+ * Gehende Figuren bewegen sich anders als die Welt hinter ihnen. Nach dem Durchgang über das ganze Bild wird deshalb für jede
+ * nur ihr Ausschnitt noch einmal gerechnet (MIT_FIGUR): Punkte im Umkreis ihres Körpers holen das alte Bild mit ihrer eigenen
+ * Bewegung, alle anderen bleiben, wie sie sind. So kostet es nur dort etwas, wo jemand geht.
+ */
+const MITLAUF = (umkreis = '') => `
+  #ifdef MIT_FIGUR
+  { ${umkreis} vec4 X=uInv*vec4(vUv*2.-1.,z*2.-1.,1.); vec3 O=X.xyz/X.w-uFigO.xyz; if(dot(O.xz,O.xz)>uFigO.w||O.y<.1||O.y>2.1) discard;
+    vec4 pf=p-X.w*uVers; if(pf.w<=0.) discard; v=pf.xy/pf.w*.5+.5; }
+  #endif
+`;
 const ANTEIL = 'float weg=length((v-vUv)/uAus); float al=mix(.045,.16,nah)*(1.+min(weg*.25,1.5)); if(uNeu>.5||v.x<0.||v.y<0.||v.x>1.||v.y>1.||p.w<=0.) al=1.;';
-/** Wo das alte Bild gar nicht passt (Arme, Beine, andere Gehende), wird entlang der Kante geglättet statt nur rundherum weichgezeichnet. Das neue Bild muss dort überwiegen: Das alte ist auf den Farbbereich der Nachbarn gestutzt, also hart hell oder dunkel, und machte die Treppen. */
-const KANTE = `fremd=max(fremd,figur*.5); if(fremd>.05){ vec2 g=vec2(dot(a-b,L),dot(c-d,L)); float gl=length(g); if(gl>.03){ vec2 t=vec2(-g.y,g.x)/gl*uPx;
-    vec3 e=(stauch(texture2D(tBild,u+t*.9).rgb*f)+stauch(texture2D(tBild,u-t*.9).rgb*f))*.28+(stauch(texture2D(tBild,u+t*2.3).rgb*f)+stauch(texture2D(tBild,u-t*2.3).rgb*f))*.14+m*.16; gl=smoothstep(.03,.1,gl); we=mix(we,e,gl); al=max(al,.75*fremd*gl); } }`;
+/** An gehenden Figuren (Arme und Beine schwingen zusätzlich) wird entlang der Kante geglättet statt nur rundherum weichgezeichnet. Das neue Bild muss dort überwiegen: Das alte ist auf den Farbbereich der Nachbarn gestutzt, also hart hell oder dunkel, und machte die Treppen. */
+const KANTE = `
+  #ifdef MIT_FIGUR
+  fremd=max(fremd,.5); { vec2 g=vec2(dot(a-b,L),dot(c-d,L)); float gl=length(g); if(gl>.03){ vec2 t=vec2(-g.y,g.x)/gl*uPx;
+    vec3 e=(stauch(texture2D(tBild,u+t*.9).rgb*f)+stauch(texture2D(tBild,u-t*.9).rgb*f))*.28+(stauch(texture2D(tBild,u+t*2.3).rgb*f)+stauch(texture2D(tBild,u-t*2.3).rgb*f))*.14+m*.16; gl=smoothstep(.03,.1,gl); we=mix(we,e,gl); al=max(al,.75*fremd*gl); } }
+  #endif
+`;
 /**
  * Zeitliche Glättung und Hochrechnung in einem Schritt, in voller Auflösung. Das neue Bild ist um uJit verschoben
  * gerechnet; das alte wird über die Tiefe (nächster Punkt der Nachbarschaft, damit Kanten mitwandern) zurückgerückt
@@ -209,7 +221,6 @@ void main(){ vec2 u=vUv+uJit; vec3 m0=texture2D(tBild,u).rgb; vec3 f=vec3(1.);
 function halton(i: number, basis: number): number { let f = 1, r = 0; while (i > 0) { f /= basis; r += f * (i % basis); i = Math.floor(i / basis); } return r; }
 
 type Ziel = THREE.WebGLRenderTarget;
-const V4 = () => Array.from({ length: FIGUREN }, () => new THREE.Vector4());
 type Zeichne = (szene: THREE.Object3D, kamera: THREE.Camera) => void;
 
 export class Nach {
@@ -234,8 +245,9 @@ export class Nach {
   private mEnde: THREE.ShaderMaterial[] = [];
   private gr = new THREE.Vector2(); private uhr = 0; private neu = true;
   // zeitliche Glättung: zwei Bilder in voller Auflösung (altes und neues Ergebnis), Blick des letzten Bildes
-  private alt: Ziel[] = []; private mZeit: THREE.ShaderMaterial[] = []; private mEndeZ!: THREE.ShaderMaterial;
+  private alt: Ziel[] = []; private mZeit: THREE.ShaderMaterial[] = []; private mFigur: THREE.ShaderMaterial[] = []; private mEndeZ!: THREE.ShaderMaterial;
   private vp = new THREE.Matrix4(); private vpAlt = new THREE.Matrix4(); private ort = new THREE.Vector3(); private ortAlt = new THREE.Vector3(); private nr = 0; private frisch = true;
+  private wahl: { w: number; feld: THREE.Vector4; ort: THREE.Vector4; vers: THREE.Vector4 }[] = [];
 
   /** zeichne = das ursprüngliche renderer.render */
   constructor(private r: THREE.WebGLRenderer, private zeichne: Zeichne) {
@@ -276,7 +288,8 @@ export class Nach {
     this.alt = [0, 1].map(() => {
       return new THREE.WebGLRenderTarget(4, 4, this.vereint ? { ...ohne } : { ...ohne, ...hdr });
     });
-    this.mZeit = [{}, { MIT_AO: '' }].map((d) => { const z = m(this.vereint ? VEREINT_FS : ZEIT_FS, { tBild: null, tTiefe: null, tAlt: null, tAo: null, tBel: null, tB1: null, uSchraeg: new THREE.Vector2(), uBloom: 0.16, uVig: 0.1, uPhase: 0, uBel: 1, uPx: new THREE.Vector2(), uJit: new THREE.Vector2(), uAus: new THREE.Vector2(), uRueck: new THREE.Matrix4(), uNeu: 1, uAo: 1, uScharf: 0.5, uFig: V4(), uVers: V4(), uFigO: V4(), uInv: new THREE.Matrix4(), uAnz: 0 }, d, VS_BEL); return z; });
+    this.mZeit = [{}, { MIT_AO: '' }].map((d) => { const z = m(this.vereint ? VEREINT_FS : ZEIT_FS, { tBild: null, tTiefe: null, tAlt: null, tAo: null, tBel: null, tB1: null, uSchraeg: new THREE.Vector2(), uBloom: 0.16, uVig: 0.1, uPhase: 0, uBel: 1, uPx: new THREE.Vector2(), uJit: new THREE.Vector2(), uAus: new THREE.Vector2(), uRueck: new THREE.Matrix4(), uNeu: 1, uAo: 1, uScharf: 0.5, uVers: new THREE.Vector4(), uFigO: new THREE.Vector4(), uInv: new THREE.Matrix4() }, d, VS_BEL); return z; });
+    this.mFigur = this.mZeit.map((z) => { const f = z.clone(); f.defines = { ...z.defines, MIT_FIGUR: '' }; f.uniforms = z.uniforms; return f; });
     this.mWeich = m(WEICH_FS, { tAo: null, uPx: new THREE.Vector2() });
     this.mHell = m(HELL_FS, { tBild: null, tBel: null, uPx: new THREE.Vector2(), uBel: 1 }, {}, VS_BEL);
     this.mKlein = m(KLEIN_FS, { tBild: null, uPx: new THREE.Vector2() });
@@ -312,26 +325,32 @@ export class Nach {
     if (!this.an) { r.compile(szene, kamera); return; }
     r.setRenderTarget(this.ziel); r.compile(szene, kamera);
     // Die Schritte genau so anmelden, wie sie laufen (in ein Zwischenbild oder auf den Schirm), sonst entstehen sie im ersten Bild noch einmal
-    for (const m of [this.mTief, this.mAo, this.mWeich, this.mHell, this.mKlein, this.mMess, this.mBel, this.mSumme, ...this.mZeit]) { this.netz.material = m; r.compile(this.s, this.k); }
+    for (const m of [this.mTief, this.mAo, this.mWeich, this.mHell, this.mKlein, this.mMess, this.mBel, this.mSumme, ...this.mZeit, ...this.mFigur]) { this.netz.material = m; r.compile(this.s, this.k); }
     r.setRenderTarget(null);
     for (const m of this.vereint ? this.mEnde : [...this.mEnde, this.mEndeZ]) { this.netz.material = m; r.compile(this.s, this.k); }
   }
 
-  /** Welche Figuren gehen gerade, wo sind sie im Bild und wie weit sind sie seit dem letzten Bild gekommen? Aufzurufen, solange vpAlt noch der alte Blick ist. */
-  private figuren(u: Record<string, THREE.IUniform>, k: THREE.PerspectiveCamera) {
-    const e = this.vp.elements, pe = k.projectionMatrix.elements, wahl: { w: number; o: THREE.Vector3; a: THREE.Vector3 }[] = [];
+  /** Welche Figuren gehen gerade, und wie weit sind sie seit dem letzten Bild gekommen? Aufzurufen, solange vpAlt noch der alte Blick ist. */
+  private figuren(u: Record<string, THREE.IUniform>, k: THREE.PerspectiveCamera, W: number, H: number) {
+    const e = this.vp.elements, pe = k.projectionMatrix.elements; let n = 0; this.wahl.length = 0;
     for (const [g, a] of gehende) {
       const o = g.position, x = o.x, y = o.y + 1, z = o.z, w = e[3] * x + e[7] * y + e[11] * z + e[15], d = o.distanceToSquared(a);
-      if (w > 0.8 && w < 22 && d > 1e-7 && d < 1) wahl.push({ w, o, a });
+      if (w > 0.8 && w < 22 && d > 1e-7 && d < 1) {
+        const nah = Math.max(0.5, w - 0.4), mx = (e[0] * x + e[4] * y + e[8] * z + e[12]) / w, my = (e[1] * x + e[5] * y + e[9] * z + e[13]) / w, bx = (0.8 * pe[0]) / nah, by = (1.2 * pe[5]) / nah;
+        const x0 = Math.max(0, Math.floor((mx - bx + 1) * 0.5 * W)), x1 = Math.min(W, Math.ceil((mx + bx + 1) * 0.5 * W)), y0 = Math.max(0, Math.floor((my - by + 1) * 0.5 * H)), y1 = Math.min(H, Math.ceil((my + by + 1) * 0.5 * H));
+        if (x1 > x0 && y1 > y0) this.wahl.push({ w, feld: new THREE.Vector4(x0, y0, x1 - x0, y1 - y0), ort: new THREE.Vector4(x, o.y, z, 0.42), vers: new THREE.Vector4(x - a.x, o.y - a.y, z - a.z, 0).applyMatrix4(this.vpAlt) });
+      }
+      if (g.parent) a.copy(o); else gehende.delete(g);
     }
-    wahl.sort((a, b) => a.w - b.w); u.uAnz.value = Math.min(FIGUREN, wahl.length);
-    for (let i = 0; i < u.uAnz.value; i++) {
-      const { w, o, a } = wahl[i], x = o.x, y = o.y + 1, z = o.z;
-      u.uFig.value[i].set(((e[0] * x + e[4] * y + e[8] * z + e[12]) / w) * 0.5 + 0.5, ((e[1] * x + e[5] * y + e[9] * z + e[13]) / w) * 0.5 + 0.5, (0.8 * pe[0] * 0.5) / Math.max(0.5, w - 0.4), (1.2 * pe[5] * 0.5) / Math.max(0.5, w - 0.4));
-      u.uFigO.value[i].set(x, o.y, z, 0.42); u.uVers.value[i].set(x - a.x, o.y - a.y, z - a.z, 0).applyMatrix4(this.vpAlt);
-    }
-    for (const [g, a] of gehende) if (g.parent) a.copy(g.position); else gehende.delete(g);
-    u.uInv.value.copy(this.vp).invert();
+    // die nächsten zählen; von hinten nach vorn, damit die vordere gilt
+    this.wahl.sort((a, b) => a.w - b.w); n = Math.min(FIGUREN, this.wahl.length); this.wahl.length = n; this.wahl.reverse();
+    if (n) u.uInv.value.copy(this.vp).invert();
+  }
+  private figurenLauf(m: THREE.ShaderMaterial, ziel: Ziel) {
+    if (!this.wahl.length) return;
+    const r = this.r, leeren = r.autoClear, u = m.uniforms; r.autoClear = false; ziel.scissorTest = true;
+    for (const f of this.wahl) { ziel.scissor.copy(f.feld); u.uFigO.value.copy(f.ort); u.uVers.value.copy(f.vers); m.uniformsNeedUpdate = true; this.lauf(m, ziel); }
+    ziel.scissorTest = false; ziel.scissor.set(0, 0, ziel.width, ziel.height); r.autoClear = leeren;
   }
 
   render(szene: THREE.Object3D, kamera: THREE.Camera) {
@@ -375,12 +394,12 @@ export class Nach {
       this.vp.multiplyMatrices(k.projectionMatrix, k.matrixWorldInverse); this.ort.setFromMatrixPosition(k.matrixWorld);
       if (this.ort.distanceToSquared(this.ortAlt) > 9) this.frisch = true;
       const m = this.mZeit[st > 1 ? 1 : 0], u = m.uniforms;
-      this.figuren(u, k);
+      this.figuren(u, k, W, H);
       u.uRueck.value.copy(this.vp).invert().premultiply(this.vpAlt); this.vpAlt.copy(this.vp); this.ortAlt.copy(this.ort);
       u.tBild.value = bild; u.tTiefe.value = this.ziel.depthTexture; u.tAlt.value = this.alt[0].texture; u.tAo.value = this.ao.texture; u.tBel.value = bel; u.uBel.value = this.belichtung;
       u.tB1.value = this.bSumme.texture; u.uPhase.value = this.nr; u.uSchraeg.value.set(0.75 / w, (this.nr & 1 ? 0.75 : -0.75) / h);
       u.uPx.value.set(1 / w, 1 / h); u.uJit.value.set(-jx / w, -jy / h); u.uAus.value.set(1 / W, 1 / H); u.uNeu.value = this.frisch ? 1 : 0; u.uScharf.value = this.schaerfe; this.frisch = false;
-      this.lauf(m, this.alt[1]); this.alt.reverse(); this.zeige(this.alt[0]);
+      this.lauf(m, this.alt[1]); if (!u.uNeu.value) this.figurenLauf(this.mFigur[st > 1 ? 1 : 0], this.alt[1]); this.alt.reverse(); this.zeige(this.alt[0]);
       r.info.autoReset = zaehlen; return;
     }
     if (zeitlich) {
@@ -388,11 +407,11 @@ export class Nach {
       this.vp.multiplyMatrices(k.projectionMatrix, k.matrixWorldInverse); this.ort.setFromMatrixPosition(k.matrixWorld);
       if (this.ort.distanceToSquared(this.ortAlt) > 9) this.frisch = true; // Ortswechsel: neu anfangen
       const m = this.mZeit[st > 1 ? 1 : 0], u = m.uniforms;
-      this.figuren(u, k);
+      this.figuren(u, k, W, H);
       u.uRueck.value.copy(this.vp).invert().premultiply(this.vpAlt); this.vpAlt.copy(this.vp); this.ortAlt.copy(this.ort);
       u.tBild.value = bild; u.tTiefe.value = this.ziel.depthTexture; u.tAlt.value = this.alt[0].texture; u.tAo.value = this.ao.texture; u.tBel.value = bel; u.uBel.value = this.belichtung;
       u.uPx.value.set(1 / w, 1 / h); u.uJit.value.set(-jx / w, -jy / h); u.uAus.value.set(1 / W, 1 / H); u.uNeu.value = this.frisch ? 1 : 0; u.uScharf.value = this.schaerfe; this.frisch = false;
-      this.lauf(m, this.alt[1]); this.alt.reverse(); bild = this.alt[0].texture; bw = W; bh = H;
+      this.lauf(m, this.alt[1]); if (!u.uNeu.value) this.figurenLauf(this.mFigur[st > 1 ? 1 : 0], this.alt[1]); this.alt.reverse(); bild = this.alt[0].texture; bw = W; bh = H;
     } else this.frisch = true;
     if (st > 0) hof();
     const ende = zeitlich ? this.mEndeZ : this.mEnde[0], e = ende.uniforms;

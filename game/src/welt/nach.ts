@@ -94,7 +94,7 @@ void main(){ float s=0., g=0.; for(int y=0;y<8;y++) for(int x=0;x<16;x++){ vec2 
   float mittel=exp2(s/g)*uBel; float ziel=clamp(pow(.25/max(mittel,1e-4),.62),.62,uMax); float alt=texture2D(tAlt,vec2(.5)).r;
   float r=uRate*(abs(log2(ziel/max(alt,1e-3)))>.8?4.:1.); gl_FragColor=vec4(uNeu>.5?ziel:mix(alt,ziel,clamp(r,0.,1.)),0.,0.,1.); }`;
 // Bausteine für beide Fassungen der zeitlichen Glättung
-const FIGUREN = 4;
+const FIGUREN = 3;
 const FIGUR = '\n#ifdef MIT_FIGUR\nuniform vec4 uVers, uFigO; uniform mat4 uInv;\n#endif\n';
 /**
  * Gehende Figuren bewegen sich anders als die Welt hinter ihnen. Nach dem Durchgang über das ganze Bild wird deshalb für jede
@@ -335,10 +335,10 @@ export class Nach {
     const e = this.vp.elements, pe = k.projectionMatrix.elements; let n = 0; this.wahl.length = 0;
     for (const [g, a] of gehende) {
       const o = g.position, x = o.x, y = o.y + 1, z = o.z, w = e[3] * x + e[7] * y + e[11] * z + e[15], d = o.distanceToSquared(a);
-      if (w > 0.8 && w < 22 && d > 1e-7 && d < 1) {
-        const nah = Math.max(0.5, w - 0.4), mx = (e[0] * x + e[4] * y + e[8] * z + e[12]) / w, my = (e[1] * x + e[5] * y + e[9] * z + e[13]) / w, bx = (0.8 * pe[0]) / nah, by = (1.2 * pe[5]) / nah;
+      if (w > 0.8 && w < 14 && d > 1e-7 && d < 1) {
+        const nah = Math.max(0.5, w - 0.4), mx = (e[0] * x + e[4] * y + e[8] * z + e[12]) / w, my = (e[1] * x + e[5] * y + e[9] * z + e[13]) / w, bx = (0.62 * pe[0]) / nah, by = (1.05 * pe[5]) / nah;
         const x0 = Math.max(0, Math.floor((mx - bx + 1) * 0.5 * W)), x1 = Math.min(W, Math.ceil((mx + bx + 1) * 0.5 * W)), y0 = Math.max(0, Math.floor((my - by + 1) * 0.5 * H)), y1 = Math.min(H, Math.ceil((my + by + 1) * 0.5 * H));
-        if (x1 > x0 && y1 > y0) this.wahl.push({ w, feld: new THREE.Vector4(x0, y0, x1 - x0, y1 - y0), ort: new THREE.Vector4(x, o.y, z, 0.42), vers: new THREE.Vector4(x - a.x, o.y - a.y, z - a.z, 0).applyMatrix4(this.vpAlt) });
+        if (x1 > x0 && y1 > y0) this.wahl.push({ w, feld: new THREE.Vector4(x0, y0, x1 - x0, y1 - y0), ort: new THREE.Vector4(x, o.y, z, 0.36), vers: new THREE.Vector4(x - a.x, o.y - a.y, z - a.z, 0).applyMatrix4(this.vpAlt) });
       }
       if (g.parent) a.copy(o); else gehende.delete(g);
     }

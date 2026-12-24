@@ -40,7 +40,7 @@ export const LEXIKON: Eintrag[] = [
   { id: 'marcus', titel: { de: 'Ein Wagen ohne Pferd', en: 'A carriage without a horse' }, quelle: 'Wikipedia: Schmelz (Wien)', text: {
     de: 'Der Erfinder Siegfried Marcus soll auf der Schmelz eines seiner Motorfahrzeuge ausprobiert haben. In welchem Jahr, ist nicht sicher belegt. Auch das gehört zur Geschichte: Manches bleibt offen.',
     en: 'The inventor Siegfried Marcus is said to have tested one of his motor vehicles on the Schmelz. The exact year isn’t certain. That’s part of history too: some things stay open.' } },
-  { id: 'bienen', titel: { de: 'Ein Garten zum Anfassen', en: 'A hands-on garden' }, quelle: 'Allgemeinwissen Biologie', text: {
-    de: 'Honigbienen leben in Völkern mit Zehntausenden Tieren. Die meisten Wildbienen leben dagegen allein. Beide bestäuben Blüten, und ohne sie gäbe es viel weniger Obst und Gemüse.',
-    en: 'Honey bees live in colonies of tens of thousands. Most wild bees, however, live alone. Both pollinate flowers, and without them there would be far less fruit and vegetables.' } },
+  { id: 'bienen', titel: { de: 'Ein Garten zum Anfassen', en: 'A hands-on garden' }, quelle: 'Landwirtschaftsministerium (BMLUK), Weltbienentag; NABU, Solitärbienen', text: {
+    de: 'Ein Volk der Honigbiene hat rund 20.000 bis 50.000 Bienen. Die meisten Bienenarten leben dagegen allein. Honigbienen und Wildbienen bestäuben Blüten und helfen so mit, dass Pflanzen Früchte bilden.',
+    en: 'A honey bee colony has around 20,000 to 50,000 bees. Most bee species, however, live alone. Honey bees and wild bees pollinate flowers and so help plants to bear fruit.' } },
 ];

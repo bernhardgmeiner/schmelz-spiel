@@ -151,7 +151,7 @@ canvas.qr { display: block; width: min(17rem, 100%); height: auto; image-renderi
 .formular > label, .formular > div { grid-column: span 2; min-width: 0; }
 .formular > .breit { grid-column: 1 / -1; }
 .formular > .halb { grid-column: span 3; }
-.fenster :is(input:not([type]), input[type="text"], select, textarea) { width: 100%; font: 1rem/1.4 var(--text); color: var(--tinte); background: #fff; border: 2px solid var(--linie); border-radius: 9px; padding: .45em .65em; min-height: 2.75rem; }
+.fenster :is(input:not([type]), input[type="text"], select, textarea) { width: 100%; font: 1rem/1.4 var(--text); color: var(--tinte); background: #fff; border: 2px solid var(--feldrand, #8a7d66); border-radius: 9px; padding: .45em .65em; min-height: 2.75rem; }
 .fenster textarea { resize: vertical; }
 .fenster input[type="range"] { width: 100%; }
 .fenster button.klein { width: auto; padding: .3em .8em; min-height: 2.4rem; border-color: var(--linie); font-size: .95rem; }

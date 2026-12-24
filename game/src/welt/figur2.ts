@@ -69,7 +69,7 @@ const FERN_AB = 13;
 let verzeichnis: { koerper: Record<string, KoerperInfo> } | null = null;
 let bewegung: { becken: [number, number, number]; clips: Record<string, { dauer: number; schleife: boolean; tempo: number }> } | null = null;
 let rohClips: THREE.AnimationClip[] = [];
-let haarMat: THREE.Material | null = null;
+let haarMat: THREE.Material | null = null, haarInnen: THREE.Material | null = null, haarAussen: THREE.Material | null = null;
 const koerper: Record<string, Koerper> = {};
 const wartend = new Set<Figur>();
 const alle = new Set<Figur>();
@@ -116,9 +116,9 @@ export function ausWahl(w: Parameters<typeof alt.ausWahl>[0]): FigurOpt {
 }
 
 // ---------------------------------------------------------------- Laden
-function material(karte: THREE.Texture, haar: boolean) {
+function material(karte: THREE.Texture, haar: boolean, seite: THREE.Side = haar ? THREE.DoubleSide : THREE.FrontSide) {
   karte.colorSpace = THREE.SRGBColorSpace; karte.flipY = false; karte.anisotropy = 4;
-  const m = belege(new THREE.MeshLambertMaterial({ map: karte, vertexColors: true, alphaTest: haar ? 0.06 : 0.5, transparent: haar, side: haar ? THREE.DoubleSide : THREE.FrontSide }), { art: 'beide', stoff: null });
+  const m = belege(new THREE.MeshLambertMaterial({ map: karte, vertexColors: true, alphaTest: haar ? 0.06 : 0.5, transparent: haar, side: seite }), { art: 'beide', stoff: null });
   m.color.setScalar(1 / GRUND);
   return m;
 }
@@ -129,7 +129,7 @@ function lade(): Promise<void> {
   const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   geladen = (async () => {
     const [v, b, g, h] = await Promise.all([fetch(BASIS + 'figuren.json').then((r) => r.json()), fetch(BASIS + 'bewegung.json').then((r) => r.json()), gltf.loadAsync(BASIS + 'bewegung.glb'), bild('haare.webp')]);
-    rohClips = g.animations; haarMat = material(h, true); bewegung = b; verzeichnis = v;
+    rohClips = g.animations; haarMat = material(h, true); haarInnen = material(h, true, THREE.BackSide); haarAussen = material(h, true, THREE.FrontSide); haarMat.forceSinglePass = true; bewegung = b; verzeichnis = v;
     // Körper nacheinander holen, damit das Spiel dazwischen flüssig bleibt
     const gebraucht = [...new Set([...wartend].map((f) => waehle(f.opt)))], rest = Object.keys(v.koerper).filter((id) => !gebraucht.includes(id));
     for (const id of [...gebraucht, ...rest]) {
@@ -245,7 +245,10 @@ function mache(f: Figur, k: Koerper) {
   const mitKittel = !!o.kittel && !!k.kittel, mantel = o.frisur === 'tuch' && k.kittelTuch ? k.kittelTuch : k.kittel; // unter dem Kopftuch die Fassung ohne verdeckte Flächen
   const dazu = (g: THREE.BufferGeometry, i: 0 | 1) => (mitKittel ? mergeGeometries([g, mantel![i]], false)! : g);
   n.nah.push(netz(faerbe(dazu(sack ? k.mitSack : k.nah, 0), k, o), k.mat, true)); n.fern.push(netz(faerbe(dazu(sack ? k.mitSackFern : k.fern, 1), k, o), k.mat, false));
-  if (h) { n.nah.push(netz(faerbe(h[0], null, o), haarMat!, true)); n.fern.push(netz(faerbe(h[1], null, o), haarMat!, false)); }
+  if (h) { // aus der Nähe erst die Innenseite der Haare, dann die Außenseite; in der Ferne genügt ein Durchgang
+    const g = faerbe(h[0], null, o), innen = netz(g, haarInnen!, true), aussen = netz(g, haarAussen!, true); innen.castShadow = false;
+    n.nah.push(innen, aussen); n.fern.push(netz(faerbe(h[1], null, o), haarMat!, false));
+  }
   // Baukastenfigur abbauen, Gruppe und Schatten bleiben
   const leib = f.gruppe.getObjectByName('leib') as THREE.SkinnedMesh | undefined;
   if (leib) { leib.removeFromParent(); leib.geometry.dispose(); leib.skeleton.dispose(); }
@@ -466,6 +469,13 @@ export function raeumeSicht(kamera: THREE.Vector3, bleibt: (Figur | null | undef
     if (!weg && zl > 0.01) { const t = THREE.MathUtils.clamp((dx * zx + dz * zz) / zl, 0, 0.92); weg = Math.hypot(dx - zx * t, dz - zz * t) < 0.55; }
     if (weg) a.gruppe.visible = false;
   }
+}
+/**
+ * Fürs Schattenbild genügt die einfache Fassung der Figur (rund ein Sechstel der Dreiecke): Der Schatten ist ohnehin weich.
+ * Der Himmel schaltet sie nur um, während er das Schattenbild zeichnet, und danach zurück.
+ */
+export function schattenFassung(an: boolean) {
+  for (const a of alle) { const n = a.neu; if (!n || n.istFern || !a.gruppe.visible) continue; for (const s of n.nah) s.visible = !an; for (const s of n.fern) s.visible = an; }
 }
 /** Wie oft ein Fuß seit Beginn aufgesetzt hat (für Schrittgeräusche); -1 bei der Baukastenfigur */
 export function schritte(f: Figur) { return f.neu ? Math.floor(f.neu.takt * 2 + 0.92) : -1; }

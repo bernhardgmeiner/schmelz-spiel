@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { jahreszeit, stunde } from '../kern/stand';
 import type { Bauer } from './bauer';
+import { schattenFassung } from './figur2';
 import { gemeinsam, naechsteLampen } from './stoffe';
 
 /** Halbe Kantenlänge des Schattenbilds in Metern: 44 m Sichtweite der Schatten und 8 m Spielraum zum Gehen, ohne neu zu zeichnen */
@@ -129,7 +130,8 @@ export class Himmel {
       if (voll) { ohne(bewegtes, () => roh([this.sonne], szene, kamera)); groesse = s.mapSize.x; this.schattenNeu = false; sm.needsUpdate = true; }
       // ins kleine Schattenbild kommt nur, was nahe genug steht, um darin zu landen
       const m = this.sonne2.target.position, fern = bewegtes.filter((o) => { const e = o.matrixWorld.elements; return Math.abs(e[12] - m.x) > WEITE / 2 + 14 || Math.abs(e[14] - m.z) > WEITE / 2 + 14; });
-      ohne(fern.length ? festes.concat(fern) : festes, () => roh([this.sonne2], szene, kamera));
+      schattenFassung(true);
+      try { ohne(fern.length ? festes.concat(fern) : festes, () => roh([this.sonne2], szene, kamera)); } finally { schattenFassung(false); }
     };
   }
   /** Zweites Schattenbild nur für Bewegliches: ein Licht ohne Helligkeit an derselben Stelle wie die Sonne (siehe schattenFilter in stoffe.ts) */
@@ -181,7 +183,7 @@ export class Himmel {
     if (Math.abs(stunde() - this.letzteStunde) > 0.05) this.setze();
     if (this.nacht > 0.05 && ++this.lampenUhr % 12 === 0) naechsteLampen(pos);
     // Die Schattenkamera bleibt stehen, bis man sich ein Stück entfernt hat (siehe schattenTeilen), und rastet im Texelraster ein
-    if (this.schattenNeu || Math.hypot(pos.x - this.schattenMitte.x, pos.z - this.schattenMitte.z) > WEITE - 44 || Math.abs(pos.y - this.schattenMitte.y) > 6) {
+    if (this.schattenNeu || Math.hypot(pos.x - this.schattenMitte.x, pos.z - this.schattenMitte.z) > WEITE - 40 || Math.abs(pos.y - this.schattenMitte.y) > 6) {
       this.schattenMitte.copy(pos); this.schattenNeu = true;
       const r = this.richtung, q = new THREE.Vector3(0, 1, 0).cross(r).normalize(), o = r.clone().cross(q), T = (2 * WEITE) / this.sonne.shadow.mapSize.x * 8;
       const a = Math.round(pos.dot(q) / T) * T, b = Math.round(pos.dot(o) / T) * T, c = Math.round(pos.dot(r) / 4) * 4;

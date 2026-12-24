@@ -29,7 +29,7 @@ class Netze {
     g.fillStyle = '#fff'; for (let i = 0; i < 8; i++) { g.fillRect(i * m, 0, this.draht, S); g.fillRect(0, i * m, S, this.draht); }
     const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2)); geo.computeVertexNormals();
-    const netz = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: this.farbe, alphaMap: t, transparent: true, depthWrite: false, side: THREE.DoubleSide })); netz.matrixAutoUpdate = false; netz.renderOrder = 3; return netz;
+    const netz = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: this.farbe, alphaMap: t, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true })); netz.matrixAutoUpdate = false; netz.renderOrder = 3; return netz;
   }
 }
 

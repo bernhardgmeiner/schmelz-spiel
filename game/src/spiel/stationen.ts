@@ -172,7 +172,8 @@ export function animiereCharaktere(liste: Bewohner[], zeit: number, pos: THREE.V
 // ---------- Fundstücke von 1973 ----------
 /** Kleine Dinge am Boden: ein Zettel mit einem Gegenstand darauf. Sie drehen sich nicht und leuchten nicht. */
 export class Funde {
-  readonly liste: { f: Fundstueck; pos: THREE.Vector3; g: THREE.Group }[];
+  /** weg = schon gefunden */
+  readonly liste: { f: Fundstueck; pos: THREE.Vector3; g: THREE.Group; weg: boolean }[];
   constructor(szene: THREE.Scene, private da: () => string[]) {
     const papier = ding(0xe9dfc6), messing = ding(0x9a7a3c, 'metall'), dunkel = ding(0x4a3f36);
     this.liste = FUNDE.map((f, i) => {
@@ -182,18 +183,18 @@ export class Funde {
       blatt.castShadow = true;
       g.add(blatt, sache); g.position.set(f.ort[0], f.ort[1], f.ort[2]); g.rotation.y = i * 1.7;
       szene.add(g);
-      return { f, pos: new THREE.Vector3(...f.ort), g };
+      return { f, pos: new THREE.Vector3(...f.ort), g, weg: false };
     });
     this.zeige();
   }
   /** Gefundene verschwinden aus der Welt. */
-  zeige() { const da = this.da(); for (const x of this.liste) x.g.visible = !da.includes(x.f.id); }
+  zeige() { const da = this.da(); for (const x of this.liste) { x.weg = da.includes(x.f.id); x.g.visible = !x.weg; } }
   get offen() { const da = this.da(); return this.liste.filter((x) => !da.includes(x.f.id)); }
 }
 
 // ---------- Tafeln ----------
 /** Wissenstafeln: schlanke Stelen aus Stahl, auf beiden Seiten bedruckt. Von jeder Seite erkennt man Zeichen und Titel. */
-export function baueTafeln(szene: THREE.Scene): { id: string; pos: THREE.Vector3 }[] {
+export function baueTafeln(szene: THREE.Scene): { id: string; pos: THREE.Vector3; g: THREE.Group }[] {
   const stahl = ding(0x3a4148, 'metall'), B = 0.6, H = 0.86;
   const bedrucke = (id: string) => bildflaeche(B, H, (c, w, h) => {
     const titel = l(LEXIKON.find((x) => x.id === id)!.titel);
@@ -214,7 +215,7 @@ export function baueTafeln(szene: THREE.Scene): { id: string; pos: THREE.Vector3
     vorne.position.set(0, 1.08, -0.017); vorne.rotation.y = Math.PI; hinten.position.set(0, 1.08, 0.017); g.add(vorne, hinten);
     g.position.set(x, y, z); g.rotation.y = blick;
     szene.add(g);
-    return { id, pos: new THREE.Vector3(x, y, z) };
+    return { id, pos: new THREE.Vector3(x, y, z), g };
   });
 }
 

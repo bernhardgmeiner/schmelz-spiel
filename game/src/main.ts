@@ -32,6 +32,7 @@ import { baueWelt, type Welt } from './welt';
 import { DACH_Y, stockwerk } from './welt/masse';
 import { bildketteMoeglich, bildtonEinrichten, Nach } from './welt/nach';
 import { augenhoehe, figurenEingesetzt, figurenVorladen, raeumeSicht, setzeFigurenStufe } from './welt/figur2';
+import { matrizen } from './welt/matrizen';
 import { programmeFertig, schattenFilter } from './welt/stoffe';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -76,11 +77,12 @@ const kamera = new THREE.PerspectiveCamera(56, 1, 0.1, 1000);
 // Alles, was die Szene auf den Bildschirm zeichnet (auch der Fotomodus), läuft durch die Bildkette
 const zeichne = renderer.render.bind(renderer);
 const nach = new Nach(renderer, zeichne);
-renderer.render = (s, k) => (s === szene && renderer.getRenderTarget() === null ? nach.render(s, k) : zeichne(s, k));
+szene.matrixWorldAutoUpdate = false; // siehe matrizen.ts
+renderer.render = (s, k) => (s === szene && matrizen(szene), s === szene && renderer.getRenderTarget() === null ? nach.render(s, k) : zeichne(s, k));
 
 const STUFEN = [{ px: 0.75, schatten: 0 }, { px: 1, schatten: 1024 }, { px: 1.6, schatten: 2048 }];
 /** Anteil der Auflösung, mit dem die Bildkette die Szene rechnet (je Kante). Die zeitliche Glättung rechnet daraus über mehrere Bilder ein volles Bild hoch. */
-const MASSSTAB = [1, 0.8, 0.75];
+const MASSSTAB = [1, 0.75, 0.7], FLAECHE_MAX = [Infinity, 1.33e6, 1.7e6];
 let stufe = 1;
 /** Automatik: Anteil der Auflösung, passt sich laufend der Bildrate an */
 let dichte = 1;
@@ -98,8 +100,10 @@ function setzeStufe(n: number) {
  */
 function setzeDichte(d: number) {
   dichte = d;
-  const hoch = nach.moeglich && stufe > 0, flaeche = hoch ? Math.min(1, Math.max(0.75, Math.round((d / 0.8) * 20) / 20)) : d, px = Math.min(devicePixelRatio, STUFEN[stufe].px) * flaeche;
-  nach.massstab = hoch ? MASSSTAB[stufe] * Math.max(d, 0.8) : 1; nach.schaerfe = hoch ? 0.42 + (1 - nach.massstab) * 0.7 : 0.28 + (1 - d) * 0.9;
+  const hoch = nach.moeglich && stufe > 0, flaeche = hoch ? Math.min(1, Math.max(0.75, Math.round((d / 0.8) * 20) / 20)) : d, voll = Math.min(devicePixelRatio, STUFEN[stufe].px);
+  // Auf großen Schirmen hat die Zeichenfläche höchstens so viele Bildpunkte wie in FLAECHE_MAX (Full HD: mittel Faktor 0,8, hoch 0,9), kleine bleiben scharf
+  const px = voll * flaeche * (hoch ? THREE.MathUtils.clamp(Math.round(Math.sqrt(FLAECHE_MAX[stufe] / (innerWidth * innerHeight * voll * voll)) * 20) / 20, 0.75, 1) : 1);
+  nach.massstab = hoch ? MASSSTAB[stufe] * Math.max(d, 0.8) : 1; nach.schaerfe = hoch ? 0.42 + (1 - nach.massstab * (px / voll)) * 0.7 : 0.28 + (1 - d) * 0.9;
   if (Math.abs(gesetztPx - px) > 1e-3) { gesetztPx = px; renderer.setPixelRatio(px); groesse(); }
 }
 let gesetztPx = -1, schonBis = 0;
@@ -112,7 +116,7 @@ function groesse() {
   kamera.updateProjectionMatrix();
 }
 const wunschStufe = () => ({ auto: eingabe.touch ? 1 : 2, niedrig: 0, mittel: 1, hoch: 2 })[stand.einst.qualitaet];
-addEventListener('resize', groesse);
+addEventListener('resize', () => { setzeDichte(dichte); groesse(); });
 
 // ---------- Zustand ----------
 const eingabe = new Eingabe($('welt'));
@@ -815,8 +819,9 @@ function schleife() {
   if (gl) { const z = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); if (z) { zaeune.push({ z, t: performance.now() }); gl.flush(); } }
 }
 /**
- * Automatische Qualität: Ein scharfes Bild mit ruhigen 30 Bildern zählt mehr als ein weiches mit 60. Erst kleiner rechnen, dann eine Stufe herunter.
- * Läuft es lange ruhig und schnell, geht es auch wieder hinauf (höchstens zweimal je Sitzung, damit es nicht pendelt).
+ * Automatische Qualität: „Hoch“ bleibt nur, wenn es mindestens rund 40 Bilder schafft, denn darunter ruckelt es im Takt des Schirms, und „mittel“ sieht fast gleich aus.
+ * Ab „mittel“ zählt ein scharfes Bild mit ruhigen 30 Bildern mehr als ein weiches mit 60: erst kleiner rechnen, dann eine Stufe herunter.
+ * Läuft es lange ruhig und schnell, geht es wieder hinauf. Nach „hoch“ nur einmal je Sitzung und nur, wenn „mittel“ den Schirm voll ausreizt, damit es nicht pendelt.
  * Nach dem Start, einem Stufenwechsel und jedem Stocken (Laden, Ortswechsel) wird ein paar Sekunden nicht gemessen.
  */
 function messe(dt: number) {
@@ -829,7 +834,10 @@ function messe(dt: number) {
   const fps = bilder / messung, dauer = messung;
   bilder = messung = 0;
   const kleinste = 0.6;
-  schnelleZeit = fps > 38 ? schnelleZeit + dauer : fps < 36 ? 0 : schnelleZeit;
+  const [ab, unter, warten] = stufe === 1 ? [57, 54, 45] : [38, 36, 30];
+  schnelleZeit = fps > ab ? schnelleZeit + dauer : fps < unter ? 0 : schnelleZeit;
+  zaeh = stufe === 2 ? Math.max(0, zaeh + (fps < 40 ? dauer : -dauer)) : 0;
+  if (zaeh > 8) { zaeh = ruhigeZeit = schnelleZeit = 0; dichteMax = 1; setzeStufe(1); return; }
   if (fps < 29 && dichte > kleinste) {
     if (ruhigeZeit < 6) dichteMax = Math.max(kleinste, dichte - 0.05); // Diese Auflösung war zu viel
     ruhigeZeit = schnelleZeit = 0; setzeDichte(Math.max(kleinste, dichte * THREE.MathUtils.clamp(Math.sqrt(fps / 34), 0.8, 0.95)));
@@ -838,11 +846,13 @@ function messe(dt: number) {
     if (ruhigeZeit > 5 && dichte < dichteMax - 0.01) { ruhigeZeit = 0; setzeDichte(Math.min(dichteMax, dichte + 0.08)); }
     else if (ruhigeZeit > 40 && dichteMax < 1) { ruhigeZeit = 0; dichteMax = Math.min(1, dichteMax + 0.1); } // vielleicht war es nur fremde Last
   }
-  if (schnelleZeit > 30 && dichte > 0.99 && stufe < wunschStufe() && hinauf < 2) { hinauf++; schnelleZeit = 0; dichteMax = 1; setzeStufe(stufe + 1); }
+  if (schnelleZeit > warten && dichte > 0.99 && stufe < wunschStufe() && hinauf[stufe] > 0) { hinauf[stufe]--; schnelleZeit = 0; dichteMax = 1; setzeStufe(stufe + 1); }
   traege = fps < 26 && dichte <= kleinste + 0.01 ? traege + 1 : 0;
   if (traege >= 3 && stufe > 0) { traege = 0; dichteMax = 1; schnelleZeit = 0; setzeStufe(stufe - 1); }
 }
-let schnelleZeit = 0, hinauf = 0;
+let schnelleZeit = 0, zaeh = 0;
+/** So oft darf es von dieser Stufe aus noch hinaufgehen */
+const hinauf = [2, 1];
 
 function bild(dt: number) {
   zeit += dt;
@@ -859,6 +869,11 @@ function bild(dt: number) {
   welt!.himmel.update(dt, zeit, mitte, innen);
   welt!.leben.update(dt, zeit, mitte, welt!.zeigt);
   welt!.sichtbarkeit(kamera.position);
+  // Kleine Dinge, die man von hier nicht sieht oder nicht erkennt, kosten sonst je zwei bis zwanzig Zeichenaufrufe
+  const nahGenug = (p: THREE.Vector3, w: number) => p.distanceToSquared(kamera.position) < w * w && welt!.offen(p);
+  for (const x of tafeln) x.g.visible = nahGenug(x.pos, 60);
+  for (const x of funde.liste) x.g.visible = !x.weg && nahGenug(x.pos, 30);
+  kapsel.gruppe.visible = !!kapselSicht || nahGenug(kapsel.gruppe.position, 45);
   animiere(stationen, zeit, mitte, welt!.zeigt);
   animiereCharaktere(bewohner, zeit, mitte, (id) => geschichte.ruft(id), gespraech?.id ?? null, welt!.zeigt);
   // Niemand steht der Kamera im Bild: wer zu nah davor oder zwischen Kamera und Aufgabe steht, wird für den Moment ausgeblendet

@@ -3,6 +3,7 @@
 // vorberechnete Raumlicht (siehe licht.ts) und die Spiegelung in glatten Böden.
 
 import * as THREE from 'three';
+import { jahreszeit } from '../kern/stand';
 
 /** Nummer = Ebene im Texturstapel. Zweiter Wert: Kachelgröße in Metern. */
 export const STOFFE = {
@@ -127,7 +128,6 @@ const leer2d = () => { const t = new THREE.DataTexture(new Uint8Array([255, 255,
 export const gemeinsam = {
   uFarbe: { value: null as THREE.Texture | null },
   uStapel: { value: null as THREE.Texture | null },
-  uKachel: { value: KACHEL },
   uL0: { value: leer3d() as THREE.Data3DTexture },
   uL1: { value: leer3d() as THREE.Data3DTexture },
   uBoden: { value: leer2d() as THREE.Texture },
@@ -175,6 +175,9 @@ export function schattenFilter() {
 				for ( int i = 0; i < 6; i ++ ) { float a = w + float( i ) * 2.39996; shadow += texture2DCompare( shadowMap, uv + vec2( cos( a ), sin( a ) ) * sqrt( ( float( i ) + 0.5 ) / 6.0 ) * e * 1.25, shadowCoord.z ); }
 				shadow = ( shadow + ecken * 0.4 ) / 8.0; }
 `;
+  // Ohne Ableitungen lesen (das Schattenbild hat keine Verkleinerungen): Mit texture2D darf Direct3D die Verzweigungen nicht überspringen
+  // und liest für jeden Bildpunkt immer alle 22 Proben. Das war fast die halbe Zeit der Szene.
+  C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.replace('unpackRGBAToDepth( texture2D( depths, uv ) )', 'unpackRGBAToDepth( textureLod( depths, uv, 0.0 ) )');
   const a = C.shadowmap_pars_fragment.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )'), b = C.shadowmap_pars_fragment.indexOf('#elif defined( SHADOWMAP_TYPE_VSM )');
   if (a > 0 && b > a) C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.slice(0, a) + '#elif defined( SHADOWMAP_TYPE_PCF_SOFT )\n' + neu + '\n\t\t' + C.shadowmap_pars_fragment.slice(b);
   // Zwei Schattenbilder für die Sonne (Festes und Bewegliches, siehe Himmel): Das erste Licht nimmt den dunkleren Wert aus beiden, das zweite hat keine Helligkeit
@@ -193,17 +196,23 @@ export function schattenFilter() {
 
 export interface Spiegel { uWuerfel: { value: THREE.Texture | null }; uKMin: { value: THREE.Vector3 }; uKMax: { value: THREE.Vector3 }; uKPos: { value: THREE.Vector3 } }
 
-const KOPF_F = /* glsl */ `
-precision highp sampler3D; precision highp sampler2DArray;
-uniform sampler2DArray uFarbe, uStapel; uniform float uKachel[${EBENEN}]; uniform sampler3D uL0, uL1; uniform sampler2D uBoden, uMaske; uniform vec3 uGMin, uGGr, uHimmelF, uSonneR, uSonneF; uniform float uSpiegelAn, uNacht; uniform vec4 uLampen[8];
+export const LATERNEN_GLSL = /* glsl */ `
+uniform vec4 uLampen[8];
 // Warmes Licht der Laternen
 vec3 laternen(vec3 p, vec3 n){ float s=0.; for(int i=0;i<8;i++){ vec4 l=uLampen[i]; if(l.w<.01) continue; vec3 d=l.xyz-p; float q=dot(d,d), r=l.w>1.5?9000.:l.w>1.2?1700.:260.; if(q>r) continue; float f=1.-q/r; s+=l.w*max(dot(n,d)/sqrt(q)*.8+.2,0.)*f*f/(1.+q*(l.w>1.5?.0006:l.w>1.2?.008:.05)); } return vec3(1.,.70,.40)*s; }
-#ifdef SPIEGEL
+`;
+const KOPF_F = /* glsl */ `
+precision highp sampler3D; precision highp sampler2DArray;
+uniform sampler2DArray uFarbe, uStapel; const float uKachel[${EBENEN}]=float[](${KACHEL.map((k) => k.toFixed(3)).join(',')}); uniform sampler3D uL0, uL1; uniform sampler2D uBoden, uMaske; uniform vec3 uGMin, uGGr, uHimmelF, uSonneR, uSonneF; uniform float uSpiegelAn, uNacht;
+${LATERNEN_GLSL}#ifdef SPIEGEL
 uniform samplerCube uWuerfel; uniform vec3 uKMin, uKMax, uKPos;
 #endif
 varying vec3 vWP; varying vec3 vWN; varying vec2 vS; flat varying float vStoff; varying float vDrin;
 vec4 gTex; vec3 gN, gFarbe;
 vec3 raumlicht(vec3 p, vec3 n){ vec3 q=(p+n*.24-uGMin)/uGGr; vec3 a=texture(uL0,q).rgb; a*=a*3.; vec3 d=texture(uL1,q).rgb*2.-1.; a*=max(.12,1.+1.7*dot(d,n)); return pow(a+.003,vec3(.84))*1.08; } // leichte Kurve: Ecken unter den Galerien bleiben lesbar, das Licht behält sein Gefälle
+// Lesen ohne Ableitungen, wo eine Verzweigung davorsteht: Sonst liest Direct3D auch dann, wenn der Zweig gar nicht gilt. gStufe = Meter je Bildpunkt, logarithmisch.
+float gStufe;
+vec3 fern3(vec2 u,float ebene,float mass,float plus){ return textureLod(uFarbe,vec3(u,ebene),max(0.,gStufe+log2(float(textureSize(uFarbe,0).x)*mass)+plus)).rgb; }
 float rk(float v,float a,float b,float w){ return smoothstep(a-w,a+w,v)*(1.-smoothstep(b-w,b+w,v)); }
 // Trifft die Sonne diesen Punkt durch ein Fenster? (Fensterlagen wie in innen.ts und moebel.ts)
 float sonnenfleck(vec3 p, vec3 n){
@@ -228,17 +237,18 @@ void stoffLesen(){
   gTex=texture(uStapel,vec3(u,float(i)));
   gFarbe=texture(uFarbe,vec3(u,float(i))).rgb; gFarbe*=gFarbe*4.;
   float gross=texture(uFarbe,vec3(u*.137+.31,float(i)),3.).g; gFarbe*=mix(1.,gross*gross*4.,.5); // große, weiche Flecken gegen sichtbare Wiederholung
-  if(i==2){ float f=texture(uFarbe,vec3(vWP.xz*.035,1.),2.).g, f2=texture(uFarbe,vec3(vWP.xz*.011+.4,1.),1.).g; gFarbe*=.72+f*.36+f2*.2; } // Linoleum: große, weiche Helligkeitsunterschiede wie bei begangenem Boden
+  vec3 dx=dFdx(vWP), dy=dFdy(vWP); gStufe=.5*log2(max(max(dot(dx.xz,dx.xz),dot(dy.xz,dy.xz)),1e-10));
+  if(i==2){ float f=fern3(vWP.xz*.035,1.,.035,2.).g, f2=fern3(vWP.xz*.011+.4,1.,.011,1.).g; gFarbe*=.72+f*.36+f2*.2; } // Linoleum: große, weiche Helligkeitsunterschiede wie bei begangenem Boden
   #ifdef RAND
   { // Wege aus Kies und Erde fransen zum Rasen hin aus, Asphalt nur leicht: keine messerscharfen Kanten
     float st=i==17||i==13?1.:i==16?.4:0.;
-    if(st>0.){ float gm=texture(uMaske,(vWP.xz+330.)/660.).r; if(gm>.01){ float n=texture(uFarbe,vec3(vWP.xz*.21,8.)).g*.65+texture(uFarbe,vec3(vWP.xz*.047,8.),1.).g*.7; if(gm>mix(.34,.10,st)+(n-.5)*mix(.25,.5,st)) discard; } } }
+    if(st>0.){ float gm=textureLod(uMaske,(vWP.xz+330.)/660.,0.).r; if(gm>.01){ float n=fern3(vWP.xz*.21,8.,.21,0.).g*.65+fern3(vWP.xz*.047,8.,.047,1.).g*.7; if(gm>mix(.34,.10,st)+(n-.5)*mix(.25,.5,st)) discard; } } }
   #endif
   #ifdef TRAMPEL
   { // am Wegrand und an Hauswänden ist der Rasen abgetreten und erdig
-    float gm=texture(uMaske,(vWP.xz+330.)/660.).r; if(gm<.97){ float n=texture(uFarbe,vec3(vWP.xz*.21,8.)).g; float e=smoothstep(.72,.25,gm+(n-.5)*.5); vec3 erde=texture(uFarbe,vec3(vWP.xz*.5,13.)).rgb; erde*=erde*4.; gFarbe=mix(gFarbe,erde*vec3(.50,.44,.30),e*.5); } }
+    float gm=textureLod(uMaske,(vWP.xz+330.)/660.,0.).r; if(gm<.97){ float n=fern3(vWP.xz*.21,8.,.21,0.).g; float e=smoothstep(.72,.25,gm+(n-.5)*.5); vec3 erde=fern3(vWP.xz*.5,13.,.5,0.); erde*=erde*4.; gFarbe=mix(gFarbe,erde*vec3(.50,.44,.30),e*.5); } }
   #endif
-  vec3 dx=dFdx(vWP), dy=dFdy(vWP); vec2 ux=dFdx(vS), uy=dFdy(vS);
+  vec2 ux=dFdx(vS), uy=dFdy(vS);
   float det=ux.x*uy.y-ux.y*uy.x;
   if(abs(det)>1e-12){ vec3 T=normalize((dx*uy.y-dy*ux.y)*sign(det)), B=normalize((dy*ux.x-dx*uy.x)*sign(det)); vec2 nn=(gTex.gb-.5)*1.5; gN=normalize(gN+T*nn.x+B*nn.y); }
 }`;
@@ -295,7 +305,7 @@ export function belege<T extends THREE.MeshBasicMaterial | THREE.MeshLambertMate
 
 /** Glas: durchsichtig, spiegelt am Rand den Himmel. */
 export function glasMaterial(): THREE.MeshBasicMaterial {
-  const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
   m.onBeforeCompile = (s) => {
     s.uniforms.uHimmelF = gemeinsam.uHimmelF;
     s.vertexShader = 'varying vec3 vWP; varying vec3 vWN;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vWP=(modelMatrix*vec4(transformed,1.)).xyz; vWN=normal;');
@@ -308,25 +318,44 @@ export function glasMaterial(): THREE.MeshBasicMaterial {
   return m;
 }
 
-/** Fenster der Innenräume: Himmel und Baumkronen, die sich mit dem Blick verschieben. */
+/**
+ * Fenster der Innenräume: Draußen stehen nahe Bäume, eine Baumreihe und eine Häuserzeile, jede in ihrer wirklichen Entfernung.
+ * Beim Gehen verschieben sie sich verschieden schnell, und jedes Zimmer hat einen anderen Ausblick.
+ */
 export function fensterMaterial(): THREE.MeshBasicMaterial {
-  const m = new THREE.MeshBasicMaterial({ vertexColors: true });
+  const m = new THREE.MeshBasicMaterial({ vertexColors: true }), jz = jahreszeit();
+  const [dunkel, hell, boden] = { sommer: ['.05,.10,.035', '.28,.38,.12', '.20,.28,.10'], fruehling: ['.08,.14,.04', '.36,.46,.16', '.22,.32,.11'], herbst: ['.16,.08,.03', '.55,.32,.08', '.26,.26,.10'], winter: ['.13,.11,.10', '.34,.31,.29', '.42,.45,.49'] }[jz];
   m.onBeforeCompile = (s) => {
-    s.uniforms.uHimmelF = gemeinsam.uHimmelF;
+    s.uniforms.uHimmelF = gemeinsam.uHimmelF; s.uniforms.uNacht = gemeinsam.uNacht;
     s.vertexShader = 'varying vec3 vWP; varying vec3 vWN;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vWP=(modelMatrix*vec4(transformed,1.)).xyz; vWN=normal;');
-    s.fragmentShader = `uniform vec3 uHimmelF; varying vec3 vWP; varying vec3 vWN;
+    s.fragmentShader = `uniform vec3 uHimmelF; uniform float uNacht; varying vec3 vWP; varying vec3 vWN;
       float hz(vec2 p){ return fract(sin(dot(p,vec2(12.98,78.23)))*43758.5); }
       float rz(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hz(i),hz(i+vec2(1,0)),f.x),mix(hz(i+vec2(0,1)),hz(i+1.),f.x),f.y); }
+      vec3 laubF(vec2 q){ return mix(vec3(${dunkel}),vec3(${hell}),rz(q*.9)*.55+rz(q*2.7)*.45); }
       ` + s.fragmentShader.replace('#include <opaque_fragment>', /* glsl */ `
-      { vec3 d=normalize(vWP-cameraPosition); float w=atan(d.x,d.z)*9.+dot(vWP.xz,vec2(.05)); float ho=d.y*9.-.2+ (vWP.y-2.)*.12;
-        float kr=.55+1.1*rz(vec2(w*.8,1.))+.5*rz(vec2(w*2.6,4.))+.22*rz(vec2(w*9.,7.)); float laub=smoothstep(kr,kr-.25,ho);
-        float fl=rz(vec2(w*5.,ho*6.))*.6+rz(vec2(w*14.,ho*15.))*.4;
-        vec3 him=uHimmelF*mix(1.5,1.15,clamp(d.y*2.,0.,1.)); vec3 gr=mix(vec3(.05,.10,.035),vec3(.30,.40,.13),fl)*dot(uHimmelF,vec3(.5));
-        vec3 c=mix(him,mix(gr,him,.22),laub); c=mix(c,uHimmelF*(.42),smoothstep(-.7,-1.1,ho));
+      { vec3 d=normalize(vWP-cameraPosition), N=-normalize(vWN), T=normalize(vec3(-N.z,0.,N.x)+vec3(1e-5,0.,0.)); float vn=max(dot(d,N),.04), u0=dot(vWP,T), vt=dot(d,T), sa=dot(N.xz,vec2(37.,91.));
+        vec3 him=uHimmelF*mix(${jz === 'winter' ? '.95,.8' : '1.45,1.1'},clamp(d.y*2.,0.,1.)), c=him; float licht=dot(uHimmelF,vec3(.36));
+        // Häuserzeile, 75 m
+        { float t=75./vn, U=u0+vt*t+sa, Y=vWP.y+d.y*t, k=floor(U/19.), g=hz(vec2(k,3.)), H=12.+floor(g*3.)*3.3, w=max(t*.004,.04);
+          vec3 f=mix(vec3(.62,.56,.44),vec3(.60,.60,.58),hz(vec2(k,7.))); f=mix(f,vec3(.62,.46,.36),step(.72,hz(vec2(k,11.))));
+          vec2 z=vec2(U/2.9,Y/3.3), q=abs(fract(z)-.5); float fe=smoothstep(.24+w*.3,.24-w*.3,q.x)*smoothstep(.29+w*.3,.29-w*.3,q.y)*step(.6,Y)*step(Y,H-.4), an=step(.62,hz(floor(z)+sa))*uNacht;
+          vec3 h=mix(f*licht*2.1,vec3(.20,.24,.28)*licht*2.,fe*.75)+fe*an*vec3(.75,.52,.26);
+          float dach=smoothstep(H-w,H+w,Y); h=mix(h,vec3(.34,.20,.16)*licht*1.9,dach); h=mix(h,him,.30);
+          c=mix(c,h,smoothstep(H+2.8+w,H+2.8-w,Y)); }
+        // Boden bis zu den Häusern
+        if(d.y<0.){ float t=-vWP.y/d.y; vec2 p=(vWP+d*t).xz; if(t*vn<75.){ vec3 b=vec3(${boden})*(.75+.5*rz(p*.35))*licht*mix(2.,.8,uNacht); c=mix(b,him,clamp(t*.004,0.,.3)); } }
+        // Baumreihe, 38 m
+        { float t=38./vn, U=u0+vt*t+sa*3., Y=vWP.y+d.y*t, kr=3.5+7.*rz(vec2(U*.13,1.))+2.2*rz(vec2(U*.55,4.))+.9*rz(vec2(U*1.9,7.)); float rand=smoothstep(kr+.5,kr-.5,Y+(rz(vec2(U,Y)*1.6)-.5)*1.6)*step(0.,Y);
+          c=mix(c,mix(laubF(vec2(U,Y))*licht*2.*(.65+.35*clamp(Y/kr,0.,1.)),him,.16),rand*${jz === 'winter' ? '.62' : '1.'}); }
+        // einzelne Bäume, 13 m
+        { float t=13./vn, U=u0+vt*t+sa*5., Y=vWP.y+d.y*t, k=floor(U/8.5), da=step(.45,hz(vec2(k,17.))), x=(fract(U/8.5)-.5)*8.5-(hz(vec2(k,5.))-.5)*2.5, h=5.6+2.4*hz(vec2(k,9.));
+          float st=smoothstep(.20,.15,abs(x+.12*sin(Y*.9+k)))*step(0.,Y)*step(Y,h); c=mix(c,vec3(.20,.16,.12)*licht*1.6,st*da);
+          vec2 q=vec2(x/2.7,(Y-h)/2.3); float r=length(q)+(rz(vec2(U,Y)*1.5)-.5)*.65+(rz(vec2(U,Y)*4.5)-.5)*.35; float blatt=smoothstep(1.,.86,r)*smoothstep(.16,.30,rz(vec2(U,Y)*3.1+k));
+          c=mix(c,laubF(vec2(U,Y)*1.7)*licht*2.1*(.7+.45*clamp(q.y+.5,0.,1.)),blatt*da*${jz === 'winter' ? '.45' : '1.'}); }
         if(vWN.y<-.5) c=uHimmelF*1.9; outgoingLight=c*2.3; } // der Himmel im Fenster ist das Hellste im Raum
       #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'st-fenster';
+  m.customProgramCacheKey = () => 'st-fenster' + jz;
   return m;
 }
 

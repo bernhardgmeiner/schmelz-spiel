@@ -254,7 +254,7 @@ export class Nach {
     this.mSumme = m(SUMME_FS, { tB1: null, tB2: null, tB3: null });
     this.mess = new THREE.WebGLRenderTarget(16, 8, eins); this.bel = [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, eins));
     this.mTief = m(TIEF_FS, { tTiefe: null, uNah: 0.1, uFern: 1000 });
-    this.mAo = m(AO_FS, { tZ: null, uPx: new THREE.Vector2(), uPr: new THREE.Vector2(), uRadius: 0.5, uPhase: 0 }, { PROBEN: 8 });
+    this.mAo = m(AO_FS, { tZ: null, uPx: new THREE.Vector2(), uPr: new THREE.Vector2(), uRadius: 0.5, uPhase: 0 }, { PROBEN: 6 });
     // Ohne eingebaute Kantenglättung der Zeichenfläche lässt sich das fertige Bild hineinkopieren: Dann erledigt ein Durchgang Glättung und Schluss
     this.vereint = !this.glatt;
     this.alt = [0, 1].map(() => {

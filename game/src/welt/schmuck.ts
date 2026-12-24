@@ -98,16 +98,37 @@ export function oesterreichkarte(b = 2.1, h = 1.2): THREE.Mesh {
   }, 420);
 }
 
-/** Bepflanzung: Blätter und Blüten statt Kugeln. Mitte, Breite, Tiefe, Anzahl */
+/** Winterbeet: Die Erde ist mit Tannenreisig abgedeckt, dazwischen liegt Schnee. */
+function reisig(b: Bauer, x: number, y: number, z: number, br: number, t: number, n: number, saat: number) {
+  const r = pseudoZufall(saat * 53 + 11), o: BauOpt = { kollision: false, verlauf: false, schatten: false }, m = new THREE.Matrix4(), q = new THREE.Quaternion();
+  // Ein Zweig: Mittelrippe mit Nadeln zu beiden Seiten, flach, die Spitze hängt etwas
+  const zweig = (nadeln: number) => {
+    const p: number[] = [], dreieck = (a: number[], c: number[], d: number[]) => p.push(...a, ...c, ...d, ...a, ...d, ...c);
+    const rippe = (u: number) => 0.05 * Math.sin(u * 2.6) - 0.03 * u;
+    for (let i = 0; i < nadeln; i++) { const u = i / nadeln, l = 0.085 * (1 - u * 0.62), px = u * 0.5; for (const s of [-1, 1]) { const y0 = rippe(u); dreieck([px, y0, 0], [px + 0.02, y0, 0], [px + 0.045 + l * 0.35, y0 + 0.012 * ((i % 3) - 1), s * l]); } }
+    dreieck([0, rippe(0) + 0.002, -0.005], [0, rippe(0) + 0.002, 0.005], [0.52, rippe(1), 0]);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals();
+    // Nadeln fangen das Licht von oben: überall dieselbe Richtung, sonst wird die Hälfte schwarz
+    const k = g.getAttribute('normal'); for (let i = 0; i < k.count; i++) k.setXYZ(i, 0, 1, 0); return g;
+  }, Z = [zweig(26), zweig(22)];
+  for (let i = 0; i < n; i++) {
+    const w = r() * 6.283, gr = 0.75 + r() * 0.6, px = x + (r() - 0.5) * (br - 0.3), pz = z + (r() - 0.5) * (t - 0.25), l = 0.26 * gr;
+    q.setFromEuler(new THREE.Euler((r() - 0.5) * 0.5, w, (r() - 0.35) * 0.35, 'YXZ'));
+    m.compose(new THREE.Vector3(THREE.MathUtils.clamp(px - Math.cos(w) * l, x - br / 2 + 0.05, x + br / 2 - 0.05), y + 0.02 + r() * 0.07, THREE.MathUtils.clamp(pz + Math.sin(w) * l, z - t / 2 + 0.05, z + t / 2 - 0.05)), q, new THREE.Vector3(gr, gr, gr));
+    b.form(Z[i % 2], m, [0x3c5a3a, 0x4a6b42, 0x2f4d36, 0x55744a, 0xb9c8c4][Math.floor(r() * 5)], o); // die letzte Farbe: angeschneit
+  }
+}
+/** Bepflanzung: Blätter und Blüten statt Kugeln, im Winter Reisig. Mitte, Breite, Tiefe, Anzahl */
 export function blumen(b: Bauer, x: number, y: number, z: number, br: number, t: number, n: number, winter = false, saat = 1) {
-  const r = pseudoZufall(saat * 97 + 5), o: BauOpt = { kollision: false, verlauf: false, schatten: false }, F = winter ? [0x8a6a94, 0xe6e2ea, 0x9a4a5a] : [0xe0556e, 0xf0c23a, 0xf6f0e6, 0x8d62c0, 0xe98336, 0xd8456a];
+  if (winter) { reisig(b, x, y, z, br, t, Math.round(br * t * 30) + 6, saat); return; }
+  const r = pseudoZufall(saat * 97 + 5), o: BauOpt = { kollision: false, verlauf: false, schatten: false }, F = [0xe0556e, 0xf0c23a, 0xf6f0e6, 0x8d62c0, 0xe98336, 0xd8456a];
   const blatt = new THREE.Shape(); blatt.moveTo(0, 0); blatt.quadraticCurveTo(0.034, 0.07, 0, 0.17); blatt.quadraticCurveTo(-0.034, 0.07, 0, 0); const B0 = new THREE.ShapeGeometry(blatt, 3), B1 = B0.clone().rotateY(Math.PI);
   const bluete = new THREE.Shape(); for (let i = 0; i <= 20; i++) { const w = (i / 20) * Math.PI * 2, q = 0.03 + 0.026 * Math.abs(Math.cos(w * 2.5)); if (i) bluete.lineTo(Math.cos(w) * q, Math.sin(w) * q); else bluete.moveTo(q, 0); } const K = new THREE.ShapeGeometry(bluete).rotateX(-Math.PI / 2), M = new THREE.CircleGeometry(0.014, 6).rotateX(-Math.PI / 2);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion();
   for (let i = 0; i < n; i++) {
     const px = x + (r() - 0.5) * br, pz = z + (r() - 0.5) * t, h = 0.13 + r() * 0.2, f = F[Math.floor((px * 1.3 + 50 + r() * 1.2) % F.length)];
     for (let k = 0; k < 5; k++) { q.setFromEuler(new THREE.Euler(0.35 + r() * 0.75, k * 1.257 + r(), 0, 'YXZ')); m.compose(new THREE.Vector3(px, y, pz), q, new THREE.Vector3(1, 0.7 + r() * 0.8, 1)); const g = [0x4f8a3e, 0x67a04a, 0x3f7538][k % 3]; b.form(B0, m, g, o); b.form(B1, m, g, o); }
-    for (let k = 0; k < (winter ? 1 : 2); k++) { const bx = px + (r() - 0.5) * 0.12, bz = pz + (r() - 0.5) * 0.12, by = y + h * (0.7 + r() * 0.5), gr = 0.85 + r() * 0.8; q.setFromEuler(new THREE.Euler((r() - 0.5) * 0.9, r() * 6, (r() - 0.5) * 0.9)); m.compose(new THREE.Vector3(bx, by, bz), q, new THREE.Vector3(gr, gr, gr)); b.form(K, m, f, o); m.setPosition(bx, by + 0.004, bz); b.form(M, m, 0xe9b52c, o); b.stab([px, y, pz], [bx, by, bz], 0.008, 0x4f8a3e, { ...o, seiten: 3 }); }
+    for (let k = 0; k < 2; k++) { const bx = px + (r() - 0.5) * 0.12, bz = pz + (r() - 0.5) * 0.12, by = y + h * (0.7 + r() * 0.5), gr = 0.85 + r() * 0.8; q.setFromEuler(new THREE.Euler((r() - 0.5) * 0.9, r() * 6, (r() - 0.5) * 0.9)); m.compose(new THREE.Vector3(bx, by, bz), q, new THREE.Vector3(gr, gr, gr)); b.form(K, m, f, o); m.setPosition(bx, by + 0.004, bz); b.form(M, m, 0xe9b52c, o); b.stab([px, y, pz], [bx, by, bz], 0.008, 0x4f8a3e, { ...o, seiten: 3 }); }
   }
 }
 /** Geschnittene Hecke mit Blättern an der Oberfläche */

@@ -134,21 +134,31 @@ export class Leben {
     this.busse.forEach((g, i) => {
       const u = (zeit / 62 + i * 0.45) % 1, s = THREE.MathUtils.clamp(i ? 1 - u : u, 0.002, 0.998), p = this.strasse.getPointAt(s), r = this.strasse.getTangentAt(s).multiplyScalar(i ? -1 : 1);
       g.position.set(p.x - r.z * 1.9, 0, p.z + r.x * 1.9); g.rotation.y = Math.atan2(-r.x, -r.z);
+      g.visible = g.position.distanceToSquared(spieler) < 240 * 240 && zeigt(g.position); if (!g.visible) return;
       for (const rad of g.children) if (rad.name === 'rad') rad.rotation.x = -zeit * 20;
     });
     for (const k of this.kraehen) {
       const w = zeit * k.v + k.r;
       k.g.position.set(k.x + Math.cos(w) * k.r, k.h + Math.sin(zeit * 0.6 + k.r) * 1.6, k.z + Math.sin(w) * k.r);
+      k.g.visible = zeigt(k.g.position); if (!k.g.visible) continue;
       k.g.rotation.y = -w + Math.PI; // Tangente
       const s = Math.sin(zeit * 7 + k.r) * 0.55 * (Math.sin(zeit * 0.7 + k.r) > -0.3 ? 1 : 0.1);
       k.fl[0].rotation.z = s; k.fl[1].rotation.z = -s;
     }
     this.falter.forEach((f, i) => {
       f.position.x += Math.sin(zeit * 0.9 + i * 2) * dt * 0.9; f.position.z += Math.cos(zeit * 0.7 + i) * dt * 0.8; f.position.y = 1.2 + Math.sin(zeit * 2 + i) * 0.35;
+      f.visible = f.position.distanceToSquared(spieler) < 32 * 32 && zeigt(f.position);
       const s = Math.sin(zeit * 18 + i) * 0.9; f.children[0].rotation.z = s; f.children[1].rotation.z = -s; f.rotation.y = zeit * 0.4 + i;
     });
+    this.katze.visible = this.katze.position.distanceToSquared(spieler) < 45 * 45 && zeigt(this.katze.position);
     (this.katze.getObjectByName('schwanz') as THREE.Object3D).rotation.z = Math.sin(zeit * 1.8) * 0.4;
   }
+}
+
+/** Einfarbige Ecken: So passen verschieden gefärbte Teile in ein einziges Netz */
+function gefaerbt(g: THREE.BufferGeometry, farbe: number): THREE.BufferGeometry {
+  const c = new THREE.Color(farbe), n = g.getAttribute('position').count, f = new Float32Array(n * 3); for (let i = 0; i < n; i++) f.set([c.r, c.g, c.b], i * 3);
+  g.setAttribute('color', new THREE.BufferAttribute(f, 3)); return g;
 }
 
 /** Niederflurbus in Rot und Weiß, 12 m lang, fährt nach -z */
@@ -164,19 +174,20 @@ function bus(): THREE.Group {
   kasten(B, 0.86, L, 0.32, 0, 0xd2232a); kasten(B, 1.75, L - 0.1, 1.1, 0, 0xf1efe9, 0.24); kasten(B - 0.5, 0.24, 5, 2.84, 1, 0xdedcd6, 0.06); kasten(B - 0.1, 0.3, L - 0.4, 0.22, 0, 0x25282c);
   kasten(B + 0.02, 1.08, L - 1.6, 1.24, 0.3, 0, 0.05, glas); kasten(B - 0.24, 1.5, L + 0.03, 1.1, 0, 0, 0.12, glas);
   for (const z of [-3.9, -1.2, 1.5, 4.2]) kasten(B + 0.05, 1.12, 0.09, 1.22, z, 0x2c3034, 0.02);
-  for (const s of [-0.95, 0.95]) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 8).scale(1.3, 0.9, 0.35), new THREE.MeshBasicMaterial({ color: 0xfff6dc })); l.position.set(s, 0.72, -L / 2 - 0.01); const h = new THREE.Mesh(l.geometry, new THREE.MeshBasicMaterial({ color: 0xb8161c })); h.position.set(s, 0.8, L / 2 + 0.01); g.add(l, h); }
+  const lampe = new THREE.SphereGeometry(0.12, 12, 8).scale(1.3, 0.9, 0.35), paar = (y: number, z: number, f: number) => new THREE.Mesh(mergeGeometries([-0.95, 0.95].map((s) => lampe.clone().translate(s, y, z))), new THREE.MeshBasicMaterial({ color: f }));
+  g.add(paar(0.72, -L / 2 - 0.01, 0xfff6dc), paar(0.8, L / 2 + 0.01, 0xb8161c));
   const rumpf = new THREE.Mesh(mergeGeometries(farbig), lack), fenster = new THREE.Mesh(mergeGeometries(glas), scheibe); rumpf.castShadow = true; g.add(rumpf, fenster);
-  const reifen = new THREE.MeshLambertMaterial({ color: 0x1b1d20 }), felge = new THREE.MeshLambertMaterial({ color: 0xa9afb3 });
-  for (const z of [-3.6, 3.2]) for (const s of [-1, 1]) { const r = new THREE.Group(); r.name = 'rad'; r.add(new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.3, 24).rotateZ(Math.PI / 2), reifen), new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.32, 8).rotateZ(Math.PI / 2), felge)); r.position.set(s * (B / 2 - 0.13), 0.48, z); g.add(r); }
+  const radGeo = mergeGeometries([gefaerbt(new THREE.CylinderGeometry(0.48, 0.48, 0.3, 24).rotateZ(Math.PI / 2), 0x1b1d20), gefaerbt(new THREE.CylinderGeometry(0.25, 0.25, 0.32, 8).rotateZ(Math.PI / 2), 0xa9afb3)]), radMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  for (const z of [-3.6, 3.2]) for (const s of [-1, 1]) { const r = new THREE.Mesh(radGeo, radMat); r.name = 'rad'; r.position.set(s * (B / 2 - 0.13), 0.48, z); g.add(r); }
   return g;
 }
 
 export function kraehe(): { g: THREE.Group; fl: THREE.Mesh[] } {
-  const g = new THREE.Group(), schwarz = new THREE.MeshLambertMaterial({ color: 0x2a2f3a, side: THREE.DoubleSide }), grau = new THREE.MeshLambertMaterial({ color: 0x565d69 });
-  const rumpf = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8).scale(0.9, 0.85, 1.9), schwarz); g.add(rumpf);
-  const kopf = new THREE.Mesh(new THREE.SphereGeometry(0.115, 10, 8), schwarz); kopf.position.set(0, 0.07, -0.32); g.add(kopf);
-  const schnabel = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.17, 6).rotateX(-Math.PI / 2), grau); schnabel.position.set(0, 0.05, -0.47); g.add(schnabel);
-  const schwanz = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.02, 0.26), schwarz); schwanz.position.set(0, 0, 0.38); g.add(schwanz);
+  const g = new THREE.Group(), S = 0x2a2f3a, schwarz = new THREE.MeshLambertMaterial({ color: S, side: THREE.DoubleSide });
+  g.add(new THREE.Mesh(mergeGeometries([ // Rumpf, Kopf, Schnabel, Schwanz
+    gefaerbt(new THREE.SphereGeometry(0.16, 10, 8).scale(0.9, 0.85, 1.9), S), gefaerbt(new THREE.SphereGeometry(0.115, 10, 8).translate(0, 0.07, -0.32), S),
+    gefaerbt(new THREE.ConeGeometry(0.035, 0.17, 6).rotateX(-Math.PI / 2).translate(0, 0.05, -0.47), 0x565d69), gefaerbt(new THREE.BoxGeometry(0.16, 0.02, 0.26).translate(0, 0, 0.38), S),
+  ]), new THREE.MeshLambertMaterial({ vertexColors: true })));
   const fl = [-1, 1].map((s) => {
     const form = new THREE.Shape([[0, -0.16], [0.42, -0.14], [0.78, 0.02], [0.62, 0.1], [0.5, 0.14], [0.28, 0.16], [0, 0.17]].map(([x, y]) => new THREE.Vector2(x * s, -y)));
     const m = new THREE.Mesh(new THREE.ShapeGeometry(form).rotateX(-Math.PI / 2), schwarz);
@@ -187,11 +198,12 @@ export function kraehe(): { g: THREE.Group; fl: THREE.Mesh[] } {
 }
 
 function katze(): THREE.Group {
-  const g = new THREE.Group(), m = new THREE.MeshLambertMaterial({ color: 0xe0904a }), hell = new THREE.MeshLambertMaterial({ color: 0xfaeede });
-  const teil = (geo: THREE.BufferGeometry, x: number, y: number, z: number, mat: THREE.Material = m) => { const q = new THREE.Mesh(geo, mat); q.position.set(x, y, z); q.castShadow = true; g.add(q); return q; };
+  const g = new THREE.Group(), fell = 0xe0904a, hell = 0xfaeede, m = new THREE.MeshLambertMaterial({ color: fell }), teile: THREE.BufferGeometry[] = [];
+  const teil = (geo: THREE.BufferGeometry, x: number, y: number, z: number, farbe = fell) => { teile.push(gefaerbt(geo.translate(x, y, z), farbe)); };
   teil(new THREE.SphereGeometry(0.17, 12, 9).scale(0.9, 1.15, 1.1), 0, 0.17, 0.05);
   teil(new THREE.SphereGeometry(0.12, 12, 9), 0, 0.4, -0.08); teil(new THREE.SphereGeometry(0.06, 8, 6), 0, 0.37, -0.17, hell); teil(new THREE.SphereGeometry(0.1, 8, 6), 0, 0.2, -0.1, hell);
-  for (const s of [-1, 1]) { teil(new THREE.ConeGeometry(0.045, 0.09, 4), s * 0.065, 0.52, -0.07); teil(new THREE.SphereGeometry(0.016, 6, 5), s * 0.045, 0.43, -0.19, new THREE.MeshBasicMaterial({ color: 0x1d2a1c })); }
+  for (const s of [-1, 1]) { teil(new THREE.ConeGeometry(0.045, 0.09, 4), s * 0.065, 0.52, -0.07); teil(new THREE.SphereGeometry(0.016, 6, 5), s * 0.045, 0.43, -0.19, 0x1d2a1c); }
+  const leib = new THREE.Mesh(mergeGeometries(teile), new THREE.MeshLambertMaterial({ vertexColors: true })); leib.castShadow = true; g.add(leib);
   const sch = new THREE.Group(); sch.name = 'schwanz'; sch.position.set(0, 0.08, 0.2);
   const s = new THREE.Mesh(new THREE.CapsuleGeometry(0.03, 0.32, 3, 7).translate(0, 0.2, 0), m); s.rotation.x = 0.5; sch.add(s); g.add(sch);
   return g;

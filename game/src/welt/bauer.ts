@@ -38,7 +38,27 @@ export const ABSTURZ = 2.6;
 /** Möbel an Wänden, auf denen niemand stehen soll (Bänke): Auch im Sprung kommt man nicht hinauf */
 export const NICHT_DRAUF = 1.4;
 
-const ZELLE = 44;
+export const ZELLE = 44;
+/** Ab dieser Entfernung (Kamera zum Rand der Kachel, in Metern) zeigt eine Kachel im Freien ihre einfache Fassung */
+export const FERN = 48;
+
+/**
+ * Verschweißt gleiche Ecken (Ort und Richtung). Gerundete Kästen und Kugeln kommen ohne gemeinsame Ecken aus three:
+ * 324 statt höchstens 96 je Kasten. Bei tausenden Hecken- und Möbelteilen war das der größte Posten der Grafikkarte im Freien.
+ */
+function schweisse(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const p = g.getAttribute('position'), n = g.getAttribute('normal'), von = g.index, anz = von ? von.count : p.count;
+  const nr = new Map<string, number>(), ix: number[] = [], pos: number[] = [], nor: number[] = [], k = (v: number) => Math.round(v * 2e4);
+  for (let i = 0; i < anz; i++) {
+    const j = von ? von.getX(i) : i, key = `${k(p.getX(j))},${k(p.getY(j))},${k(p.getZ(j))},${Math.round(n.getX(j) * 500)},${Math.round(n.getY(j) * 500)},${Math.round(n.getZ(j) * 500)}`;
+    let e = nr.get(key);
+    if (e === undefined) { nr.set(key, (e = pos.length / 3)); pos.push(p.getX(j), p.getY(j), p.getZ(j)); nor.push(n.getX(j), n.getY(j), n.getZ(j)); }
+    ix.push(e);
+  }
+  const aus: number[] = []; // entartete Dreiecke weglassen
+  for (let i = 0; i < ix.length; i += 3) if (ix[i] !== ix[i + 1] && ix[i + 1] !== ix[i + 2] && ix[i] !== ix[i + 2]) aus.push(ix[i], ix[i + 1], ix[i + 2]);
+  const z = new THREE.BufferGeometry(); z.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); z.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); z.setIndex(aus); return z;
+}
 
 /** Räume mit eigener Spiegelung: Zone → Quader (min, max) und Aufnahmepunkt */
 export const RAEUME: Record<string, [number[], number[], number[]]> = {
@@ -121,8 +141,9 @@ export class Bauer {
       // Gleiche Möbelteile kommen hundertfach vor: die teure Rundung nur einmal je Maß rechnen
       const r = Math.min(opt.rund, b / 2.02, h / 2.02, t / 2.02), key = `${b.toFixed(4)}|${h.toFixed(4)}|${t.toFixed(4)}|${r.toFixed(4)}`;
       let g = this.runde.get(key);
-      if (!g) this.runde.set(key, (g = new RoundedBoxGeometry(b, h, t, 1, r)));
-      this.form(g, new THREE.Matrix4().compose(new THREE.Vector3(x, y + h / 2, z), q, new THREE.Vector3(1, 1, 1)), farbe, opt);
+      if (!g) this.runde.set(key, (g = schweisse(new RoundedBoxGeometry(b, h, t, 1, r))));
+      this.form(g, new THREE.Matrix4().compose(new THREE.Vector3(x, y + h / 2, z), q, new THREE.Vector3(1, 1, 1)), farbe, opt, 'nah');
+      if (this.zone === 'aussen') this.form(this.wuerfel, m, farbe, opt, 'fern');
     } else this.form(this.wuerfel, m, farbe, opt);
     if (opt.kollision ?? true) this.kollision(x, y + h / 2, z, b, h, t, q, opt.moebel);
   }
@@ -165,19 +186,21 @@ export class Bauer {
   }
 
   kugel(x: number, y: number, z: number, r: number, farbe: number, opt: BauOpt & { sx?: number; sy?: number; sz?: number; fein?: number } = {}) {
-    const f = opt.fein ?? 1, g = f === 0 ? new THREE.IcosahedronGeometry(r, 1) : new THREE.SphereGeometry(r, 8 + f * 4, 6 + f * 3);
+    const f = opt.fein ?? 1, key = `k${r.toFixed(4)}|${f}`; let g = this.runde.get(key);
+    if (!g) this.runde.set(key, (g = f === 0 ? schweisse(new THREE.IcosahedronGeometry(r, 1)) : new THREE.SphereGeometry(r, 8 + f * 4, 6 + f * 3)));
     this.form(g, new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion(), new THREE.Vector3(opt.sx ?? 1, opt.sy ?? 1, opt.sz ?? 1)), farbe, opt);
   }
 
-  /** Beliebige Geometrie einfärben und einreihen. */
-  form(geo: THREE.BufferGeometry, m: THREE.Matrix4, farbe: number, opt: BauOpt = {}) {
+  /** Beliebige Geometrie einfärben und einreihen. weite: gehört nur zur nahen oder nur zur fernen Fassung der Kachel (nur im Freien) */
+  form(geo: THREE.BufferGeometry, m: THREE.Matrix4, farbe: number, opt: BauOpt = {}, weite: '' | 'nah' | 'fern' = '') {
+    if (!geo.index) geo = schweisse(geo);
     const art = opt.art ?? this.standard, stoff = opt.stoff ?? this.stoff;
     // Nur Ort, Richtung und Reihenfolge übernehmen (ein ganzes clone() kopiert alles doppelt)
     const kopie = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute) => (a as THREE.BufferAttribute).isBufferAttribute && !(a as unknown as { isInterleavedBufferAttribute?: boolean }).isInterleavedBufferAttribute
       ? new THREE.BufferAttribute((a.array as Float32Array).slice(0, a.count * a.itemSize), a.itemSize, a.normalized) : a.clone() as THREE.BufferAttribute;
     const roh = new THREE.BufferGeometry();
     roh.setAttribute('position', kopie(geo.getAttribute('position'))); roh.setAttribute('normal', kopie(geo.getAttribute('normal')));
-    if (geo.index) roh.setIndex(kopie(geo.index)); else roh.setIndex(Array.from({ length: roh.getAttribute('position').count }, (_, i) => i));
+    roh.setIndex(kopie(geo.index!));
     const pos = roh.getAttribute('position') as THREE.BufferAttribute, nor = roh.getAttribute('normal') as THREE.BufferAttribute;
     const n = pos.count, uv = new Float32Array(n * 2);
     // Holz läuft entlang der längsten Seite, alles andere liegt im Weltraster (Fugen gehen durch)
@@ -216,8 +239,12 @@ export class Bauer {
     }
     const schatten = (opt.schatten ?? true) && art === 'matt';
     let zone = this.zone;
-    if (zone === 'aussen') zone += `:${Math.floor((bb.min.x + bb.max.x) / 2 / ZELLE)}:${Math.floor((bb.min.z + bb.max.z) / 2 / ZELLE)}`;
-    const k = `${zone}|${art}|${schatten ? 1 : 0}`;
+    if (zone === 'aussen') {
+      zone += `:${Math.floor((bb.min.x + bb.max.x) / 2 / ZELLE)}:${Math.floor((bb.min.z + bb.max.z) / 2 / ZELLE)}`;
+      // Was dünner als 14 cm ist (Pfosten, Latten, Fensterrahmen) oder kleiner als 40 cm, ist aus der Ferne kaum größer als ein Bildpunkt
+      const [, d1, d2] = [bb.max.x - bb.min.x, hoehe, bb.max.z - bb.min.z].sort((a, b) => a - b); if (!weite && art === 'matt' && (d1 < 0.14 || d2 < 0.4)) weite = 'nah';
+    } else weite = '';
+    const k = `${zone}|${art}|${schatten ? 1 : 0}|${weite}`;
     let l = this.stapel.get(k);
     if (!l) this.stapel.set(k, (l = []));
     l.push(g);
@@ -227,13 +254,13 @@ export class Bauer {
   fertig(): Map<string, THREE.Group> {
     const zonen = new Map<string, THREE.Group>();
     for (const [k, geos] of this.stapel) {
-      const [zone, art, s] = k.split('|');
+      const [zone, art, s, weite] = k.split('|');
       const name = zone.split(':')[0];
       let g = zonen.get(name);
       if (!g) { g = new THREE.Group(); g.name = name; zonen.set(name, g); this.gruppe.add(g); }
       const netz = new THREE.Mesh(mergeGeometries(geos), art === 'innen' ? this.innenMaterial(name) : this.material[art as Exclude<Art, 'innen'>]);
       geos.forEach((x) => x.dispose());
-      netz.name = art;
+      netz.name = art; if (weite) { netz.userData.weite = weite; netz.userData.kachel = zone.split(':').slice(1).map((x) => +x * ZELLE); }
       netz.castShadow = s === '1';
       netz.receiveShadow = art === 'matt';
       if (art === 'glas') netz.renderOrder = 2;

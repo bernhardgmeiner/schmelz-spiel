@@ -209,6 +209,7 @@ function startTexte() {
 startTexte();
 $('start-meldung').textContent = t().laden;
 
+let startBereit = false;
 function baueStart() {
   startTexte();
   const schon = stand.einfuehrung;
@@ -220,7 +221,10 @@ function baueStart() {
     knopf(t().hilfe, 'still', () => zeigeHilfe(sicht), 'hilfe'),
     knopf(t().lehrkraefte, 'still', () => zeigeLehrkraefte(sicht), 'lehr'));
   // Eine Zeile zum Wiedereinstieg: Stand und letzter Ort
-  if (schon && geschichte.aktiv && $('start-meldung').textContent === t().bereit) {
+  // (auch nach einem Sprachwechsel, dann steht hier noch der Satz in der anderen Sprache)
+  startBereit ||= $('start-meldung').textContent === t().bereit;
+  if (startBereit && !(schon && geschichte.aktiv)) $('start-meldung').textContent = t().bereit;
+  if (startBereit && schon && geschichte.aktiv) {
     const b = stand.ort ? bereichBei(stand.ort[0], stand.ort[1], stand.ort[2]) : null;
     $('start-meldung').textContent = t().zuletzt(stand.siegel.length, b ? l(b.name) : '');
   }
@@ -411,10 +415,10 @@ const regie = {
       kapselZeit = 0;
       // Die Figur steht seitlich vor der Kapsel, nie zwischen Kamera und Kapsel
       const [x, y, z] = PUNKTE.kapsel;
-      spieler.versetze([x - 1.25, y + 0.05, z + 1.15], Math.atan2(-1.25, 1.15) + Math.PI);
+      spieler.versetze([x - 1.25, y + 0.05, z + 1.15], Math.atan2(-1.25, 1.15));
     }
     // Danach steht die Kamera wieder hinter der Figur und schaut zur Kapsel
-    if (!art && kapselSicht === 'rund') { const [x, y, z] = PUNKTE.kapsel; spieler.versetze([x - 1.25, y + 0.05, z + 1.15], Math.atan2(-1.25, 1.15) + Math.PI); }
+    if (!art && kapselSicht === 'rund') { const [x, y, z] = PUNKTE.kapsel; spieler.versetze([x - 1.25, y + 0.05, z + 1.15], Math.atan2(-1.25, 1.15)); }
     kapselSicht = art;
     spieler.steuerbar = !art; spieler.kameraFrei = !!art;
     document.body.classList.toggle('an-der-kapsel', !!art);
@@ -480,7 +484,7 @@ const punktEl: HTMLElement[] = [];
 const vAnker = new THREE.Vector3();
 function anker(an: boolean, pos: THREE.Vector3) {
   const k = $('aktion');
-  let n = 0;
+  let n = 0, amDing = false;
   const zeige = (p: THREE.Vector3, h: number, art: string, id: string, weit = 11) => {
     if (Math.abs(p.y - pos.y) > 1.6) return;
     const d = Math.hypot(p.x - pos.x, p.z - pos.z);
@@ -490,7 +494,7 @@ function anker(an: boolean, pos: THREE.Vector3) {
     vAnker.applyMatrix4(kamera.projectionMatrix);
     if (Math.abs(vAnker.x) > 1 || Math.abs(vAnker.y) > 1) return;
     const x = ((vAnker.x + 1) / 2) * innerWidth, y = ((1 - vAnker.y) / 2) * innerHeight;
-    if (nahe?.id === id && !eingabe.touch) { k.classList.add('welt'); k.style.left = x + 'px'; k.style.top = y + 'px'; return; }
+    if (nahe?.id === id && !eingabe.touch) { amDing = true; k.classList.add('welt'); k.style.left = x + 'px'; k.style.top = y + 'px'; return; }
     let e = punktEl[n];
     if (!e) { e = el('i', 'ankerpunkt'); $('hud').append(e); punktEl.push(e); }
     n++;
@@ -506,7 +510,10 @@ function anker(an: boolean, pos: THREE.Vector3) {
     // Fundstücke zeigen sich erst aus der Nähe
     for (const f of funde.offen) zeige(f.pos, 0.3, 'fund', `fund:${f.f.id}`, 3.6);
   }
-  if (!nahe || eingabe.touch) k.classList.remove('welt');
+  // Ohne Touch behält der Knopf immer sein Aussehen in der Welt, sonst blitzt beim Ausblenden die große Form auf.
+  // Ist das Ding gerade nicht im Bild, steht er unten in der Mitte.
+  if (eingabe.touch) { k.classList.remove('welt'); k.style.left = k.style.top = ''; }
+  else if (nahe && an && !amDing) { k.classList.add('welt'); k.style.left = '50%'; k.style.top = '80%'; }
   for (let i = n; i < punktEl.length; i++) punktEl[i].style.opacity = '0';
 }
 

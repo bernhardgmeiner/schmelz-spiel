@@ -771,7 +771,7 @@ function freieKamera(dt: number, zeit: number) {
     const ort = (i: number, seite: number) => p.clone().addScaledVector(hin, -ORTE[i][0]).addScaledVector(quer, ORTE[i][1] * seite).add(new THREE.Vector3(0, ORTE[i][2], 0));
     if (!gSeite) { gSeite = 9; for (let i = 0; i < ORTE.length && gSeite === 9; i++) for (const s of [1, -1]) if (frei(kopf, ort(i, s))) { gSeite = s * (i + 1); break; } }
     const abstand = Math.max(0.8, Math.hypot(c.x - p.x, c.z - p.z));
-    let fov = 50;
+    let fov = 43;
     if (gSeite === 9) {
       // Letzter Ausweg: aus den eigenen Augen. Das Sichtfeld richtet sich nach dem Abstand, damit Kopf und Schultern ganz im Bild sind
       kZiel.copy(kopf).addScaledVector(hin, 0.25);

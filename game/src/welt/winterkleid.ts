@@ -9,7 +9,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 export interface Leib { raum: THREE.Matrix4; namen: string[]; auge: number; schaedel: { x: number; oben: number; vorn: number; hinten: number }; hals: { z: number; lagen: number[][] } }
 type Ton = [number, number, number];
 /** Lagen des Schals: Höhe unter den Augen, Dicke, Neigung nach vorn */
-const LAGEN = [[-0.182, 0.026, 0.3], [-0.15, 0.023, 0.16]], ECKEN = 24;
+const LAGEN = [[-0.177, 0.03, 0.27], [-0.15, 0.026, 0.18]], ECKEN = 24;
 
 const HAUBEN = [0xa83a2c, 0x2f5f7f, 0xc9973a, 0x3c6e50, 0x6b4a86, 0x7c828a, 0x27303c];
 export const haubenfarbe = (samen: number) => HAUBEN[(Math.imul(Math.floor(samen), 2654435761) >>> 12) % HAUBEN.length];
@@ -30,7 +30,7 @@ export function leib(g: THREE.BufferGeometry, raum: THREE.Matrix4, namen: string
     const r = new Array<number>(ECKEN).fill(0);
     for (let i = 0; i < p.count; i++) {
       if (!rumpf[si.getX(i)]) continue; v.fromBufferAttribute(p, i).applyMatrix4(raum); v.z -= z;
-      const d = Math.hypot(v.x, v.z); if (d > 0.125 || Math.abs(v.y - auge - y + neig * v.z) > 0.014) continue;
+      const d = Math.hypot(v.x, v.z); if (d > 0.11 || Math.abs(v.y - auge - y + neig * v.z) > 0.014) continue;
       const e = Math.round((Math.atan2(v.x, v.z) / (Math.PI * 2)) * ECKEN + ECKEN) % ECKEN; r[e] = Math.max(r[e], d);
     }
     let q = r.map((x) => Math.max(x, 0.05)); q = q.map((x, i) => Math.max(x, q[(i + 1) % ECKEN] * 0.96, q[(i + ECKEN - 1) % ECKEN] * 0.96));

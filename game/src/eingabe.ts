@@ -1,117 +1,151 @@
-// Tastatur, Maus und Touch. Liefert pro Frame Bewegung und Blickänderung.
+// Tastatur, Maus, Touch und Gamepad. Liefert pro Bild Bewegung und Blickänderung.
+
+import { stand } from './kern/stand';
 
 export class Eingabe {
   vor = 0;
   seite = 0;
   laufen = false;
+  springen = false;
+  /** gedrückte Aktion (für Minispiele): wahr, solange gehalten */
+  halten = false;
   blickX = 0;
   blickY = 0;
   zoom = 0;
-  aktiv = true; // false, solange ein Aufgabenfenster offen ist
+  aktiv = true; // false, solange ein Fenster offen ist
   touch = false;
   beiAktion: () => void = () => {};
+  beiTaste: (code: string) => void = () => {};
 
   private tasten = new Set<string>();
   private ziehen: { id: number; x: number; y: number } | null = null;
   private stick: { id: number; x: number; y: number; dx: number; dy: number } | null = null;
-  private sammelX = 0;
-  private sammelY = 0;
-  private sammelZoom = 0;
-  private stickEl: HTMLElement;
-  private knopfEl: HTMLElement;
+  private sX = 0;
+  private sY = 0;
+  private sZoom = 0;
+  private sprungWunsch = false;
+  private knopfHalten = false;
+  private zeiger = false;
+  private pad: boolean[] = [];
+  private stickEl = document.getElementById('stick')!;
 
   constructor(private flaeche: HTMLElement) {
-    this.touch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
-    this.stickEl = document.getElementById('stick')!;
-    this.knopfEl = document.getElementById('aktion')!;
+    this.touch = matchMedia('(pointer: coarse)').matches;
+    document.body.classList.toggle('touch', this.touch);
 
-    window.addEventListener('keydown', (e) => {
+    addEventListener('keydown', (e) => {
       if (!this.aktiv || (e.target instanceof Element && e.target.closest('input, select, textarea'))) return;
+      const aufKnopf = e.target instanceof HTMLButtonElement;
+      if (aufKnopf && (e.code === 'Enter' || e.code === 'Space' || e.code === 'Tab')) return;
+      if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (e.code === 'KeyE' || e.code === 'Enter') this.beiAktion();
+        else this.beiTaste(e.code);
+        if (e.code === 'Space') this.sprungWunsch = true;
+      }
       this.tasten.add(e.code);
-      if (e.code === 'KeyE' || e.code === 'Enter') this.beiAktion();
       if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
     });
-    window.addEventListener('keyup', (e) => this.tasten.delete(e.code));
-    window.addEventListener('blur', () => this.tasten.clear());
-
+    addEventListener('keyup', (e) => this.tasten.delete(e.code));
+    addEventListener('blur', () => this.loslassen());
     flaeche.addEventListener('pointerdown', (e) => this.runter(e));
-    window.addEventListener('pointermove', (e) => this.bewegt(e));
-    window.addEventListener('pointerup', (e) => this.hoch(e));
-    window.addEventListener('pointercancel', (e) => this.hoch(e));
-    flaeche.addEventListener('wheel', (e) => { this.sammelZoom += Math.sign(e.deltaY) * 0.6; e.preventDefault(); }, { passive: false });
+    addEventListener('pointermove', (e) => this.bewegt(e));
+    addEventListener('pointerup', (e) => this.hoch(e));
+    addEventListener('pointercancel', (e) => this.hoch(e));
+    flaeche.addEventListener('wheel', (e) => { this.sZoom += Math.sign(e.deltaY) * 0.5; e.preventDefault(); }, { passive: false });
     flaeche.addEventListener('contextmenu', (e) => e.preventDefault());
-    this.knopfEl.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.beiAktion(); });
+    const knopf = (id: string, f: (an: boolean) => void) => {
+      const k = document.getElementById(id)!;
+      k.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (this.aktiv) f(true); });
+      for (const n of ['pointerup', 'pointercancel', 'pointerleave']) k.addEventListener(n, () => f(false));
+    };
+    knopf('aktion', (an) => { this.knopfHalten = an; if (an) this.beiAktion(); });
+    knopf('sprung', (an) => { if (an) this.sprungWunsch = true; });
   }
 
   private runter(e: PointerEvent) {
     if (!this.aktiv) return;
-    const linkeHaelfte = e.clientX < window.innerWidth * 0.45;
-    if (e.pointerType === 'touch' && linkeHaelfte && !this.stick) {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    if (e.pointerType !== 'mouse' && !this.touch) { this.touch = true; document.body.classList.add('touch'); }
+    if (e.pointerType === 'mouse' && e.button === 0) this.zeiger = true;
+    if (e.pointerType === 'mouse' && stand.einst.mausFangen && !document.pointerLockElement) { this.flaeche.requestPointerLock?.(); return; }
+    if (e.pointerType !== 'mouse' && e.clientX < innerWidth * 0.42 && !this.stick) {
       this.stick = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
-      this.stickEl.style.left = `${e.clientX}px`;
-      this.stickEl.style.top = `${e.clientY}px`;
+      this.stickEl.style.left = `${e.clientX}px`; this.stickEl.style.top = `${e.clientY}px`;
       this.stickEl.classList.add('an');
-    } else if (!this.ziehen) {
-      this.ziehen = { id: e.pointerId, x: e.clientX, y: e.clientY };
-    }
-    this.flaeche.setPointerCapture?.(e.pointerId);
+    } else if (!this.ziehen) this.ziehen = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    try { this.flaeche.setPointerCapture(e.pointerId); } catch { /* Zeiger schon weg */ }
   }
 
   private bewegt(e: PointerEvent) {
+    if (document.pointerLockElement && this.aktiv) { this.sX += e.movementX * 0.0025; this.sY += e.movementY * 0.0025; return; }
     if (this.stick && e.pointerId === this.stick.id) {
-      const max = 50;
-      let dx = e.clientX - this.stick.x;
-      let dy = e.clientY - this.stick.y;
+      const max = 52;
+      let dx = e.clientX - this.stick.x, dy = e.clientY - this.stick.y;
       const l = Math.hypot(dx, dy);
       if (l > max) { dx *= max / l; dy *= max / l; }
       this.stick.dx = dx / max; this.stick.dy = dy / max;
       (this.stickEl.firstElementChild as HTMLElement).style.transform = `translate(${dx}px, ${dy}px)`;
     } else if (this.ziehen && e.pointerId === this.ziehen.id) {
-      const faktor = e.pointerType === 'touch' ? 0.006 : 0.005;
-      this.sammelX += (e.clientX - this.ziehen.x) * faktor;
-      this.sammelY += (e.clientY - this.ziehen.y) * faktor;
+      const f = e.pointerType === 'mouse' ? 0.005 : 0.0065;
+      this.sX += (e.clientX - this.ziehen.x) * f; this.sY += (e.clientY - this.ziehen.y) * f;
       this.ziehen.x = e.clientX; this.ziehen.y = e.clientY;
     }
   }
 
   private hoch(e: PointerEvent) {
-    if (this.stick && e.pointerId === this.stick.id) {
-      this.stick = null;
-      this.stickEl.classList.remove('an');
-      (this.stickEl.firstElementChild as HTMLElement).style.transform = '';
-    }
+    if (e.pointerType === 'mouse') this.zeiger = false;
+    if (this.stick && e.pointerId === this.stick.id) this.stickWeg();
     if (this.ziehen && e.pointerId === this.ziehen.id) this.ziehen = null;
   }
 
-  zeigeAktion(an: boolean, text: string) {
-    this.knopfEl.hidden = !an;
-    this.knopfEl.textContent = text;
+  private stickWeg() {
+    this.stick = null;
+    this.stickEl.classList.remove('an');
+    (this.stickEl.firstElementChild as HTMLElement).style.transform = '';
   }
 
   loslassen() {
     this.tasten.clear();
-    this.stick = null;
-    this.ziehen = null;
-    this.stickEl.classList.remove('an');
+    this.stickWeg();
+    this.ziehen = null; this.zeiger = this.knopfHalten = this.sprungWunsch = false;
+    if (document.pointerLockElement) document.exitPointerLock();
   }
 
-  /** Einmal pro Frame aufrufen. */
-  lesen() {
-    const k = (c: string) => this.tasten.has(c);
-    let vor = (k('KeyW') || k('ArrowUp') ? 1 : 0) - (k('KeyS') || k('ArrowDown') ? 1 : 0);
-    let seite = (k('KeyD') || k('ArrowRight') ? 1 : 0) - (k('KeyA') || k('ArrowLeft') ? 1 : 0);
-    let laufen = k('ShiftLeft') || k('ShiftRight');
-    if (this.stick) {
-      vor = -this.stick.dy;
-      seite = this.stick.dx;
-      laufen = Math.hypot(this.stick.dx, this.stick.dy) > 0.95;
+  private gamepad(): { x: number; y: number; lauf: boolean; hold: boolean } {
+    const g = navigator.getGamepads?.().find((p) => p && p.connected && p.mapping === 'standard');
+    if (!g) return { x: 0, y: 0, lauf: false, hold: false };
+    const tot = (v: number) => (Math.abs(v) < 0.18 ? 0 : v);
+    const knopf = (i: number) => g.buttons[i]?.pressed ?? false;
+    const neu = (i: number) => knopf(i) && !this.pad[i];
+    if (this.aktiv) {
+      this.sX += tot(g.axes[2]) * 0.045; this.sY += tot(g.axes[3]) * 0.03;
+      if (neu(0)) this.sprungWunsch = true;
+      if (neu(2)) this.beiAktion();
+      if (neu(8)) this.beiTaste('KeyM');
+      if (neu(9)) this.beiTaste('Escape');
     }
-    this.vor = this.aktiv ? vor : 0;
-    this.seite = this.aktiv ? seite : 0;
+    this.pad = g.buttons.map((b) => b.pressed);
+    return { x: tot(g.axes[0]), y: tot(g.axes[1]), lauf: knopf(7) || knopf(10), hold: knopf(2) };
+  }
+
+  /** Einmal pro Bild aufrufen. */
+  lesen() {
+    const k = (...c: string[]) => c.some((x) => this.tasten.has(x));
+    const pad = this.gamepad();
+    let vor = (k('KeyW', 'ArrowUp') ? 1 : 0) - (k('KeyS', 'ArrowDown') ? 1 : 0) - pad.y;
+    let seite = (k('KeyD', 'ArrowRight') ? 1 : 0) - (k('KeyA', 'ArrowLeft') ? 1 : 0) + pad.x;
+    let laufen = k('ShiftLeft', 'ShiftRight') || pad.lauf;
+    if (this.stick) { vor = -this.stick.dy; seite = this.stick.dx; laufen = Math.hypot(vor, seite) > 0.92; }
+    const an = this.aktiv;
+    this.vor = an ? begrenzt(vor) : 0;
+    this.seite = an ? begrenzt(seite) : 0;
     this.laufen = laufen;
-    this.blickX = this.aktiv ? this.sammelX : 0;
-    this.blickY = this.aktiv ? this.sammelY : 0;
-    this.zoom = this.aktiv ? this.sammelZoom : 0;
-    this.sammelX = this.sammelY = this.sammelZoom = 0;
+    this.springen = an && this.sprungWunsch;
+    this.halten = an && (k('KeyE', 'Space', 'Enter') || this.knopfHalten || pad.hold || this.zeiger);
+    this.blickX = an ? this.sX : 0; this.blickY = an ? this.sY : 0; this.zoom = an ? this.sZoom : 0;
+    this.sX = this.sY = this.sZoom = 0;
+    this.sprungWunsch = false;
   }
 }
+
+const begrenzt = (v: number) => Math.max(-1, Math.min(1, v));

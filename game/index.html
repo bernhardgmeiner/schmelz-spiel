@@ -2,51 +2,65 @@
 <html lang="de">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <title>Schmelz-Spiel</title>
-  <meta name="theme-color" content="#1f3a4d">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Schmelz: Das Rätsel der Zeitkapsel</title>
+  <meta name="description" content="Ein Lernabenteuer rund um das GRG 15 Auf der Schmelz: Schule erkunden, Aufgaben lösen, Zeitkapsel öffnen. Kostenlos, ohne Konto, im Browser.">
+  <meta name="theme-color" content="#17324a">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2317324a'/%3E%3Cpath d='M16 5l9 11-9 11-9-11z' fill='%23ffa62b'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./src/stil.css">
 </head>
-<body>
-  <canvas id="welt"></canvas>
+<body class="im-start">
+  <canvas id="welt" aria-label="Spielwelt"></canvas>
 
   <div id="hud" hidden>
-    <div class="hud-links">
-      <div class="zahl-box"><span id="hud-punkte">0</span> <small data-t="punkte"></small></div>
-      <div class="zahl-box"><span id="hud-stationen">0/0</span> <small data-t="stationen"></small></div>
-      <div id="hud-abzeichen" class="abzeichen-leiste"></div>
+    <button id="hud-ziel" type="button">
+      <span class="ziel-raute"></span>
+      <span class="ziel-text"><strong></strong><small></small></span>
+      <span class="ziel-stand"></span>
+    </button>
+    <div id="hud-zaehler">
+      <span id="z-punkte" class="chip"></span>
+      <span id="z-stationen" class="chip"></span>
+      <span id="z-kipferl" class="chip"></span>
     </div>
-    <div class="hud-rechts">
-      <button id="btn-abschluss" data-t="abschluss"></button>
-      <button id="btn-hilfe" aria-label="Hilfe">?</button>
-      <button id="btn-sprache"></button>
-    </div>
+    <nav id="hud-knoepfe"></nav>
+    <canvas id="minikarte" width="320" height="320" aria-hidden="true"></canvas>
+    <div id="ortsname" aria-live="polite"></div>
+    <div id="wegweiser" aria-hidden="true"><i></i><span></span></div>
   </div>
 
+  <div id="mini" aria-live="off">
+    <span id="mini-titel"></span>
+    <strong id="mini-zahl"></strong>
+    <span id="mini-unten"></span>
+    <div id="mini-balken" hidden><b></b><i></i></div>
+  </div>
+  <button id="mini-ende" type="button"></button>
+
+  <div id="tipp" aria-live="polite" hidden></div>
   <div id="stick"><div></div></div>
-  <button id="aktion" hidden></button>
-  <div id="toast" aria-live="polite"></div>
+  <button id="aktion" type="button"><kbd>E</kbd><span></span></button>
+  <button id="sprung" type="button" aria-label="Springen"></button>
+  <div id="meldungen" role="status" aria-live="polite"></div>
 
-  <div id="start" class="vollbild">
-    <div class="karte">
-      <h1 data-t="titel"></h1>
-      <p class="unter" data-t="untertitel"></p>
-      <p id="start-paket"></p>
-      <div id="start-steuerung">
-        <h2 data-t="steuerungTitel"></h2>
-        <p id="start-steuerung-text"></p>
-        <p data-t="steuerungZiel"></p>
-      </div>
-      <div id="ladebalken"><div></div></div>
-      <p id="start-meldung" data-t="laden"></p>
-      <div class="knoepfe">
-        <button id="btn-start" class="haupt" data-t="start" disabled></button>
-        <button id="btn-sprache-start"></button>
-      </div>
-      <p class="credits">3D-Modell: 3D Warehouse „Grg15 Auf der Schmelz“, mit Erlaubnis des Erstellers · Prototyp</p>
+  <div id="foto" hidden></div>
+
+  <main id="start">
+    <div class="start-karte">
+      <p class="start-marke">GRG 15 · Wien</p>
+      <h1>Schmelz</h1>
+      <p id="start-unter"></p>
+      <p id="start-vorspann"></p>
+      <div id="ladebalken" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div></div></div>
+      <p id="start-meldung" aria-live="polite"></p>
+      <div id="start-knoepfe"></div>
+      <div id="start-neben"></div>
+      <p class="credits" id="start-credits"></p>
     </div>
-  </div>
+  </main>
+  <div id="blende"></div>
 
+  <noscript>Dieses Spiel braucht JavaScript.</noscript>
   <script type="module" src="./src/main.ts"></script>
 </body>
 </html>

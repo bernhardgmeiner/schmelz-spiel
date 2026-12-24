@@ -1,100 +1,113 @@
+// Hauptprogramm: lädt Welt und Aufgaben, verbindet Steuerung, Geschichte und Oberfläche.
+
+import '@fontsource-variable/bricolage-grotesque/index.css';
+import '@fontsource/atkinson-hyperlegible/400.css';
+import '@fontsource/atkinson-hyperlegible/700.css';
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
-import { baueWelt } from './welt';
-import { Spieler } from './spieler';
-import { Eingabe } from './eingabe';
-import { t, sprache, setzeSprache, beiSprachwechsel } from './i18n';
-import { ladeEinstellungen, ladeAufgaben, ladeDialoge, aufgabenFuerPaket, Aufgabe, DialogSchritt } from './aufgaben/daten';
 import { zeigeAufgabe } from './aufgaben/ansicht';
+import { aufgabenFuerPaket, ladeAufgaben, ladeDialoge, ladeEinstellungen, type Aufgabe, type DialogSchritt } from './aufgaben/daten';
+import { Eingabe } from './eingabe';
 import { Fortschritt } from './fortschritt';
-import { verteile, baueStationen, setzeStatus, animiere, naechste, Station } from './stationen';
-import { erzeugeCode } from './code';
+import { beiSprachwechsel, l, setzeSprache, sprache, t } from './i18n';
+import { neuesAbenteuer, speichere, stand } from './kern/stand';
+import { klang, setzeInnen, tonStart } from './kern/ton';
+import { Fest } from './spiel/fest';
+import { Geschichte, setzeGespraechKamera } from './spiel/geschichte';
+import { Minispiele, SPIELNAMEN } from './spiel/minispiele';
+import { BEREICHE, bereichBei, istInnen, KIPFERL, PUNKTE, type Charakter, type P3 } from './spiel/orte';
+import { animiere, animiereCharaktere, baueCharaktere, bauePunkte, baueStationen, baueTafeln, Kipferl, setzeStatus, verteile, type Bewohner, type Punkt, type Station } from './spiel/stationen';
+import { Spieler } from './spieler';
+import { el, fensterOffen, knopf, meldung, oeffneFenster, setzeFensterWechsel, symbol } from './ui/dom';
+import { Fotomodus } from './ui/foto';
+import { hutName, paketName, zeigeEinstellungen, zeigeFigur, zeigeHilfe, zeigeJournal, zeigeKarte, zeigeMenue, zeigeTafel, type Spielsicht } from './ui/seiten';
+import { HUETE } from './welt/figur';
+import { baueWelt, type Welt } from './welt';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-
-const paket = (new URLSearchParams(location.search).get('paket') || 'demo').trim().toLowerCase();
-
-// ---------- Texte ----------
-function texteSetzen() {
-  document.querySelectorAll<HTMLElement>('[data-t]').forEach((e) => {
-    const v = t()[e.dataset.t as keyof ReturnType<typeof t>];
-    if (typeof v === 'string') e.textContent = v;
-  });
-  $('btn-sprache').textContent = t().sprache;
-  $('btn-sprache-start').textContent = t().sprache;
-  $('start-paket').textContent = `${t().paket}: ${paket === 'demo' ? t().demo : paket}`;
-  $('start-steuerung-text').textContent = eingabe.touch ? t().steuerungTouch : t().steuerungPc;
-  document.title = t().titel;
-}
-const wechsle = () => setzeSprache(sprache() === 'de' ? 'en' : 'de');
-$('btn-sprache').onclick = wechsle;
-$('btn-sprache-start').onclick = wechsle;
-
-let toastTimer = 0;
-function toast(text: string, ms = 2600) {
-  const e = $('toast');
-  e.textContent = text;
-  e.classList.add('an');
-  clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => e.classList.remove('an'), ms);
-}
+const paket = (new URLSearchParams(location.search).get('paket') || 'abenteuer').trim().toLowerCase();
 
 // ---------- Grafik ----------
-const leinwand = $<HTMLCanvasElement>('welt');
-const renderer = new THREE.WebGLRenderer({ canvas: leinwand, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
-renderer.setSize(window.innerWidth, window.innerHeight);
+let renderer: THREE.WebGLRenderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas: $<HTMLCanvasElement>('welt'), antialias: true, powerPreference: 'high-performance' });
+} catch (e) {
+  $('start-meldung').textContent = t().fehlerGrafik;
+  throw e;
+}
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
-
+renderer.toneMapping = THREE.NeutralToneMapping;
 const szene = new THREE.Scene();
-szene.background = new THREE.Color(0xcfe3ee);
-szene.fog = new THREE.Fog(0xcfe3ee, 120, 380);
-const kamera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 500);
+const kamera = new THREE.PerspectiveCamera(62, 1, 0.1, 1000);
 
-szene.add(new THREE.HemisphereLight(0xeaf3ff, 0xb3a58c, 1.4));
-const sonne = new THREE.DirectionalLight(0xfff4e2, 2.0);
-sonne.castShadow = true;
-sonne.shadow.mapSize.set(2048, 2048);
-sonne.shadow.camera.left = -35; sonne.shadow.camera.right = 35;
-sonne.shadow.camera.top = 35; sonne.shadow.camera.bottom = -35;
-sonne.shadow.camera.far = 160;
-sonne.shadow.bias = -0.0004;
-sonne.shadow.normalBias = 0.03;
-szene.add(sonne, sonne.target);
-const SONNE_VERSATZ = new THREE.Vector3(-40, 60, -55);
-
-window.addEventListener('resize', () => {
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  kamera.aspect = window.innerWidth / window.innerHeight;
+const STUFEN = [{ px: 0.75, schatten: 0 }, { px: 1, schatten: 1024 }, { px: 1.6, schatten: 2048 }];
+let stufe = 1;
+function setzeStufe(n: number) {
+  stufe = n;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, STUFEN[n].px));
+  groesse();
+  const s = welt?.himmel.sonne;
+  if (!s) return;
+  s.castShadow = STUFEN[n].schatten > 0;
+  if (s.castShadow && s.shadow.mapSize.x !== STUFEN[n].schatten) {
+    s.shadow.mapSize.setScalar(STUFEN[n].schatten);
+    s.shadow.map?.dispose(); s.shadow.map = null;
+  }
+}
+function groesse() {
+  renderer.setSize(innerWidth, innerHeight);
+  kamera.aspect = innerWidth / innerHeight;
+  // Hochformat: weiter aufziehen, sonst sieht man zu wenig vom Raum
+  kamera.fov = kamera.aspect < 0.8 ? 76 : 62;
   kamera.updateProjectionMatrix();
-});
+}
+const wunschStufe = () => ({ auto: eingabe.touch ? 1 : 2, niedrig: 0, mittel: 1, hoch: 2 })[stand.einst.qualitaet];
+addEventListener('resize', groesse);
 
-const eingabe = new Eingabe(leinwand);
-eingabe.aktiv = false; // erst nach dem Startbildschirm
-texteSetzen();
-beiSprachwechsel(() => { texteSetzen(); aktualisiereHud(); });
+// ---------- Zustand ----------
+const eingabe = new Eingabe($('welt'));
+eingabe.aktiv = false;
+let welt: Welt | null = null;
+let physik: RAPIER.World;
+let spieler: Spieler;
+let fortschritt: Fortschritt;
+let geschichte: Geschichte;
+let mini: Minispiele;
+let foto: Fotomodus;
+let fest: Fest;
+let kipferl: Kipferl;
+let stationen: Station[] = [];
+let bewohner: Bewohner[] = [];
+let tafeln: ReturnType<typeof baueTafeln> = [];
+let punkte: Punkt[] = [];
+let aufgaben: Aufgabe[] = [];
+let pakete: string[] = [];
+let dialoge = new Map<string, DialogSchritt[]>();
+let gestartet = false;
+let warten = false; // während einer Überblendung
+
+const spielBereit = () => gestartet && !warten && !fensterOffen() && !foto.an;
+function eingabeRegeln() {
+  const an = gestartet && !warten && !fensterOffen();
+  if (eingabe.aktiv && !an) eingabe.loslassen();
+  eingabe.aktiv = an;
+  document.body.classList.toggle('fenster-offen', fensterOffen());
+}
+setzeFensterWechsel(eingabeRegeln);
 
 // ---------- Laden ----------
-let spieler: Spieler;
-let physik: RAPIER.World;
-let stationen: Station[] = [];
-let fortschritt: Fortschritt;
-let aufgaben: Aufgabe[] = [];
-let dialoge = new Map<string, DialogSchritt[]>();
-
-function balken(anteil: number) {
-  ($('ladebalken').firstElementChild as HTMLElement).style.width = `${Math.round(anteil * 100)}%`;
+function balken(a: number) {
+  const b = $('ladebalken');
+  (b.firstElementChild as HTMLElement).style.width = `${Math.round(a * 100)}%`;
+  b.setAttribute('aria-valuenow', String(Math.round(a * 100)));
 }
 
 async function laden() {
-  await RAPIER.init();
+  await Promise.all([RAPIER.init(), document.fonts.load('700 20px "Bricolage Grotesque Variable"').catch(() => {})]);
   balken(0.1);
   physik = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
-  const [welt, daten] = await Promise.all([
+  const [w, daten] = await Promise.all([
     baueWelt(szene, physik, (a) => balken(0.1 + a * 0.6)),
     (async () => {
       const e = await ladeEinstellungen();
@@ -102,210 +115,472 @@ async function laden() {
       return { ...a, dialoge: d };
     })().catch((err) => { console.error(err); return null; }),
   ]);
-  balken(0.85);
-
-  if (!daten) {
-    $('start-meldung').textContent = t().fehlerLaden;
-  } else {
-    daten.warnungen.forEach((w) => console.warn('[Aufgaben]', w));
+  welt = w;
+  balken(0.8);
+  let ladetext = t().bereit;
+  if (!daten) ladetext = t().fehlerLaden;
+  else {
+    daten.warnungen.forEach((x) => console.warn('[Aufgaben]', x));
     aufgaben = aufgabenFuerPaket(daten.aufgaben, paket);
+    pakete = [...new Set(daten.aufgaben.flatMap((a) => a.pakete))].sort((a, b) => (a === 'abenteuer' ? -1 : b === 'abenteuer' ? 1 : a.localeCompare(b)));
+    if (!pakete.includes(paket)) pakete.push(paket);
     dialoge = daten.dialoge;
+    if (!aufgaben.length) ladetext = t().keineAufgaben;
   }
-  const { zuteilung, warnungen } = verteile(aufgaben, welt.stationsplaetze);
-  warnungen.forEach((w) => console.warn('[Stationen]', w));
+  const { zuteilung, warnungen } = verteile(aufgaben);
+  warnungen.forEach((x) => console.warn('[Stationen]', x));
   aufgaben = zuteilung.map(([a]) => a);
   fortschritt = new Fortschritt(paket, aufgaben);
-  stationen = baueStationen(szene, zuteilung, welt.stationsplaetze);
+  stationen = baueStationen(szene, zuteilung);
   stationen.forEach((s) => setzeStatus(s, fortschritt.istGeloest(s.aufgabe.id)));
-
-  spieler = new Spieler(szene, physik, kamera, welt.start.pos, welt.start.blick);
+  bewohner = baueCharaktere(szene);
+  tafeln = baueTafeln(szene);
+  punkte = bauePunkte(szene, Object.fromEntries(Object.entries(SPIELNAMEN).map(([k, v]) => [k, l(v)])));
+  kipferl = new Kipferl(szene, () => stand.kipferl);
+  fest = new Fest(szene);
+  spieler = new Spieler(szene, physik, kamera, BEREICHE[0].reise, BEREICHE[0].blick);
+  geschichte = new Geschichte(paket === 'abenteuer', () => stationen, fortschritt.istGeloest, () => { faerbeKapsel(); pruefeErfolge(); hud(); }, finale);
+  mini = new Minispiele({ szene, kamera, spieler, eingabe, nachher: () => { pruefeErfolge(); hud(); } });
+  foto = new Fotomodus(renderer, szene, kamera, spieler, eingabe, () => { document.body.classList.remove('foto-an'); eingabeRegeln(); });
+  bekannteAbzeichen = new Set(fortschritt.abzeichen().filter((a) => a.da).map((a) => a.id));
+  letzterRang = fortschritt.rang.nr;
+  faerbeKapsel();
+  setzeStufe(wunschStufe());
   physik.step();
+  welt.sichtbarkeit(kamera.position);
   renderer.compile(szene, kamera);
   balken(1);
-  if (daten) $('start-meldung').textContent = aufgaben.length ? '' : t().keineAufgaben;
-  const start = $<HTMLButtonElement>('btn-start');
-  start.disabled = false;
-  start.focus();
-  start.onclick = () => {
-    $('start').hidden = true;
-    $('hud').hidden = false;
-    eingabe.aktiv = true;
-    aktualisiereHud();
-  };
+  $('start-meldung').textContent = ladetext;
+  document.body.classList.add('geladen');
+  baueStart();
+  baueHud();
+  schleife();
+}
+
+// ---------- Startbildschirm ----------
+const sicht: Spielsicht = {
+  paket,
+  get pakete() { return pakete; }, get aufgaben() { return aufgaben; }, get fortschritt() { return fortschritt; },
+  get geschichte() { return geschichte; }, get stationen() { return stationen; },
+  touch: () => eingabe.touch,
+  ort: () => { const p = spieler.position; return { x: p.x, y: p.y, z: p.z, blick: spieler.figur.gruppe.rotation.y }; },
+  reise,
+  neueFigur: () => spieler.neueFigur(),
+  figurKamera: (an) => { figurAnsicht = an; if (gestartet) spieler.kameraFrei = an; },
+  einstellungGeaendert: (k) => {
+    if (k === 'qualitaet') setzeStufe(wunschStufe());
+    if (k === 'zeit') welt!.himmel.setze();
+    if (k === 'schrift' || k === 'ruhig') lesbarkeit();
+  },
+  neustart: () => { neuesAbenteuer(); fortschritt.zuruecksetzen(); location.reload(); },
+  foto: () => starteFoto(),
+};
+let figurAnsicht = false;
+
+function lesbarkeit() {
+  document.documentElement.style.fontSize = `${stand.einst.schrift * 100}%`;
+  document.body.classList.toggle('ruhig', stand.einst.ruhig);
+}
+lesbarkeit();
+
+function startTexte() {
+  const abenteuer = paket === 'abenteuer';
+  document.title = abenteuer ? `Schmelz: ${t().untertitel}` : 'Schmelz';
+  $('start-unter').textContent = abenteuer ? t().untertitel : t().untertitelFrei;
+  $('start-vorspann').textContent = abenteuer ? t().vorspann : `${t().paket}: ${paketName(paket)}. ${t().vorspannFrei}`;
+  $('start-credits').textContent = l({
+    de: 'Gebäudemodell: 3D Warehouse „Grg15 Auf der Schmelz“, mit Erlaubnis. Räume, Geschichte und Figuren sind erfunden.',
+    en: 'Building model: 3D Warehouse “Grg15 Auf der Schmelz”, with permission. Rooms, story and characters are made up.',
+  });
+  $('mini-ende').textContent = t().abbrechen;
+}
+startTexte();
+$('start-meldung').textContent = t().laden;
+
+function baueStart() {
+  startTexte();
+  const schon = stand.einfuehrung;
+  const los = knopf(schon ? t().weiterspielen : t().start, 'haupt gross', starte);
+  $('start-knoepfe').replaceChildren(los, knopf(t().figur, '', () => zeigeFigur(sicht), 'figur'));
+  $('start-neben').replaceChildren(
+    knopf(t().sprache, 'still', () => setzeSprache(sprache() === 'de' ? 'en' : 'de'), 'sprache'),
+    knopf(t().einstellungen, 'still', () => zeigeEinstellungen(sicht), 'regler'),
+    knopf(t().hilfe, 'still', () => zeigeHilfe(sicht), 'hilfe'));
+  if (!eingabe.touch) los.focus({ preventScroll: true });
+}
+
+function starte() {
+  if (gestartet) return;
+  tonStart();
+  klang.gong();
+  gestartet = true;
+  $('start').hidden = true;
+  $('hud').hidden = false;
+  document.body.classList.remove('im-start');
+  spieler.kameraFrei = false;
+  spieler.versetze(BEREICHE[0].reise, BEREICHE[0].blick);
+  eingabeRegeln();
+  hud();
+  if (!stand.einfuehrung) { stand.einfuehrung = true; speichere(); tippNr = 0; }
+}
+
+// ---------- Einführung: drei kurze Tipps ----------
+let tippNr = -1, tippWeg = 0;
+const tippStart = new THREE.Vector3();
+function tipps(dt: number) {
+  const e = $('tipp');
+  if (tippNr < 0 || !spielBereit() || mini.laeuft) { e.hidden = true; return; }
+  const T = eingabe.touch
+    ? [{ de: 'Linker Daumen auf den Bildschirm: gehen', en: 'Left thumb on the screen: walk' }, { de: 'Rechter Daumen: umsehen', en: 'Right thumb: look around' }, { de: 'Geh zu Frau Brandl vor dem Eingang', en: 'Walk to Frau Brandl by the entrance' }]
+    : [{ de: 'Gehen mit W A S D, laufen mit Umschalt', en: 'Walk with W A S D, run with Shift' }, { de: 'Zieh mit der Maus, um dich umzusehen', en: 'Drag the mouse to look around' }, { de: 'Geh zu Frau Brandl vor dem Eingang', en: 'Walk to Frau Brandl by the entrance' }];
+  if (tippNr === 2 && (!geschichte.aktiv || stand.gesprochen.includes('brandl'))) { tippNr = -1; return; }
+  if (tippNr === 0 && tippWeg === 0) tippStart.copy(spieler.position);
+  tippWeg += dt;
+  const erledigt = tippNr === 0 ? spieler.position.distanceTo(tippStart) > 2 : tippNr === 1 ? Math.abs(eingabe.blickX) > 0.01 && tippWeg > 1 : false;
+  if (erledigt || (tippNr < 2 && tippWeg > 14)) { tippNr++; tippWeg = 0.001; return; }
+  e.hidden = false;
+  if (e.textContent !== l(T[tippNr])) e.textContent = l(T[tippNr]);
 }
 
 // ---------- HUD ----------
-function aktualisiereHud() {
-  if (!fortschritt) return;
-  $('hud-punkte').textContent = String(fortschritt.punkte);
-  $('hud-stationen').textContent = `${fortschritt.anzahlGeloest}/${aufgaben.length}`;
-  const leiste = $('hud-abzeichen');
-  leiste.replaceChildren();
+function baueHud() {
+  const rund = (name: string, sym: Parameters<typeof symbol>[0], taste: string, f: () => void) => {
+    const b = el('button', 'rund', symbol(sym), el('span', '', name));
+    b.type = 'button'; b.title = eingabe.touch ? name : `${name} (${taste})`;
+    b.onclick = () => { klang.klick(); b.blur(); f(); };
+    return b;
+  };
+  $('hud-knoepfe').replaceChildren(
+    rund(t().karte, 'karte', 'M', () => taste('KeyM')), rund(t().journal, 'journal', 'J', () => taste('KeyJ')),
+    rund(t().foto, 'foto', 'P', () => taste('KeyP')), rund(t().menue, 'menue', 'Esc', () => taste('Escape')));
+  $('sprung').replaceChildren(symbol('sprung'));
+  $('hud-ziel').onclick = () => { if (spielBereit()) { klang.klick(); if (geschichte.aktiv) zeigeJournal(sicht, 'auftraege'); else zeigeKarte(sicht); } };
+}
+function hud() {
+  if (!gestartet) return;
+  const chip = (id: string, sym: Parameters<typeof symbol>[0], text: string, name: string) => { $(id).replaceChildren(symbol(sym), text); $(id).title = name; };
+  chip('z-punkte', 'pokal', String(fortschritt.punkte), t().punkte);
+  chip('z-stationen', 'raute', `${fortschritt.anzahlGeloest}/${aufgaben.length}`, t().stationen);
+  chip('z-kipferl', 'kipferl', `${stand.kipferl.length}/${KIPFERL.length}`, t().kipferl);
+  zielNeu = 0;
+}
+
+let ziel: ReturnType<Geschichte['ziel']> | null = null, zielNeu = 0, zielText = '';
+function zielAnzeige(dt: number, pos: THREE.Vector3) {
+  zielNeu -= dt;
+  if (zielNeu <= 0) {
+    zielNeu = 0.4;
+    ziel = geschichte.ziel(pos);
+    const neu = JSON.stringify([ziel.text, ziel.unter, ziel.stand]);
+    if (neu !== zielText) {
+      zielText = neu;
+      const z = $('hud-ziel');
+      z.querySelector('strong')!.textContent = ziel.text;
+      z.querySelector('small')!.textContent = ziel.unter;
+      z.querySelector('.ziel-stand')!.textContent = ziel.stand ? `${ziel.stand[0]}/${ziel.stand[1]}` : '';
+    }
+  }
+  const w = $('wegweiser');
+  const zeigen = !!ziel?.ort && stand.einst.wegweiser && spielBereit() && !mini.laeuft;
+  w.classList.toggle('an', zeigen);
+  if (!zeigen) return;
+  let [zx, zy, zz] = ziel!.ort!;
+  // Liegt das Ziel in einem anderen Stock, zeigt der Pfeil zuerst zum Lift
+  let zumLift = false;
+  const stock = (y: number) => (y > 9 ? 2 : y > 3.6 ? 1 : 0);
+  if (stock(zy) !== stock(pos.y)) { [zx, zy, zz] = PUNKTE.lift[stock(pos.y)]; zumLift = true; }
+  const d = Math.hypot(zx - pos.x, zy - pos.y, zz - pos.z);
+  const v = new THREE.Vector3(zx, zy + 2.5, zz).applyMatrix4(kamera.matrixWorldInverse);
+  const hinten = v.z > -0.1;
+  v.applyMatrix4(kamera.projectionMatrix);
+  let x = v.x, y = v.y;
+  if (hinten) { x = -x; y = -1; }
+  const rx = 0.88, ryo = 0.66, ryu = -0.58;
+  const rand = hinten || Math.abs(x) > rx || y > ryo || y < ryu;
+  if (rand) {
+    const f = Math.max(Math.abs(x) / rx, y > 0 ? y / ryo : y / ryu, 1e-3);
+    if (f > 1 || hinten) { x /= f; y /= f; }
+  }
+  w.style.transform = `translate(${((x + 1) / 2) * innerWidth}px, ${((1 - y) / 2) * innerHeight}px)`;
+  w.style.setProperty('--dreh', `${rand ? (Math.atan2(x, y) * 180) / Math.PI : 180}deg`);
+  w.lastElementChild!.textContent = zumLift ? `${l({ de: 'Lift', en: 'Lift' })} · ${Math.round(d)} m` : `${Math.round(d)} m`;
+  w.classList.toggle('nah', d < 3);
+}
+
+let miniUhr = 0;
+function minikarte(dt: number, pos: THREE.Vector3) {
+  miniUhr -= dt;
+  if (miniUhr > 0 || eingabe.touch || innerWidth < 900) return;
+  miniUhr = 0.07;
+  const c = $<HTMLCanvasElement>('minikarte'), g = c.getContext('2d')!, m = 5.2;
+  const stock = pos.y > 9 ? 2 : pos.y > 3.6 ? 1 : 0;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, 320, 320);
+  g.save();
+  g.beginPath(); g.arc(160, 160, 156, 0, 7); g.clip();
+  g.fillStyle = '#e9efdc'; g.fillRect(0, 0, 320, 320);
+  g.translate(160, 160); g.rotate(spieler.gierwinkel + Math.PI);
+  // Norden oben, Westen links; danach dreht sich die Karte mit dem Blick
+  g.scale(-m, -m); g.translate(-pos.x, -pos.z);
+  for (const b of BEREICHE) {
+    if (b.stock !== stock) continue;
+    const [x0, z0, x1, z1] = b.flaeche;
+    g.fillStyle = b.innen ? '#fbf3e2' : '#dfe8cc'; g.fillRect(x0, z0, x1 - x0, z1 - z0);
+    g.globalAlpha = 0.28; g.fillStyle = b.farbe; g.fillRect(x0, z0, x1 - x0, z1 - z0); g.globalAlpha = 1;
+    g.strokeStyle = '#17324a'; g.lineWidth = b.innen ? 0.5 : 0.2; g.strokeRect(x0, z0, x1 - x0, z1 - z0);
+  }
+  const raute = (x: number, z: number, r: number, f: string) => { g.fillStyle = f; g.strokeStyle = '#17324a'; g.lineWidth = 0.25; g.beginPath(); g.moveTo(x, z - r); g.lineTo(x + r, z); g.lineTo(x, z + r); g.lineTo(x - r, z); g.closePath(); g.fill(); g.stroke(); };
+  const gleich = (y: number) => (y > 9 ? 2 : y > 3.6 ? 1 : 0) === stock;
+  for (const s of stationen) if (gleich(s.pos.y)) raute(s.pos.x, s.pos.z, 1.3, fortschritt.istGeloest(s.aufgabe.id) ? '#3fae72' : '#ffa62b');
+  if (geschichte.aktiv) for (const b of bewohner) if (gleich(b.pos.y) && geschichte.ruft(b.c.id)) raute(b.pos.x, b.pos.z, 1.7, '#e0483b');
+  g.restore();
+  g.save();
+  g.translate(160, 160); g.rotate(spieler.gierwinkel - spieler.figur.gruppe.rotation.y);
+  g.fillStyle = '#17324a'; g.strokeStyle = '#fdf8ee'; g.lineWidth = 4;
+  g.beginPath(); g.moveTo(0, -17); g.lineTo(12, 13); g.lineTo(0, 6); g.lineTo(-12, 13); g.closePath(); g.stroke(); g.fill();
+  g.restore();
+}
+
+let ortId = '', ortTimer = 0;
+function ortAnzeige(pos: THREE.Vector3) {
+  const b = bereichBei(pos.x, pos.y, pos.z);
+  if (!b || b.id === ortId) return;
+  ortId = b.id;
+  const e = $('ortsname');
+  e.textContent = l(b.name); e.style.setProperty('--farbe', b.farbe);
+  e.classList.add('an');
+  clearTimeout(ortTimer);
+  ortTimer = window.setTimeout(() => e.classList.remove('an'), 2400);
+  if (!stand.besucht.includes(b.id)) { stand.besucht.push(b.id); speichere(); }
+}
+
+// ---------- Belohnungen ----------
+let bekannteAbzeichen = new Set<string>(), letzterRang = 0;
+function pruefeErfolge() {
   for (const a of fortschritt.abzeichen()) {
-    const s = document.createElement('span');
-    s.textContent = a.symbol;
-    s.title = a.name[sprache()];
-    leiste.append(s);
+    if (a.da && !bekannteAbzeichen.has(a.id)) { bekannteAbzeichen.add(a.id); meldung(l(a.name), t().abzeichenNeu, a.symbol); }
+  }
+  const r = fortschritt.rang;
+  if (r.nr > letzterRang) { letzterRang = r.nr; meldung(l(r.name), t().neuerRang, 'pokal'); klang.stufe(); }
+}
+
+function faerbeKapsel() {
+  const k = szene.getObjectByName('kapsel');
+  for (let i = 0; i < 7; i++) {
+    const m = k?.getObjectByName(`fassung${i}`) as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | undefined;
+    m?.material.color.setHex(i < stand.siegel.length ? 0xffa62b : 0x4a6076);
   }
 }
 
-// ---------- Stationen öffnen ----------
-let offen = false;
-let nahe: Station | null = null;
+function finale() {
+  const o = new THREE.Vector3(...PUNKTE.kapsel);
+  fest.wirfKonfetti(o, 260);
+  fest.feuerwerk(o, 14);
+  klang.gong();
+  spieler.gierwinkel = Math.PI; spieler.neigung = -0.05;
+  meldung(l({ de: 'Die Zeitkapsel ist offen!', en: 'The time capsule is open!' }), '', 'raute');
+}
+
+function sammle(pos: THREE.Vector3) {
+  const i = kipferl.finde(pos);
+  if (i < 0) return;
+  stand.kipferl.push(i); speichere();
+  klang.kipferl();
+  const n = stand.kipferl.length;
+  fest.wirfKonfetti(pos, 24);
+  meldung(t().kipferlFund(n, KIPFERL.length), '', 'kipferl');
+  const h = HUETE.find(([, ab]) => ab === n && ab > 0);
+  if (h) meldung(hutName(h[0]), t().neuerHut, 'figur');
+  pruefeErfolge(); hud();
+}
+
+// ---------- Was ist in Reichweite? ----------
+interface Nah { d: number; text: string; f: () => void; id: string }
+function inReichweite(pos: THREE.Vector3): Nah | null {
+  let best: Nah | null = null;
+  const pruefe = (p: THREE.Vector3, r: number, id: string, text: () => string, f: () => void) => {
+    if (Math.abs(p.y - pos.y) > 1.6) return;
+    const d = Math.hypot(p.x - pos.x, p.z - pos.z);
+    if (d < r && (!best || d < best.d)) best = { d, id, text: text(), f };
+  };
+  for (const s of stationen) pruefe(s.pos, 1.9, s.aufgabe.id, () => s.aufgabe.titel || t().oeffnen, () => void oeffne(s));
+  for (const b of bewohner) pruefe(b.pos, 2.2, b.c.id, () => t().reden(b.c.name), () => geschichte.rede(b.c));
+  for (const x of tafeln) pruefe(x.pos, 1.7, x.id, () => t().lesen, () => liesTafel(x.id));
+  for (const p of punkte) {
+    if (p.id === 'lift') pruefe(p.pos, 1.8, 'lift', () => t().liftNehmen, lift);
+    else if (p.id === 'kapsel') pruefe(p.pos, 2.1, 'kapsel', () => l({ de: 'Zeitkapsel', en: 'Time capsule' }), () => { if (geschichte.aktiv || stand.kapsel) geschichte.kapsel(); else meldung(l({ de: 'Die Zeitkapsel gehört zum Paket Abenteuer.', en: 'The time capsule belongs to the Adventure pack.' })); });
+    else pruefe(p.pos, 1.7, p.id, () => l(SPIELNAMEN[p.id]), () => mini.oeffne(p.id));
+  }
+  return best;
+}
+let nahe: Nah | null = null, naheId = '';
+function aktionsKnopf(n: Nah | null) {
+  nahe = n;
+  const k = $('aktion'), id = n ? n.id + n.text : '';
+  if (id === naheId) return;
+  naheId = id;
+  k.classList.toggle('an', !!n);
+  if (n) k.lastElementChild!.textContent = n.text;
+}
 
 async function oeffne(s: Station) {
-  if (offen) return;
-  offen = true;
-  eingabe.aktiv = false;
-  eingabe.loslassen();
-  eingabe.zeigeAktion(false, '');
   const vorher = fortschritt.istGeloest(s.aufgabe.id);
   const erg = await zeigeAufgabe(s.aufgabe, dialoge, vorher);
-  if (erg.geloest && !vorher) {
-    const { punkte, neu } = fortschritt.loese(s.aufgabe, erg.versuche);
-    setzeStatus(s, true);
-    aktualisiereHud();
-    let text = t().punkteErhalten(punkte);
-    if (neu.length) text += ` · ${t().abzeichenNeu}: ${neu.map((a) => `${a.symbol} ${a.name[sprache()]}`).join(', ')}`;
-    toast(text, 3500);
-    if (fortschritt.anzahlGeloest === aufgaben.length) setTimeout(() => toast(t().alleGeloest, 4500), 3600);
+  if (!erg.geloest || vorher) return;
+  const p = fortschritt.loese(s.aufgabe, erg.versuche);
+  setzeStatus(s, true);
+  if (erg.versuche <= 1) fest.wirfKonfetti(s.pos, 70);
+  meldung(t().punkteErhalten(p), s.aufgabe.titel || s.aufgabe.fach, 'raute');
+  if (geschichte.aktiv && !stand.siegel.includes(s.bereich)) {
+    const z = geschichte.zaehle(s.bereich), c = bewohner.find((b) => b.c.bereich === s.bereich && b.c.id !== 'brandl');
+    if (c && z.geloest === z.noetig) meldung(t().reden(c.c.name), l({ de: 'Das Siegel ist bereit', en: 'The seal is ready' }), 'journal');
   }
-  offen = false;
-  eingabe.aktiv = true;
+  pruefeErfolge();
+  if (fortschritt.anzahlGeloest === aufgaben.length) meldung(t().alleGeloest, '', 'code');
+  hud();
 }
 
-eingabe.beiAktion = () => { if (nahe && !$('start').offsetParent) oeffne(nahe); };
-
-// ---------- Abschluss, Hilfe ----------
-function einfachesFenster(titel: string): { inhalt: HTMLElement; schliessen: () => void } {
-  const hinter = document.createElement('div');
-  hinter.className = 'fenster-hintergrund';
-  hinter.innerHTML = `<div class="fenster" role="dialog" aria-modal="true"><div class="fenster-kopf"><div class="fenster-titel"></div><button class="zu">×</button></div><div class="fenster-inhalt"></div></div>`;
-  (hinter.querySelector('.fenster-titel') as HTMLElement).textContent = titel;
-  document.body.append(hinter);
-  eingabe.aktiv = false;
-  eingabe.loslassen();
-  const schliessen = () => { hinter.remove(); eingabe.aktiv = true; document.removeEventListener('keydown', esc); };
-  const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') schliessen(); };
-  document.addEventListener('keydown', esc);
-  (hinter.querySelector('.zu') as HTMLElement).onclick = schliessen;
-  return { inhalt: hinter.querySelector('.fenster-inhalt') as HTMLElement, schliessen };
+function liesTafel(id: string) {
+  if (!stand.tafeln.includes(id)) {
+    stand.tafeln.push(id); speichere();
+    meldung(t().tafelFund, `${stand.tafeln.length}/${tafeln.length}`, 'buch');
+    pruefeErfolge(); hud();
+  }
+  zeigeTafel(id);
 }
 
-$('btn-abschluss').onclick = () => {
-  const { inhalt } = einfachesFenster(t().abschlussTitel);
-  const p = document.createElement('p');
-  p.textContent = t().abschlussText;
-  const lab = document.createElement('label');
-  lab.textContent = t().kuerzel;
-  const feld = document.createElement('input');
-  feld.className = 'abschluss-feld';
-  feld.maxLength = 40;
-  feld.value = fortschritt.kuerzel;
-  lab.append(feld);
-  const zusammenfassung = document.createElement('p');
-  const codeBox = document.createElement('div');
-  codeBox.className = 'abschluss-code';
-  const kopieren = document.createElement('button');
-  kopieren.className = 'haupt';
-  kopieren.textContent = t().kopieren;
-  const abz = document.createElement('ul');
-  abz.className = 'liste-abzeichen';
+// ---------- Reisen ----------
+function reise(z: P3, blick: number) {
+  if (warten) return;
+  warten = true; eingabeRegeln();
+  $('blende').classList.add('an');
+  setTimeout(() => {
+    spieler.versetze(z, blick); spieler.neigung = 0.26;
+    setTimeout(() => { $('blende').classList.remove('an'); warten = false; eingabeRegeln(); }, 140);
+  }, 260);
+}
+function lift() {
+  const w = oeffneFenster({ titel: 'Lift', klasse: 'schmal' });
+  const namen = [{ de: 'Dachgarten', en: 'Roof garden' }, { de: '1. Stock: Galerie', en: '1st floor: gallery' }, { de: 'Erdgeschoss: Atrium', en: 'Ground floor: atrium' }];
+  const y = spieler.position.y, hier = y > 9 ? 2 : y > 3.6 ? 1 : 0;
+  // Blick beim Aussteigen: im Haus nach Süden ins Atrium, am Dach nach Westen zur Kapsel
+  w.inhalt.append(el('div', 'menue-liste', ...namen.map((n, i) => {
+    const s = 2 - i, b = knopf(l(n), 'menuepunkt', () => { w.schliessen(); klang.lift(); const [px, py, pz] = PUNKTE.lift[s]; reise([px, py, pz], s === 2 ? -Math.PI / 2 : 0); }, s === 0 ? 'runter' : 'hoch');
+    b.disabled = s === hier;
+    return b;
+  })));
+}
 
-  const neu = () => {
-    fortschritt.kuerzel = feld.value.trim();
-    const loesungen = aufgaben
-      .filter((a) => fortschritt.istGeloest(a.id))
-      .map((a) => [a.id, fortschritt.geloest[a.id].punkte, fortschritt.geloest[a.id].versuche] as [string, number, number]);
-    codeBox.textContent = erzeugeCode({
-      paket,
-      kuerzel: fortschritt.kuerzel,
-      datum: new Date().toISOString().slice(0, 10),
-      loesungen,
-    });
-    zusammenfassung.textContent = `${t().paket}: ${paket} · ${t().stationen}: ${fortschritt.anzahlGeloest}/${aufgaben.length} · ${t().punkte}: ${fortschritt.punkte}`;
-  };
-  feld.oninput = neu;
-  neu();
-  kopieren.onclick = async () => {
-    try { await navigator.clipboard.writeText(codeBox.textContent ?? ''); kopieren.textContent = t().kopiert; }
-    catch { const r = document.createRange(); r.selectNodeContents(codeBox); getSelection()?.removeAllRanges(); getSelection()?.addRange(r); }
-  };
-  const liste = fortschritt.abzeichen();
-  const h = document.createElement('h3');
-  h.textContent = t().abzeichen;
-  if (!liste.length) { const li = document.createElement('li'); li.textContent = t().keineAbzeichen; abz.append(li); }
-  for (const a of liste) {
-    const li = document.createElement('li');
-    const s = document.createElement('span'); s.textContent = a.symbol;
-    li.append(s, a.name[sprache()]);
-    abz.append(li);
-  }
-  const reset = document.createElement('button');
-  reset.textContent = t().neustart;
-  reset.style.marginTop = '1.2em';
-  reset.onclick = () => {
-    if (!confirm(t().neustartFrage)) return;
-    fortschritt.zuruecksetzen();
-    stationen.forEach((s) => setzeStatus(s, false));
-    aktualisiereHud();
-    neu();
-  };
-  inhalt.append(p, lab, zusammenfassung, codeBox, document.createElement('br'), kopieren, h, abz, reset);
-};
+// ---------- Tasten ----------
+function starteFoto() { if (!gestartet || mini.laeuft) return; foto.starte(); document.body.classList.add('foto-an'); }
+function taste(c: string) {
+  if (foto.an) { if (c === 'Escape' || c === 'KeyP') foto.ende(); else if (c === 'Space') foto.ausloesen(); return; }
+  if (mini.laeuft) { if (c === 'Escape') mini.abbrechen(); return; }
+  if (!spielBereit()) return;
+  if (c === 'KeyM') zeigeKarte(sicht);
+  if (c === 'KeyJ') zeigeJournal(sicht);
+  if (c === 'KeyP') starteFoto();
+  if (c === 'KeyH') zeigeHilfe(sicht);
+  if (c === 'Escape') zeigeMenue(sicht);
+}
+eingabe.beiTaste = taste;
+eingabe.beiAktion = () => { if (spielBereit() && !mini.laeuft && nahe) nahe.f(); };
 
-$('btn-hilfe').onclick = () => {
-  const { inhalt } = einfachesFenster(t().steuerungTitel);
-  for (const text of [eingabe.touch ? t().steuerungTouch : t().steuerungPc, t().steuerungZiel]) {
-    const p = document.createElement('p'); p.textContent = text; inhalt.append(p);
-  }
-};
+beiSprachwechsel(() => { startTexte(); if (!spieler) return; baueStart(); baueHud(); naheId = ''; zielText = ''; ortId = ''; hud(); });
+
+// ---------- Gesprächskamera ----------
+let gespraech: Charakter | null = null;
+setzeGespraechKamera((c) => { gespraech = c; spieler.kameraFrei = !!c; });
+const kZiel = new THREE.Vector3(), kBlick = new THREE.Vector3(), kBlickAkt = new THREE.Vector3();
+function freieKamera(dt: number, zeit: number) {
+  let schnell = 5;
+  if (figurAnsicht) {
+    const g = spieler.figur.gruppe, r = g.rotation.y;
+    const vorn = new THREE.Vector3(-Math.sin(r), 0, -Math.cos(r)), quer = new THREE.Vector3(vorn.z, 0, -vorn.x);
+    const schmal = innerWidth < 800;
+    kZiel.copy(g.position).addScaledVector(vorn, schmal ? 3.4 : 2.7).add(new THREE.Vector3(0, 1.35, 0));
+    kBlick.copy(g.position).add(new THREE.Vector3(0, schmal ? 0.1 : 0.95, 0)).addScaledVector(quer, schmal ? 0 : -0.8);
+  } else if (gespraech) {
+    const c = new THREE.Vector3(...gespraech.ort), p = spieler.position, r = p.clone().sub(c).setY(0).normalize();
+    r.applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.5);
+    kZiel.copy(c).addScaledVector(r, 2.1).add(new THREE.Vector3(0, 1.62, 0));
+    kBlick.copy(c).add(new THREE.Vector3(0, 1.08, 0));
+  } else if (!gestartet) {
+    const w = stand.einst.ruhig ? 0.35 : 0.35 + Math.sin(zeit * 0.05) * 0.5;
+    kZiel.set(Math.sin(w) * 34, 8.5, -30 - Math.cos(w) * 6);
+    kBlick.set(innerWidth > 900 ? 9 : 0, innerWidth > 900 ? 5 : 1, 6);
+    schnell = 1.2;
+  } else return;
+  const sprung = kamera.position.distanceTo(kZiel) > 30;
+  kamera.position.lerp(kZiel, sprung ? 1 : Math.min(1, dt * schnell));
+  kBlickAkt.lerp(kBlick, sprung ? 1 : Math.min(1, dt * schnell * 1.4));
+  kamera.lookAt(kBlickAkt);
+}
 
 // ---------- Schleife ----------
 const uhr = new THREE.Clock();
-let angehalten = false; // nur für Tests: Schleife anhalten
+let angehalten = false, zeit = 0, bilder = 0, messung = 0, traege = 0;
 function schleife() {
   requestAnimationFrame(schleife);
-  const dt = Math.min(uhr.getDelta(), 1 / 20);
-  if (!angehalten) bild(dt);
+  const roh = uhr.getDelta();
+  if (angehalten) return;
+  messe(roh);
+  bild(Math.min(roh, 1 / 20));
 }
+/** Automatische Qualität: bei unter 32 Bildern pro Sekunde eine Stufe herunter. */
+function messe(dt: number) {
+  if (stand.einst.qualitaet !== 'auto' || document.hidden || !gestartet || dt > 0.5) return;
+  bilder++; messung += dt;
+  if (messung < 2.5) return;
+  const fps = bilder / messung;
+  bilder = messung = 0;
+  traege = fps < 32 ? traege + 1 : 0;
+  if (traege >= 2 && stufe > 0) { traege = 0; setzeStufe(stufe - 1); }
+}
+
 function bild(dt: number) {
-  if (!spieler) return;
+  zeit += dt;
   eingabe.lesen();
-  spieler.update(dt, eingabe);
+  if (!gestartet || figurAnsicht || gespraech) spieler.kameraFrei = true;
+  mini.update(dt, zeit);
+  spieler.update(dt, eingabe, zeit);
   physik.step();
   const pos = spieler.position;
-  sonne.position.copy(pos).add(SONNE_VERSATZ);
-  sonne.target.position.copy(pos);
-  animiere(stationen, uhr.elapsedTime);
-
-  const n = offen ? null : naechste(stationen, pos);
-  if (n !== nahe) {
-    nahe = n;
-    eingabe.zeigeAktion(!!n, n ? `${t().oeffnen}${eingabe.touch ? '' : ' (E)'}` : '');
+  if (!foto.an) freieKamera(dt, zeit); else foto.update(dt, zeit);
+  const innen = istInnen(kamera.position.x, kamera.position.y, kamera.position.z);
+  spieler.innen = istInnen(pos.x, pos.y, pos.z);
+  setzeInnen(spieler.innen);
+  const mitte = gestartet && !mini.laeuft ? pos : kamera.position;
+  welt!.himmel.update(dt, zeit, mitte, innen);
+  welt!.leben.update(dt, zeit, mitte);
+  welt!.sichtbarkeit(kamera.position);
+  animiere(stationen, zeit, mitte);
+  animiereCharaktere(bewohner, zeit, mitte, (id) => geschichte.ruft(id));
+  tafeln.forEach((x, i) => { x.marke.rotation.y = zeit + i; x.marke.visible = !stand.tafeln.includes(x.id); });
+  punkte.forEach((p) => { if (p.raute) p.raute.rotation.y = zeit * 1.2; });
+  kipferl.update(zeit);
+  fest.update(dt);
+  if (gestartet) {
+    const frei = spielBereit() && !mini.laeuft;
+    if (frei) { sammle(pos); ortAnzeige(pos); }
+    aktionsKnopf(frei ? inReichweite(pos) : null);
+    zielAnzeige(dt, pos);
+    minikarte(dt, pos);
+    tipps(dt);
   }
   renderer.render(szene, kamera);
 }
 
 laden().catch((e) => {
   console.error(e);
-  $('start-meldung').textContent = `Fehler beim Laden: ${e?.message ?? e}`;
+  $('start-meldung').textContent = `${l({ de: 'Fehler beim Laden', en: 'Loading error' })}: ${e?.message ?? e}`;
 });
-schleife();
 
-// für Tests in der Konsole
-(window as unknown as { spiel: unknown }).spiel = { get spieler() { return spieler; }, get stationen() { return stationen; }, oeffne,
-  // n Bilder mit 1/60 s simulieren (für Tests, wenn der Tab im Hintergrund ist)
-  tick: (n: number) => { for (let i = 0; i < n; i++) bild(1 / 60); },
-  // Übersichtsbild von einer beliebigen Kameraposition (für Tests)
+// Zugriff für automatische Tests und die Fehlersuche in der Konsole
+(window as unknown as { spiel: unknown }).spiel = {
+  get spieler() { return spieler; }, get stationen() { return stationen; }, get fortschritt() { return fortschritt; }, get geschichte() { return geschichte; },
+  get mini() { return mini; }, get stufe() { return stufe; }, get nahe() { return nahe?.id ?? null; }, get physik() { return physik; }, get info() { return renderer.info.render; },
+  stand, eingabe, oeffne, starte, reise,
   anhalten: (a: boolean) => { angehalten = a; },
-  ueberblick: (x: number, y: number, z: number, zx: number, zy: number, zz: number) => {
-    const k = kamera.clone();
-    k.position.set(x, y, z);
-    if (Math.abs(x - zx) < 1e-3 && Math.abs(z - zz) < 1e-3) k.up.set(0, 0, 1); // Draufsicht: Norden oben
-    k.lookAt(zx, zy, zz); k.far = 1200; k.updateProjectionMatrix();
-    const nebel = szene.fog;
-    szene.fog = null;
-    renderer.render(szene, k);
-    szene.fog = nebel;
-  } };
+  tick: (n: number, dt = 1 / 60) => { for (let i = 0; i < n; i++) bild(dt); },
+};

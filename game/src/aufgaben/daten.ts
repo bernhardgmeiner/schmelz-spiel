@@ -29,6 +29,9 @@ export interface Aufgabe {
   hinweis: string;
   punkte: number;
   quelle: string;
+  /** freiwillige Spalten: Überschrift und Erklärung nach dem Lösen */
+  titel: string;
+  wissen: string;
 }
 
 export interface DialogSchritt {
@@ -113,6 +116,8 @@ export async function ladeAufgaben(quelle: string): Promise<{ aufgaben: Aufgabe[
       hinweis: (z.hinweis ?? '').trim(),
       punkte: Math.max(1, parseInt(z.punkte ?? '', 10) || 10),
       quelle: (z.quelle ?? '').trim(),
+      titel: (z.titel ?? '').trim(),
+      wissen: (z.wissen ?? '').trim(),
     });
   });
   return { aufgaben, warnungen };

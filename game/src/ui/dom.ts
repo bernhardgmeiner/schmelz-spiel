@@ -1,0 +1,139 @@
+// Kleine Helfer für die Oberfläche: Elemente, Symbole, Fenster, Meldungen.
+
+import { t } from '../i18n';
+import { klang } from '../kern/ton';
+
+type Kind = Node | string | null | undefined | false;
+
+export function el<K extends keyof HTMLElementTagNameMap>(tag: K, klasse = '', ...kinder: Kind[]): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  if (klasse) e.className = klasse;
+  for (const k of kinder) if (k) e.append(k);
+  return e;
+}
+
+export function knopf(text: string, klasse: string, f: () => void, symbolName?: Symbolname): HTMLButtonElement {
+  const b = el('button', klasse, symbolName && symbol(symbolName), el('span', '', text));
+  b.type = 'button';
+  b.onclick = () => { klang.klick(); f(); };
+  return b;
+}
+
+const PFADE = {
+  karte: '<path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20zM9 4v13.5M15 6.5V20"/>',
+  journal: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M9 8h6"/>',
+  foto: '<path d="M4 8h3.5L9 5.5h6L16.5 8H20v11H4z"/><circle cx="12" cy="13" r="3.4"/>',
+  menue: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  zu: '<path d="m6 6 12 12M18 6 6 18"/>',
+  schloss: '<path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>',
+  haken: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  hoch: '<path d="m6 14.5 6-6 6 6"/>',
+  runter: '<path d="m6 9.5 6 6 6-6"/>',
+  ton: '<path d="M4 9.5v5h3.5L12 18V6L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>',
+  figur: '<circle cx="12" cy="7.5" r="3.5"/><path d="M5 20c.6-4.4 3.3-6.5 7-6.5s6.4 2.1 7 6.5"/>',
+  regler: '<path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/>',
+  hilfe: '<path d="M9 9.3a3 3 0 1 1 4.3 2.7c-.9.5-1.3 1-1.3 2M12 17.500v.1"/><circle cx="12" cy="12" r="9"/>',
+  code: '<path d="M5 4h14v16H5zM8.5 9h7M8.5 12.5h7M8.5 16h4"/>',
+  sprache: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17"/>',
+  neu: '<path d="M19 12a7 7 0 1 1-2-5M19 4v4h-4"/>',
+  sprung: '<path d="M12 18V6M6.5 11 12 5.5 17.5 11M6 21h12"/>',
+  pokal: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 5H4.500c0 3 1.200 4.500 3.700 4.800M16 5h3.500c0 3-1.200 4.500-3.700 4.800M12 13v4M8.500 20h7M10 17h4"/>',
+  lehr: '<path d="M3 9.5 12 5l9 4.5L12 14zM7 11.5V16c3 2.3 7 2.3 10 0v-4.500M21 9.500V15"/>',
+  kipferl: '<path d="M4 15.5C3.500 9 8 5 12 5s8.500 4 8 10.500c-1.500.8-3 .3-3.700-1-.7-2-2.300-3.300-4.300-3.300s-3.600 1.300-4.300 3.300c-.7 1.300-2.200 1.800-3.700 1zM9.300 5.800l1 5.500M14.700 5.800l-1 5.500"/>',
+  raute: '<path d="M12 3l8 9-8 9-8-9z"/>',
+  buch: '<path d="M12 6.5C10 5 7 4.500 3.500 4.800v13c3.500-.3 6.500.2 8.500 1.700 2-1.500 5-2 8.500-1.700v-13C17 4.500 14 5 12 6.500zM12 6.500v13"/>',
+};
+export type Symbolname = keyof typeof PFADE;
+
+export function symbol(name: Symbolname): SVGSVGElement {
+  const h = document.createElement('div');
+  h.innerHTML = `<svg class="symbol" viewBox="0 0 24 24" aria-hidden="true">${PFADE[name]}</svg>`;
+  return h.firstElementChild as SVGSVGElement;
+}
+
+// ---------- Fenster ----------
+export interface Fenster {
+  wurzel: HTMLElement;
+  inhalt: HTMLElement;
+  fuss: HTMLElement;
+  schliessen: () => void;
+}
+const stapel: { schliessen: () => void; wurzel: HTMLElement; zubar: boolean }[] = [];
+let beiWechsel: (offen: boolean) => void = () => {};
+export const setzeFensterWechsel = (f: (offen: boolean) => void) => { beiWechsel = f; };
+export const fensterOffen = () => stapel.length > 0;
+
+document.addEventListener('keydown', (e) => {
+  const f = stapel[stapel.length - 1];
+  if (!f) return;
+  if (e.key === 'Escape' && f.zubar) { e.stopPropagation(); e.preventDefault(); f.schliessen(); return; }
+  if (e.key !== 'Tab') return;
+  const ziele = [...f.wurzel.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], [tabindex="0"]')]
+    .filter((x) => !(x as HTMLButtonElement).disabled && x.offsetParent !== null);
+  if (!ziele.length) return;
+  const erste = ziele[0], letzte = ziele[ziele.length - 1], jetzt = document.activeElement as HTMLElement;
+  if (!f.wurzel.contains(jetzt) || jetzt === f.wurzel) { (e.shiftKey ? letzte : erste).focus(); e.preventDefault(); }
+  else if (e.shiftKey && jetzt === erste) { letzte.focus(); e.preventDefault(); }
+  else if (!e.shiftKey && jetzt === letzte) { erste.focus(); e.preventDefault(); }
+}, true);
+
+export function oeffneFenster(o: { titel: string; unter?: string; klasse?: string; beiZu?: () => void; zubar?: boolean }): Fenster {
+  const zurueck = document.activeElement as HTMLElement | null;
+  const hinter = el('div', `fenster-hintergrund ${o.klasse ?? ''}`);
+  const f = el('div', 'fenster');
+  f.setAttribute('role', 'dialog'); f.setAttribute('aria-modal', 'true'); f.setAttribute('aria-label', o.titel);
+  f.tabIndex = -1;
+  const inhalt = el('div', 'fenster-inhalt'), fuss = el('div', 'fenster-fuss');
+  const titel = el('div', 'fenster-titelbox', o.unter ? el('div', 'fenster-unter', o.unter) : null, el('h2', 'fenster-titel', o.titel));
+  let offen = true;
+  const schliessen = () => {
+    if (!offen) return;
+    offen = false;
+    hinter.remove();
+    stapel.splice(stapel.findIndex((x) => x.wurzel === f), 1);
+    beiWechsel(stapel.length > 0);
+    if (stapel.length && zurueck?.isConnected) zurueck.focus();
+    o.beiZu?.();
+  };
+  const kopf = el('div', 'fenster-kopf', titel);
+  if (o.zubar !== false) {
+    const zu = el('button', 'zu', symbol('zu'));
+    zu.type = 'button'; zu.setAttribute('aria-label', t().schliessen); zu.onclick = schliessen;
+    kopf.append(zu);
+  }
+  f.append(kopf, inhalt, fuss);
+  hinter.append(f);
+  document.body.append(hinter);
+  stapel.push({ schliessen, wurzel: f, zubar: o.zubar !== false });
+  beiWechsel(true);
+  klang.oeffnen();
+  requestAnimationFrame(() => { if (offen && !f.contains(document.activeElement)) f.focus({ preventScroll: true }); });
+  return { wurzel: hinter, inhalt, fuss, schliessen };
+}
+
+/** Rückfrage im Stil des Spiels statt confirm(). */
+export function frage(titel: string, text: string, ja: string, f: () => void) {
+  const w = oeffneFenster({ titel, klasse: 'schmal' });
+  w.inhalt.append(el('p', '', text));
+  w.fuss.append(knopf(t().zurueck, '', w.schliessen), knopf(ja, 'haupt warn', () => { w.schliessen(); f(); }));
+}
+
+// ---------- Meldungen ----------
+const wartend: [string, string, Symbolname | undefined][] = [];
+let zeigt = false;
+export function meldung(text: string, unter = '', sym?: Symbolname) {
+  if (wartend.length > 5) wartend.shift();
+  wartend.push([text, unter, sym]);
+  if (!zeigt) naechsteMeldung();
+}
+function naechsteMeldung() {
+  const m = wartend.shift();
+  zeigt = !!m;
+  if (!m) return;
+  const box = document.getElementById('meldungen')!;
+  const e = el('div', 'meldung-karte', m[2] && symbol(m[2]), el('div', '', el('strong', '', m[0]), m[1] && el('span', '', m[1])));
+  box.append(e);
+  const dauer = wartend.length ? 1700 : 2900;
+  setTimeout(() => e.classList.add('weg'), dauer);
+  setTimeout(() => { e.remove(); naechsteMeldung(); }, dauer + 300);
+}

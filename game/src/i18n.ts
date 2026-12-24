@@ -3,6 +3,9 @@
 
 export type Lang = 'de' | 'en';
 
+/** Der Herr steht nach „mit“ und „zu“ im Dativ */
+const herrn = (n: string) => n.replace(/^Herr /, 'Herrn ');
+
 const texte = {
   de: {
     titel: 'Schmelz',
@@ -25,7 +28,7 @@ const texte = {
     punkte: 'Punkte',
     stationen: 'Stationen',
     oeffnen: 'Station öffnen',
-    reden: (n: string) => `Mit ${n} reden`,
+    reden: (n: string) => `Mit ${herrn(n)} reden`,
     lesen: 'Tafel lesen',
     liftNehmen: 'Lift nehmen',
     station: 'Station',
@@ -56,7 +59,7 @@ const texte = {
     reihenfolgeHilfe: 'Verschieb die Einträge mit den Pfeilen in die richtige Reihenfolge.',
     hoch: 'nach oben', runter: 'nach unten',
     zuordnenHilfe: 'Wähl zu jedem Begriff das passende Gegenstück.',
-    bildHilfe: 'Klick auf die richtige Stelle im Bild.',
+    bildHilfe: 'Klick auf die richtige Stelle im Bild.', bildHilfeTouch: 'Tipp auf die richtige Stelle im Bild.',
     waehlen: 'auswählen',
     wahr: 'Stimmt',
     falschAntwort: 'Stimmt nicht',
@@ -83,7 +86,10 @@ const texte = {
     // Ziele (ohne Zahlen, die stehen im Kapselbuch)
     zielErsteSpur: 'Untersuch die Station neben Frau Brandl', zielErsteSpurFrei: 'Untersuch die Station am Vorplatz',
     nochOffen: (n: number) => (n === 1 ? 'Eine Station ist noch offen' : `${n} Stationen sind noch offen`),
-    zielBring: (n: string) => `Bring die Seite zu ${n}`,
+    zielBring: (n: string) => `Bring die Seite zu ${herrn(n)}`,
+    zielTeile: (was: string, n: number) => `Such die Teile ${was}: ${n} von 3`,
+    teileVon: { vorplatz: 'vom Deckblatt', atrium: 'der achten Seite', brandl: 'von Frau Brandls Seite', seite: 'der Seite' },
+    zielNachher: 'Frag nach, was aus den Sachen geworden ist', teilVon: (n: number) => `Teil ${n} von 3 ist jetzt im Kapselbuch`, neuesZiel: (s: string) => `Neues Ziel: ${s}`,
     zielKapsel: 'Öffne die Zeitkapsel',
     zielKapselOffen: 'Frau Brandl wartet bei der Kapsel',
     zielEnde: 'Die Kapsel ist wieder zu',
@@ -145,7 +151,7 @@ const texte = {
     zeit: 'Tageszeit', tag: 'Tag', morgen: 'Morgen', abend: 'Abend', nacht: 'Nacht', echt: 'Wie jetzt in Wien',
     jahreszeit: 'Jahreszeit', jzAuto: 'Nach Datum', fruehling: 'Frühling', sommer: 'Sommer', herbst: 'Herbst', winter: 'Winter', jzHinweis: 'Die Jahreszeit wechselt beim nächsten Laden.', neuLaden: 'Jetzt neu laden',
     schriftgroesse: 'Schriftgröße', ruhig: 'Weniger Bewegung', wegweiser: 'Wegweiser', lehrkraefte: 'Für Lehrkräfte', werkstatt: 'Quest-Werkstatt', pruefseite: 'Codes prüfen',
-    fotoHilfe: 'Zieh zum Umsehen, scroll für den Abstand.', ausloesen: 'Auslösen', speichernBild: 'Bild gespeichert',
+    fotoHilfe: 'Zieh zum Umsehen, scroll für den Abstand.', fotoHilfeTouch: 'Zieh zum Umsehen, zwei Finger ändern den Abstand.', ausloesen: 'Auslösen', speichernBild: 'Bild gespeichert',
     winken: 'Winken', filter: 'Filter',
     bestwert: 'Bestwert', rekord: 'Neuer Rekord', nochmal: 'Nochmal', fertig: 'Fertig', abbrechen: 'Beenden',
     // Aufgaben: Rückmeldung
@@ -222,7 +228,7 @@ const texte = {
     reihenfolgeHilfe: 'Use the arrows to put the items in the right order.',
     hoch: 'move up', runter: 'move down',
     zuordnenHilfe: 'Choose the matching item for each term.',
-    bildHilfe: 'Click the right spot in the picture.',
+    bildHilfe: 'Click the right spot in the picture.', bildHilfeTouch: 'Tap the right spot in the picture.',
     waehlen: 'choose',
     wahr: 'True',
     falschAntwort: 'False',
@@ -233,7 +239,7 @@ const texte = {
     alleGeloest: 'You’ve solved every station. Your completion code is in the menu.',
     quelle: 'Source',
     karte: 'Map', buch: 'Capsule book', notizen: 'Notes', foto: 'Photo', menue: 'Menu', figur: 'Character', einstellungen: 'Settings',
-    karteHilfe: 'Tap any place you’ve already been to and you’ll go straight there.',
+    karteHilfe: 'Choose any place you’ve already been to and you’ll go straight there.',
     nochNichtDort: 'You haven’t been here yet.',
     erdgeschoss: 'Ground floor', stock1: '1st floor', stock2: '2nd floor',
     lexikon: 'Signs', funde: 'Finds', stand: 'Overview',
@@ -249,6 +255,9 @@ const texte = {
     zielErsteSpur: 'Try the station next to Frau Brandl', zielErsteSpurFrei: 'Try the station on the forecourt',
     nochOffen: (n: number) => (n === 1 ? 'One station left' : `${n} stations left`),
     zielBring: (n: string) => `Take the page to ${n}`,
+    zielTeile: (was: string, n: number) => `Find the pieces of ${was}: ${n} of 3`,
+    teileVon: { vorplatz: 'the cover sheet', atrium: 'the eighth page', brandl: 'Frau Brandl’s page', seite: 'the page' },
+    zielNachher: 'Find out what became of the things', teilVon: (n: number) => `Piece ${n} of 3 is now in the capsule book`, neuesZiel: (s: string) => `New goal: ${s}`,
     zielKapsel: 'Open the time capsule',
     zielKapselOffen: 'Frau Brandl’s waiting by the capsule',
     zielEnde: 'The capsule is closed again',
@@ -307,10 +316,10 @@ const texte = {
     bildZurAufgabe: 'Picture for the task', bildFehlt: 'The picture couldn’t be loaded.', bildUeberspringen: 'Press “Check” to go on without it.',
     musik: 'Music', effekte: 'Sounds', maus: 'Look sensitivity', umkehren: 'Invert up/down', mausFangen: 'Capture mouse (look without dragging, Esc releases)',
     qualitaet: 'Graphics', auto: 'Automatic', niedrig: 'Low', mittel: 'Medium', hoch2: 'High',
-    zeit: 'Time of day', tag: 'Day', morgen: 'Morning', abend: 'Evening', nacht: 'Night', echt: 'Same as Vienna now',
+    zeit: 'Time of day', tag: 'Day', morgen: 'Morning', abend: 'Evening', nacht: 'Night', echt: 'Current time in Vienna',
     jahreszeit: 'Season', jzAuto: 'By date', fruehling: 'Spring', sommer: 'Summer', herbst: 'Autumn', winter: 'Winter', jzHinweis: 'The season changes the next time the game loads.', neuLaden: 'Reload now',
     schriftgroesse: 'Text size', ruhig: 'Reduce motion', wegweiser: 'Marker', lehrkraefte: 'For teachers', werkstatt: 'Quest workshop', pruefseite: 'Check codes',
-    fotoHilfe: 'Drag to look around, scroll for distance.', ausloesen: 'Take photo', speichernBild: 'Picture saved',
+    fotoHilfe: 'Drag to look around, scroll for distance.', fotoHilfeTouch: 'Drag to look around, pinch to change the distance.', ausloesen: 'Take photo', speichernBild: 'Picture saved',
     winken: 'Wave', filter: 'Filter',
     bestwert: 'Best', rekord: 'New record', nochmal: 'Again', fertig: 'Done', abbrechen: 'Quit',
     erstAendern: 'Change your answer first.', fehltNochWas: 'There is still an answer missing.', fehltNoch: (n: number) => (n === 1 ? 'One field is still empty.' : `${n} fields are still empty.`),

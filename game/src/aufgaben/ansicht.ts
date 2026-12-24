@@ -317,7 +317,7 @@ function zahl(a: Aufgabe): Pruefer {
 function bildKlick(a: Aufgabe): Pruefer {
   // richtig: "x,y,r" in Prozent der Bildbreite/-höhe (r in Prozent der Breite) oder "x,y,rx,ry,winkel" für eine gedrehte Ellipse
   const [x, y, r, ry = r, winkel = 0] = (a.richtig[0] ?? '50,50,10').split(',').map((s) => parseFloat(s));
-  const box = el('div', 'bildklick', hilfe(t().bildHilfe));
+  const box = el('div', 'bildklick', hilfe(document.body.classList.contains('touch') ? t().bildHilfeTouch : t().bildHilfe));
   const rahmen = el('div', 'bildrahmen');
   const img = el('img');
   img.referrerPolicy = 'no-referrer'; img.src = medienUrl(a.medien); img.alt = t().bildZurAufgabe; img.draggable = false;

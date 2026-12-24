@@ -127,11 +127,19 @@ export function frage(titel: string, text: string, ja: string, f: () => void) {
 }
 
 // ---------- Meldungen ----------
-const wartend: [string, string, Symbolname | undefined][] = [];
+interface Karte { karte: HTMLElement; laenge: number }
+const wartend: Karte[] = [];
 let zeigt = false;
 export function meldung(text: string, unter = '', sym?: Symbolname) {
+  reiheEin(el('div', 'meldung-karte', sym && symbol(sym), el('div', '', el('strong', '', text), unter && el('span', '', unter))), text.length + unter.length);
+}
+/** Ein gefundenes Stück Papier: Die Sätze stehen gleich im Bild, nicht erst im Kapselbuch. */
+export function papierstreifen(kopf: string, saetze: string[], fuss: string) {
+  reiheEin(el('div', 'meldung-karte streifen', el('div', '', el('small', '', kopf), ...saetze.map((s) => el('p', '', s)), el('span', '', fuss))), kopf.length + saetze.join('').length + fuss.length);
+}
+function reiheEin(karte: HTMLElement, laenge: number) {
   if (wartend.length > 5) wartend.shift();
-  wartend.push([text, unter, sym]);
+  wartend.push({ karte, laenge });
   if (!zeigt) naechsteMeldung();
 }
 function naechsteMeldung() {
@@ -141,9 +149,13 @@ function naechsteMeldung() {
   zeigt = !!m;
   if (!m) return;
   const box = document.getElementById('meldungen')!;
-  const e = el('div', 'meldung-karte', m[2] && symbol(m[2]), el('div', '', el('strong', '', m[0]), m[1] && el('span', '', m[1])));
+  const e = m.karte;
   box.append(e);
-  const dauer = wartend.length ? 1700 : 2900;
-  setTimeout(() => e.classList.add('weg'), dauer);
-  setTimeout(() => { e.remove(); naechsteMeldung(); }, dauer + 300);
+  // So lange, wie man zum Lesen braucht. Der Mauszeiger darauf hält sie an, ein Tipp schließt sie.
+  let rest = Math.min(9000, 2200 + 60 * m.laenge) * (wartend.length ? 0.75 : 1), steht = false;
+  const weg = () => { if (!uhr) return; clearInterval(uhr); uhr = 0; e.classList.add('weg'); setTimeout(() => { e.remove(); naechsteMeldung(); }, 300); };
+  let uhr = window.setInterval(() => { if (!steht && !stapel.length) rest -= 100; if (rest <= 0) weg(); }, 100);
+  e.onmouseenter = () => { steht = true; };
+  e.onmouseleave = () => { steht = false; };
+  e.onclick = weg;
 }

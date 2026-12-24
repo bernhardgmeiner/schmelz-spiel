@@ -46,7 +46,7 @@ export class Fotomodus {
     const f = knopf(`${t().filter}: ${l(FILTER[this.filter][0])}`, '', () => { this.filter = (this.filter + 1) % FILTER.length; this.leiste(); });
     const w = knopf(t().winken, this.winkt ? 'an' : '', () => { this.winkt = !this.winkt; this.leiste(); });
     w.setAttribute('aria-pressed', String(this.winkt));
-    box.replaceChildren(el('p', '', t().fotoHilfe), el('div', 'foto-leiste', f, w, knopf(t().ausloesen, 'haupt', () => this.ausloesen(), 'foto'), knopf(t().fertig, '', () => this.ende())));
+    box.replaceChildren(el('p', '', this.eingabe.touch ? t().fotoHilfeTouch : t().fotoHilfe), el('div', 'foto-leiste', f, w, knopf(t().ausloesen, 'haupt', () => this.ausloesen(), 'foto'), knopf(t().fertig, '', () => this.ende())));
     this.renderer.domElement.style.filter = FILTER[this.filter][1];
   }
 

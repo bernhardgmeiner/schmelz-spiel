@@ -1,6 +1,6 @@
 /* Papier, Tinte und die Farben des Atriums. Schriften liegen im Spiel, nichts wird extern geladen. */
 :root {
-  --papier: #fbf6ec; --papier2: #f1e8d6; --tinte: #17324a; --leise: #566675; --linie: #d9ccb4;
+  --papier: #fbf6ec; --papier2: #f1e8d6; --tinte: #17324a; --leise: #566675; --linie: #d9ccb4; --feldrand: #8a7d66; /* Ränder von Feldern und Antworten: mindestens 3:1 */
   --orange: #ffa62b; --orange-dunkel: #b85c00; --blau: #4f7cab; --gut: #1f7a4c; --schlecht: #b3372a;
   --titel: "Bricolage Grotesque Variable", system-ui, sans-serif;
   --text: "Atkinson Hyperlegible", system-ui, sans-serif;
@@ -39,7 +39,7 @@ button, select, input, a, summary, [tabindex] { outline-offset: 3px; }
 #start { position: fixed; inset: 0; display: flex; align-items: center; padding: 5vh calc(5vw + var(--rechts)) 5vh calc(5vw + var(--links)); pointer-events: none; overflow: auto; }
 .start-karte { pointer-events: auto; width: min(29rem, 100%); margin: auto 0; padding: 2rem 2.1rem 1.4rem; background: var(--papier); border-radius: 18px; box-shadow: var(--schatten); }
 .start-marke { margin: 0; font: 600 .95rem var(--titel); color: var(--orange-dunkel); }
-#start h1 { font-size: clamp(3.2rem, 9vw, 4.9rem); line-height: .92; font-weight: 800; letter-spacing: -.035em; margin: .06em 0 .08em -.04em; }
+#start h1 { font-size: min(clamp(3.2rem, 9vw, 4.9rem), 18vw); line-height: .92; font-weight: 800; letter-spacing: -.035em; margin: .06em 0 .08em -.04em; }
 #start-unter { font: 600 1.3rem/1.2 var(--titel); margin-bottom: .9em; }
 #ladebalken { height: 10px; border-radius: 5px; background: var(--papier2); overflow: hidden; margin: 1.2rem 0 .5rem; }
 #ladebalken div { height: 100%; width: 0; background: var(--orange); transition: width .3s; }
@@ -77,6 +77,8 @@ body:has(.seitlich) #hud, .minispiel #hud, .foto-an #hud, .foto-an #aktion, .fot
 #wegweiser { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity .2s; }
 #wegweiser.an { opacity: 1; }
 #wegweiser.an.nah { opacity: 0; }
+/* Zeigt der Pfeil im Bild nach unten, steht die Entfernung darüber: Darunter ist das Zeichen über der Person */
+#wegweiser:not(.rand) span { top: -2.6rem; }
 #wegweiser i { position: absolute; left: -13px; top: -13px; width: 26px; height: 26px; background: #e0483b; clip-path: polygon(50% 0, 96% 92%, 50% 70%, 4% 92%); transform: rotate(var(--dreh)); }
 #wegweiser span { position: absolute; left: 0; top: 17px; transform: translateX(-50%); padding: .05em .5em; border-radius: 6px; background: rgba(23, 50, 74, .86); color: #fff; font: 600 .85rem var(--titel); white-space: nowrap; }
 
@@ -97,7 +99,7 @@ kbd { display: inline-grid; place-items: center; min-width: 1.75em; height: 1.75
 .touch #aktion { left: calc(18px + var(--links)); right: auto; bottom: calc(24px + var(--unten)); transform: none; padding: .95rem 1.2rem; max-width: min(52vw, 100vw - 186px); font-size: 1.05rem; }
 .touch.stick-links #aktion { left: auto; right: calc(18px + var(--rechts)); }
 .touch #aktion kbd { display: none; }
-.touch:not(.im-start) #sprung { display: grid; place-items: center; position: fixed; left: calc(18px + var(--links)); bottom: calc(98px + var(--unten)); width: 62px; height: 62px; border-radius: 50%; border: 0; background: rgba(251, 246, 236, .88); box-shadow: 0 4px 14px rgba(15, 32, 48, .3); touch-action: none; }
+.touch:not(.im-start) #sprung { display: grid; place-items: center; position: fixed; left: calc(18px + var(--links)); bottom: calc(36px + var(--aktion-hoehe, 62px) + var(--unten)); width: 62px; height: 62px; border-radius: 50%; border: 0; background: rgba(251, 246, 236, .88); box-shadow: 0 4px 14px rgba(15, 32, 48, .3); touch-action: none; }
 .touch.stick-links:not(.im-start) #sprung { left: auto; right: calc(18px + var(--rechts)); }
 .minispiel #sprung { display: none !important; }
 .touch.minispiel #aktion { opacity: 1; pointer-events: auto; width: 96px; height: 96px; border-radius: 50%; padding: 0; }
@@ -112,6 +114,7 @@ kbd { display: inline-grid; place-items: center; min-width: 1.75em; height: 1.75
 .meldung-karte .symbol { width: 1.8em; height: 1.8em; color: var(--orange); }
 .meldung-karte strong { display: block; line-height: 1.25; }
 .meldung-karte span { font-size: .92rem; opacity: .9; }
+.meldung-karte { pointer-events: auto; cursor: pointer; }
 @keyframes rein { from { opacity: 0; transform: translateX(24px); } }
 
 #mini { position: fixed; left: 50%; top: calc(18px + var(--oben)); transform: translateX(-50%); display: none; justify-items: center; min-width: 15rem; padding: .7rem 1.4rem .9rem; border-radius: 14px; background: var(--papier); box-shadow: var(--schatten); pointer-events: none; }
@@ -153,22 +156,23 @@ audio.medium { width: 100%; }
 .optionen { display: grid; gap: .55rem; }
 .optionen .hilfe { margin: 0; }
 .optionen.reihe { grid-template-columns: 1fr 1fr; }
-.option { display: flex; align-items: center; gap: .8rem; padding: .75rem 1rem; background: #fff; border: 2px solid var(--linie); border-radius: 10px; cursor: pointer; }
+.option { display: flex; align-items: center; gap: .8rem; padding: .75rem 1rem; background: #fff; border: 2px solid var(--feldrand); border-radius: 10px; cursor: pointer; }
 .option:hover { border-color: var(--blau); }
 .option:has(input:checked) { border-color: var(--tinte); background: #fff1da; }
 .option:has(input:focus-visible) { outline: 3px solid var(--blau); }
 .option input { width: 1.2em; height: 1.2em; margin: 0; accent-color: var(--tinte); flex: none; }
 .geloest .option:has(input:checked) { border-color: var(--gut); background: #e2f4e9; }
-.fenster select, .fenster input[type="text"], .textfeld { font: 1rem var(--text); color: var(--tinte); min-height: 2.75rem; padding: .4em .7em; background: #fff; border: 2px solid var(--linie); border-radius: 9px; max-width: 100%; }
+.fenster select, .fenster input[type="text"], .textfeld { font: 1rem var(--text); color: var(--tinte); min-height: 2.75rem; padding: .4em .7em; background: #fff; border: 2px solid var(--feldrand); border-radius: 9px; max-width: 100%; }
 .fenster select:disabled, .fenster input:disabled { opacity: 1; background: #e2f4e9; border-color: var(--gut); color: var(--tinte); -webkit-text-fill-color: var(--tinte); }
 .lueckentext { font-size: 1.15rem; line-height: 2.7; white-space: pre-line; }
 .lueckentext .luecke { margin: 0 .25em; vertical-align: middle; }
 .paar { display: grid; grid-template-columns: 1fr minmax(10rem, 46%); align-items: center; gap: .8rem; padding: .5rem 0; border-bottom: 1px solid var(--linie); }
 .paar select { width: 100%; }
-.reihenfolge ol { list-style: none; counter-reset: n; margin: 0; padding: 0; display: grid; gap: .45rem; }
-.reihenfolge li { counter-increment: n; display: flex; align-items: center; gap: .5rem; padding: .35rem .4rem .35rem .9rem; background: #fff; border: 2px solid var(--linie); border-radius: 10px; }
+.reihenfolge ol { list-style: none; counter-reset: n; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: .45rem; }
+.reihenfolge li { counter-increment: n; display: flex; align-items: center; gap: .5rem; padding: .35rem .4rem .35rem .9rem; background: #fff; border: 2px solid var(--feldrand); border-radius: 10px; }
 .reihenfolge li::before { content: counter(n); font: 700 1.1rem var(--titel); color: var(--orange-dunkel); width: 1.2em; }
-.reihenfolge .eintrag { flex: 1; }
+.reihenfolge .eintrag { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.reihenfolge li button.klein { flex: none; width: 44px; min-width: 44px; padding: 0; }
 .fenster button.klein { width: 2.75rem; padding: 0; border-color: transparent; }
 .geloest li { border-color: var(--gut); background: #e2f4e9; }
 .zahl input { font: 700 1.5rem var(--titel) !important; width: 11rem; }
@@ -228,7 +232,8 @@ audio.medium { width: 100%; }
 @keyframes puls { 50% { opacity: .25; } }
 .fenster h3:first-child { margin-top: 0; }
 .zeile select { margin: .3rem 0; }
-.karte-liste { display: grid; align-content: start; gap: .4rem; }
+.karte-liste { display: grid; align-content: start; gap: .4rem; min-width: 0; }
+.karte-liste button { min-width: 0; hyphens: auto; overflow-wrap: break-word; }
 .fenster button.ort-knopf { justify-content: flex-start; border-color: transparent; text-align: left; }
 .ort-knopf::before { content: ""; width: 11px; height: 11px; background: var(--farbe); transform: rotate(45deg); flex: none; }
 
@@ -268,7 +273,7 @@ a { color: #1f5c96; font-weight: 700; }
 .farben, .karten { display: flex; flex-wrap: wrap; gap: .45rem; }
 .fenster button.farbe { width: 2.75rem; padding: 0; border: 3px solid #fff; box-shadow: 0 0 0 1px var(--linie); }
 .fenster button.farbe.an { box-shadow: 0 0 0 3px var(--tinte); }
-.fenster .karten button { border-color: var(--linie); font: 400 .97rem var(--text); padding: .4em .8em; }
+.fenster .karten button { border-color: var(--feldrand); font: 400 .97rem var(--text); padding: .4em .8em; }
 .fenster .karten button.an { border-color: var(--tinte); background: #fff1da; }
 .fenster .karten.gross button { flex: 1 1 6.5rem; min-height: 3rem; font-weight: 600; border-width: 2px; }
 .fenster .karten.gross button.an { box-shadow: inset 0 0 0 1px var(--tinte); }
@@ -314,7 +319,8 @@ body:has(.seitlich) #start { opacity: 0; visibility: hidden; }
   .fenster-titel { font-size: 1.35rem; }
   .karte-reihe { grid-template-columns: 1fr; }
   .plan { height: 52vh; }
-  .karte-liste { grid-template-columns: 1fr 1fr; }
+  .karte-liste { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .grosse-schrift .karte-liste { grid-template-columns: minmax(0, 1fr); }
   .seitlich { place-items: end center; }
   .seitlich .fenster { max-height: 56vh; }
   .paar { grid-template-columns: 1fr; gap: .3rem; }
@@ -331,7 +337,8 @@ body:has(.seitlich) #start { opacity: 0; visibility: hidden; }
   .gespraech-text { min-height: 3em; }
   .fenster-kopf { padding-top: .7rem; }
   .fenster-fuss { padding-block: .5rem; }
-  .karte-reihe { grid-template-columns: minmax(0, 1fr) 13rem; }
+  .karte-reihe { grid-template-columns: minmax(0, 1fr) min(13rem, 38vw); }
+  .karte-liste { grid-template-columns: minmax(0, 1fr); }
   .fenster button.taste { height: 38vh; }
   #start h1 { font-size: 2.2rem; }
   #start { padding-top: .5rem; padding-bottom: .5rem; }
@@ -489,7 +496,7 @@ body.an-der-kapsel #hud { opacity: 0; visibility: hidden; }
 .option .marke { margin-left: auto; }
 .option[data-marke="falsch"]:has(input), .reihenfolge li[data-marke="falsch"] { border: 2px dashed var(--schlecht); background: #fdf0ed; }
 .option[data-marke="richtig"]:has(input), .reihenfolge li[data-marke="richtig"] { border-color: var(--gut); background: #e2f4e9; }
-.option[data-marke="leer"] { border-color: var(--linie); }
+.option[data-marke="leer"] { border-color: var(--feldrand); }
 .option[data-marke="leer"] > .marke { display: none; }
 .fenster [data-marke="falsch"] > :is(select, input[type="text"]) { border: 2px dashed var(--schlecht); background: #fdf0ed; }
 .fenster [data-marke="richtig"] > :is(select, input[type="text"]) { border-color: var(--gut); background: #e2f4e9; }
@@ -595,7 +602,7 @@ body.an-der-kapsel #hud { opacity: 0; visibility: hidden; }
   .paar[data-marke] .links { grid-column: auto; }
   .reihenfolge li { padding-block: 0; line-height: 1.25; }
   .medium { max-height: 52vh; }
-  .bildrahmen img { max-height: calc(100dvh - 8.6rem); }
+  .bildrahmen img { max-height: calc(100dvh - 10rem); }
   .aufgabe-antwort:has(> .dialog-verlauf) { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; align-items: start; }
   .aufgabe-antwort:has(> .dialog-optionen:empty) { grid-template-columns: 1fr; }
   .aufgabe-antwort > .dialog-verlauf { max-height: calc(100dvh - 7rem); overflow-y: auto; margin: 0; }
@@ -611,7 +618,7 @@ body.an-der-kapsel #hud { opacity: 0; visibility: hidden; }
   #mini { left: calc(12px + var(--links)); transform: none; min-width: 12rem; padding: .3rem .9rem .5rem; }
   .touch.minispiel #tipp { top: calc(8px + var(--oben)); left: calc(15rem + var(--links)); max-width: calc(100vw - 27rem); }
   .touch #tipp { max-width: 46vw; }
-  .touch:not(.im-start) #sprung { bottom: calc(88px + var(--unten)); width: 56px; height: 56px; }
+  .touch:not(.im-start) #sprung { bottom: calc(32px + var(--aktion-hoehe, 56px) + var(--unten)); width: 56px; height: 56px; }
   .fenster button.taste { height: calc(100dvh - 11rem); }
   .code-feld.gross { font-size: 1.05rem; }
 }
@@ -628,8 +635,12 @@ body.an-der-kapsel #hud { opacity: 0; visibility: hidden; }
 .grosse-schrift .fenster-fuss { flex-wrap: wrap; }
 .grosse-schrift .zeile { flex-wrap: wrap; padding: .3rem 0; }
 @media (max-width: 760px), (max-height: 520px) { .grosse-schrift .akte .fenster { width: 100%; } }
-@media (max-height: 520px) { .grosse-schrift .fenster-unter { display: none; } }
-.kontrast { --leise: #33424f; --linie: #6d6250; --orange-dunkel: #8a4300; --gut: #0d5c34; --schlecht: #8f1f14; --papier: #fffdf8; }
+@media (max-height: 520px) {
+  .grosse-schrift .fenster-unter { display: none; }
+  .grosse-schrift .fenster-fuss .rueckmeldung:not(:empty) { flex: 1 1 100%; max-height: none; }
+  .grosse-schrift .fenster-fuss button { min-height: 44px; padding-block: .2em; }
+}
+.kontrast { --leise: #33424f; --linie: #6d6250; --feldrand: #4a4234; --orange-dunkel: #8a4300; --gut: #0d5c34; --schlecht: #8f1f14; --papier: #fffdf8; }
 .kontrast #hud-ziel, .kontrast #hud-knoepfe .rund, .kontrast #tipp, .kontrast .meldung-karte, .kontrast #aktion.welt, .kontrast.touch #sprung { background: #000; color: #fff; outline: 2px solid #fff; outline-offset: 0; opacity: 1; }
 .kontrast.touch #aktion:not(.welt) { background: #000; color: #fff; outline: 2px solid #fff; }
 .kontrast.touch.minispiel #aktion { background: var(--orange); color: #000; }
@@ -642,3 +653,15 @@ body.an-der-kapsel #hud { opacity: 0; visibility: hidden; }
 .kontrast .rueckmeldung.frei { color: #5c3200; }
 .quest-hinweis summary { cursor: pointer; }
 .quest-hinweis summary + p { margin: .3rem 0 0; }
+
+/* ---------- Gefundenes Stück Papier ---------- */
+.meldung-karte.streifen { display: block; max-width: min(25rem, 100vw - 24px); padding: .8rem 1.2rem .75rem; background: #fffdf6; color: var(--tinte); border-radius: 2px; box-shadow: 0 6px 22px rgba(15, 32, 48, .34);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 5px), 92% 100%, 83% calc(100% - 4px), 71% 100%, 60% calc(100% - 5px), 48% 100%, 37% calc(100% - 3px), 24% 100%, 12% calc(100% - 5px), 0 100%); }
+.streifen small { display: block; margin-bottom: .35rem; font: 600 .82rem var(--titel); letter-spacing: .03em; color: var(--leise); }
+.streifen p { margin: 0 0 .45rem; font: 1.12rem/1.45 Georgia, "Times New Roman", serif; }
+.meldung-karte.streifen span { font: 600 .9rem/1.35 var(--titel); opacity: 1; }
+.kontrast .meldung-karte.streifen { background: #fff; color: #000; }
+@media (max-height: 520px) { .meldung-karte.streifen { max-width: min(23rem, 46vw); padding: .5rem .9rem .5rem; } .streifen p { font-size: 1rem; line-height: 1.35; margin-bottom: .25rem; } }
+/* Großer Text im Querformat: Tipps und Meldungen lassen die Spalte mit dem Sprungknopf frei */
+@media (max-height: 520px) { .touch.grosse-schrift :is(#tipp, #meldungen) { left: calc(82px + var(--links)); } }
+@media (max-height: 520px) { .touch.grosse-schrift #meldungen:has(.streifen) { left: auto; right: calc(118px + var(--rechts, 0px)); top: calc(10px + var(--oben)); } }

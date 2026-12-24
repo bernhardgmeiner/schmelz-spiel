@@ -14,7 +14,7 @@ body.seite { user-select: text; -webkit-user-select: text; min-height: 100vh; }
 .seite main button.klein { min-height: 2.4rem; padding: .3em .7em; border-color: var(--linie); font-size: .92rem; }
 .seite main button.warn { color: var(--schlecht); }
 .seite main button:disabled { opacity: .5; cursor: default; }
-.seite main :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea) { font: 1rem/1.4 var(--text); color: var(--tinte); background: #fff; border: 2px solid var(--linie); border-radius: 8px; padding: .5em .65em; width: 100%; min-height: 2.75rem; }
+.seite main :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea) { font: 1rem/1.4 var(--text); color: var(--tinte); background: #fff; border: 2px solid var(--feldrand, #8a7d66); border-radius: 8px; padding: .5em .65em; width: 100%; min-height: 2.75rem; }
 .seite main textarea { resize: vertical; }
 .reihe { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin: .8rem 0; }
 .kasten { background: var(--papier); border-radius: 16px; padding: 1.2rem 1.3rem; }

@@ -3,7 +3,7 @@
 // Alles hier ist frei erfunden: die Kapsel, das Buch, die Kinder von 1973 und alle Personen.
 
 import { fachName, l, t } from '../i18n';
-import { el, knopf, meldung, oeffneFenster } from '../ui/dom';
+import { el, knopf, meldung, oeffneFenster, papierstreifen } from '../ui/dom';
 import { sagt, sprich, type Antwort, type Schritt } from '../ui/gespraech';
 import { klang } from '../kern/ton';
 import { spieleTakte, type Ding } from './kapsel';
@@ -32,6 +32,8 @@ export interface Seite {
   warten: Zweisprachig;
   /** Die Person liest aus der fertigen Seite vor */
   lesen: Zweisprachig;
+  /** Was es mit dem Siegel auf sich hat, für alle, die erst mit der fertigen Seite kommen und den Gruß nie gehört haben */
+  fund?: Zweisprachig;
   /** Wie das Siegel zu ihr kam (vor der Wende) */
   woher: Zweisprachig;
   /** Kommt nach der Wende dazu, wenn man schon weiß, wer es war */
@@ -88,6 +90,7 @@ export const SEITEN: Seite[] = [
       [z('Haben Sie niemanden gefragt?', 'Didn’t you ask anyone?'), z('Doch. Die Antwort war jedes Mal: Lass es kleben.', 'I did. I always got the same answer: leave it where it is.')]],
     warten: z('Da fehlt noch etwas. Drei Stationen hier in der Klasse, dann ist die Seite ganz.', 'There’s still something missing. Do three stations in this classroom and you’ll have the whole page.'),
     lesen: z('„Auf Seite 12 ist ein Fehler, den hat niemand gefunden.“ Jetzt will ich dieses Heft sehen.', '“There’s a mistake on page 12 that nobody’s found.” Now I really want to see that book.'),
+    fund: z('Das Siegel dazu klebt unter meiner Tischlade. Länger, als ich hier unterrichte.', 'The seal that goes with it is stuck under my desk drawer. It’s been there longer than I’ve been teaching here.'),
     woher: z('Gefragt habe ich übrigens Frau Brandl. Sie hat nur gesagt: Lass es kleben, das gehört dorthin.', 'It was Frau Brandl I asked, by the way. All she said was: leave it where it is, that’s where it belongs.'),
     spaeter: z('Jetzt verstehe ich auch, warum sie dabei nicht hergeschaut hat.', 'And now I know why she didn’t look at me when she said it.'),
     danach: z('Seite 12. Sag mir Bescheid, wenn du das Heft in der Hand hast.', 'Page 12. Let me know when you’ve got that maths book in your hands.'),
@@ -104,6 +107,7 @@ export const SEITEN: Seite[] = [
       [z('Wer legt so etwas in einen Flügel?', 'Who puts something like that in a piano?'), z('Jemand mit einem Schlüssel zu diesem Saal. Das sind nicht viele.', 'Someone with a key to this room. There aren’t many of those.')]],
     warten: z('Die Seite ist noch nicht ganz. Drei Stationen brauchst du. Eine Runde am Flügel zählt bei mir auch.', 'The page isn’t complete yet. You need three stations. A round on the piano counts too, as far as I’m concerned.'),
     lesen: z('„Acht Takte, selbst geschrieben. Gespielt hat es noch niemand.“ Das spiele ich, sobald die Kapsel offen ist.', '“Eight bars, all my own work. Nobody’s played it yet.” I’ll play it as soon as the capsule’s open.'),
+    fund: z('Das Siegel dazu hat jemand in den Flügel gelegt, schon vor Jahren.', 'Someone put the seal that goes with it inside the piano, years ago.'),
     woher: z('Einen Schlüssel zum Musiksaal haben nur zwei Leute. Ich bin die eine.', 'Only two people have a key to the music room. I’m one of them.'),
     spaeter: z('Die andere ist sie. Ich habe es mir gedacht und nie gefragt.', 'The other one is her. I had my suspicions and never asked.'),
     danach: z('Acht Takte. Ich halte mir den Nachmittag frei.', 'Eight bars. I’m keeping my afternoon free.'),
@@ -120,7 +124,8 @@ export const SEITEN: Seite[] = [
       [z('Warum lag das Siegel in der Ausstellung?', 'Why was the seal in the exhibition?'), z('Als Leihgabe ohne Namen. So etwas sollte man in meinem Fach nicht hinnehmen. Ich habe es trotzdem getan.', 'It was a loan with no name on it. A historian shouldn’t accept that. I did anyway.')]],
     warten: z('Eine halbe Quelle ist keine Quelle. Drei Stationen hier oben, dann ist die Seite lesbar.', 'Half a source is no source at all. Do three stations up here and we’ll be able to read the page.'),
     lesen: z('„Die Zeitung von heute. Ich habe sie nicht gelesen, nur gefaltet.“ Eine ungelesene Zeitung von 1973. Besser geht es nicht.', '“Today’s newspaper. I haven’t read it, I’ve only folded it.” An unread newspaper from 1973. It doesn’t get any better than that.'),
-    woher: z('Der leere Ordner ist in Blockschrift beschriftet. Dieselbe Schrift steht auf jedem Sicherungskasten im Haus.', 'The empty folder is labelled in block capitals. You’ll find the same writing on every fuse box in the building.'),
+    fund: z('Das Siegel dazu lag in unserer Ausstellung. Ich habe es herausgenommen, als ich gemerkt habe, was es ist.', 'The seal that goes with it was in our exhibition. I took it out when I realised what it was.'),
+    woher: z('Der Ordner für 1998 ist leer, aber in Blockschrift beschriftet. Dieselbe Schrift steht auf jedem Sicherungskasten im Haus.', 'The folder for 1998 is empty, but it’s labelled in block capitals. You’ll find the same writing on every fuse box in the building.'),
     spaeter: z('Sie hat den Ordner selbst beschriftet und leer gelassen. Das ist ehrlicher als manche volle Akte.', 'She labelled the folder herself and left it empty. That’s more honest than some of the full ones.'),
     danach: z('Ich schreibe das alles auf. Diesmal kommt es in den Ordner.', 'I’m writing it all down. This time it’s going in the folder.'),
     spur: z('Dr. Pokorny auf der Galerie im ersten Stock sucht seit Langem nach dem Jahr 1998.', 'Dr. Pokorny up in the first-floor gallery has been looking for the year 1998 for ages.') },
@@ -136,6 +141,7 @@ export const SEITEN: Seite[] = [
       [z('Wo war die Dose?', 'Where was the tin?'), z('Beim hinteren Hochbeet, eine Spatentiefe unten. Die Dose war nicht alt, das hat mich gewundert.', 'By the raised bed at the back, one spade deep. The tin wasn’t old. That’s what surprised me.')]],
     warten: z('Das braucht noch. Drei Stationen im Garten, dann hast du die Seite beisammen.', 'Give it a bit longer. Three stations in the garden and you’ll have your page.'),
     lesen: z('„Sonnenblumenkerne. Bitte einsetzen und gießen.“ Das mach ich. Versprechen kann ich nichts, aber ich setz sie ein.', '“Sunflower seeds. Please plant them and water them.” I will. Can’t promise anything, but in they go.'),
+    fund: z('Das Siegel dazu hab ich beim Umgraben gefunden, in einer Blechdose.', 'I dug up the seal that goes with it. It was in a tin.'),
     woher: z('Wer die Dose vergraben hat, hat gewusst, wo ich jedes Frühjahr umgrabe. Das wissen nur Leute vom Haus.', 'Whoever buried the tin knew where I dig every spring. Only people from the school would know that.'),
     spaeter: z('Die Gerti also. Sie hat mir jedes Jahr beim Umgraben zugeschaut und nie etwas gesagt.', 'So it was Gerti. She’s watched me digging every year and never said a word.'),
     danach: z('Bring mir die Kerne, sobald die Kapsel offen ist. Das Beet hab ich schon hergerichtet.', 'Bring me those seeds once the capsule’s open. I’ve got the bed ready.'),
@@ -152,6 +158,7 @@ export const SEITEN: Seite[] = [
       [z('Haben Sie es jemandem gezeigt?', 'Have you shown it to anyone?'), z('Nur Frau Brandl. Sie hat gesagt, ich soll es gut aufheben, und ist gegangen.', 'Only Frau Brandl. She told me to keep it safe and walked off.')]],
     warten: z('Noch nicht ganz. Drei Stationen brauchst du hier. Eine Runde Freiwürfe zählt auch als eine.', 'Not quite. You need three stations here. A round of free throws counts as one.'),
     lesen: z('„Mein Springseil. Der eine Griff ist geklebt.“ Und sie wollte mit 36 noch einmal springen. Das gefällt mir.', '“My skipping rope. One of the handles has been glued.” And she wanted to have another go at 36. I like that.'),
+    fund: z('Das Siegel dazu war im Erste-Hilfe-Koffer, ganz unten.', 'The seal that goes with it was in the first-aid kit, right at the bottom.'),
     woher: z('Den Koffer füllt außer mir nur eine Person auf. Sie hat für jede Tür hier einen Schlüssel.', 'There’s only one other person who restocks that kit. She’s got a key to every door in the place.'),
     spaeter: z('Sie hat das Siegel in den Koffer gelegt, damit es jemand findet, der genau hinschaut. Ich habe nur nie weitergefragt.', 'She put the seal in the kit so that someone who looks properly would find it. I just never asked any more questions.'),
     danach: z('Wenn das Seil in der Kapsel noch hält, hänge ich es im Turnsaal auf.', 'If the rope’s still in one piece, I’m hanging it up in the gym.'),
@@ -173,6 +180,13 @@ const NOTIZ_1998 = z(
   'Juni 1998. Das Fest war angesetzt. Am Abend davor hat Frau Brandl ihre eigene Seite gelesen. Sie hat die sieben Seiten herausgerissen, zerteilt und mit den Siegeln im Haus versteckt. Ohne Seiten kennt niemand die Reihenfolge am Schloss. Die Öffnung wurde abgesagt.',
   'June 1998. The celebration was planned. The evening before, Frau Brandl read her own page. She tore out the seven pages, ripped them up and hid them around the building, along with the seals. Without the pages nobody knows the order on the lock. The opening was cancelled.');
 
+/** Frau Brandl kommt am Dach auf das zurück, was man ihr im Atrium gesagt hat. */
+const HALTUNG: Record<'feig' | 'verstehe' | 'warum', Zweisprachig> = {
+  feig: z('Feig war das, hast du gesagt. Hat gestimmt. Heute war ich es einmal nicht.', 'You said it was cowardly. You were right. Today, for once, I wasn’t.'),
+  verstehe: z('Du hast gesagt, du verstehst es. Ich glaube, ich verstehe es jetzt auch.', 'You said you understood. I think I do too, now.'),
+  warum: z('Du wolltest wissen, warum ich es erst jetzt erzähle. Weil jemand gefragt hat.', 'You wanted to know why I’m only telling it now. Because someone asked.'),
+};
+
 const ORDNUNG = { de: ['erste', 'zweite', 'dritte', 'vierte', 'fünfte', 'sechste', 'siebte'], en: ['1', '2', '3', '4', '5', '6', '7'] };
 const ZAHL = { de: ['null', 'ein', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben'], en: ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'] };
 /** Zu dieser Person schickt Frau Brandl zuerst (Seite 1, gleich beim Atrium). */
@@ -193,6 +207,9 @@ const BRANDL = {
   ] as Schritt[],
   /** letzter Satz der Begrüßung, je nachdem, was am Vorplatz steht */
   introStation: z('Nimm das Buch. Das Deckblatt ist in drei Teile zerrissen. Der erste steckt in der Station gleich neben mir. Lös die Aufgabe, dann hast du ihn.', 'Take the book. The cover sheet’s been torn into three pieces. The first one’s in the station right next to me. Solve the task and it’s yours.'),
+  /** wer schon vor dem ersten Gespräch Stationen gelöst hat */
+  introTeil: z('Nimm das Buch. Ein Stück vom Deckblatt hast du schon in der Hand. Der Rest steckt in den Stationen hier am Vorplatz.', 'Take the book. You’re already holding a piece of the cover sheet. The rest is in the stations out here on the forecourt.'),
+  introSchonGanz: z('Nimm das Buch. Was du da in der Hand hast, gehört hinein.', 'Take the book. What you’ve got in your hand belongs in it.'),
   introFrei: z('Nimm das Buch. Das Deckblatt ist zerrissen, es steckt in den Stationen hier am Vorplatz. Lös eine Aufgabe, dann hast du ein Stück.', 'Take the book. The cover sheet’s been torn up. It’s in the stations out here on the forecourt. Solve a task and you’ll get a piece.'),
   introGanz: z('Nimm das Buch. Sieben Leute im Haus haben je ein Siegel für das Schloss. Fang bei Ms Novak in der Bibliothek an. Beim Haupteingang hinein, dann links.', 'Take the book. Seven people in the building each have a seal for the lock. Start with Ms Novak in the library. In through the main entrance, then left.'),
   erstDeckblatt: z('Zuerst das Deckblatt. Es steckt in den Stationen hier am Vorplatz. Wenn du nicht weißt, wohin: Der Wegweiser zeigt es dir.', 'The cover sheet first. It’s in the stations out here on the forecourt. If you’re not sure where to go, the marker will show you.'),
@@ -270,6 +287,8 @@ export const ENDE_GESEHEN = 9;
 
 export class Geschichte {
   private bekannt = new Map<string, number>();
+  /** Blatt, das zuletzt ein Stück dazubekommen hat: Dort geht das Buch auf */
+  zuletzt = '';
   /** Wo Frau Brandl zuletzt hingestellt wurde */
   brandlStand: Brandlort = 'vorplatz';
   constructor(public aktiv: boolean, private stationen: () => Station[], private istGeloest: (id: string) => boolean, private nachAenderung: () => void, private regie: Regie, readonly eigenes: Eigenes | null = null) {
@@ -326,7 +345,13 @@ export class Geschichte {
     return offen.sort((p, q) => abst(p) - abst(q))[0];
   }
 
-  /** Was als Nächstes zu tun ist: Text und Ziel für den Wegweiser. Zahlen stehen im Kapselbuch, nicht hier. */
+  /** Auftrag für eine Seite, die noch nicht ganz ist */
+  private sucheTeile(id: string): string {
+    const w = t().teileVon;
+    return t().zielTeile(id === 'vorplatz' ? w.vorplatz : id === 'atrium' ? (stand.wende ? w.brandl : w.atrium) : w.seite, this.teile(id));
+  }
+
+  /** Was als Nächstes zu tun ist: Text und Ziel für den Wegweiser. */
   ziel(pos: { x: number; y: number; z: number }, hier = ''): { text: string; unter: string; ort: P3 | null } {
     if (!this.aktiv) {
       const offen = this.stationen().filter((s) => !this.istGeloest(s.aufgabe.id)).sort((a, b) => a.pos.distanceTo(pos as never) - b.pos.distanceTo(pos as never))[0];
@@ -336,11 +361,11 @@ export class Geschichte {
     if (!stand.gesprochen.includes('brandl')) return { text: x.reden(brandl.name), unter: bereichName('vorplatz'), ort: brandl.ort };
     if (this.fertig) {
       const n = this.eigenes ? this.offene.sort((a, b) => a.pos.distanceTo(pos as never) - b.pos.distanceTo(pos as never)) : [];
-      return n.length ? { text: x.nochOffen(n.length), unter: bereichName(n[0].bereich), ort: n[0].pos.toArray() as P3 } : { text: x.zielEnde, unter: x.zielEndeUnter, ort: null };
+      return n.length ? { text: x.nochOffen(n.length), unter: bereichName(n[0].bereich), ort: n[0].pos.toArray() as P3 } : this.nachgefragt(pos);
     }
     if (stand.kapsel) return { text: x.zielKapselOffen, unter: bereichName('dach'), ort: PUNKTE.kapsel };
     if (stand.siegel.length >= 4 && !stand.wende) return { text: x.reden(brandl.name), unter: bereichName('atrium'), ort: brandl.ort };
-    if (this.alleSiegel && !this.ganz('atrium')) return { text: x.seiteBrandl, unter: bereichName('atrium'), ort: this.naechsteStation('atrium', pos) };
+    if (this.alleSiegel && !this.ganz('atrium')) return { text: this.sucheTeile('atrium'), unter: bereichName('atrium'), ort: this.naechsteStation('atrium', pos) };
     if (this.alleSiegel) return { text: x.zielKapsel, unter: bereichName('dach'), ort: PUNKTE.kapsel };
     // Prolog: die erste Spur liegt neben Frau Brandl
     const nochNichts = !this.buchBereiche.some((b) => this.teile(b) > 0) && !SEITEN.some((a) => stand.gesprochen.includes(a.figur));
@@ -350,12 +375,19 @@ export class Geschichte {
     if (!imRaum && !this.ganz('vorplatz') && !SEITEN.some((a) => stand.gesprochen.includes(a.figur))) hier = 'vorplatz';
     // Wo man gerade steht, hat Vorrang; sonst die nächste Person mit einem Siegel.
     // Das Atrium liegt am Weg zu allen Räumen: Es zählt erst, wenn man dort schon etwas gefunden hat oder von der Seite weiß.
-    if ((hier === 'vorplatz' || (hier === 'atrium' && (stand.wende || this.teile('atrium') > 0))) && !this.ganz(hier)) return { text: this.seitenTitel(hier), unter: bereichName(hier), ort: this.naechsteStation(hier, pos) };
+    if ((hier === 'vorplatz' || (hier === 'atrium' && (stand.wende || this.teile('atrium') > 0))) && !this.ganz(hier)) return { text: this.sucheTeile(hier), unter: bereichName(hier), ort: this.naechsteStation(hier, pos) };
     const a = SEITEN.find((s) => s.id === hier && !stand.siegel.includes(s.id)) ?? this.naechste(pos);
     const c = figur(a.figur);
     if (!stand.gesprochen.includes(a.figur)) return { text: x.reden(c.name), unter: bereichName(a.id), ort: c.ort };
     if (this.ganz(a.id)) return { text: x.zielBring(c.name), unter: bereichName(a.id), ort: c.ort };
-    return { text: l(a.titel), unter: bereichName(a.id), ort: this.naechsteStation(a.id, pos) ?? c.ort };
+    return { text: this.sucheTeile(a.id), unter: bereichName(a.id), ort: this.naechsteStation(a.id, pos) ?? c.ort };
+  }
+
+  /** Nach dem Schluss haben alle acht noch etwas zu sagen. */
+  private nachgefragt(pos: { x: number; y: number; z: number }): { text: string; unter: string; ort: P3 | null } {
+    const x = t(), fern = (c: Charakter) => Math.hypot(c.ort[0] - pos.x, c.ort[2] - pos.z) + Math.abs(c.ort[1] - pos.y) * 4;
+    const c = CHARAKTERE.filter((p) => !stand.nachher.includes(p.id)).sort((p, q) => fern(p) - fern(q))[0];
+    return c ? { text: x.zielNachher, unter: `${c.name}, ${bereichName(c.id === 'brandl' ? this.brandlOrt : c.bereich)}`, ort: c.ort } : { text: x.zielEnde, unter: x.zielEndeUnter, ort: null };
   }
 
   seitenTitel(id: string): string {
@@ -367,6 +399,7 @@ export class Geschichte {
   /** Hat diese Figur gerade etwas Neues zu sagen? (heller Punkt) */
   ruft(id: string): boolean {
     if (!this.aktiv) return false;
+    if (this.fertig) return !stand.nachher.includes(id);
     if (id === 'brandl') return !stand.gesprochen.includes('brandl') || (stand.siegel.length >= 4 && !stand.wende) || (stand.kapsel && !this.fertig);
     if (!stand.gesprochen.includes('brandl')) return false;
     const a = SEITEN.find((x) => x.figur === id)!;
@@ -387,11 +420,15 @@ export class Geschichte {
       const a = SEITEN.find((s) => s.id === id);
       if (a && stand.siegel.includes(id)) continue;
       klang.spur();
-      if (neu < 3) { meldung(t().teilGesichert, this.seitenTitel(id), 'journal'); continue; }
+      this.zuletzt = id;
+      const saetze = (a ? a.teile : id === 'atrium' ? GERTI : DECKBLATT).slice(alt, neu).map((satz) => l(satz));
+      const kopf = a ? `${this.seitenTitel(id)} · ${a.kind}` : this.seitenTitel(id);
+      if (neu < 3) { papierstreifen(kopf, saetze, t().teilVon(neu)); continue; }
       klang.thema(Math.max(1, stand.siegel.length), 0.35);
       ganzNeu = id;
       if (id === 'vorplatz' && ort === 'vorplatz') continue; // das sagt Frau Brandl gleich selbst
-      meldung(t().seiteGanz, a ? t().zielBring(figur(a.figur).name) : id === 'atrium' && this.brandlOrt === 'dach' ? t().brandlAmDach : this.seitenTitel(id), 'journal');
+      const dann = a ? t().zielBring(figur(a.figur).name) : id === 'atrium' && this.brandlOrt === 'dach' ? t().brandlAmDach : '';
+      papierstreifen(kopf, saetze, `${t().seiteGanz}.${dann && ` ${dann}${dann.endsWith('.') ? '' : '.'}`}`);
     }
     if (!ganzNeu) return;
     // Frau Brandl geht erst weiter, wenn man es nicht sieht
@@ -418,7 +455,7 @@ export class Geschichte {
     if (c.id === 'brandl') { this.redeBrandl(c, merke); return; }
     if (!stand.gesprochen.includes('brandl')) { sprich(c, [sagt(z('Hat dich Frau Brandl schon gefunden? Sie steht am Vorplatz und sucht jemanden.', 'Has Frau Brandl found you yet? She’s out on the forecourt, looking for someone.'))]); return; }
     const a = SEITEN.find((x) => x.figur === c.id)!;
-    if (stand.siegel.includes(a.id)) { sprich(c, [sagt(this.fertig ? NACHHER[c.id][stand.entscheidung || 'leise'] : a.danach)]); return; }
+    if (stand.siegel.includes(a.id)) { sprich(c, [sagt(this.fertig ? NACHHER[c.id][stand.entscheidung || 'leise'] : a.danach)], () => this.merkeNachher(c.id)); return; }
     const neu = !stand.gesprochen.includes(c.id);
     if (!this.ganz(a.id)) {
       sprich(c, neu ? [sagt(a.gruss[0]), sagt(a.gruss[1]), { wahl: a.fragen.map(([frage, antwort]) => ({ text: frage, folgt: [sagt(antwort)] })) }] : [sagt(this.eigenes ? this.wartet(a) : a.warten)], merke);
@@ -432,13 +469,18 @@ export class Geschichte {
     const uebergabe = this.leer(a.id)
       ? [...(neu ? [sagt(a.gruss[0])] : []), sagt(SEITE_DA[a.id]), sagt(z(a.lesen.de.replace(/^Lass sehen\. /, ''), a.lesen.en.replace(/^Let me see\. /, '')))]
       : [...(neu ? [sagt(a.gruss[0])] : []), sagt(a.lesen)];
-    sprich(c, [...uebergabe, sagt(a.woher), ...(stand.wende ? [sagt(a.spaeter)] : []), ...(weiter ? [sagt(weiter.spur)] : [])], () => {
+    sprich(c, [...uebergabe, ...(neu && a.fund ? [sagt(a.fund)] : []), sagt(a.woher), ...(stand.wende ? [sagt(a.spaeter)] : []), ...(weiter ? [sagt(weiter.spur)] : [])], () => {
       stand.siegel.push(a.id);
       if (weiter) stand.spuren.push(weiter.id);
       speichere(); // merke() speichert nur beim ersten Gespräch
       merke();
       this.zeigeSiegel(a);
     });
+  }
+
+  private merkeNachher(id: string) {
+    if (!this.fertig || stand.nachher.includes(id)) return;
+    stand.nachher.push(id); speichere(); this.nachAenderung();
   }
 
   /** Was im Raum noch fehlt, passend zur Zahl der Stationen im eigenen Material. */
@@ -451,10 +493,12 @@ export class Geschichte {
 
   private redeBrandl(c: Charakter, merke: () => void) {
     if (!stand.gesprochen.includes('brandl')) {
-      sprich(c, [...BRANDL.intro, sagt(this.leer('vorplatz') ? BRANDL.introGanz : this.eigenes ? BRANDL.introFrei : BRANDL.introStation)], () => { merke(); meldung(t().buchErhalten, document.body.classList.contains('touch') ? t().buchTouch : t().buchTaste, 'journal'); });
+      const schluss = this.leer('vorplatz') ? [sagt(BRANDL.introGanz)] : this.ganz('vorplatz') ? [sagt(BRANDL.introSchonGanz), ...this.uebergang()]
+        : [sagt(this.teile('vorplatz') ? BRANDL.introTeil : this.eigenes ? BRANDL.introFrei : BRANDL.introStation)];
+      sprich(c, [...BRANDL.intro, ...schluss], () => { merke(); meldung(t().buchErhalten, document.body.classList.contains('touch') ? t().buchTouch : t().buchTaste, 'journal'); });
       return;
     }
-    if (stand.kapsel) { if (this.fertig) sprich(c, [sagt(NACHHER.brandl[stand.entscheidung || 'leise'])]); else this.finale(); return; }
+    if (stand.kapsel) { if (this.fertig) sprich(c, [sagt(NACHHER.brandl[stand.entscheidung || 'leise'])], () => this.merkeNachher('brandl')); else this.finale(); return; }
     if (stand.siegel.length >= 4 && !stand.wende) { this.wende(c, merke); return; }
     if (this.brandlOrt === 'dach') { sprich(c, [sagt(BRANDL.dach)]); return; }
     if (this.alleSiegel) { sprich(c, [sagt(BRANDL.fehltNoch)]); return; }
@@ -483,9 +527,9 @@ export class Geschichte {
       sagt(z('Da steht, dass ich sicher nicht hier bleibe. Am nächsten Tag hätten das alle gehört, und ich wäre daneben gestanden.', 'It says I definitely won’t be staying here. The next day everyone would’ve heard that, with me standing right next to it.')),
       sagt(z('Ich habe die Seiten herausgerissen und die Siegel verteilt. Ohne Seiten kein Schloss, ohne Schloss kein Fest.', 'So I tore out the pages and hid the seals. No pages, no lock. No lock, no celebration.')),
       { wahl: [
-        { text: z('Das war feig.', 'That was cowardly.'), folgt: [sagt(z('Ja. Das sage ich mir seither selbst.', 'Yes. I’ve been telling myself that ever since.'))] },
-        { text: z('Das verstehe ich.', 'I understand that.'), folgt: [sagt(z('Sag das nicht zu schnell. Sieben Leute haben damals umsonst gewartet.', 'Don’t be too quick to say that. Seven people waited for nothing back then.'))] },
-        { text: z('Warum erzählen Sie es jetzt?', 'Why are you telling me now?'), folgt: [sagt(z('Im Sommer gehe ich in Pension. Ich will den Schlüsselbund nicht so abgeben.', 'I’m retiring this summer. I don’t want to hand in my keys with this hanging over me.'))] },
+        { text: z('Das war feig.', 'That was cowardly.'), tu: () => { stand.haltung = 'feig'; }, folgt: [sagt(z('Ja. Das sage ich mir seither selbst.', 'Yes. I’ve been telling myself that ever since.'))] },
+        { text: z('Das verstehe ich.', 'I understand that.'), tu: () => { stand.haltung = 'verstehe'; }, folgt: [sagt(z('Sag das nicht zu schnell. Sieben Leute haben damals umsonst gewartet.', 'Don’t be too quick to say that. Seven people waited for nothing back then.'))] },
+        { text: z('Warum erzählen Sie es jetzt?', 'Why are you telling me now?'), tu: () => { stand.haltung = 'warum'; }, folgt: [sagt(z('Im Sommer gehe ich in Pension. Ich will den Schlüsselbund nicht so abgeben.', 'I’m retiring this summer. I don’t want to hand in my keys with this hanging over me.'))] },
       ] },
       ...(rest ? [sagt(rest)] : []), sagt(zuletzt),
     ], () => { stand.wende = true; speichere(); if (this.brandlOrt === this.brandlStand) merke(); else this.regie.blende(merke); meldung(t().buchNeu, '1998', 'journal'); });
@@ -559,7 +603,11 @@ export class Geschichte {
     };
     r.kapselKamera('rund');
     if (stand.entscheidung) r.deckel(true);
-    const auf = zeig(DECKEL, { wer: KAPSEL, tu: () => { r.deckel(true); klang.thema(7, 0.3); } });
+    const auf = (e: Weg) => zeig(DECKEL, { wer: KAPSEL, tu: () => {
+      const hebe = () => { r.deckel(true); klang.thema(7, 0.3); };
+      // Die sieben kommen erst, wenn Frau Brandl gesagt hat, dass sie sie holt
+      if (e === 'alle') r.blende(() => { r.stelle(); hebe(); }); else hebe();
+    } });
     const sachen = (e: Weg) => SACHEN.map((s) => zeig(s.text[e], { ding: s.ding, sicht: 'ding', figur: e === 'alle' ? SEITEN.find((a) => a.id === s.id)!.figur : undefined, tu: s.ding === 'noten' ? spieleTakte : () => klang.spur() }));
     const ihreSeite = (e: Weg) => [
       zeig(ZEUGNIS[e], { ding: 'zeugnis', sicht: 'ding' }), zeig(VOR_DER_SEITE[e], { ding: 'seite', sicht: 'ding' }),
@@ -574,6 +622,7 @@ export class Geschichte {
     const brief = (e: Weg): Schritt[] => abschnitt(2, [
       ...BRIEF.map((satz, i) => zeig(satz, i ? { wer: BRIEF_VON } : { wer: BRIEF_VON, ding: 'brief', sicht: 'ding' })),
       zeig(z('„Vielleicht etwas ganz anderes.“ Das haben wir mit elf schon gewusst. Ich habe es nur vergessen.', '“Maybe something quite different.” So we knew that when we were eleven. I’d just forgotten.')),
+      ...(stand.haltung ? [zeig(HALTUNG[stand.haltung])] : []),
       zeig(VERTEILT[e]),
     ]);
     const beitrag: Schritt[] = [...abschnitt(3, [zeig(z('Legt etwas dazu, steht da. Was legst du hinein?', 'Add something, it says. What are you putting in?'))]), { wahl: dazu }];
@@ -602,7 +651,7 @@ export class Geschichte {
     };
     const ab = (e: Weg, n: number) => abschnitte[e]().slice(n).flat();
     const weg = (e: Weg, frage: Zweisprachig, antwort: Zweisprachig): Antwort => ({
-      text: frage, tu: () => { stand.entscheidung = e; stand.finale = 0; speichere(); if (e === 'alle') r.blende(r.stelle); }, folgt: [zeig(antwort), auf, ...ab(e, 0)],
+      text: frage, tu: () => { stand.entscheidung = e; stand.finale = 0; speichere(); }, folgt: [zeig(antwort), auf(e), ...ab(e, 0)],
     });
     const schritte: Schritt[] = stand.entscheidung ? ab(stand.entscheidung, stand.beitrag ? 4 : Math.min(stand.finale, 3)) : [
       zeig(z('Das Schloss ist offen. Viel zu spät, und jetzt geht es ganz leicht.', 'The lock’s open. Far too late, and now it’s this easy.')),
@@ -641,7 +690,7 @@ export class Geschichte {
     klang.siegel(); klang.thema(n, 0.7); klang.nachklang();
     const w = oeffneFenster({ titel: x.siegelTitel(a.buchstabe), unter: bereichName(a.id), klasse: 'schmal siegelkarte', beiZu: () => {
       if (n === 4 && !stand.wende) { klang.gong(); meldung(x.glocke, x.glockeUnter, 'journal'); }
-      else if (this.alleSiegel) meldung(x.alleSiegel, this.ganz('atrium') ? x.alleSiegelDach : x.seiteBrandl, 'journal');
+      else if (this.alleSiegel) meldung(x.alleSiegel, !stand.wende ? x.glockeUnter : this.ganz('atrium') ? x.alleSiegelDach : this.sucheTeile('atrium'), 'journal');
     } });
     const stempel = el('div', 'stempel', el('span', '', a.buchstabe));
     stempel.style.setProperty('--farbe', bereich(a.id).farbe);
@@ -692,8 +741,10 @@ export function kapselbuch(g: Geschichte): HTMLElement {
   if (stand.beitrag) notizen.push([x.buchBeitrag, x.endeText(beitragText())]);
   const liste = el('div', 'buch-liste'), blatt = el('div', 'buch-blatt');
   liste.setAttribute('role', 'tablist');
-  let wahl = Math.max(0, blaetter.findIndex((b) => b.da > 0 && b.da < 3));
-  if (!blaetter[wahl].da) wahl = Math.max(0, blaetter.map((b) => b.da > 0).lastIndexOf(true));
+  // Zuerst das Blatt, das sich zuletzt geändert hat, sonst ein angefangenes, sonst das letzte vollständige
+  let wahl = blaetter.findIndex((b) => b.id === g.zuletzt);
+  if (wahl < 0) wahl = blaetter.findIndex((b) => b.da > 0 && b.da < 3);
+  if (wahl < 0) wahl = Math.max(0, blaetter.map((b) => b.da > 0).lastIndexOf(true));
   const zeige = (i: number, fokus = false) => {
     wahl = i;
     liste.replaceChildren(

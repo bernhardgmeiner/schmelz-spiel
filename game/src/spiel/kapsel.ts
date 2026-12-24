@@ -158,6 +158,8 @@ const BAU: Record<Ding, () => THREE.Object3D> = {
   kuvert: () => platte(0.2, 0.13, 0.012, 0xcdb98c, (g, b, h) => { papier(g, b, h, '#d9c79c'); g.strokeStyle = 'rgba(90,70,40,.7)'; g.lineWidth = 4; g.beginPath(); g.moveTo(0, 0); g.lineTo(b / 2, h * 0.55); g.lineTo(b, 0); g.stroke(); g.fillStyle = '#a34a35'; g.beginPath(); g.arc(b / 2, h * 0.53, 26, 0, 7); g.fill(); }),
 };
 
+export const baueDing = (d: Ding): THREE.Object3D => BAU[d]();
+
 /** Zeigt immer höchstens ein Ding: Es steigt aus der Öffnung, das vorige verschwindet wieder darin. */
 export class Kapselinhalt {
   readonly gruppe = new THREE.Group();

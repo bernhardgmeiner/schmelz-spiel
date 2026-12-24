@@ -25,6 +25,8 @@ export class Eingabe {
 
   private tasten = new Set<string>();
   private ziehen: { id: number; x: number; y: number } | null = null;
+  /** Zweiter Finger neben dem Joystick: zusammen mit ziehen ändert er den Abstand der Kamera */
+  private zweiter: { id: number; x: number; y: number } | null = null;
   private stick: { id: number; x: number; y: number; dx: number; dy: number; weit: boolean } | null = null;
   private sX = 0;
   private blickZeit = 0;
@@ -87,6 +89,7 @@ export class Eingabe {
       this.stickEl.classList.add('an');
       this.lenke(e);
     } else if (!this.ziehen) this.ziehen = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    else if (!this.zweiter && e.pointerType !== 'mouse') this.zweiter = { id: e.pointerId, x: e.clientX, y: e.clientY };
     try { this.flaeche.setPointerCapture(e.pointerId); } catch { /* Zeiger schon weg */ }
   }
 
@@ -112,7 +115,13 @@ export class Eingabe {
   private bewegt(e: PointerEvent) {
     if (document.pointerLockElement && this.aktiv) { this.sX += e.movementX * 0.0025; this.sY += e.movementY * 0.0025; return; }
     if (this.stick && e.pointerId === this.stick.id) this.lenke(e);
-    else if (this.ziehen && e.pointerId === this.ziehen.id) {
+    else if (this.ziehen && this.zweiter && (e.pointerId === this.ziehen.id || e.pointerId === this.zweiter.id)) {
+      // Zwei Finger: Abstand der Kamera
+      const p = e.pointerId === this.ziehen.id ? this.ziehen : this.zweiter, q = p === this.ziehen ? this.zweiter : this.ziehen;
+      const vorher = Math.hypot(p.x - q.x, p.y - q.y);
+      p.x = e.clientX; p.y = e.clientY;
+      this.sZoom += (vorher - Math.hypot(p.x - q.x, p.y - q.y)) * 0.016;
+    } else if (this.ziehen && e.pointerId === this.ziehen.id) {
       const f = e.pointerType === 'mouse' ? 0.005 : 0.0065;
       this.sX += (e.clientX - this.ziehen.x) * f; this.sY += (e.clientY - this.ziehen.y) * f;
       this.ziehen.x = e.clientX; this.ziehen.y = e.clientY;
@@ -122,7 +131,8 @@ export class Eingabe {
   private hoch(e: PointerEvent) {
     if (e.pointerType === 'mouse') this.zeiger = false;
     if (this.stick && e.pointerId === this.stick.id) this.stickWeg();
-    if (this.ziehen && e.pointerId === this.ziehen.id) this.ziehen = null;
+    if (this.zweiter && e.pointerId === this.zweiter.id) this.zweiter = null;
+    else if (this.ziehen && e.pointerId === this.ziehen.id) { this.ziehen = this.zweiter; this.zweiter = null; }
   }
 
   private stickWeg() {
@@ -134,7 +144,7 @@ export class Eingabe {
   loslassen() {
     this.tasten.clear();
     this.stickWeg();
-    this.ziehen = null; this.zeiger = this.knopfHalten = this.sprungWunsch = this.sprungKnopf = this.padLaufFest = false;
+    this.ziehen = this.zweiter = null; this.zeiger = this.knopfHalten = this.sprungWunsch = this.sprungKnopf = this.padLaufFest = false;
     if (document.pointerLockElement) document.exitPointerLock();
   }
 

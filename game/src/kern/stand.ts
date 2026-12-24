@@ -57,6 +57,10 @@ export interface SpielStand {
   beitrag: string;
   /** Abschnitt des Schlusses am Dach, 9 = der letzte Bildschirm war zu sehen */
   finale: number;
+  /** Was man Frau Brandl nach ihrem Geständnis gesagt hat, sie kommt am Dach darauf zurück */
+  haltung: '' | 'feig' | 'verstehe' | 'warum';
+  /** Mit wem man nach dem Schluss schon geredet hat */
+  nachher: string[];
   /** Stand des Formats, für die Übernahme alter Spielstände */
   v: number;
   besucht: string[];
@@ -84,7 +88,7 @@ export const STANDARD_EINST: Einstellungen = {
 
 function neu(): SpielStand {
   return {
-    siegel: [], gesprochen: [], kapsel: false, kipferl: [], tafeln: [], fund: [], fundFertig: false, wende: false, entscheidung: '', spuren: [], beitrag: '', finale: 0, v: 3, besucht: [], best: {}, gespielt: [],
+    siegel: [], gesprochen: [], kapsel: false, kipferl: [], tafeln: [], fund: [], fundFertig: false, wende: false, entscheidung: '', spuren: [], beitrag: '', finale: 0, haltung: '', nachher: [], v: 3, besucht: [], best: {}, gespielt: [],
     figur: { haut: 1, haar: 1, frisur: 'kurz', jacke: 0, hose: 0, rucksack: 0, hut: 'keiner' },
     einst: { ...STANDARD_EINST }, einfuehrung: false, ort: null,
   };

@@ -35,12 +35,12 @@ export const BEREICHE: Bereich[] = [
   { id: 'garten', name: { de: 'Schulgarten', en: 'School garden' }, kurz: { de: 'Garten', en: 'Garden' }, farbe: '#3f8f6a', flaeche: [-17, 84, 17, 112.6], stock: 0, reise: [0, 0.1, 88.5], blick: S, innen: false },
   { id: 'galerie', name: { de: 'Galerie, 1. Stock', en: 'Gallery, 1st floor' }, kurz: { de: 'Galerie', en: 'Gallery' }, farbe: '#17324a', flaeche: [ATRIUM.x0, ATRIUM.z0, ATRIUM.x1, ATRIUM.z1], stock: 1, reise: [-2.4, GALERIE, 35.2], blick: W, innen: true },
   { id: 'lehrer', name: { de: 'Lehrer:innenzimmer', en: 'Staff room' }, kurz: { de: 'Lehrer:innen', en: 'Staff' }, farbe: '#4c8a4a', flaeche: [14, 10, 21.1, 22.5], stock: 1, reise: [15.6, GALERIE, 16], blick: O, innen: true },
-  { id: 'direktion', name: { de: 'Direktion', en: 'Head teacher’s office' }, kurz: { de: 'Direktion', en: 'Head' }, farbe: '#8a5a34', flaeche: [14, 24, 21.1, 29.6], stock: 1, reise: [15.4, GALERIE, 26.8], blick: O, innen: true },
+  { id: 'direktion', name: { de: 'Direktion', en: 'Head teacher’s office' }, kurz: { de: 'Direktion', en: 'Head’s office' }, farbe: '#8a5a34', flaeche: [14, 24, 21.1, 29.6], stock: 1, reise: [15.4, GALERIE, 26.8], blick: O, innen: true },
   { id: 'sekretariat', name: { de: 'Sekretariat', en: 'School office' }, kurz: { de: 'Sekretariat', en: 'Office' }, farbe: '#e0633c', flaeche: [14, 30, 21.1, 36.5], stock: 1, reise: [15.4, GALERIE, 33.4], blick: O, innen: true },
   { id: 'dach', name: { de: 'Dachgarten', en: 'Roof garden' }, kurz: { de: 'Dachgarten', en: 'Roof' }, farbe: '#7a9a3a', flaeche: [-LOCH.x, LOCH.z0, LOCH.x, LOCH.z1], stock: 2, reise: [-5.2, DACH_Y, 14.2], blick: O, innen: false },
-  { id: 'stock2', name: { de: '2. Stock', en: '2nd floor' }, kurz: { de: '2. Stock', en: '2nd floor' }, farbe: '#5a7a9a', flaeche: [ATRIUM.x0, ATRIUM.z0, ATRIUM.x1, ATRIUM.z1], stock: 2, reise: [0, OG2, 33.4], blick: S, innen: true },
+  { id: 'stock2', name: { de: '2. Stock', en: '2nd floor' }, kurz: { de: '2. Stock', en: '2nd floor' }, farbe: '#5a7a9a', flaeche: [ATRIUM.x0, ATRIUM.z0, ATRIUM.x1, ATRIUM.z1], stock: 2, reise: [0, OG2, 32.8], blick: O, innen: true },
   { id: 'stadion', name: { de: 'Universität Schmelz', en: 'Schmelz University' }, kurz: { de: 'Uni Schmelz', en: 'Uni Schmelz' }, farbe: '#c9573c', flaeche: [STADION.x - 45, -215, STADION.x + 45, -36], stock: 0, reise: [STADION.x + 37, 0.1, STADION.zN + 2], blick: N, innen: false },
-  { id: 'kleingaerten', name: { de: 'Kleingärten', en: 'Allotments' }, kurz: { de: 'Kleingärten', en: 'Allotments' }, farbe: '#6a9a4a', flaeche: [57, -8, 200, 150], stock: 0, reise: [51, 0.1, 40], blick: O, innen: false },
+  { id: 'kleingaerten', name: { de: 'Kleingärten', en: 'Allotments' }, kurz: { de: 'Kleingärten', en: 'Allotments' }, farbe: '#6a9a4a', flaeche: [46, -8, 200, 150], stock: 0, reise: [51, 0.1, 40], blick: O, innen: false },
   { id: 'hartplatz', name: { de: 'Hartplatz', en: 'Hard court' }, kurz: { de: 'Hartplatz', en: 'Court' }, farbe: '#b5553f', flaeche: [-98.5, 1, -63.3, 66], stock: 0, reise: [-68, 0.1, 40], blick: W, innen: false },
 ];
 export const bereich = (id: string) => BEREICHE.find((b) => b.id === id)!;

@@ -63,8 +63,9 @@ function s<K extends keyof SVGElementTagNameMap>(tag: K, attr: Record<string, st
 
 export function zeigeKarte(sp: Spielsicht) {
   // Beim Drehen des Geräts wechselt der Plan zwischen Hoch- und Querformat
-  let breit = innerWidth > 760;
-  const gedreht = () => { breit = innerWidth > 760; zeichne(); };
+  const istBreit = () => innerWidth > 760 || innerWidth > innerHeight;
+  let breit = istBreit();
+  const gedreht = () => { breit = istBreit(); zeichne(); };
   const w = oeffneFenster({ titel: t().karte, unter: t().karteHilfe, klasse: 'weit karte-fenster', beiZu: () => removeEventListener('resize', gedreht) });
   addEventListener('resize', gedreht);
   const ort = sp.ort();
@@ -120,6 +121,12 @@ export function zeigeKarte(sp: Spielsicht) {
       if (sicht === 'umgebung' && BEREICHE.find((b) => b.id === st.bereich)?.innen) continue; // die im Haus stehen auf den Stockwerksplänen
       const r = e * 0.95, x = kx(st.pos.x, st.pos.z), y = ky(st.pos.x, st.pos.z);
       svg.append(s('path', { d: `M${x} ${y - r}L${x + r} ${y}L${x} ${y + r}L${x - r} ${y}Z`, fill: sp.fortschritt.istGeloest(st.aufgabe.id) ? 'none' : '#fdf8ee', stroke: '#17324a', 'stroke-width': e * 0.25, 'pointer-events': 'none' }));
+    }
+    // Ziel wie der rote Wegweiser: in einem anderen Stock steht es auf dem Plan dort
+    const ziel = sp.geschichte.ziel(ort).ort;
+    if (ziel && stockPasst(ziel[1]) && (sicht !== 'umgebung' || Math.abs(ziel[0]) > 26 || ziel[2] < 0 || ziel[2] > 84)) {
+      const zx = kx(ziel[0], ziel[2]), zy = ky(ziel[0], ziel[2]);
+      svg.append(s('circle', { cx: zx, cy: zy, r: e * 2.1, fill: 'none', stroke: '#e0483b', 'stroke-width': e * 0.7, 'pointer-events': 'none' }), s('circle', { cx: zx, cy: zy, r: e * 0.7, fill: '#e0483b', 'pointer-events': 'none' }));
     }
     if (stockPasst(ort.y)) {
       // Figur schaut bei blick 0 nach Norden
@@ -335,7 +342,7 @@ export function zeigeFigur(sp: Spielsicht, erst?: () => void) {
     w.fuss.append(
       knopf(l({ de: 'Überspringen', en: 'Skip' }), '', w.schliessen),
       knopf(l({ de: 'Los geht’s', en: 'Let’s go' }), 'haupt', w.schliessen));
-    requestAnimationFrame(() => (koerper[0].querySelector('button[aria-pressed="true"], button') as HTMLElement | null)?.focus({ preventScroll: true }));
+    requestAnimationFrame(() => ((koerper[0].querySelector('button[aria-pressed="true"]') ?? w.wurzel.querySelector('.fenster')) as HTMLElement | null)?.focus({ preventScroll: true }));
     return;
   }
   w.inhalt.append(...koerper, ...aussehen);

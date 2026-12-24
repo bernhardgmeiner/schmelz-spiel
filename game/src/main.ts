@@ -666,22 +666,22 @@ function schleife() {
   messe(roh);
   bild(Math.min(roh, 1 / 20));
 }
-/** Automatische Qualität: zuerst die Auflösung anpassen, erst wenn das nicht reicht, eine Stufe herunter. */
+/** Automatische Qualität: Ein scharfes Bild mit ruhigen 30 Bildern zählt mehr als ein weiches mit 60. Erst etwas kleiner rechnen, dann eine Stufe herunter. */
 function messe(dt: number) {
   if (stand.einst.qualitaet !== 'auto' || document.hidden || !gestartet || dt > 0.5) return;
   bilder++; messung += dt;
   if (messung < 0.8) return;
   const fps = bilder / messung, dauer = messung;
   bilder = messung = 0;
-  const kleinste = 0.6;
-  if (fps < 46 && dichte > kleinste) {
+  const kleinste = [0.6, 0.78, 0.88][stufe];
+  if (fps < 29 && dichte > kleinste) {
     if (ruhigeZeit < 6) dichteMax = Math.max(kleinste, dichte - 0.05); // Diese Auflösung war zu viel
-    ruhigeZeit = 0; setzeDichte(Math.max(kleinste, dichte * THREE.MathUtils.clamp(Math.sqrt(fps / 54), 0.75, 0.95)));
-  } else if (fps > 56) {
+    ruhigeZeit = 0; setzeDichte(Math.max(kleinste, dichte * THREE.MathUtils.clamp(Math.sqrt(fps / 34), 0.8, 0.95)));
+  } else if (fps > 42) {
     ruhigeZeit += dauer;
     if (ruhigeZeit > 5 && dichte < dichteMax - 0.01) { ruhigeZeit = 0; setzeDichte(Math.min(dichteMax, dichte + 0.08)); }
   }
-  traege = fps < 27 && dichte <= kleinste + 0.01 ? traege + 1 : 0;
+  traege = fps < 26 && dichte <= kleinste + 0.01 ? traege + 1 : 0;
   if (traege >= 3 && stufe > 0) { traege = 0; dichteMax = 1; setzeStufe(stufe - 1); }
 }
 

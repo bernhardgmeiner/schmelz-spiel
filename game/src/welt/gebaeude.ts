@@ -14,7 +14,7 @@ export const TUER_HOEHE = 4.35;
 type P2 = [number, number];
 type Art = 'fenster' | 'eins' | 'schmal' | 'giebel' | 'haupt' | 'hof';
 const deko: BauOpt = { kollision: false };
-const H = 13, ETAGEN = [0.3, 4.3, 8.3], CREME = 0xe9e3d5, FUGE = 0x9d978a, WEISS = 0xf4f4f0, GRUEN = 0x2f7a56, SOCKEL = 0x8f8b82, STAHL = 0x8d9599, GELB = 0xd9b55c;
+const H = 13, ETAGEN = [0.3, 4.3, 8.3], CREME = 0xe9e3d5, FUGE = 0xb4ae9f, WEISS = 0xf4f4f0, GRUEN = 0x2f7a56, SOCKEL = 0x8f8b82, STAHL = 0x8d9599, GELB = 0xd9b55c;
 
 /** Umriss der Osthälfte, vom Eingang im Uhrzeigersinn; die Westhälfte ist gespiegelt. */
 const UMRISS: [P2, Art][] = [
@@ -61,7 +61,7 @@ function wand(b: Bauer, w: Wand, art: Art, nr: number) {
   // Kollision und Türöffnung
   if (ab) { w.sperre(ab, L, 0, H); w.sperre(0, ab, art === 'haupt' ? TUER_HOEHE : 4.8, H); } else w.sperre(0, L, 0, H);
   const tafel = (s0: number, s1: number, y0: number, y1: number, f = CREME) => { if (s1 - s0 > 0.01 && y1 - y0 > 0.01) w.box((s0 + s1) / 2, y0, -0.15, s1 - s0, y1 - y0, 0.3, f, { stoff: P, verlauf: y0 < 0.6 }); };
-  const fuge = (s: number, y0: number, y1: number) => w.box(s, y0, 0.0, 0.022, y1 - y0, 0.006, FUGE, { schatten: false, verlauf: false }), lage = (s0: number, s1: number, y: number) => w.box((s0 + s1) / 2, y - 0.011, 0, s1 - s0, 0.022, 0.006, FUGE, { schatten: false, verlauf: false });
+  const fuge = (s: number, y0: number, y1: number) => w.box(s, y0, 0.0, 0.034, y1 - y0, 0.006, FUGE, { schatten: false, verlauf: false }), lage = (s0: number, s1: number, y: number) => w.box((s0 + s1) / 2, y - 0.017, 0, s1 - s0, 0.034, 0.006, FUGE, { schatten: false, verlauf: false });
   // Sockel und Dachkante
   sockel(w, ab, L); attika(w, L, H);
   if (art === 'giebel') {

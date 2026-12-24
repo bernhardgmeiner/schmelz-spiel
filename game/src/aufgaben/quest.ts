@@ -19,7 +19,9 @@ export interface Quest {
 }
 
 export const GRENZEN = {
-  aufgaben: 40, titel: 80, satz: 600, text: 5000, kurz: 400, eintraege: 24,
+  aufgaben: 40, titel: 80, satz: 600, text: 5000, kurz: 400, eintraege: 60,
+  /** Zeichen und Einträge von Antworten, die gespeichert werden. Mehr als „eintraege“ meldet die Werkstatt, abgeschnitten wird dort nichts. */
+  antworten: 24_000, eintraegeMax: 400,
   /** Zeichen eines eingebetteten Bildes und aller Bilder zusammen */
   bild: 420_000, bilder: 8_000_000,
   /** Dateigröße, Länge des Links, Größe nach dem Entpacken, Größe einer Google-Tabelle */
@@ -69,8 +71,9 @@ export function googleAdresse(roh: string): string {
   } catch { return ''; }
 }
 
+// NFC: Umlaute aus PDF und vom Mac bestehen sonst aus zwei Zeichen und gelten als andere Wörter.
 // Steuerzeichen und Zeichen, die die Schreibrichtung überschreiben, haben in Aufgaben nichts verloren
-const text = (x: unknown, max: number): string => (typeof x === 'string' || typeof x === 'number' ? String(x) : '').slice(0, max)
+const text = (x: unknown, max: number): string => (typeof x === 'string' || typeof x === 'number' ? String(x) : '').slice(0, max).normalize('NFC')
   .replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, '').trim();
 
 /** Prüft eine Zeile aus fremder Quelle. Gibt null zurück, wenn nichts Brauchbares darin steht. */
@@ -81,7 +84,7 @@ export function bereinigeZeile(roh: unknown, vergeben: Set<string>): Zeile | nul
   if (!TYPEN.includes(typ)) return null;
   z.typ = typ;
   z.frage = text(r.frage, GRENZEN.text); z.wissen = text(r.wissen, GRENZEN.text);
-  for (const s of ['antworten', 'richtig'] as const) z[s] = text(r[s], GRENZEN.text).split('|').slice(0, GRENZEN.eintraege).map((x) => x.trim()).join('|');
+  for (const s of ['antworten', 'richtig'] as const) z[s] = text(r[s], GRENZEN.antworten).split('|').slice(0, GRENZEN.eintraegeMax).map((x) => x.trim()).join('|');
   for (const s of ['titel', 'hinweis', 'quelle'] as const) z[s] = text(r[s], GRENZEN.kurz);
   z.fach = text(r.fach, 40); z.figur = text(r.figur, 40);
   z.ort = text(r.ort, 30).toLowerCase();
@@ -94,6 +97,12 @@ export function bereinigeZeile(roh: unknown, vergeben: Set<string>): Zeile | nul
   for (let n = 2, grund = id; vergeben.has(id); n++) id = `${grund}-${n}`;
   vergeben.add(id); z.id = id;
   return z;
+}
+
+/** Felder, die für eine Aufgabe zu lang waren und gekürzt wurden. */
+export function gekuerzt(roh: Zeile, z: Zeile): string[] {
+  const sauber = (x: unknown) => text(x, Infinity).split('|').map((y) => y.trim()).join('|');
+  return ['frage', 'antworten', 'richtig', 'titel', 'hinweis', 'wissen', 'fach', 'figur', 'quelle'].filter((s) => sauber(roh[s]).length > sauber(z[s]).length);
 }
 
 export function bereinigeZeilen(roh: unknown): Zeile[] {

@@ -5,13 +5,15 @@
 export interface Stueck {
   s: string; nr: number;
   /** Hier beginnt sicher eine Aufgabe: Nummer für den Lösungsschlüssel („2“, „2a“) und Anweisung darüber */
-  frisch?: { marke: string; anweisung: string; wf: boolean };
+  frisch?: { marke: string; anweisung: string; wf: boolean; /** Zeile, in der die Anweisung dazu beginnt */ ab?: number };
   /** Tabelle mitten im Text, Zellen mit Tabulator */
   tabelle?: string;
   /** leere Schreibzeilen unter einer Frage */
   schreib?: number;
 }
-export interface Blatt { stuecke: Stueck[]; schluessel: Map<string, string>; /** Zeilen, die nicht zum Material gehören */ weg: number[] }
+export interface Blatt { stuecke: Stueck[]; schluessel: Map<string, string>; /** Zeilen, die nicht zum Material gehören */ weg: number[]; /** erste Zeile des Lösungsschlüssels */ schluesselAb: number; /** Zeilen, die zu lang zum Lesen sind */ lang: number[] }
+
+const ZEILE = 5000;
 
 export const LUECKE_STELLE = /_{3,}|(?:_ ){2,}_|\.{5,}|…{2,}/;
 const KASTEN = '[☐☑☒□■❑✓✔✗✘○◯⬜]|\\[\\s?[xX]?\\s?\\]';
@@ -70,7 +72,8 @@ function liesSchluessel(roh: string[]): Map<string, string> {
 
 export function vorbereite(roh: string, putze: (s: string) => string): Blatt {
   let z: { s: string; nr: number }[] = roh.replace(/\r\n?/g, '\n').split('\n')    // Überlange Zeilen und Leerraum begrenzen, sonst rechnen die Suchmuster ewig
-    .map((s, i) => ({ s: putze(s.slice(0, 5000)).replace(/ {9,}/g, '        ').replace(/\t{30,}/g, '\t').trim(), nr: i + 1 }));
+    .map((s, i) => ({ s: putze(s.slice(0, ZEILE)).replace(/ {9,}/g, '        ').replace(/\t{30,}/g, '\t').trim(), nr: i + 1 }));
+  const lang = roh.length > ZEILE ? roh.split(/\r\n?|\n/).flatMap((s, i) => (s.length > ZEILE ? [i + 1] : [])) : [];
   const weg: number[] = [], wirf = (x: { s: string; nr: number }) => { weg.push(x.nr); x.s = ''; };
   const naechste = (i: number, d = 1) => { let j = i + d; while (z[j] && !z[j].s) j += d; return z[j]; };
 
@@ -104,12 +107,12 @@ export function vorbereite(roh: string, putze: (s: string) => string): Blatt {
   }
 
   // Lösungsschlüssel am Schluss. „Lösung: b“ direkt unter einer Aufgabe ist keiner.
-  let schluessel = new Map<string, string>();
+  let schluessel = new Map<string, string>(), schluesselAb = Infinity;
   for (let i = z.length - 1; i >= 0; i--) {
     const m = SCHLUESSEL.exec(z[i].s.replace(/\*\*/g, ''));
     if (!m || (i > 0 && z[i - 1].s && !/^(?:[-_*=]\s*){3,}$/.test(z[i - 1].s) && z[i - 1].s.length)) continue;
     const rest = [m[1], ...z.slice(i + 1).map((x) => x.s)].filter(Boolean), gelesen = liesSchluessel(rest);
-    if (gelesen.size >= 2 && !rest.some((r) => /\?$/.test(r))) { schluessel = gelesen; z = z.slice(0, i); }
+    if (gelesen.size >= 2 && !rest.some((r) => /\?$/.test(r))) { schluessel = gelesen; schluesselAb = z[i].nr; z = z.slice(0, i); }
     break;
   }
 
@@ -193,9 +196,9 @@ export function vorbereite(roh: string, putze: (s: string) => string): Blatt {
         const davor = aus.filter((x) => x.s).at(box ? -3 : -2), allein = /^(?:aufgabe|(?:ü|ue)bung|task|exercise|nr\.?)\s*(\d{1,2})\s*[.:)]?$/i.exec(davor?.s ?? '');
         const nummer = art === NUMMER ? '' : /^(?:\(?|(?:aufgabe|(?:ü|ue)bung|task|exercise|nr\.?)\s*)(\d{1,2})/i.exec(oben?.s ?? '')?.[1] ?? allein?.[1] ?? '';
         const dazu = oben && !oben.tabelle && !oben.frisch && !/^# /.test(oben.s) && !/[?]$|^Wörter: /.test(text) && text.length < 200;
-        if (dazu) { nimmVorher(); if (box) nimmVorher(); if (allein) nimmVorher(); }
+        const ab = dazu ? Math.min(...[nimmVorher(), box && nimmVorher(), allein && nimmVorher()].flatMap((x) => (x ? [x.nr] : []))) : undefined;
         for (const x of lauf) {
-          aus.push({ s: LUECKE_STELLE.test(x.t) ? x.t : `${x.t} ___`, nr: x.nr, frisch: { marke: nummer + x.e, anweisung: dazu ? text : '', wf: false } });
+          aus.push({ s: LUECKE_STELLE.test(x.t) ? x.t : `${x.t} ___`, nr: x.nr, frisch: { marke: nummer + x.e, anweisung: dazu ? text : '', wf: false, ab } });
           if (box) aus.push({ s: box.s, nr: box.nr });
         }
         i = j - 1; aus.push({ s: '', nr: z[i].nr }); continue;
@@ -210,5 +213,5 @@ export function vorbereite(roh: string, putze: (s: string) => string): Blatt {
     }
     aus.push({ s, nr });
   }
-  return { stuecke: aus, schluessel, weg };
+  return { stuecke: aus, schluessel, weg, schluesselAb, lang };
 }

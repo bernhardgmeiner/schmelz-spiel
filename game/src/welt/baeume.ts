@@ -123,15 +123,16 @@ function stamm(art: number): THREE.BufferGeometry {
 }
 
 /** Blätter wiegen sich leicht im Wind. */
-function wind(m: THREE.Material, staerke: number) {
+function wind(m: THREE.Material, staerke: number, duckt = false) {
   m.onBeforeCompile = (s) => {
     s.uniforms.uZeit = gemeinsam.uZeit;
     s.vertexShader = 'uniform float uZeit;\n' + s.vertexShader.replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
-      { vec3 o=(instanceMatrix*vec4(0.,0.,0.,1.)).xyz; float p=uZeit*1.3+o.x*.23+o.z*.31; float a=${staerke.toFixed(3)}*position.y; transformed.x+=a*(sin(p)+.4*sin(p*2.7+position.z*20.)); transformed.z+=a*(cos(p*.8)+.4*sin(p*3.1+position.x*20.)); }`);
+      { vec3 o=(instanceMatrix*vec4(0.,0.,0.,1.)).xyz; float p=uZeit*1.3+o.x*.23+o.z*.31; float a=${staerke.toFixed(3)}*position.y; transformed.x+=a*(sin(p)+.4*sin(p*2.7+position.z*20.)); transformed.z+=a*(cos(p*.8)+.4*sin(p*3.1+position.x*20.));
+        ${duckt ? /* von steil oben sähe man nur Striche: dort ducken sich die Halme weg, der Rasen selbst trägt das Bild */ 'vec3 zu=cameraPosition-o; transformed.y*=1.-smoothstep(.4,.74,zu.y/length(zu));' : ''} }`);
     // Licht scheint durch die Blätter: beide Seiten gleich hell
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal=normalize(vNormal);').replace('#include <alphatest_fragment>', 'diffuseColor.a=clamp((diffuseColor.a-.42)/max(fwidth(diffuseColor.a),.0001)+.5,0.,1.);\n#include <alphatest_fragment>');
   };
-  m.customProgramCacheKey = () => `wind${staerke}`;
+  m.customProgramCacheKey = () => `wind${staerke}${duckt}`;
 }
 
 export class Baeume {
@@ -208,11 +209,22 @@ export class Gras {
   readonly netz: THREE.InstancedMesh; private laub: THREE.InstancedMesh | null = null; readonly gruppe = new THREE.Group();
   private zelle = [1e9, 1e9];
   constructor(private maske: Maske, private zeit: Jahreszeit, private baeume: Baum[]) {
-    const S = 128, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d')!, r = pseudoZufall(9);
-    for (let i = 0; i < 64; i++) { const x = 6 + r() * (S - 12), h = 34 + r() * r() * 90, n = (r() - 0.5) * 56, f = Math.round(196 + r() * 59), v = g.createLinearGradient(0, S, 0, S - h); v.addColorStop(0, `rgb(${f * 0.8},${f * 0.8},${f * 0.74})`); v.addColorStop(1, `rgb(${f * 0.97},255,${f * 0.82})`); g.fillStyle = v; g.beginPath(); g.moveTo(x - 1.9, S); g.quadraticCurveTo(x + n * 0.3 - 1.5, S - h * 0.6, x + n, S - h); g.quadraticCurveTo(x + n * 0.3 + 1.5, S - h * 0.6, x + 1.9, S); g.fill(); }
+    // Einzelne Halme mit Luft dazwischen, unten dunkler: ein geschlossenes Band liest sich aus der Nähe als Strich
+    const SB = 256, S = 128, c = document.createElement('canvas'); c.width = SB; c.height = S; const g = c.getContext('2d')!, r = pseudoZufall(9);
+    for (let i = 0; i < 44; i++) {
+      const x = 6 + r() * (SB - 12), h = 30 + (0.35 + 0.65 * r() * r()) * 92, n = (r() - 0.5) * 40, b = 1.5 + r() * 1.3, f = Math.round(205 + r() * 50), v = g.createLinearGradient(0, S, 0, S - h);
+      v.addColorStop(0, `rgb(${f * 0.7},${f * 0.75},${f * 0.6})`); v.addColorStop(1, `rgb(${f},${f},${f * 0.92})`); g.fillStyle = v;
+      g.beginPath(); g.moveTo(x - b, S); g.quadraticCurveTo(x + n * 0.3 - b * 0.7, S - h * 0.6, x + n, S - h); g.quadraticCurveTo(x + n * 0.3 + b * 0.7, S - h * 0.6, x + b, S); g.fill();
+    }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    const teile = [0, 1.05, 2.1].map((w) => new THREE.PlaneGeometry(0.56, 0.19).translate(0, 0.085, 0).rotateY(w)), geo = mergeGeometries(teile), n = geo.getAttribute('normal') as THREE.BufferAttribute; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
-    const mat = new THREE.MeshLambertMaterial({ map: t, alphaTest: 0.5, side: THREE.DoubleSide }); wind(mat, 0.12);
+    // Fünf schmale Halmgruppen rund um die Mitte, jede nach außen geneigt. Drei gekreuzte Flächen sahen von oben wie Sterne aus.
+    const rz = pseudoZufall(21), teile = [0, 1, 2, 3, 4].map((i) => {
+      const w = i * 1.257 + rz() * 0.9, d = 0.05 + rz() * 0.15, b = 0.19 + rz() * 0.12, u0 = rz() * (1 - b / 0.56), neig = 0.05 + rz() * 0.07;
+      const p = new THREE.PlaneGeometry(b, 0.19).translate(0, 0.085, 0), pos = p.getAttribute('position') as THREE.BufferAttribute, uv = p.getAttribute('uv') as THREE.BufferAttribute;
+      for (let j = 0; j < pos.count; j++) { if (pos.getY(j) > 0.1) pos.setZ(j, neig); uv.setX(j, u0 + uv.getX(j) * (b / 0.56)); }
+      return p.rotateY(Math.PI / 2 - w + (rz() - 0.5) * 1.3).translate(Math.cos(w) * d, 0, Math.sin(w) * d);
+    }), geo = mergeGeometries(teile), n = geo.getAttribute('normal') as THREE.BufferAttribute; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
+    const mat = new THREE.MeshLambertMaterial({ map: t, alphaTest: 0.5, side: THREE.DoubleSide }); wind(mat, 0.12, true);
     this.netz = new THREE.InstancedMesh(geo, mat, 5200); this.netz.setColorAt(0, new THREE.Color()); this.netz.frustumCulled = false; this.netz.receiveShadow = true; this.gruppe.add(this.netz);
     if (zeit === 'herbst') {
       const f = new THREE.Shape(); f.moveTo(-0.075, 0); f.quadraticCurveTo(0, -0.05, 0.075, 0); f.quadraticCurveTo(0, 0.05, -0.075, 0);
@@ -223,7 +235,7 @@ export class Gras {
   update(p: THREE.Vector3) {
     const Z = 0.46, R = 18, cx = Math.floor(p.x / 3), cz = Math.floor(p.z / 3); if (cx === this.zelle[0] && cz === this.zelle[1]) return; this.zelle = [cx, cz];
     const h = (a: number, b: number) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); }, m = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), f = new THREE.Color(), o = new THREE.Vector3(), g = new THREE.Vector3();
-    const [f0, f1] = this.zeit === 'herbst' ? [0x8f9142, 0xa9a050] : this.zeit === 'fruehling' ? [0x7d9a50, 0x90a862] : [0x738d4a, 0x869c5a];
+    const [f0, f1] = this.zeit === 'herbst' ? [0xb0ad62, 0xc2b870] : this.zeit === 'fruehling' ? [0x9cb86a, 0xaec67c] : [0x9fb46c, 0xb2c27e];
     let n = 0, l = 0; const i0 = Math.floor((p.x - R) / Z), i1 = Math.ceil((p.x + R) / Z), k0 = Math.floor((p.z - R) / Z), k1 = Math.ceil((p.z + R) / Z);
     if (this.zeit !== 'winter') for (let i = i0; i <= i1; i++) for (let k = k0; k <= k1; k++) {
       const x = (i + h(i, k)) * Z, z = (k + h(k, i + 7)) * Z, d = Math.hypot(x - p.x, z - p.z); if (d > R || !this.maske.frei(x, z)) continue;

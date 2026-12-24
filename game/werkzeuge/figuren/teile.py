@@ -299,7 +299,36 @@ def _huelle(r, th):
     return aus
 
 
-def _gewichte(o, bm, quellen, G, fest=None, nachbarn=5):
+def _flaechengewichte(quellen, G):
+    """Liefert f(co) -> Gewichte der nächsten Stelle auf den Quellnetzen, über das Dreieck gemittelt.
+    Ein Punkt mit diesen Gewichten bewegt sich genau wie die Stelle der Fläche unter ihm."""
+    from mathutils.interpolate import poly_3d_calc
+    netze = []
+    for q in quellen:
+        namen = [g.name for g in q.vertex_groups]
+        gew = [{namen[g.group]: g.weight for g in v.groups if namen[g.group] in G and g.weight > 0.005} for v in q.data.vertices]
+        b = bmesh.new(); b.from_mesh(q.data); bmesh.ops.triangulate(b, faces=b.faces); b.faces.ensure_lookup_table()
+        netze.append((BVHTree.FromBMesh(b), b, gew))
+
+    def f(co):
+        best = None
+        for baum, b, gew in netze:
+            p, _n, i, d = baum.find_nearest(co)
+            if p is not None and (best is None or d < best[0]):
+                best = (d, p, b.faces[i], gew)
+        if best is None:
+            return {}
+        _d, p, fl, gew = best
+        anteile = poly_3d_calc([v.co for v in fl.verts], p)
+        summe = {}
+        for v, a in zip(fl.verts, anteile):
+            for n, w in gew[v.index].items():
+                summe[n] = summe.get(n, 0) + w * a
+        return summe
+    return f
+
+
+def _gewichte(o, bm, quellen, G, fest=None, nachbarn=5, frei=None, flaeche=None):
     """Gewichte aus den nächsten Punkten der Quellnetze (gemittelt, damit nichts reißt)."""
     daten = []
     for q in quellen:
@@ -314,13 +343,23 @@ def _gewichte(o, bm, quellen, G, fest=None, nachbarn=5):
     kd.balance()
     gruppen = {}
     for v in bm.verts:
-        summe = {}
+        summe = {}; offen = {}
         for _c, i, d in kd.find_n(v.co, nachbarn):
             for n, w in daten[i][1]:
+                offen[n] = offen.get(n, 0) + w / (d + 0.002)
                 if fest and not fest(n):
                     continue
                 summe[n] = summe.get(n, 0) + w / (d + 0.002)
-        beste = sorted(summe.items(), key=lambda x: -x[1])[:4] or [('spine_03', 1.0)]
+        s = frei(v.co) if frei else 0.0  # 0 = nur die festen Knochen, 1 = wie das Netz darunter
+        if s > 0 and flaeche:
+            offen = flaeche(v.co) or offen
+        if s > 0 and offen:
+            a = sum(summe.values()) or 1.0; b = sum(offen.values())
+            misch = {n: w / a * (1 - s) for n, w in summe.items()}
+            for n, w in offen.items():
+                misch[n] = misch.get(n, 0) + w / b * s
+            summe = misch
+        beste = sorted(summe.items(), key=lambda x: -x[1])[:(8 if s >= 1 else 4)] or [('spine_03', 1.0)]
         ges = sum(w for _, w in beste)
         for n, w in beste:
             gruppen.setdefault(n, []).append((v.index, w / ges))
@@ -344,7 +383,7 @@ def _fertig(bm, name, glaetten=2):
     return o
 
 
-def kopftuch(G, basis, kleid, aug, H):
+def kopftuch(G, basis, kleid, aug, H, mantel=None):
     """Kopftuch als eigenes Netz: liegt weich über Kopf, Ohren und Hals, fällt bis über das Schlüsselbein, Gesicht frei mit sauberer Kante."""
     haut, b1 = _baum([basis]); alles, b2 = _baum([basis] + kleid)
     k = H / 1.7; Hk = H - aug.z
@@ -375,7 +414,7 @@ def kopftuch(G, basis, kleid, aug, H):
         phi = phimax * e ** 0.42
         th = [phi + (2 * math.pi - 2 * phi) * i / N for i in range(N + 1)]
         if z >= z_u:
-            r = [radius(haut, achse, t, z) + 0.011 * k for t in th]
+            r = [radius(haut, achse, t, z) + 0.012 * k + 0.005 for t in th]
             r = _huelle(r, th)
             # am Hinterkopf und über den Ohren etwas Fülle
             fuelle = min(1.0, max(0.0, (oben - z) / (0.5 * Hk)))  # am Scheitel anliegend, darunter lockerer
@@ -393,9 +432,16 @@ def kopftuch(G, basis, kleid, aug, H):
             r = [(r[(i - 2) % N] + 2 * r[(i - 1) % N] + 3 * r[i % N] + 2 * r[(i + 1) % N] + r[(i + 2) % N]) / 9 for i in range(N + 1)]  # ruhiger Saum
             r = [max(x, min(v + 0.014 * k, grenze + 0.02 * k)) for x, v in zip(r, roh)]  # nach dem Glätten nirgends unter Schulter oder Kittel
             # weiche Falten, nach unten stärker
-            r = [x + 0.005 * k * t_ab * math.sin(t * 7 + 0.6) + 0.010 * k * t_ab for x, t in zip(r, th)]
+            r = [x + k * t_ab * (0.007 * math.sin(t * 5 + 0.6) + 0.010) for x, t in zip(r, th)]
+            r = [max(x, min(v + 0.013 * k, grenze + 0.02 * k)) for x, v in zip(r, roh)]  # auch im Faltental nicht in den Stoff darunter
         r_vor = r
         zz = [z + (0.006 * k * math.sin(t * 5) - 0.035 * k * (0.5 + 0.5 * math.cos(t)) if j == len(zs) - 1 else 0) for t in th]  # vorne etwas länger
+        if z < z_u:  # wo die Schulter höher liegt als der Ring, ruht der Stoff auf der Schulter statt in ihr zu enden
+            for i, (t, x) in enumerate(zip(th, r)):
+                start = Vector((achse.x + math.sin(t) * x, achse.y - math.cos(t) * x, z_u))
+                p_, _n, _i, _d = alles.ray_cast(start, Vector((0, 0, -1)), z_u - zz[i] + 0.05 * k)
+                if p_ is not None and p_.z + 0.013 * k > zz[i]:
+                    zz[i] = p_.z + 0.013 * k
         ring = [bm.verts.new((achse.x + math.sin(t) * x, achse.y - math.cos(t) * x, q)) for t, x, q in zip(th, r, zz)]
         if phi > 0:  # Kante: ein schmaler Umschlag nach innen zur Haut, damit der Stoff Dicke zeigt
             for s, i in ((-1, 0), (1, N)):
@@ -406,7 +452,7 @@ def kopftuch(G, basis, kleid, aug, H):
         else:
             ring = [ring[0]] + ring + [ring[N]]
         ringe.append((ring, [th[0]] + th + [th[N]], z))
-    pol = bm.verts.new((achse.x, achse.y - 0.01 * k, oben + 0.006 * k))
+    pol = bm.verts.new((achse.x, achse.y - 0.01 * k, oben + 0.009 * k + 0.005))
     uv = lambda t, z: (min(0.99, max(0.01, t / (2 * math.pi))), min(0.99, max(0.01, (z - z_ende) / (oben - z_ende + 0.02))))
     for i in range(1, N + 1):
         a, b = ringe[0][0][i], ringe[0][0][i + 1]
@@ -430,7 +476,13 @@ def kopftuch(G, basis, kleid, aug, H):
             for l, (t, z) in zip(f.loops, w2):
                 l[uvl].uv = uv(t, z)
     o = _fertig(bm, 'tuch', 2)
-    _gewichte(o, bm, [basis], G, fest=lambda n: n in ('head', 'neck_01', 'spine_03', 'clavicle_l', 'clavicle_r'))
+    # Kopf und Hals folgen dem Kopf; der Fall über die Schultern folgt dem Stoff darunter (Kittel, Hemd), damit er auch bei gehobenem Arm aufliegt
+    def frei(co):
+        t = min(1.0, max(0.0, (z_u - co.z) / (z_u - z_ende)))
+        t = min(1.0, max(0.0, (t - 0.1) / 0.35))
+        return t * t * (3 - 2 * t)
+    _gewichte(o, bm, [basis] + kleid, G, fest=lambda n: n in ('head', 'neck_01', 'spine_03', 'clavicle_l', 'clavicle_r'), frei=frei, nachbarn=6,
+              flaeche=_flaechengewichte([mantel] if mantel else [basis] + kleid, G))
     bm.free(); b1.free(); b2.free()
     return o
 
@@ -466,6 +518,39 @@ def unter_tuch(tuch, mantel, H):
             if p is not None:
                 v.co.z = p.z - 0.008 * k; n += 1
     bm.free()
+    return n
+
+
+def ohne_verdeckt(tuch, mantel, H, rand=1):
+    """Entfernt aus mantel die Flächen, die ganz unter dem Tuch liegen; 'rand' Flächenringe am Tuchsaum bleiben als Überlappung."""
+    k = H / 1.7
+    baum, tb = _baum([tuch])
+    zs = [v.co.z for v in tuch.data.vertices]; z0, z1 = min(zs), max(zs)
+    oben = [v.co for v in tuch.data.vertices if v.co.z > z1 - 0.1 * (z1 - z0)]
+    ax = sum(c.x for c in oben) / len(oben); ay = sum(c.y for c in oben) / len(oben)
+    bm = bmesh.new(); bm.from_mesh(mantel.data); bm.verts.ensure_lookup_table()
+
+    def bedeckt(co):
+        if co.z < z0 - 0.01 * k:
+            return False
+        m = Vector((ax, ay, co.z)); d = co - m; r = d.length
+        if r < 1e-5:
+            return True
+        d /= r
+        treffer = 0
+        for richtung in (d, (d + Vector((0, 0, 1))).normalized(), Vector((0, 0, 1))):  # nach außen, schräg hinauf, hinauf
+            p, _n, _i, _d = baum.ray_cast(co + richtung * 0.0005, richtung, 0.2 * k)
+            if p is not None:
+                treffer += 1
+        return treffer >= 2
+
+    zu = {v.index for v in bm.verts if bedeckt(v.co)}
+    for _ in range(rand):  # Überlappung: was an Unbedecktes grenzt, bleibt
+        zu -= {v.index for f in bm.faces if any(w.index not in zu for w in f.verts) for v in f.verts}
+    weg = [f for f in bm.faces if all(v.index in zu for v in f.verts)]
+    n = len(weg)
+    bmesh.ops.delete(bm, geom=weg, context='FACES')
+    bm.to_mesh(mantel.data); bm.free(); tb.free(); mantel.data.update()
     return n
 
 

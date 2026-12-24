@@ -6,7 +6,7 @@
 |---|---|
 | [GAME-DESIGN.md](GAME-DESIGN.md) | Spielidee, Ablauf, Aufgabentypen, Technik (freigegeben) |
 | [ASSET-PLAN.md](ASSET-PLAN.md) | welche Fotos, Pläne und Daten in welcher Form (freigegeben) |
-| [AUFGABEN-ANLEITUNG.md](AUFGABEN-ANLEITUNG.md) | wie man Aufgaben und Pakete anlegt |
+| [AUFGABEN-ANLEITUNG.md](AUFGABEN-ANLEITUNG.md) | wie Lehrkräfte ihr eigenes Material ins Spiel bringen, dahinter die Tabelle |
 | [HANDOFF.md](HANDOFF.md) | Ausgangslage und 3D-Modell |
 
 ## Stand: Version 3.0
@@ -18,12 +18,12 @@
 - Umgebung aus amtlichen Karten: echte Häuser, Wege, Bäume und Gärten rund um die Schule
 - Bild wie in einem heutigen Spiel: fotografierte Materialien, vorberechnetes Raumlicht, Kontaktschatten, Spiegelungen, Belichtung, die sich wie ein Auge anpasst
 - Menschen verschiedenen Alters mit Skelett und aufgenommenen Bewegungen
-- 38 Aufgaben aus vielen Fächern, dazu eigene Pakete der Lehrkräfte über `?paket=name`
+- 38 Aufgaben aus vielen Fächern, dazu eigenes Material der Lehrkräfte als Quest: einfügen, benennen, als Link, QR-Code oder Datei weitergeben (ohne Konto, ohne Server)
 - 3 Minispiele: Freiwürfe, Uni-Runde, Klavier-Echo
 - 12 Fundstücke, 12 Wissenstafeln mit Lexikon
 - Karte mit Schnellreise, Kapselbuch, Wegweiser auf Wunsch (Taste H), Figureneditor, Fotomodus, Tages- und Jahreszeiten
 - Deutsch und Englisch, Tastatur, Maus und Touch, Schriftgröße, weniger Bewegung
-- [Aufgaben-Werkstatt](https://bernhardgmeiner.github.io/schmelz-spiel/werkstatt.html) und Prüfseite für Lehrkräfte
+- [Quest-Werkstatt](https://bernhardgmeiner.github.io/schmelz-spiel/werkstatt.html) und Prüfseite für Lehrkräfte
 
 **Erfunden:** Geschichte, Figuren und alle Innenräume. Die Räume sind absichtlich nicht der echte Plan der Schule; Farben, Möbel und Stimmung folgen Fotos aus dem Haus, die selbst nicht im Spiel sind. Das Gebäude außen folgt dem 3D-Modell, die Umgebung offenen Kartendaten.
 
@@ -39,7 +39,7 @@ Dann <http://localhost:5173> öffnen. Veröffentlichen: `npm run veroeffentliche
 
 Online: <https://bernhardgmeiner.github.io/schmelz-spiel/>
 
-Ein bestimmtes Paket: `?paket=name`, ohne Angabe läuft das Abenteuer (`abenteuer`), die alten Beispielstationen liegen unter `?paket=demo`. Weitere Seiten: `werkstatt.html` (Aufgaben schreiben), `pruefung.html` (Codes prüfen).
+Ein bestimmtes Paket: `?paket=name`, ohne Angabe läuft das Abenteuer (`abenteuer`), die alten Beispielstationen liegen unter `?paket=demo`. Weitere Seiten: `werkstatt.html` (Quest aus eigenem Material bauen), `pruefung.html` (Codes prüfen).
 
 ## Ordner
 
@@ -56,7 +56,8 @@ game/
   src/main.ts                   Start, Schleife, Verbindung aller Teile
   src/welt/                     Gebäude, Räume, Umgebung, Himmel, Figuren
   src/spiel/                    Orte, Geschichte, Stationen, Minispiele, Lexikon
-  src/aufgaben/                 Tabelle lesen, Aufgaben anzeigen und prüfen
+  src/aufgaben/                 Tabelle und eingefügten Text lesen, Quests packen, Aufgaben anzeigen und prüfen
+  src/werkstatt/                Quest-Werkstatt für Lehrkräfte
   src/ui/                       Fenster, Karte, Journal, Menü, Fotomodus
   vorschau.html                 nur für die Entwicklung: Welt ohne Spiel ansehen
 werkzeuge/modell/               3D-Modell des Gebäudes (nur Vorlage, wird nicht geladen)

@@ -3,6 +3,7 @@
 // veröffentlichtes Google Sheet (Adresse in public/daten/einstellungen.json).
 
 import Papa from 'papaparse';
+import { leseStufe, type Stufe } from './stufe';
 
 export type AufgabenTyp =
   | 'multiple_choice'
@@ -32,6 +33,8 @@ export interface Aufgabe {
   /** freiwillige Spalten: Überschrift und Erklärung nach dem Lösen */
   titel: string;
   wissen: string;
+  /** freiwillige Spalte, nur im Abenteuer: Fassung für Unter- oder Oberstufe, leer = für beide */
+  stufe: Stufe;
 }
 
 export interface DialogSchritt {
@@ -141,6 +144,7 @@ export function leseAufgaben(zeilen: Zeile[]): { aufgaben: Aufgabe[]; warnungen:
       quelle: (z.quelle ?? '').trim(),
       titel: (z.titel ?? '').trim(),
       wissen: (z.wissen ?? '').trim(),
+      stufe: leseStufe(z.stufe),
     });
   });
   return { aufgaben, warnungen };

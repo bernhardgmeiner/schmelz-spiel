@@ -22,6 +22,8 @@ export interface Station {
   gruppe: THREE.Group;
   anzeige?: THREE.Mesh;
   figur?: Figur;
+  /** Beschriftet den Schirm neu, wenn die Aufgabe gewechselt hat */
+  beschrifte?: () => void;
 }
 
 export function verteile(aufgaben: Aufgabe[]): { zuteilung: [Aufgabe, string][]; warnungen: string[] } {
@@ -84,21 +86,29 @@ export function baueStationen(szene: THREE.Scene, zuteilung: [Aufgabe, string][]
     const ber = platz.startsWith('aula') ? 'atrium' : (bereichBei(pos.x, pos.y, pos.z)?.id ?? 'vorplatz');
     const gruppe = new THREE.Group();
     gruppe.position.copy(pos);
-    let f: Figur | undefined, anzeige: THREE.Mesh | undefined;
+    const station: Station = { aufgabe, platz, bereich: ber, pos, gruppe };
     if (aufgabe.figur) {
       const h = [...aufgabe.figur].reduce((s, z) => s * 31 + z.charCodeAt(0), nr) >>> 0;
-      f = baueFigur({ haut: HAUT[h % 6], haar: HAAR[h % 5], frisur: FRISUREN[h % 6], jacke: JACKE[(h >>> 3) % JACKE.length], hose: HOSE[(h >>> 5) % HOSE.length] }, 0.5);
+      const f = station.figur = baueFigur({ haut: HAUT[h % 6], haar: HAAR[h % 5], frisur: FRISUREN[h % 6], jacke: JACKE[(h >>> 3) % JACKE.length], hose: HOSE[(h >>> 5) % HOSE.length] }, 0.5);
       f.gruppe.rotation.y = 0;
       gruppe.add(f.gruppe);
     } else {
       const saeule = new THREE.Mesh(saeuleGeo, stahl); saeule.castShadow = true;
-      const male = () => schirmBild(fachName(aufgabe.fach) || aufgabe.titel || 'Station', bereich(ber).farbe), m = new THREE.MeshBasicMaterial({ map: male() });
-      beiSprachwechsel(() => { m.map?.dispose(); m.map = male(); });
-      anzeige = new THREE.Mesh(schirmGeo, m); gruppe.add(saeule, anzeige); gruppe.rotation.y = blickAuf(pos);
+      const male = () => schirmBild(fachName(station.aufgabe.fach) || station.aufgabe.titel || 'Station', bereich(ber).farbe), m = new THREE.MeshBasicMaterial({ map: male() });
+      beiSprachwechsel(station.beschrifte = () => { m.map?.dispose(); m.map = male(); });
+      station.anzeige = new THREE.Mesh(schirmGeo, m); gruppe.add(saeule, station.anzeige); gruppe.rotation.y = blickAuf(pos);
     }
     szene.add(gruppe);
-    return { aufgabe, platz, bereich: ber, pos, gruppe, anzeige, figur: f };
+    return station;
   });
+}
+
+/** Andere Fassung derselben Orte (Schulstufe gewechselt). Gibt false zurück, wenn die Orte nicht zusammenpassen: Dann muss neu geladen werden. */
+export function tauscheAufgaben(stationen: Station[], zuteilung: [Aufgabe, string][]): boolean {
+  const neu = new Map(zuteilung.map(([a, platz]) => [platz, a]));
+  if (neu.size !== stationen.length || stationen.some((s) => !neu.has(s.platz) || !!neu.get(s.platz)!.figur !== !!s.figur)) return false;
+  for (const s of stationen) { const a = neu.get(s.platz)!; if (a !== s.aufgabe) { s.aufgabe = a; s.beschrifte?.(); } }
+  return true;
 }
 
 /** Terminals zeigen mit dem Schirm zur Raummitte, damit man beim Näherkommen darauf schaut. */

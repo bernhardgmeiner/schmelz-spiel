@@ -6,9 +6,10 @@ import * as THREE from 'three';
 import type { Eingabe } from '../eingabe';
 import type { Spieler } from '../spieler';
 import { l, sprache, t } from '../i18n';
+import { ABZEICHEN_AB, type Abzeichen } from '../fortschritt';
 import { bestwert, speichere, stand } from '../kern/stand';
 import { klang, klavier, tonStart } from '../kern/ton';
-import { el, knopf, oeffneFenster } from '../ui/dom';
+import { el, knopf, oeffneFenster, symbol } from '../ui/dom';
 import { BODEN, FREIWURF_Z, STADION } from '../welt/masse';
 import { KORB } from '../welt/turnsaal';
 import { bahnPunkt } from '../welt/umgebung';
@@ -46,7 +47,8 @@ export interface Umfeld {
   spieler: Spieler;
   eingabe: Eingabe;
   /** nach jedem Spielende: Zählt der Durchgang als Spur? Anzeige auffrischen */
-  nachher: () => void;
+  /** Nach jedem Durchgang. Gibt die neuen Abzeichen zurück, sie stehen dann im Ergebnis. */
+  nachher: () => Abzeichen[];
 }
 
 /** Ein Minispiel in der Welt. ende() räumt auf. */
@@ -114,10 +116,12 @@ export class Minispiele {
     // Ein Durchgang zählt in der Geschichte auch mit null Punkten
     if (!stand.gespielt.includes(id)) { stand.gespielt.push(id); speichere(); }
     klang.stufe();
-    this.u.nachher();
+    const neu = this.u.nachher();
     const w = oeffneFenster({ titel: rekord ? t().rekord : l(SPIELNAMEN[id]), unter: rekord ? l(SPIELNAMEN[id]) : undefined, klasse: 'schmal' });
     w.inhalt.append(el('p', 'ergebnis-zahl', wertText(id, wert)));
     if (stand.best[id] !== undefined) w.inhalt.append(el('p', 'bestwert', `${t().bestwert}: ${wertText(id, stand.best[id])}`));
+    if (neu.length) w.inhalt.append(el('h3', '', t().abzeichenNeu(neu.length)), el('div', 'abzeichen', ...neu.map((a) => el('div', 'da', symbol(a.symbol), el('span', '', l(a.name))))));
+    else if (HOCH[id] ? (stand.best[id] ?? 0) < ABZEICHEN_AB[id] : (stand.best[id] ?? Infinity) >= ABZEICHEN_AB[id]) w.inhalt.append(el('p', 'bestwert', t().abzeichenAb(id, ABZEICHEN_AB[id])));
     // Wer beim Zieleinlauf noch die Leertaste oder den Knopf drückt, soll das Ergebnis nicht gleich wegklicken
     const seit = performance.now(), erst = (f: () => void) => () => { if (performance.now() - seit > 500) f(); };
     const nochmal = knopf(t().nochmal, '', erst(() => { w.schliessen(); this.starte(id); }), 'neu');

@@ -105,7 +105,7 @@ Deine Quests liegen nur in deinem Browser. Lade wichtige als Datei herunter, auc
 
 ## Abschlusscodes
 
-Am Ende (oder jederzeit im Menü) bekommt jede Person einen Abschlusscode. Lass dir die Codes schicken und füg alle auf einmal unter `pruefung.html` ein. Titel und Aufgaben deiner Quest erscheinen dort, wenn die Quest im selben Browser gespeichert ist. Für Noten eignet sich der Code nicht, er lässt sich fälschen.
+Am Ende (oder jederzeit im Menü) bekommt jede Person einen Abschlusscode. Darin steht auch, bei welchen Aufgaben die Lösung angesehen wurde und welche nach Fehlversuchen noch offen sind. Lass dir die Codes schicken und füg alle auf einmal unter `pruefung.html` ein. Titel und Aufgaben deiner Quest erscheinen dort, wenn die Quest im selben Browser gespeichert ist. Für Noten eignet sich der Code nicht, er lässt sich fälschen.
 
 ## Datenschutz und Rechte
 
@@ -142,6 +142,7 @@ Statt der Datei kann auch ein veröffentlichtes Google Sheet dienen, sein CSV-Li
 | `wissen` | nein | „Gut zu wissen“: Erklärung, die nach dem Lösen erscheint |
 | `punkte` | nein | Punkte im ersten Versuch (Standard 10; 2. Versuch: halb, danach ein Viertel) |
 | `quelle` | nein | Quelle und Lizenz von Text und Medien |
+| `stufe` | nein | nur für das Paket `abenteuer`: `unter` (1. bis 4. Klasse), `ober` (5. bis 8. Klasse) oder leer (für beide). Die Spalte darf ganz fehlen |
 
 ### Aufgabentypen
 
@@ -158,7 +159,7 @@ Statt der Datei kann auch ein veröffentlichtes Google Sheet dienen, sein CSV-Li
 
 Lücken im Lückentext schreibt man mit drei Unterstrichen `___`. Groß- und Kleinschreibung und doppelte Leerzeichen sind egal.
 
-Nach drei Fehlversuchen kann man sich die Lösung zeigen lassen. Das zählt wie ein später Versuch.
+Nach drei Fehlversuchen kann man sich die Lösung zeigen lassen. Das bringt gleich viele Punkte wie ein später Versuch, wird aber eigens vermerkt: Unter „Codes prüfen“ steht dann „Lösung angesehen“.
 
 ### Dialoge (`dialoge.csv`)
 
@@ -188,6 +189,20 @@ Ein Schritt ohne Optionen beendet den Dialog: Die Aufgabe ist gelöst.
 Ein Paket hat damit höchstens 40 Stationen.
 
 Das Paket `abenteuer` gehört zur Geschichte: In jedem der sieben Siegel-Bereiche müssen mindestens drei Aufgaben stehen. Wer dort Aufgaben ersetzt, sollte die Plätze behalten.
+
+### Unterstufe und Oberstufe im Abenteuer
+
+Vor dem ersten Start wählt man „Unterstufe“ oder „Oberstufe“, ohne Auswahl gilt die Unterstufe. Umstellen geht jederzeit in den Einstellungen. So kommen die passenden Aufgaben auf die Stationen:
+
+- Passt eine Aufgabe für alle, bleibt `stufe` leer.
+- Braucht ein Platz zwei Fassungen, stehen in der Tabelle zwei Zeilen mit demselben `ort`: eine mit `unter`, eine mit `ober`. Beide brauchen eine eigene `id`. Steht an der einen eine `figur`, dann auch an der anderen.
+- Jede Stufe muss dieselben Plätze belegen, sonst stimmen die Zähler nicht.
+- Wer mitten im Spiel wechselt, behält alles Gelöste. Nur offene Stationen bekommen die andere Fassung.
+- Spielstände aus der Zeit vor den Stufen nehmen an jedem Platz die Zeile, die in der Tabelle **zuerst** steht. Häng neue Fassungen deshalb hinten an.
+
+In allen anderen Paketen, in Quests und in der Werkstatt gibt es keine Stufen. Der Abschlusscode nennt die Stufe, und „Codes prüfen“ zählt nur die Stationen dieser Stufe.
+
+`node tools/stufen-test.mjs` (im Ordner `game`) prüft, ob die Tabelle zusammenpasst.
 
 ### Ein eingebautes Paket weitergeben
 

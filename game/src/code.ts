@@ -2,13 +2,20 @@
 // einfaches Herumbasteln. Kein echter Fälschungsschutz (der Schlüssel liegt
 // im Browser), für eine Übung reicht das.
 
+import { leseStufe, type Stufe } from './aufgaben/stufe';
+
 const SALZ = 'grg15-schmelz';
 
 export interface CodeInhalt {
   paket: string;
   kuerzel: string;
   datum: string; // JJJJ-MM-TT
-  loesungen: [string, number, number][]; // [aufgaben-id, punkte, versuche]
+  /** [aufgaben-id, punkte, versuche]; versuche 0 = Lösung angesehen, negativ = so viele Versuche oder angesehen (Stände von früher) */
+  loesungen: [string, number, number][];
+  /** Schulstufe im Abenteuer. Codes von früher haben keine. */
+  stufe: Stufe;
+  /** Noch nicht gelöst, aber schon versucht: [aufgaben-id, fehlversuche] */
+  offen: [string, number][];
 }
 
 function fnv(s: string): string {
@@ -34,7 +41,7 @@ function vonBase64Url(s: string): string {
 }
 
 export function erzeugeCode(i: CodeInhalt): string {
-  const roh = JSON.stringify([1, i.paket, i.kuerzel, i.datum, i.loesungen]);
+  const roh = JSON.stringify([1, i.paket, i.kuerzel, i.datum, i.loesungen, i.stufe, i.offen]);
   const daten = zuBase64Url(roh);
   return `SCHMELZ-${fnv(SALZ + daten)}-${daten}`;
 }
@@ -71,8 +78,10 @@ export function leseCode(code: string): { inhalt: CodeInhalt; echt: boolean } | 
     // Gebastelte Codes mit falschem Aufbau sind nicht lesbar, sie halten die Auswertung der Klasse nicht auf
     if (![arr[1], arr[2], arr[3]].every((x) => typeof x === 'string') || !Array.isArray(arr[4])
       || !arr[4].every((x) => Array.isArray(x) && typeof x[0] === 'string' && Number.isFinite(x[1]) && Number.isFinite(x[2]))) return null;
+    // Codes von früher enden nach den Lösungen. Dort steht „4. Versuch“ auch für eine angesehene Lösung.
+    const alt = arr.length < 6, offen = Array.isArray(arr[6]) ? arr[6].filter((x: unknown) => Array.isArray(x) && typeof x[0] === 'string' && Number.isFinite(x[1])) : [];
     return {
-      inhalt: { paket: arr[1], kuerzel: arr[2], datum: arr[3], loesungen: arr[4] },
+      inhalt: { paket: arr[1], kuerzel: arr[2], datum: arr[3], loesungen: alt ? arr[4].map(([id, p, v]: [string, number, number]) => [id, p, v >= 4 ? -v : v]) : arr[4], stufe: leseStufe(arr[5]), offen },
       echt: fnv(SALZ + m[2]) === m[1],
     };
   } catch {

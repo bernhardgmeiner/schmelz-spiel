@@ -74,6 +74,8 @@ export class Spieler {
   private ohneBlick = 9;
   private seiteAkt = 0;
   private hebung = 0;
+  private gedraenge = 0;
+  private amTouch = false;
   /** Was der Kamera die Sicht nimmt: Wände, Böden und Möbel, die neben der Figur bis über Schulterhöhe reichen (Regale, Kästen, Spinde). Tische und Sessel nicht. */
   private verdeckt = (c: RAPIER.Collider): boolean => {
     const g = c.collisionGroups() >>> 16;
@@ -169,7 +171,8 @@ export class Spieler {
     if (s > 0.01) wunsch.normalize();
     const frei = this.tempoFaktor === 1;
     // Tempo nach der Gangart: bis zum halben Ausschlag Gehen, darüber Trab; dazwischen ein kurzer Übergang, kein Dauerzustand
-    const trab = this.innen ? FREI.trabInnen : FREI.trabAussen;
+    // Dicht neben anderen Figuren wird aus dem Trab ein Gehen
+    const trab = THREE.MathUtils.lerp(this.innen ? FREI.trabInnen : FREI.trabAussen, FREI.schritt, this.gedraenge);
     const stufen = e.langsam ? FREI.schritt * s : s <= 0.6 ? FREI.schritt * (s / 0.6) : THREE.MathUtils.lerp(FREI.schritt, trab, THREE.MathUtils.smoothstep(s, 0.6, 0.85));
     const v = frei ? (e.laufen && !e.langsam ? (this.innen ? FREI.laufInnen : FREI.laufAussen) * s : stufen) : (e.laufen ? LAUFEN : GEHEN) * s * this.tempoFaktor;
     this.ohneBlick = Math.abs(e.blickX) + Math.abs(e.blickY) > 1e-4 ? 0 : this.ohneBlick + dt;
@@ -189,10 +192,12 @@ export class Spieler {
     // Stufen nimmt die Kapsel in einem Satz: die Figur zieht weich nach
     g.position.y = Math.abs(g.position.y - pos.y) > 1.2 ? pos.y : THREE.MathUtils.lerp(g.position.y, pos.y, 1 - Math.exp(-dt * (this.amBoden ? 16 : 45)));
     g.rotation.y = this.richtungVor + wickel(this.richtung - this.richtungVor) * a;
-    if (s > 0.01 && stand.einst.kameraFolgt && !this.kameraFrei && this.ohneBlick > (e.touch ? 1.5 : 0.7) && this.amBoden) {
+    this.amTouch = e.touch;
+    // Am Touchgerät dreht die Kamera früher und schon im Gehen nach: so reicht ein Daumen zum Spielen
+    if (s > 0.01 && stand.einst.kameraFolgt && !this.kameraFrei && this.ohneBlick > (e.touch ? 0.8 : 0.7) && this.amBoden) {
       // Kamera dreht sich sanft hinter die Figur, wenn man nicht selbst schaut; in einer Runde zum nächsten Tor
       const z = this.kameraZiel, ab = wickel((z ? Math.atan2(z.x - pos.x, z.z - pos.z) : Math.atan2(wunsch.x, wunsch.z)) + Math.PI - this.gierwinkel), f = z ? 2 : 1;
-      if (Math.abs(ab) < 2.5 || z) this.gierwinkel += THREE.MathUtils.clamp(ab * FREI.folgt * f, -FREI.folgtMax * f, FREI.folgtMax * f) * dt * Math.min(1, this.geschwindigkeit / 2.5);
+      if (Math.abs(ab) < 2.5 || z) this.gierwinkel += THREE.MathUtils.clamp(ab * FREI.folgt * f, -FREI.folgtMax * f, FREI.folgtMax * f) * dt * Math.min(1, this.geschwindigkeit / (e.touch ? 1.3 : 2.5)) * (e.touch && !z ? 1.5 : 1);
     }
     // In die Kurve legen, beim Antritt vor- und beim Bremsen zurücklehnen
     const k = 1 - Math.exp(-dt * 7);
@@ -260,6 +265,8 @@ export class Spieler {
       return;
     }
     figurenNahe(this.ortNach, NEBEN, this.figur, (ex, ez, d) => { const w = (NEBEN - d) / NEBEN, l = d > 1e-3 ? d : 1; ax += (ex / l) * w; az += (ez / l) * w; });
+    const eng = ax || az ? Math.min(1, Math.hypot(ax, az) * 2.2) : 0;
+    this.gedraenge += (eng - this.gedraenge) * Math.min(1, dt * (eng > this.gedraenge ? 10 : 2.5));
     if (ax || az) {
       const l = Math.hypot(ax, az), nx = ax / l, nz = az / l, hinein = t.x * nx + t.z * nz;
       if (hinein < 0) { t.x -= nx * hinein * Math.min(1, l * 2.5); t.z -= nz * hinein * Math.min(1, l * 2.5); }
@@ -353,7 +360,7 @@ export class Spieler {
     {
       // Schulterblick, Figur steht links der Mitte; an Wänden rückt die Kamera zur Mitte
       const hs = this.physik.castRay(new RAPIER.Ray(bp, re), FREI.schulter + 0.3, true, undefined, undefined, this.form, this.koerper, this.verdeckt);
-      const soll = hs ? Math.max(0, hs.timeOfImpact - 0.3) : FREI.schulter;
+      const soll = this.amTouch ? 0 : hs ? Math.max(0, hs.timeOfImpact - 0.3) : FREI.schulter; // am Touchgerät steht die Figur in der Mitte, frei zwischen Joystick und Knöpfen
       this.seiteAkt = THREE.MathUtils.lerp(this.seiteAkt, soll, 1 - Math.exp(-dt * 6));
       bp.addScaledVector(re, this.seiteAkt);
     }
@@ -381,7 +388,9 @@ export class Spieler {
       if (fh) weich = Math.min(weich, Math.max(0.9, fh.timeOfImpact * mass));
     }
     this.aktAbstand += (weich - this.aktAbstand) * (1 - Math.exp(-dt * (weich < this.aktAbstand ? 12 : 3.2)));
-    if (this.aktAbstand > hart) this.aktAbstand = hart;
+    // Hart, aber nicht in einem Satz: Die Kugel ist größer als der Abstand zur vorderen Bildebene, also darf die Kamera
+    // der Grenze 6 cm nachlaufen, ohne durch die Wand zu sehen. Das nimmt dem Sprung an Ecken die Spitze.
+    if (this.aktAbstand > hart) this.aktAbstand = Math.min(hart + 0.06, hart + (this.aktAbstand - hart) * Math.exp(-dt * 30));
     this.kamera.position.copy(bp).addScaledVector(r, this.aktAbstand);
     if (!ruhig) this.kamera.position.y -= this.nick;
     this.kamera.lookAt(bp.x, bp.y - (ruhig ? 0 : this.nick * 0.6), bp.z);

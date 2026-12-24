@@ -249,9 +249,12 @@ export function zeigeFigur(sp: Spielsicht, erst?: () => void) {
   sp.figurKamera(true);
   const f = stand.figur as Wahl;
   let weiter = erst;
+  // Vom Startbild aus: Die Startkarte läge über der Figur
+  const startKarte = document.getElementById('start'), startVorher = startKarte?.style.visibility ?? '';
+  if (startKarte) startKarte.style.visibility = 'hidden';
   const w = oeffneFenster({
     titel: erst ? l({ de: 'Deine Figur', en: 'Your character' }) : t().figur, klasse: erst ? 'seitlich figur-erst' : 'seitlich',
-    beiZu: () => { sp.figurKamera(false); if (weiter) { const los = weiter; weiter = undefined; f.gefragt = true; speichere(); los(); } },
+    beiZu: () => { sp.figurKamera(false); if (startKarte) startKarte.style.visibility = startVorher; if (weiter) { const los = weiter; weiter = undefined; f.gefragt = true; speichere(); los(); } },
   });
   const geaendert = () => { speichere(); sp.neueFigur(); };
   const farben = (name: string, k: 'haut' | 'haar' | 'jacke' | 'hose' | 'rucksack', werte: number[]) => {

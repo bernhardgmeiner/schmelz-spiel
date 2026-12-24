@@ -626,12 +626,17 @@ function freieKamera(dt: number, zeit: number) {
   if (figurAnsicht) {
     const g = spieler.figur.gruppe, r = g.rotation.y;
     const vorn = new THREE.Vector3(-Math.sin(r), 0, -Math.cos(r)), quer = new THREE.Vector3(vorn.z, 0, -vorn.x);
-    const schmal = innerWidth <= 760;
-    // Figur in die freie Fläche links vom Fenster rücken
-    const f = document.querySelector('.fenster')?.getBoundingClientRect(), anteil = f ? f.width / innerWidth : 0.35;
-    const halb = 2.25 * Math.tan(THREE.MathUtils.degToRad(kamera.fov / 2)) * kamera.aspect;
-    kZiel.copy(g.position).addScaledVector(vorn, schmal ? 3.2 : 2.25).add(new THREE.Vector3(0, 1.3, 0)); // die Figur groß im Bild
-    kBlick.copy(g.position).add(new THREE.Vector3(0, schmal ? 0.1 : 0.95, 0)).addScaledVector(quer, schmal ? 0 : halb * anteil);
+    // Die Figur steht groß im freien Teil des Bilds: neben dem Fenster oder, am Handy hochkant, über dem Blatt
+    const f = document.querySelector('.fenster')?.getBoundingClientRect(), tanH = Math.tan(THREE.MathUtils.degToRad(kamera.fov / 2));
+    if (f && f.width > innerWidth * 0.8 && f.top > innerHeight * 0.15) {
+      const freiH = THREE.MathUtils.clamp(f.top / innerHeight, 0.25, 1), d = THREE.MathUtils.clamp(2.35 / (2 * tanH * freiH), 2.2, 7);
+      kZiel.copy(g.position).addScaledVector(vorn, d).add(new THREE.Vector3(0, 1.15, 0));
+      kBlick.copy(g.position).add(new THREE.Vector3(0, 0.9 - (0.5 - freiH / 2) * 2 * tanH * d, 0));
+    } else {
+      const anteil = f ? Math.min(0.62, f.width / innerWidth) : 0.35, d = innerHeight < 480 ? 3.0 : 2.25, halb = d * tanH * kamera.aspect;
+      kZiel.copy(g.position).addScaledVector(vorn, d).add(new THREE.Vector3(0, 1.3, 0));
+      kBlick.copy(g.position).add(new THREE.Vector3(0, 0.95, 0)).addScaledVector(quer, halb * anteil);
+    }
   } else if (inspekt) {
     // Nah an das Ding heran, das Ding steht links, die Aufgabe rechts daneben
     const s = inspekt, dr = s.figur ? Math.atan2(spieler.position.x - s.pos.x, spieler.position.z - s.pos.z) + Math.PI : s.gruppe.rotation.y;

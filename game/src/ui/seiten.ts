@@ -6,15 +6,19 @@ import type { Fortschritt } from '../fortschritt';
 import { l, setzeSprache, sprache, t } from '../i18n';
 import { erzeugeCode } from '../code';
 import type { Aufgabe } from '../aufgaben/daten';
+import { istQuestPaket } from '../aufgaben/quest';
 import { alle } from '../aufgaben/speicher';
+import { liesSpielCode, liesSpielDatei, spielCode, spielDatei, type Mitgebracht, type Mitnahmefehler } from '../mitnehmen';
 import { jahreszeit, speichere, stand, type Einstellungen } from '../kern/stand';
 import { lautstaerke, spieleNoten } from '../kern/ton';
+import { beiStimmen, kannVorlesen } from '../kern/vorlesen';
 import { FRISUREN, HAAR, HAUT, HOSE, JACKE, KOERPER, RUCKSACK } from '../welt/figur2';
 import { kapselbuch, type Geschichte } from '../spiel/geschichte';
 import { LEXIKON } from '../spiel/lexikon';
 import { SPIELNAMEN, wertText } from '../spiel/minispiele';
 import { BEREICHE, FUNDE, TAFELN, type Bereich, type P3 } from '../spiel/orte';
 import type { Station } from '../spiel/stationen';
+import { speichereDatei } from './datei';
 import { el, frage, knopf, oeffneFenster, symbol, type Symbolname } from './dom';
 
 export interface Spielsicht {
@@ -31,6 +35,8 @@ export interface Spielsicht {
   figurKamera: (an: boolean) => void;
   einstellungGeaendert: (k: keyof Einstellungen) => void;
   neustart: () => void;
+  /** ersetzt den Spielstand durch einen mitgebrachten und lädt neu */
+  uebernimm: (m: Mitgebracht) => void;
   foto: () => void;
 }
 
@@ -56,9 +62,13 @@ function s<K extends keyof SVGElementTagNameMap>(tag: K, attr: Record<string, st
 }
 
 export function zeigeKarte(sp: Spielsicht) {
-  const w = oeffneFenster({ titel: t().karte, unter: t().karteHilfe, klasse: 'weit karte-fenster' });
+  // Beim Drehen des Geräts wechselt der Plan zwischen Hoch- und Querformat
+  let breit = innerWidth > 760;
+  const gedreht = () => { breit = innerWidth > 760; zeichne(); };
+  const w = oeffneFenster({ titel: t().karte, unter: t().karteHilfe, klasse: 'weit karte-fenster', beiZu: () => removeEventListener('resize', gedreht) });
+  addEventListener('resize', gedreht);
   const ort = sp.ort();
-  const breit = innerWidth > 760, hier = stockwerk(ort.y);
+  const hier = stockwerk(ort.y);
   let sicht: Sicht = hier === 2 ? 'og2' : hier === 1 ? 'og1' : Math.abs(ort.x) < 26 && ort.z > -26 && ort.z < 114 ? 'eg' : 'umgebung';
   const reiter = el('div', 'reiter'), bild = el('div', 'karte-bild'), liste = el('div', 'karte-liste');
   reiter.setAttribute('role', 'tablist');
@@ -107,6 +117,7 @@ export function zeigeKarte(sp: Spielsicht) {
     const stockPasst = (y: number) => stockwerk(y) === (sicht === 'og2' ? 2 : sicht === 'og1' ? 1 : 0);
     for (const st of sp.stationen) {
       if (!stockPasst(st.pos.y) || !stand.besucht.includes(st.bereich)) continue;
+      if (sicht === 'umgebung' && BEREICHE.find((b) => b.id === st.bereich)?.innen) continue; // die im Haus stehen auf den Stockwerksplänen
       const r = e * 0.95, x = kx(st.pos.x, st.pos.z), y = ky(st.pos.x, st.pos.z);
       svg.append(s('path', { d: `M${x} ${y - r}L${x + r} ${y}L${x} ${y + r}L${x - r} ${y}Z`, fill: sp.fortschritt.istGeloest(st.aufgabe.id) ? 'none' : '#fdf8ee', stroke: '#17324a', 'stroke-width': e * 0.25, 'pointer-events': 'none' }));
     }
@@ -127,7 +138,7 @@ export function zeigeKarte(sp: Spielsicht) {
   const groesse = (b: Bereich) => (b.flaeche[2] - b.flaeche[0]) * (b.flaeche[3] - b.flaeche[1]);
   const inSichtEg = (b: Bereich) => b.stock === 0 && b.flaeche[0] > -26 && b.flaeche[2] < 26 && b.flaeche[3] - b.flaeche[1] < 60;
   zeichne();
-  w.inhalt.append(reiter, el('div', 'karte-reihe', bild, liste), el('p', 'hilfe', l({ de: 'Die Räume sind für das Spiel erfunden und zeigen nicht den echten Plan der Schule.', en: 'The rooms are invented for the game and do not show the school’s real floor plan.' })));
+  w.inhalt.append(reiter, el('div', 'karte-reihe', bild, liste), el('p', 'hilfe', l({ de: 'Die Räume sind für das Spiel erfunden und zeigen nicht den echten Plan der Schule.', en: 'The rooms are invented for the game and don’t show the school’s real floor plan.' })));
 }
 
 // ---------- Kapselbuch ----------
@@ -191,7 +202,8 @@ export function zeigeTafel(id: string) {
 
 // ---------- Einstellungen ----------
 export function zeigeEinstellungen(sp: Spielsicht) {
-  const w = oeffneFenster({ titel: t().einstellungen });
+  let stimmenWeg = () => {};
+  const w = oeffneFenster({ titel: t().einstellungen, beiZu: () => stimmenWeg() });
   const e = stand.einst;
   const setze = <K extends keyof Einstellungen>(k: K, v: Einstellungen[K]) => { e[k] = v; speichere(); sp.einstellungGeaendert(k); };
   const regler = (name: string, k: 'musik' | 'effekte' | 'maus' | 'schrift', min: number, max: number, stufe: number) => {
@@ -208,7 +220,7 @@ export function zeigeEinstellungen(sp: Spielsicht) {
     sel.onchange = () => { setze(k, sel.value as Einstellungen[K]); danach?.(); };
     return el('label', 'zeile', el('span', '', name), sel);
   };
-  const schalter = (name: string, k: 'umkehrenY' | 'mausFangen' | 'ruhig' | 'minikarte' | 'kameraFolgt') => {
+  const schalter = (name: string, k: 'umkehrenY' | 'mausFangen' | 'ruhig' | 'minikarte' | 'kameraFolgt' | 'kontrast' | 'vorlesen' | 'hoertext') => {
     const i = el('input');
     i.type = 'checkbox'; i.className = 'schalter'; i.checked = e[k];
     i.onchange = () => setze(k, i.checked);
@@ -218,7 +230,12 @@ export function zeigeEinstellungen(sp: Spielsicht) {
   const laden = el('div', 'hinweis-neu', el('span', '', t().jzHinweis), knopf(t().neuLaden, '', () => location.reload()));
   laden.hidden = true;
   const x = t();
+  // Vorlesen gibt es nur mit Stimmen, die am Gerät liegen; die Liste kommt oft erst nach dem Öffnen
+  const vorlesen = el('div');
+  const zeigeVorlesen = () => vorlesen.replaceChildren(kannVorlesen('de') || kannVorlesen('en') ? schalter(x.vorlesenEin, 'vorlesen') : el('p', 'hilfe', x.vorlesenKeine));
+  stimmenWeg = beiStimmen(zeigeVorlesen); zeigeVorlesen();
   w.inhalt.append(
+    el('h3', '', x.barrierefrei), regler(x.schriftgroesse, 'schrift', 0.85, 1.6, 0.05), schalter(x.kontrast, 'kontrast'), schalter(x.ruhig, 'ruhig'), vorlesen, schalter(x.hoertextEin, 'hoertext'),
     el('h3', '', l({ de: 'Ton', en: 'Sound' })), regler(x.musik, 'musik', 0, 1, 0.05), regler(x.effekte, 'effekte', 0, 1, 0.05),
     el('h3', '', l({ de: 'Bild', en: 'Picture' })),
     wahl(x.qualitaet, 'qualitaet', [['auto', x.auto], ['niedrig', x.niedrig], ['mittel', x.mittel], ['hoch', x.hoch2]]),
@@ -227,8 +244,7 @@ export function zeigeEinstellungen(sp: Spielsicht) {
     laden,
     el('h3', '', x.steuerungTitel), regler(x.maus, 'maus', 0.3, 2.5, 0.1), schalter(l({ de: 'Kamera folgt mir', en: 'Camera follows me' }), 'kameraFolgt'), schalter(x.umkehren, 'umkehrenY'),
     ...(sp.touch() ? [] : [schalter(x.mausFangen, 'mausFangen')]),
-    el('h3', '', l({ de: 'Lesbarkeit', en: 'Readability' })), regler(x.schriftgroesse, 'schrift', 0.85, 1.4, 0.05), schalter(x.ruhig, 'ruhig'), 
-    el('h3', '', l({ de: 'Orientierung', en: 'Finding your way' })), wahl(x.wegweiser, 'hilfe', [['bedarf', l({ de: 'Bei Bedarf (Taste H)', en: 'On demand (key H)' })], ['immer', l({ de: 'Immer', en: 'Always' })], ['aus', l({ de: 'Aus', en: 'Off' })]]),
+    el('h3', '', l({ de: 'Orientierung', en: 'Finding your way' })), wahl(x.wegweiser, 'hilfe', [['bedarf', sp.touch() ? x.wegBedarf : l({ de: 'Bei Bedarf (Taste H)', en: 'On demand (key H)' })], ['immer', l({ de: 'Immer', en: 'Always' })], ['aus', l({ de: 'Aus', en: 'Off' })]]),
     ...(sp.touch() ? [] : [schalter(l({ de: 'Minikarte', en: 'Minimap' }), 'minikarte')]),
   );
   w.fuss.append(knopf(x.fertig, 'haupt', w.schliessen));
@@ -331,6 +347,38 @@ export function zeigeCode(sp: Spielsicht) {
   w.fuss.append(kopieren);
 }
 
+// ---------- Spielstand mitnehmen ----------
+export function zeigeMitnehmen(sp: Spielsicht) {
+  const x = t(), w = oeffneFenster({ titel: stand.einfuehrung ? x.mitnehmen : x.mitnehmenKurz });
+  if (stand.einfuehrung) {
+    const code = el('div', 'code-feld gross', spielCode(sp.paket, sp.aufgaben, sp.fortschritt));
+    code.tabIndex = 0; code.setAttribute('role', 'group'); code.setAttribute('aria-label', x.mitnehmenCode);
+    const kopieren = knopf(x.kopieren, '', async () => {
+      try { await navigator.clipboard.writeText(code.textContent ?? ''); kopieren.lastElementChild!.textContent = x.kopiert; }
+      catch { const r = document.createRange(); r.selectNodeContents(code); getSelection()?.removeAllRanges(); getSelection()?.addRange(r); }
+    });
+    w.inhalt.append(el('p', '', x.mitnehmenText), code,
+      el('div', 'knopf-reihe', kopieren, knopf(x.alsDatei, '', () => speichereDatei('schmelz-spielstand.json', spielDatei(sp.paket, sp.fortschritt), 'application/json'), 'mitnehmen')),
+      el('p', 'hilfe', x.mitnehmenCodeHilfe), el('h3', '', x.ladenTitel));
+  }
+  const feld = el('input', 'textfeld'), fehler = el('p', 'fehler');
+  feld.type = 'text'; feld.autocomplete = 'off'; feld.spellcheck = false; feld.maxLength = 700; feld.setAttribute('autocapitalize', 'characters');
+  fehler.setAttribute('role', 'alert');
+  const nimm = (m: Mitgebracht | Mitnahmefehler) => {
+    fehler.textContent = typeof m === 'string' ? x.mitnahmeFehler[m] : '';
+    if (typeof m === 'string') return;
+    const hier = sp.fortschritt.anzahlGeloest, neu = Object.keys(m.geloest).length;
+    if (hier || stand.siegel.length) frage(x.ladenFrage, x.ladenFrageText(hier, neu, sp.aufgaben.length), x.ersetzen, () => sp.uebernimm(m)); else sp.uebernimm(m);
+  };
+  const lade = () => nimm(liesSpielCode(feld.value, sp.paket, sp.aufgaben));
+  feld.onkeydown = (e) => { if (e.key === 'Enter') lade(); };
+  const datei = el('input'); datei.type = 'file'; datei.accept = '.json,application/json'; datei.hidden = true;
+  datei.onchange = async () => { const f = datei.files?.[0]; datei.value = ''; if (f) nimm(f.size > 300000 ? 'kaputt' : liesSpielDatei(await f.text(), sp.paket, sp.aufgaben)); };
+  w.inhalt.append(el('p', '', x.ladenText), el('label', 'feld', el('span', '', x.ladenFeld), feld), datei,
+    el('div', 'knopf-reihe', knopf(x.ladenKnopf, stand.einfuehrung ? '' : 'haupt', lade), knopf(x.ladenDatei, '', () => datei.click(), 'buch')), fehler);
+  w.fuss.append(knopf(x.fertig, stand.einfuehrung ? 'haupt' : '', w.schliessen));
+}
+
 // ---------- Menü ----------
 export function zeigeMenue(sp: Spielsicht) {
   const w = oeffneFenster({ titel: t().menue, klasse: 'schmal' });
@@ -340,9 +388,9 @@ export function zeigeMenue(sp: Spielsicht) {
     el('div', 'menue-liste',
       punkt(x.weiterspielen, 'raute', () => {}), punkt(buchName(sp), 'journal', () => zeigeJournal(sp)), punkt(x.karte, 'karte', () => zeigeKarte(sp)),
       punkt(x.figur, 'figur', () => zeigeFigur(sp)), punkt(x.foto, 'foto', sp.foto), punkt(x.einstellungen, 'regler', () => zeigeEinstellungen(sp)),
-      punkt(x.abschluss, 'code', () => zeigeCode(sp)), punkt(x.hilfe, 'hilfe', () => zeigeHilfe(sp)),
+      punkt(x.abschluss, 'code', () => zeigeCode(sp)), punkt(x.mitnehmen, 'mitnehmen', () => zeigeMitnehmen(sp)), punkt(x.hilfe, 'hilfe', () => zeigeHilfe(sp)),
       punkt(x.sprache, 'sprache', () => setzeSprache(sprache() === 'de' ? 'en' : 'de')),
-      punkt(x.neustart, 'neu', () => frage(x.neustart, x.neustartFrage, x.neustart, sp.neustart))),
+      punkt(x.neustart, 'neu', () => frage(x.neustart, sp.paket === 'abenteuer' || istQuestPaket(sp.paket) ? x.neustartFrage : x.neustartPaket(paketName(sp.paket)), x.neustart, sp.neustart))),
   );
 }
 

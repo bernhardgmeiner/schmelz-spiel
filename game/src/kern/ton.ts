@@ -17,6 +17,8 @@ export type Untergrund = 'lino' | 'holz' | 'stein' | 'gras';
 export function tonStart() {
   if (ctx) { void ctx.resume(); return; }
   try { ctx = new AudioContext(); } catch { return; }
+  // Im versteckten Tab ist Ruhe: 25 Geräte im Klassenzimmer rauschen sonst weiter
+  document.addEventListener('visibilitychange', () => { void (document.hidden ? ctx?.suspend() : ctx?.resume()); });
   const aus = ctx.createDynamicsCompressor();
   aus.connect(ctx.destination);
   effekte = ctx.createGain(); effekte.connect(aus);

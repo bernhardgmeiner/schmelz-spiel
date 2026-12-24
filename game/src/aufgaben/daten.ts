@@ -170,6 +170,9 @@ export async function ladeDialoge(quelle: string): Promise<Map<string, DialogSch
     if (!karte.has(dialog)) karte.set(dialog, []);
     karte.get(dialog)!.push(schritt);
   }
+  for (const [name, schritte] of karte) for (const s of schritte) for (const o of s.optionen) {
+    if (o.richtig && !schritte.some((x) => x.schritt === o.weiter)) console.warn('[Dialoge]', `${name}, Schritt ${s.schritt}: Nach „${o.text}“ fehlt der nächste Schritt, das Gespräch endet dort.`);
+  }
   return karte;
 }
 

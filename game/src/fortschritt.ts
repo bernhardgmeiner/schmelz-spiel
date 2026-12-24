@@ -2,7 +2,7 @@
 
 import type { Aufgabe } from './aufgaben/daten';
 import { fachName } from './i18n';
-import { stand } from './kern/stand';
+import { schreibe, stand } from './kern/stand';
 import { FUNDE, TAFELN, type Zweisprachig } from './spiel/orte';
 import type { Symbolname } from './ui/dom';
 
@@ -14,6 +14,8 @@ export interface Loesung {
 interface Stand {
   geloest: Record<string, Loesung>;
   kuerzel: string;
+  /** Fehlversuche ungelöster Aufgaben: Schließen und neu öffnen setzt sie nicht zurück */
+  fehler: Record<string, number>;
 }
 
 export interface Abzeichen {
@@ -30,7 +32,7 @@ export function punkteFuer(max: number, versuche: number): number {
 }
 
 export class Fortschritt {
-  private stand: Stand = { geloest: {}, kuerzel: '' };
+  private stand: Stand = { geloest: {}, kuerzel: '', fehler: {} };
   private schluessel: string;
 
   constructor(public paket: string, private aufgaben: Aufgabe[]) {
@@ -39,13 +41,13 @@ export class Fortschritt {
       const roh = localStorage.getItem(this.schluessel);
       if (roh) {
         const s = JSON.parse(roh);
-        if (s && s.geloest && typeof s.geloest === 'object') this.stand = { geloest: s.geloest, kuerzel: s.kuerzel ?? '' };
+        if (s && s.geloest && typeof s.geloest === 'object') this.stand = { geloest: s.geloest, kuerzel: s.kuerzel ?? '', fehler: s.fehler && typeof s.fehler === 'object' ? s.fehler : {} };
       }
     } catch { /* ohne Speicher: Fortschritt gilt nur bis zum Neuladen */ }
   }
 
   private speichern() {
-    try { localStorage.setItem(this.schluessel, JSON.stringify(this.stand)); } catch { /* egal */ }
+    schreibe(this.schluessel, JSON.stringify(this.stand));
   }
 
   istGeloest = (id: string) => Object.prototype.hasOwnProperty.call(this.stand.geloest, id);
@@ -64,17 +66,32 @@ export class Fortschritt {
   get kuerzel() { return this.stand.kuerzel; }
   set kuerzel(k: string) { this.stand.kuerzel = k; this.speichern(); }
 
+  /** Bisherige Fehlversuche bei einer Aufgabe */
+  fehlversuche(id: string): number { return Object.prototype.hasOwnProperty.call(this.stand.fehler, id) ? this.stand.fehler[id] : 0; }
+  merkeFehler(id: string, n: number) {
+    if (this.istGeloest(id) || n <= this.fehlversuche(id)) return;
+    this.stand.fehler[id] = n; this.speichern();
+  }
+  get offeneFehler(): Readonly<Record<string, number>> { return this.stand.fehler; }
+
+  /** Übernimmt einen mitgebrachten Stand (siehe mitnehmen.ts). */
+  ersetze(geloest: Record<string, Loesung>, fehler: Record<string, number>, kuerzel?: string) {
+    this.stand = { geloest, fehler, kuerzel: kuerzel ?? this.stand.kuerzel };
+    this.speichern();
+  }
+
   /** Trägt eine Lösung ein. Gibt die Punkte zurück (0, wenn schon gelöst). */
   loese(a: Aufgabe, versuche: number): number {
     if (this.istGeloest(a.id)) return 0;
     const punkte = punkteFuer(a.punkte, versuche);
     this.stand.geloest[a.id] = { punkte, versuche };
+    delete this.stand.fehler[a.id];
     this.speichern();
     return punkte;
   }
 
   zuruecksetzen() {
-    this.stand = { geloest: {}, kuerzel: this.stand.kuerzel };
+    this.stand = { geloest: {}, kuerzel: this.stand.kuerzel, fehler: {} };
     this.speichern();
   }
 

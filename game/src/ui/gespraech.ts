@@ -1,12 +1,12 @@
 // Gespräche als Untertitel: kurze Sätze, dazwischen Antworten zur Auswahl.
-// Bedienung: E, Leertaste oder Eingabe blättern weiter; Antworten mit 1 bis 4,
-// mit den Pfeiltasten oder mit Tab und Eingabe.
+// Bedienung: E, Leertaste, Eingabe oder ein Tipp irgendwohin blättern weiter; Antworten mit
+// den Ziffern, mit den Pfeiltasten oder mit Tab und Eingabe.
 
 import { l, t } from '../i18n';
 import { stand } from '../kern/stand';
 import { klang, setzeSprechen } from '../kern/ton';
 import type { Charakter, Zweisprachig } from '../spiel/orte';
-import { el, knopf, oeffneFenster } from './dom';
+import { el, istOben, knopf, oeffneFenster } from './dom';
 
 export interface Antwort {
   text: Zweisprachig;
@@ -33,10 +33,12 @@ export function sprich(c: Charakter, schritte: Schritt[], ende: () => void = () 
   const offen = [...schritte];
   let zeichen = 0, timer = 0, fertig = false, ganz = '', waehlt = false;
   beiGespraech(c, art); setzeSprechen(true);
-  const w = oeffneFenster({ titel: c.name, klasse: 'gespraech', zubar: !fest, beiZu: () => { clearInterval(timer); setzeSprechen(false); beiGespraech(null, art); if (fertig) ende(); } });
+  const w = oeffneFenster({ titel: c.name, klasse: 'gespraech', zubar: !fest, beiZu: () => { clearInterval(timer); document.removeEventListener('keydown', taste); setzeSprechen(false); beiGespraech(null, art); if (fertig) ende(); } });
   const name = w.wurzel.querySelector('.fenster-titel') as HTMLElement;
   const text = el('p', 'gespraech-text'), wahl = el('div', 'gespraech-wahl');
-  text.setAttribute('aria-live', 'polite');
+  // Der Satz erscheint buchstabenweise. Vorleseprogramme bekommen ihn einmal ganz.
+  const ton = el('div', 'nur-ton');
+  text.setAttribute('aria-hidden', 'true'); ton.setAttribute('aria-live', 'polite');
   const hoehe = 0.8 + ([...c.id].reduce((s, z) => s + z.charCodeAt(0), 0) % 7) * 0.09;
   const weiter = knopf(t().weiter, 'haupt', () => {
     if (waehlt) return;
@@ -51,6 +53,7 @@ export function sprich(c: Charakter, schritte: Schritt[], ende: () => void = () 
     name.textContent = s.wer ? l(s.wer) : c.name;
     name.classList.toggle('fremd', !!s.wer);
     ganz = l(s.text); zeichen = 0;
+    ton.textContent = `${name.textContent}: ${ganz}`;
     clearInterval(timer);
     if (stand.einst.ruhig) { zeichen = ganz.length; text.textContent = ganz; return; }
     text.textContent = '';
@@ -62,12 +65,15 @@ export function sprich(c: Charakter, schritte: Schritt[], ende: () => void = () 
     }, 28);
   };
   const zeigeWahl = (antworten: Antwort[]) => {
+    const seit = performance.now();
     waehlt = true; weiter.hidden = true;
     w.wurzel.classList.add('waehlt');
     wahl.replaceChildren(...antworten.map((a, i) => {
       const b = el('button', 'gespraech-antwort', el('kbd', '', String(i + 1)), el('span', '', l(a.text)));
       b.type = 'button';
-      b.onclick = () => {
+      b.onclick = (e) => {
+        // Wer am Touchgerät schnell weitertippt, wählt damit nicht gleich eine Antwort
+        if ((e as PointerEvent).pointerType === 'touch' && performance.now() - seit < 350) return;
         klang.klick();
         waehlt = false; weiter.hidden = false; wahl.replaceChildren();
         w.wurzel.classList.remove('waehlt');
@@ -80,19 +86,30 @@ export function sprich(c: Charakter, schritte: Schritt[], ende: () => void = () 
     }));
     setTimeout(() => (wahl.firstElementChild as HTMLElement | null)?.focus(), 30);
   };
-  w.inhalt.append(text, wahl);
+  w.inhalt.append(text, ton, wahl);
   w.fuss.append(weiter);
-  w.wurzel.addEventListener('keydown', (e) => {
+  // Ein Tipp oder Klick irgendwohin blättert weiter. Er muss hier begonnen haben: Das Loslassen des Aktionsknopfs zählt nicht.
+  let begonnen = false;
+  w.wurzel.addEventListener('pointerdown', () => { begonnen = true; });
+  w.wurzel.addEventListener('click', (e) => {
+    if (!begonnen || waehlt || (e.target as Element).closest('button') || getSelection()?.toString()) return;
+    weiter.click();
+  });
+  // Am Dokument, damit die Tasten auch nach einem Klick neben das Fenster gelten
+  function taste(e: KeyboardEvent) {
+    if (!istOben(w) || e.ctrlKey || e.metaKey || e.altKey) return;
     if (waehlt) {
       const k = [...wahl.children] as HTMLElement[], i = k.indexOf(document.activeElement as HTMLElement), n = parseInt(e.key, 10);
       if (n >= 1 && n <= k.length) { e.preventDefault(); k[n - 1].click(); }
       else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { e.preventDefault(); k[(i + 1) % k.length].focus(); }
       else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); k[(i + k.length - 1) % k.length].focus(); }
-      else if (e.code === 'KeyE' && i >= 0) { e.preventDefault(); k[i].click(); }
+      else if (e.code === 'KeyE' && i >= 0 && !e.repeat) { e.preventDefault(); k[i].click(); }
       return;
     }
-    if (e.code === 'KeyE' || (e.code === 'Space' && document.activeElement !== weiter)) { e.preventDefault(); weiter.click(); }
-  });
+    const aufKnopf = document.activeElement instanceof HTMLButtonElement;
+    if (e.code === 'KeyE' || ((e.code === 'Space' || e.code === 'Enter') && !aufKnopf)) { e.preventDefault(); if (!e.repeat) weiter.click(); }
+  }
+  document.addEventListener('keydown', taste);
   naechster();
   setTimeout(() => { if (!waehlt) weiter.focus(); }, 30);
 }

@@ -111,6 +111,7 @@ export function liesSpielCode(eingabe: string, paket: string, aufgaben: Aufgabe[
 
 // ---------- Datei ----------
 const ART = 'schmelz-spielstand';
+const KOERPER = ['kw', 'km', 'kd', 'ja', 'jm', 'jd'];
 const FARBEN: Record<string, number> = { haut: HAUT.length, haar: HAAR.length, jacke: JACKE.length, hose: HOSE.length, rucksack: RUCKSACK.length };
 export function spielDatei(paket: string, f: Fortschritt): string {
   const { siegel, gesprochen, kapsel, tafeln, fund, wende, entscheidung, spuren, beitrag, finale, besucht, best, gespielt, figur, ort } = stand;
@@ -142,8 +143,8 @@ export function liesSpielDatei(text: string, paket: string, aufgaben: Aufgabe[])
   s.best = {};
   for (const k of SPIELE) { const w = objekt(r.best)[k]; if (typeof w === 'number' && w > 0 && w < 10000) s.best[k] = w; }
   if (Array.isArray(r.ort) && r.ort.length === 4 && r.ort.every((x) => Number.isFinite(x) && Math.abs(x as number) < 400)) s.ort = r.ort as SpielStand['ort'];
-  const figur = Object.entries(objekt(r.figur)).filter(([k, v]) => (k in FARBEN ? Number.isInteger(v) && (v as number) >= 0 && (v as number) < FARBEN[k]
-    : k === 'frisur' ? FRISUREN.includes(v as string) : k !== 'hut' && /^[a-z]{1,12}$/.test(k) && (typeof v === 'boolean' || (typeof v === 'string' && /^[a-z]{0,12}$/.test(v)))));
+  const figur = Object.entries(objekt(r.figur)).filter(([k, v]) => (Object.hasOwn(FARBEN, k) ? Number.isInteger(v) && (v as number) >= 0 && (v as number) < FARBEN[k]
+    : k === 'frisur' ? FRISUREN.includes(v as string) : k === 'koerper' ? KOERPER.includes(v as string) : ['ohne', 'gefragt', 'selbst'].includes(k) && typeof v === 'boolean'));
   if (figur.length) s.figur = { ...stand.figur, ...Object.fromEntries(figur) };
   const e = objekt(d.einst), einst = { ...stand.einst };
   if (typeof e.schrift === 'number' && e.schrift >= 0.85 && e.schrift <= 1.6) einst.schrift = e.schrift;

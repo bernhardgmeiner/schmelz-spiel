@@ -66,6 +66,8 @@ function material(): THREE.MeshLambertMaterial {
           vec3 g=mix(vec3(.04,.06,.075),uHimmelF*(.5+.25*hs(z)),.5+.2*smoothstep(-1.,1.,x)); wandf=mix(wandf,g,gl); gluehen=gl*step(h,.3);
           if(y<.5) wandf*=.75;
         }
+        // Verwitterung: unten und unter der Traufe dunkler, große unregelmäßige Flecken
+        float fl=hs(floor(vec2(ax*.5,y*.35))+floor(vF.z*3.)); wandf*=(.88+.12*smoothstep(0.,2.5,y))*(1.-.10*smoothstep(H-2.2,H,y))*(.94+.10*fl);
         diffuseColor.rgb=wandf;
       } else diffuseColor.rgb*=.9+.2*step(.5,fract(vWP.y*3.))*(1.-smoothstep(.1,.4,fwidth(vWP.y*3.)));`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance+=vec3(1.,.72,.38)*gluehen*uNacht*.85;');
@@ -75,7 +77,7 @@ function material(): THREE.MeshLambertMaterial {
 }
 
 export function baueHaeuser(karte: Karte, physik: RAPIER.World, winter: boolean): THREE.Group {
-  const r = pseudoZufall(41), gruppe = new THREE.Group(), PUTZ = [0xe6d3a8, 0xd9b48f, 0xcfd2c2, 0xe2c3b0, 0xd8cdb8, 0xb9c6c8, 0xe4dcc8, 0xd6c08c, 0xc9b0a0, 0xe9dfce];
+  const r = pseudoZufall(41), gruppe = new THREE.Group(), PUTZ = [0xd9cdb0, 0xcdb9a2, 0xc9cbbf, 0xd3c2b4, 0xd0c8b8, 0xb9c2c3, 0xdad4c4, 0xcbbd9a, 0xc0b0a4, 0xdfd8ca]; // gedeckte Wiener Putztöne
   const zellen = new Map<string, Netz>();
   const koll: number[] = [];
   const baue = (g0: P2[], loecher: P2[][], st: number, wohn: boolean, schmal = false) => {

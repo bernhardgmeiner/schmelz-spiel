@@ -64,8 +64,8 @@ export function wiese(bild: HTMLImageElement, zeit: Jahreszeit): THREE.Mesh {
   g.drawImage(bild, 0, 0, 512, 512); const d = g.getImageData(0, 0, 512, 512);
   for (let i = 0; i < d.data.length; i += 4) {
     let [r, gr, b] = [d.data[i], d.data[i + 1], d.data[i + 2]]; const gruen = THREE.MathUtils.clamp((gr - (r + b) / 2) / 14, 0, 1), h = (r + gr + b) / 3;
-    const k = 0.75 + (h / 95) * 0.35, ziel = { fruehling: [116, 150, 66], sommer: [118, 142, 64], herbst: [146, 140, 70], winter: [226, 234, 240] }[zeit];
-    const w = zeit === 'winter' ? 0.9 : 0.35 + gruen * 0.55; r = r * 1.45 * (1 - w) + ziel[0] * k * w; gr = gr * 1.45 * (1 - w) + ziel[1] * k * w; b = b * 1.4 * (1 - w) + ziel[2] * k * w;
+    const k = 0.75 + (h / 95) * 0.35, ziel = { fruehling: [98, 124, 60], sommer: [100, 118, 58], herbst: [124, 118, 64], winter: [214, 222, 228] }[zeit];
+    const w = zeit === 'winter' ? 0.9 : 0.35 + gruen * 0.55; r = r * 1.2 * (1 - w) + ziel[0] * k * w; gr = gr * 1.2 * (1 - w) + ziel[1] * k * w; b = b * 1.16 * (1 - w) + ziel[2] * k * w;
     d.data[i] = r; d.data[i + 1] = gr; d.data[i + 2] = b;
   }
   g.putImageData(d, 0, 0);

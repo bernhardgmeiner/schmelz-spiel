@@ -24,7 +24,7 @@ import { hutName, paketName, zeigeEinstellungen, zeigeFigur, zeigeHilfe, zeigeJo
 import { HUETE } from './welt/figur';
 import { baueWelt, type Welt } from './welt';
 import { stockwerk } from './welt/masse';
-import { bildtonEinrichten, Nach } from './welt/nach';
+import { bildketteMoeglich, bildtonEinrichten, Nach } from './welt/nach';
 import { programmeFertig, schattenFilter } from './welt/stoffe';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -33,8 +33,8 @@ const paket = (new URLSearchParams(location.search).get('paket') || 'abenteuer')
 // ---------- Grafik ----------
 let renderer: THREE.WebGLRenderer;
 try {
-  // Kanten glättet die Bildkette selbst. Nur wer in der niedrigen Stufe startet (direktes Zeichnen), bekommt die eingebaute Glättung.
-  renderer = new THREE.WebGLRenderer({ canvas: $<HTMLCanvasElement>('welt'), antialias: stand.einst.qualitaet === 'niedrig', powerPreference: 'high-performance' });
+  // Kanten glättet die Bildkette selbst. Die eingebaute Glättung bekommt nur, wer direkt zeichnet: Start in der niedrigen Stufe oder ein Gerät ohne Gleitkomma-Bilder.
+  renderer = new THREE.WebGLRenderer({ canvas: $<HTMLCanvasElement>('welt'), antialias: stand.einst.qualitaet === 'niedrig' || !bildketteMoeglich(), powerPreference: 'high-performance' });
 } catch (e) {
   $('start-meldung').textContent = t().fehlerGrafik;
   throw e;
@@ -46,7 +46,7 @@ renderer.shadowMap.needsUpdate = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 bildtonEinrichten(renderer);
 const szene = new THREE.Scene();
-const kamera = new THREE.PerspectiveCamera(62, 1, 0.1, 1000);
+const kamera = new THREE.PerspectiveCamera(56, 1, 0.1, 1000);
 // Alles, was die Szene auf den Bildschirm zeichnet (auch der Fotomodus), läuft durch die Bildkette
 const zeichne = renderer.render.bind(renderer);
 const nach = new Nach(renderer, zeichne);
@@ -68,12 +68,12 @@ function setzeStufe(n: number) {
     s.shadow.map?.dispose(); s.shadow.map = null;
   }
 }
-function setzeDichte(d: number) { dichte = d; renderer.setPixelRatio(Math.min(devicePixelRatio, STUFEN[stufe].px) * d); groesse(); }
+function setzeDichte(d: number) { dichte = d; nach.schaerfe = 0.28 + (1 - d) * 0.9; renderer.setPixelRatio(Math.min(devicePixelRatio, STUFEN[stufe].px) * d); groesse(); }
 function groesse() {
   renderer.setSize(innerWidth, innerHeight);
   kamera.aspect = innerWidth / innerHeight;
   // Hochformat: weiter aufziehen, sonst sieht man zu wenig vom Raum
-  kamera.fov = kamera.aspect < 0.8 ? 76 : 62;
+  kamera.fov = kamera.aspect < 0.8 ? 72 : 56;
   if (spieler) spieler.sichtfeld = kamera.fov;
   kamera.updateProjectionMatrix();
 }
@@ -680,6 +680,9 @@ function bild(dt: number) {
   // Schattenkarte: draußen jedes zweite Bild, drinnen selten
   renderer.shadowMap.needsUpdate = ++bildNr % (innen ? 8 : 2) === 0 && welt!.schatten;
   welt!.licht();
+  // Grundbelichtung: drinnen etwas offener als im Sonnenlicht, nachts weit offen. Den Rest führt die Bildkette nach.
+  const bel = innen ? 1.1 + 0.5 * welt!.himmel.nacht : 0.8 + 1.1 * welt!.himmel.nacht;
+  nach.belichtung += (bel - nach.belichtung) * Math.min(1, dt * 2.5);
   renderer.render(szene, kamera);
 }
 

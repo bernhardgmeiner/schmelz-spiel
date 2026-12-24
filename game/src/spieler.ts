@@ -33,7 +33,7 @@ export class Spieler {
   innen = false;
   geschwindigkeit = 0;
   /** Grundwert für das Sichtfeld; beim Laufen geht es etwas auf. */
-  sichtfeld = 62;
+  sichtfeld = 56;
   private weite = 0;
   private neigt = 0;
   private nick = 0;

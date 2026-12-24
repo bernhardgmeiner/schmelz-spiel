@@ -167,7 +167,7 @@ uniform samplerCube uWuerfel; uniform vec3 uKMin, uKMax, uKPos;
 #endif
 varying vec3 vWP; varying vec3 vWN; varying vec2 vS; flat varying float vStoff; varying float vDrin;
 vec4 gTex; vec3 gN, gFarbe;
-vec3 raumlicht(vec3 p, vec3 n){ vec3 q=(p+n*.24-uGMin)/uGGr; vec3 a=texture(uL0,q).rgb; a*=a*3.; vec3 d=texture(uL1,q).rgb*2.-1.; a*=max(.12,1.+1.7*dot(d,n)); return pow(a+.004,vec3(.70))*1.42; } // Kurve wie das Auge: dunkle Ecken bleiben lesbar
+vec3 raumlicht(vec3 p, vec3 n){ vec3 q=(p+n*.24-uGMin)/uGGr; vec3 a=texture(uL0,q).rgb; a*=a*3.; vec3 d=texture(uL1,q).rgb*2.-1.; a*=max(.12,1.+1.7*dot(d,n)); return pow(a+.003,vec3(.84))*1.08; } // leichte Kurve: Ecken unter den Galerien bleiben lesbar, das Licht behält sein Gefälle
 float rk(float v,float a,float b,float w){ return smoothstep(a-w,a+w,v)*(1.-smoothstep(b-w,b+w,v)); }
 // Trifft die Sonne diesen Punkt durch ein Fenster? (Fensterlagen wie in innen.ts und moebel.ts)
 float sonnenfleck(vec3 p, vec3 n){
@@ -275,7 +275,7 @@ export function fensterMaterial(): THREE.MeshBasicMaterial {
         float fl=rz(vec2(w*5.,ho*6.))*.6+rz(vec2(w*14.,ho*15.))*.4;
         vec3 him=uHimmelF*mix(1.5,1.15,clamp(d.y*2.,0.,1.)); vec3 gr=mix(vec3(.05,.10,.035),vec3(.30,.40,.13),fl)*dot(uHimmelF,vec3(.5));
         vec3 c=mix(him,mix(gr,him,.22),laub); c=mix(c,uHimmelF*(.42),smoothstep(-.7,-1.1,ho));
-        if(vWN.y<-.5) c=uHimmelF*1.9; outgoingLight=c; }
+        if(vWN.y<-.5) c=uHimmelF*1.9; outgoingLight=c*2.3; } // der Himmel im Fenster ist das Hellste im Raum
       #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'st-fenster';

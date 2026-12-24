@@ -14,7 +14,7 @@ export const TUER_HOEHE = 4.35;
 type P2 = [number, number];
 type Art = 'fenster' | 'eins' | 'schmal' | 'giebel' | 'haupt' | 'hof';
 const deko: BauOpt = { kollision: false };
-const H = 13, ETAGEN = [0.3, 4.3, 8.3], CREME = 0xf0eadc, FUGE = 0x9d978a, WEISS = 0xf4f4f0, GRUEN = 0x2f7a56, SOCKEL = 0xa9a59b, STAHL = 0x8d9599, GELB = 0xe9b437;
+const H = 13, ETAGEN = [0.3, 4.3, 8.3], CREME = 0xe9e3d5, FUGE = 0x9d978a, WEISS = 0xf4f4f0, GRUEN = 0x2f7a56, SOCKEL = 0x8f8b82, STAHL = 0x8d9599, GELB = 0xd9b55c;
 
 /** Umriss der Osthälfte, vom Eingang im Uhrzeigersinn; die Westhälfte ist gespiegelt. */
 const UMRISS: [P2, Art][] = [
@@ -63,8 +63,7 @@ function wand(b: Bauer, w: Wand, art: Art, nr: number) {
   const tafel = (s0: number, s1: number, y0: number, y1: number, f = CREME) => { if (s1 - s0 > 0.01 && y1 - y0 > 0.01) w.box((s0 + s1) / 2, y0, -0.15, s1 - s0, y1 - y0, 0.3, f, { stoff: P, verlauf: y0 < 0.6 }); };
   const fuge = (s: number, y0: number, y1: number) => w.box(s, y0, 0.0, 0.022, y1 - y0, 0.006, FUGE, { schatten: false, verlauf: false }), lage = (s0: number, s1: number, y: number) => w.box((s0 + s1) / 2, y - 0.011, 0, s1 - s0, 0.022, 0.006, FUGE, { schatten: false, verlauf: false });
   // Sockel und Dachkante
-  w.box((ab + L) / 2, 0, 0.0, L - ab, 0.34, 0.09, SOCKEL, { stoff: 'beton' });
-  w.box(L / 2, H, -0.15, L + 0.1, 0.07, 0.42, 0xaab1b4, { stoff: 'metall', verlauf: false });
+  sockel(w, ab, L); attika(w, L, H);
   if (art === 'giebel') {
     tafel(0, L, 0, H); const n = Math.max(1, Math.round(L / 2.4)); for (let i = 1; i < n; i++) fuge((i * L) / n, 0.34, H); for (const y of [4.2, 8.2, 12.2]) lage(0, L, y);
     return;
@@ -93,6 +92,19 @@ function wand(b: Bauer, w: Wand, art: Art, nr: number) {
   if (art === 'eins') w.stab(0.1, 0.1, 0.08, 0.1, H - 0.1, 0.08, 0.1, 0xa3aaad);
 }
 
+/** Fassadensockel aus dunklerem Beton, oben abgeschrägt, mit Schattenfuge zur Wand */
+function sockel(w: Wand, s0: number, s1: number) {
+  const m = (s0 + s1) / 2, l = s1 - s0;
+  w.box(m, 0, 0.0, l, 0.42, 0.1, SOCKEL, { stoff: 'beton' }); w.box(m, 0.405, -0.012, l, 0.06, 0.08, SOCKEL, { stoff: 'beton', kippX: -0.6 * w.aussen, verlauf: false, schatten: false });
+  w.box(m, 0.46, 0.0, l, 0.018, 0.008, 0x6f6b63, { schatten: false, verlauf: false });
+}
+/** Dachrand: Aufkantung mit Schattenfuge und überstehender Blechabdeckung */
+function attika(w: Wand, l: number, h: number) {
+  const o: BauOpt = { stoff: 'metall', verlauf: false };
+  w.box(l / 2, h - 0.34, 0.0, l, 0.02, 0.01, 0x77736b, { schatten: false, verlauf: false });
+  w.box(l / 2, h - 0.02, -0.14, l + 0.12, 0.09, 0.46, 0xa4abae, o); w.box(l / 2, h - 0.1, 0.075, l + 0.12, 0.1, 0.022, 0x9aa1a4, o);
+}
+
 function dach(b: Bauer, winter: boolean, r: () => number) {
   const f = new THREE.Shape(), ganz = [...UMRISS.slice(0, -1).map(([p]) => p), ...UMRISS.slice(1).reverse().map(([p]) => [-p[0], p[1]] as P2)];
   ganz.forEach(([x, z], i) => (i ? f.lineTo(x, -z) : f.moveTo(x, -z)));
@@ -113,7 +125,7 @@ function turnsaaltrakt(b: Bauer, winter: boolean) {
     const w = new Wand(b, [s * 26.7, 56.1], [s * 26.7, 83.5], s), n = 9, t = w.l / n;
     const zug = (W: Wand, l: number, band: boolean, k: number) => {
       const q = (y0: number, y1: number, f: number, tief = 0.3) => W.box(l / 2, y0, -tief / 2, l, y1 - y0, tief, f, { ...M, verlauf: y0 < 0.6 });
-      q(0, 2.6, CREME); q(2.6, band ? 5.2 : 9, GELB); if (band) q(7.3, 9, GELB); W.box(l / 2, 0, 0, l, 0.34, 0.09, SOCKEL, { stoff: 'beton' }); W.box(l / 2, 9, -0.15, l + 0.1, 0.07, 0.42, 0xaab1b4, { stoff: 'metall', verlauf: false }); W.box(l / 2, 2.58, 0.01, l, 0.05, 0.05, 0xd0d4d3, { stoff: 'metall', verlauf: false });
+      q(0, 2.6, CREME); q(2.6, band ? 5.2 : 9, GELB); if (band) q(7.3, 9, GELB); sockel(W, 0, l); attika(W, l, 9); W.box(l / 2, 2.58, 0.01, l, 0.05, 0.05, 0xd0d4d3, { stoff: 'metall', verlauf: false });
       for (let i = 0; i <= k; i++) { const p = (i * l) / k; if (i && i < k) { W.box(p, 2.63, 0, 0.022, 2.57, 0.008, 0xb98a22, { schatten: false }); W.box(p, 7.3, 0, 0.022, 1.7, 0.008, 0xb98a22, { schatten: false }); W.box(p, 0.34, 0, 0.022, 2.24, 0.008, FUGE, { schatten: false }); } if (band && i < k) { W.fenster(p + l / k / 2, l / k - 0.16, 5.2, 7.3); W.box(p, 5.2, -0.1, 0.16, 2.1, 0.2, 0xdfe2e1, { stoff: 'metall', verlauf: false }); } }
     };
     zug(w, w.l, true, n); void t;
@@ -139,7 +151,7 @@ function gang(b: Bauer) {
 
 /** Türkise Kletterwand mit Griffen und blauer Matte am Westgiebel */
 function kletterwand(b: Bauer, r: () => number) {
-  const x = -34, z = 3.65; b.box(x - 0.09, 0.32, z, 0.18, 3.85, 6.7, 0x2fa7b4, { stoff: 'beton', verlauf: false });
+  const x = -34, z = 3.65; b.box(x - 0.09, 0.32, z, 0.18, 3.85, 6.7, 0x4a909a, { stoff: 'beton', verlauf: false });
   for (let i = 1; i < 5; i++) b.box(x - 0.185, 0.32, z - 3.35 + i * 1.34, 0.01, 3.85, 0.02, 0x1f7f8a, { ...deko, schatten: false }); b.box(x - 0.185, 2.2, z, 0.01, 0.02, 6.7, 0x1f7f8a, { ...deko, schatten: false });
   const F = [0xe0483b, 0xf6c92f, 0x4fa35f, 0xf3ede0, 0xe0633c, 0x6a57a8, 0xf4a9b8];
   for (let i = 0; i < 120; i++) b.kugel(x - 0.2, 0.7 + r() * 3.3, z - 3.15 + r() * 6.3, 0.05 + r() * 0.05, F[Math.floor(r() * 7)], { ...deko, sx: 0.75, sy: 0.7 + r() * 0.5, sz: 0.8 + r() * 0.7, fein: 0 });

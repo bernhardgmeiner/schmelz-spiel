@@ -56,6 +56,13 @@ export const RAEUME: Record<string, [number[], number[], number[]]> = {
 
 const v3 = (a: number[]) => new THREE.Vector3(a[0], a[1], a[2]);
 
+/** Hält Anstriche und Beläge im Bereich echter Oberflächen: kein reines Weiß, keine Leuchtfarben. */
+const hsl = { h: 0, s: 0, l: 0 };
+export function zaehme(c: THREE.Color): THREE.Color {
+  c.getHSL(hsl, THREE.SRGBColorSpace);
+  return c.setHSL(hsl.h, Math.min(hsl.s * 0.8, 0.5), Math.min(hsl.l, 0.87), THREE.SRGBColorSpace);
+}
+
 export class Bauer {
   gruppe = new THREE.Group();
   zone = 'aussen';
@@ -67,7 +74,7 @@ export class Bauer {
   readonly spiegel = new Map<string, Spiegel>();
   readonly material = {
     matt: belege(new THREE.MeshLambertMaterial({ vertexColors: true }), { art: 'aussen' }),
-    leucht: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
+    leucht: new THREE.MeshBasicMaterial({ vertexColors: true }),
     glas: glasMaterial(),
     fenster: fensterMaterial(),
     scheibe: scheibenMaterial(),
@@ -172,6 +179,7 @@ export class Bauer {
     const bb = g.boundingBox!, hoehe = bb.max.y - bb.min.y;
     const verlauf = art === 'matt' && (opt.verlauf ?? hoehe > 0.4);
     const c = new THREE.Color(farbe), farben = new Float32Array(n * 3);
+    if (art === 'matt' || art === 'innen') zaehme(c);
     for (let i = 0; i < n; i++) {
       const f = verlauf ? 0.8 + 0.2 * Math.min(1, (pos.getY(i) - bb.min.y) / Math.min(hoehe, 1.6)) : 1;
       farben[i * 3] = c.r * f; farben[i * 3 + 1] = c.g * f; farben[i * 3 + 2] = c.b * f;

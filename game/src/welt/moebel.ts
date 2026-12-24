@@ -6,8 +6,11 @@ import { Bauer, bildflaeche, SCHRIFT, type BauOpt } from './bauer';
 import { BODEN, RH } from './masse';
 
 export const F = {
-  WEISS: 0xf4f1e9, BETON: 0xe6e2d8, SOCKEL: 0x4478b4, BLAU: 0x3f78b0, CREME: 0xe9d3ac, STUFE: 0xe2c398, HOLZ: 0x5a3422, GELB: 0xf0d27a, ORANGE: 0xd06a35,
-  DECKE: 0xf1eee6, GRAU: 0x9aa3a8, STAHL: 0x4b535a, ERLE: 0xcf9d5e, BUCHE: 0xdcb27a, OCKER: 0xd18a35, ALU: 0xc9cfd2, SCHWARZ: 0x23262b, ROTBRAUN: 0x9c4a32, GRUEN: 0x3f8a55,
+  // Farben im Bereich echter Oberflächen (kein reines Weiß, wenig Sättigung). Das Schulblau ist der einzige Akzent.
+  WEISS: 0xebe8e0, BETON: 0xcfcbc1, SOCKEL: 0x3c6590, BLAU: 0x345c88, CREME: 0xdccdb0, STUFE: 0xd6c2a2, HOLZ: 0x5a3a28, GELB: 0xdcc890, ORANGE: 0xb8693f,
+  DECKE: 0xeeebe4, GRAU: 0x9aa3a8, STAHL: 0x4b535a, ERLE: 0xc79a62, BUCHE: 0xd4b07e, OCKER: 0xb3956a, ALU: 0xc4cacd, SCHWARZ: 0x26292e, ROTBRAUN: 0x8d5d4a, GRUEN: 0x4a7d58,
+  /** Einlagen im blauen Boden, Ton in Ton */
+  EINLAGE: 0x456a92,
 } as const;
 
 export const deko: BauOpt = { kollision: false };
@@ -34,15 +37,18 @@ export function wand(b: Bauer, laengs: 'x' | 'z', fest: number, a: number, e: nu
     lege(m, l, yy, hh, dicke, farbe, { stoff: 'putz' });
     if (yy === y) {
       if (sockel) lege(m, l, yy, 1.02, dicke + 0.02, sockel, { ...deko, stoff: 'glatt' });
-      lege(m, l, yy, 0.09, dicke + 0.05, sockel ? 0x3a4652 : 0x5c6166, { ...deko, stoff: 'glatt' });
+      lege(m, l, yy, 0.1, dicke + 0.044, sockel ? 0x34404c : 0x6a6f73, { ...deko, stoff: 'glatt', rund: 0.008 });
+      if (sockel) lege(m, l, yy + 1.02, 0.014, dicke + 0.03, 0x2f4f72, { ...deko, stoff: 'glatt' }); // Abschlussleiste über dem blauen Anstrich
     }
+    if (yy + hh > y + h - 0.01 && hh > 0.5) lege(m, l, yy + hh - 0.035, 0.035, dicke + 0.012, 0xb9b6ae, { ...deko, stoff: 'glatt' }); // Schattenfuge unter der Decke
   };
   let pos = a;
   for (const [m, br, hh] of [...loecher].sort((p, q) => p[0] - q[0])) {
     stueck(pos, m - br / 2, y, h);
     stueck(m - br / 2, m + br / 2, y + hh, h - hh);
-    for (const s of [-1, 1]) lege(m + (s * (br - 0.08)) / 2, 0.08, y, hh, dicke + 0.09, zarge, { ...deko, stoff: 'glatt' });
-    lege(m, br, y + hh - 0.08, 0.08, dicke + 0.09, zarge, { ...deko, stoff: 'glatt' });
+    // Zarge: Futter in der Laibung, davor ein etwas breiterer Rahmen (Bekleidung) auf beiden Wandseiten
+    for (const s of [-1, 1]) { lege(m + (s * (br - 0.06)) / 2, 0.06, y, hh, dicke + 0.02, zarge, { ...deko, stoff: 'glatt' }); lege(m + (s * (br + 0.03)) / 2, 0.11, y, hh + 0.055, dicke + 0.07, zarge, { ...deko, stoff: 'glatt', rund: 0.006 }); }
+    lege(m, br, y + hh - 0.06, 0.06, dicke + 0.02, zarge, { ...deko, stoff: 'glatt' }); lege(m, br + 0.14, y + hh - 0.055, 0.11, dicke + 0.07, zarge, { ...deko, stoff: 'glatt', rund: 0.006 });
     pos = m + br / 2;
   }
   stueck(pos, e, y, h);

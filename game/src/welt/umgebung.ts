@@ -91,11 +91,12 @@ function wegeUndPlaetze(l: Lagen, m: Maske, k: Karte, winter: boolean) {
     } else { l.band(w.g, w.b, s(WEG), 'kies', w.b > 4 ? 2 : 3); m.band(w.g, w.b + 0.2); }
   }
   // Zufahrt vor dem Haus, Vorplatz mit Pflaster und Rautenband
-  l.rechteck(0, -10, 31, 19, s(0xb9b3a8), 'pflaster', 7); l.rechteck(0, -21, 9, 4, s(0xb9b3a8), 'pflaster', 7); m.rechteck(-15.5, -23, 15.5, 0);
-  for (let z = -20; z < -4; z += 2.4) l.rechteck(0, z, 1.15, 1.15, z % 4.8 ? s(0xd3a06c) : s(0x6f95b8), 'pflaster', 8, Math.PI / 4);
+  l.rechteck(0, -10, 31, 19, s(0x9f9a90), 'pflaster', 7); l.rechteck(0, -21, 9, 4, s(0x9f9a90), 'pflaster', 7); m.rechteck(-15.5, -23, 15.5, 0);
+  // Leitstreifen aus dunkleren Steinen zum Eingang (statt bunter Rauten)
+  l.rechteck(0, -12.2, 0.6, 17.4, s(0x7f7a72), 'pflaster', 8);
   l.band([[-160, -23.5], [54, -23.5]], 3.4, s(WEG), 'kies', 4); m.band([[-160, -23.5], [54, -23.5]], 3.6);
   // Schulgarten
-  l.rechteck(0, 86.6, 13, 5, s(0xb9b3a8), 'pflaster', 7); m.rechteck(-6.5, 84, 6.5, 89.2);
+  l.rechteck(0, 86.6, 13, 5, s(0x9f9a90), 'pflaster', 7); m.rechteck(-6.5, 84, 6.5, 89.2);
   // Kieswege zwischen den Beeten, dazwischen Wiese
   for (const [x, z, br, t] of [[0, 94, 3, 10], [0, 111, 3, 5], [0, 95.8, 30, 1.7], [0, 105.4, 30, 1.7], [-8, 100.6, 1.7, 10], [8, 100.6, 1.7, 10]]) { l.rechteck(x, z, br, t, s(0xcbb387), 'erde', 8); m.rechteck(x - br / 2, z - t / 2, x + br / 2, z + t / 2); }
   for (const [x, z] of [[-10.5, 94], [-10.5, 97.6], [-5.4, 97.6], [10.5, 97.6], [5.4, 97.6], [10.5, 107.5], [5.4, 107.5], [-5.4, 107.5]]) m.rechteck(x - 1.8, z - 0.8, x + 1.8, z + 0.8);

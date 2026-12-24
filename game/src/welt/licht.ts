@@ -45,7 +45,7 @@ export class Raumlicht {
     this.stand = tag;
     const d = this.d, l0 = this.l0, l1 = this.l1;
     // abends sind die Lampen etwas kräftiger, weil sie allein leuchten
-    const la = 0.85 + 0.3 * (1 - tag), tg = [tag * farbe.r, tag * farbe.g, tag * farbe.b];
+    const la = 1.7 + 0.5 * (1 - tag), tg = [tag * farbe.r, tag * farbe.g, tag * farbe.b];
     for (let i = 0; i < N; i++) {
       let hd = 0, hl = 0;
       for (let k = 0; k < 3; k++) {

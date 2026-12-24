@@ -10,7 +10,7 @@ import { TUER_BREITE, TUER_HOEHE } from './gebaeude';
 import { ATRIUM, BODEN, GALERIE, GRUBE, LOCH, OG2, RH, STUFE } from './masse';
 import { deko, F, LAMPE, licht, lautsprecher, nummernschild, pflanze, rasterleuchte, schriftzug, sofa, stuhl, tisch, tuerblatt, tuerZu, uhr, vorhang, wand, type Haenge, type Oeffnung } from './moebel';
 import { baueRaeume } from './raeume';
-import { christbaum, formenAmHimmel, kunstbild, pinnwand } from './schmuck';
+import { christbaum, kunstbild, pinnwand } from './schmuck';
 import { turnsaal } from './turnsaal';
 import { jahreszeit } from '../kern/stand';
 
@@ -36,14 +36,14 @@ export function baueInnen(b: Bauer, szene: THREE.Scene): Schilder {
   return schilder;
 }
 
-/** Cremefarbene Rauten und Rechtecke, wild verstreut im blauen Boden */
-function streue(b: Bauer, y: number, saat: number, felder: [number, number, number, number][], dichte: number, farbe: number = F.CREME) {
+/** Rauten als Einlagen im blauen Boden: Ton in Ton und alle gleich gedreht, damit sie als Belag lesbar sind und nicht wie verlorene Blätter aussehen */
+function streue(b: Bauer, y: number, saat: number, felder: [number, number, number, number][], dichte: number, farbe: number = F.EINLAGE) {
   const r = pseudoZufall(saat), gesetzt: [number, number][] = [];
-  for (const [ax, az, bx, bz] of felder) for (let i = 0, n = Math.round((bx - ax) * (bz - az) * dichte); i < n; i++) {
+  for (const [ax, az, bx, bz] of felder) for (let i = 0, n = Math.round((bx - ax) * (bz - az) * dichte * 0.6); i < n; i++) {
     const g = 0.42 + r() * 0.35, x = ax + g / 2 + r() * (bx - ax - g), z = az + g / 2 + r() * (bz - az - g);
-    if (gesetzt.some(([p, q]) => Math.hypot(p - x, q - z) < 1.05)) continue;
+    if (gesetzt.some(([p, q]) => Math.hypot(p - x, q - z) < 1.6)) continue;
     gesetzt.push([x, z]);
-    b.box(x, y, z, g, 0.004, g * (r() < 0.4 ? 0.55 : 1), farbe, { ...deko, drehung: r() * 3.14, stoff: 'lino' });
+    b.box(x, y - 0.0025, z, g, 0.004, g, farbe, { ...deko, drehung: Math.PI / 4, stoff: 'lino' });
   }
 }
 
@@ -134,8 +134,8 @@ function atrium(b: Bauer, haenge: Haenge) {
     for (const s of [-1, 1]) { b.box(s * (ix - 0.006), y + h - STUFE, (i0 + i1) / 2, 0.012, STUFE - 0.03, i1 - i0, 0xd9b98c, { ...deko, stoff: 'lino' }); b.box(s * (ix - 0.01), y + h - 0.03, (i0 + i1) / 2, 0.03, 0.034, i1 - i0, 0x9d8a6c, deko); }
     // Unregelmäßige Podeste und blaue Trittpolster
     if (oben) continue;
-    for (const s of [-1, 1]) for (let z = i0 + 1.2 + r() * 1.5; z < i1 - 1.4; z += 2.6 + r() * 2.6) if (r() < 0.8) b.box(s * (ix + 0.42), y + h, z, 0.5, 0.05, 0.5 + r() * 0.5, r() < 0.75 ? 0x3a6ea6 : F.CREME, { ...deko, stoff: 'gewebe', rund: 0.02 });
-    for (const [z, d] of [[i0, -1], [i1, 1]]) for (let x = -ix + 1 + r() * 1.5; x < ix - 1; x += 2.4 + r() * 2.6) if (r() < 0.8) b.box(x, y + h, z + d * 0.42, 0.5 + r() * 0.5, 0.05, 0.5, r() < 0.75 ? 0x3a6ea6 : F.CREME, { ...deko, stoff: 'gewebe', rund: 0.02 });
+    for (const s of [-1, 1]) for (let z = i0 + 1.2 + r() * 1.5; z < i1 - 1.4; z += 2.6 + r() * 2.6) if (r() < 0.8) b.box(s * (ix + 0.42), y + h, z, 0.5, 0.05, 0.5 + r() * 0.5, r() < 0.75 ? 0x3c6590 : F.CREME, { ...deko, stoff: 'gewebe', rund: 0.02 });
+    for (const [z, d] of [[i0, -1], [i1, 1]]) for (let x = -ix + 1 + r() * 1.5; x < ix - 1; x += 2.4 + r() * 2.6) if (r() < 0.8) b.box(x, y + h, z + d * 0.42, 0.5 + r() * 0.5, 0.05, 0.5, r() < 0.75 ? 0x3c6590 : F.CREME, { ...deko, stoff: 'gewebe', rund: 0.02 });
   }
   streue(b, BODEN, 33, [[x0, z0, x1, RAND.z0], [x0, RAND.z1, x1, z1], [x0, RAND.z0, -RAND.x, RAND.z1], [RAND.x, RAND.z0, x1, RAND.z1]], 0.3);
   // Kleine Bühne für das Blitzquiz
@@ -162,12 +162,12 @@ function atrium(b: Bauer, haenge: Haenge) {
   for (const s of [-1, 1]) for (const z of [12.3, 31.75]) b.box(s * 4.4, BODEN, z, 0.62, RH, 0.62, z < 20 ? F.ROTBRAUN : F.BETON, { stoff: z < 20 ? 'glatt' : 'beton', rund: 0.02 });
   notausgang(b, haenge, -4.4, BODEN + 2.75, 12.64, 0); notausgang(b, haenge, 4.4, BODEN + 2.75, 31.42, Math.PI);
   // Schwarze Bühnenvorhänge zwischen den Säulen am Eingang
-  for (const s of [-1, 1]) { vorhang(b, 'x', 12.25, s > 0 ? 4.75 : -6.4, s > 0 ? 6.4 : -4.75, BODEN + 0.04, RH - 0.1, 0x17181c, 0.09, 6); vorhang(b, 'x', 12.25, s > 0 ? 7.9 : -8.95, s > 0 ? 8.95 : -7.9, BODEN + 0.04, RH - 0.1, 0x17181c, 0.09, 6); b.box(s * 6.85, BODEN + RH - 0.1, 12.25, 4.4, 0.05, 0.08, 0x2a2c30, deko); }
+  for (const s of [-1, 1]) { vorhang(b, 'x', 12.25, s > 0 ? 4.75 : -6.4, s > 0 ? 6.4 : -4.75, BODEN + 0.04, RH - 0.1, 0x2d3037, 0.09, 6); vorhang(b, 'x', 12.25, s > 0 ? 7.9 : -8.95, s > 0 ? 8.95 : -7.9, BODEN + 0.04, RH - 0.1, 0x2d3037, 0.09, 6); b.box(s * 6.85, BODEN + RH - 0.1, 12.25, 4.4, 0.05, 0.08, 0x2a2c30, deko); }
   uhr(b, 0, 3.42, 14.52, 0, 0.36); uhr(b, 0, 3.42, 14.45, Math.PI, 0.36);
 
   // Buffet: Theke, Rollladen, Regal, Schriftzug
   const bz = 21.6;
-  b.box(x1 - 0.55, BODEN, bz, 0.7, 1.02, 3.8, 0xc9502f, { moebel: true, stoff: 'glatt' }); b.box(x1 - 0.55, BODEN + 1.02, bz, 0.86, 0.045, 3.95, 0xe9e4d8, { ...deko, rund: 0.015 });
+  b.box(x1 - 0.55, BODEN, bz, 0.7, 1.02, 3.8, 0x9a5d48, { moebel: true, stoff: 'glatt' }); b.box(x1 - 0.55, BODEN + 1.02, bz, 0.86, 0.045, 3.95, 0xe9e4d8, { ...deko, rund: 0.015 });
   for (let i = 0; i < 14; i++) b.box(x1 - 0.05, BODEN + 2.62 - i * 0.045, bz, 0.05, 0.04, 3.6, i % 2 ? 0xb9bfc2 : 0xaab1b5, { ...deko, stoff: 'metall' });
   b.box(x1 - 0.02, BODEN + 1.05, bz, 0.05, 1.0, 3.6, 0x4a3426, { ...deko, stoff: 'holz' });
   for (let e = 0; e < 2; e++) { b.box(x1 - 0.14, BODEN + 1.32 + e * 0.36, bz, 0.22, 0.02, 3.5, F.ERLE, { ...deko, stoff: 'holz' }); for (let i = 0; i < 22; i++) { const f = [0xd9443a, 0x3f8f6a, 0xf0b63a, 0x3f77b5, 0xf4efe2, 0x8a4a2a][Math.floor(r() * 6)]; if (r() < 0.55) b.zylinder(x1 - 0.14, BODEN + 1.34 + e * 0.36, bz - 1.68 + i * 0.16, 0.032, 0.036, 0.21, f, { ...deko, seiten: 10 }); else b.box(x1 - 0.14, BODEN + 1.34 + e * 0.36, bz - 1.68 + i * 0.16, 0.1, 0.13 + r() * 0.08, 0.11, f, deko); } }
@@ -185,7 +185,6 @@ function atrium(b: Bauer, haenge: Haenge) {
   tisch(b, -13.2, BODEN, 34.6, 0.7, 1.6, 0xf3efe4, F.STAHL); pflanze(b, 12.9, BODEN, 36.2, 1.5); pflanze(b, -12.9, BODEN, 36.3, 1.4); pflanze(b, -13, BODEN, 10, 1.3);
   for (const x of [-11.5, 11.4]) lautsprecher(b, x, BODEN + 2.9, 9.12, 0);
   for (const s of [-1, 1]) haenge(kunstbild(s > 0 ? 3 : 7, 1.5, 1.15), s * 10.4, BODEN + 1.95, z1 - 0.02, Math.PI);
-  formenAmHimmel(b);
   if (jahreszeit() === 'winter') christbaum(b, 11.6, BODEN, 10.9, 0.6);
 
   // Leuchten unter dem Rundgang
@@ -251,8 +250,8 @@ function galerie(b: Bauer, haenge: Haenge) {
   const tuer = (t: string, nr: string, f: string, z: number, d: number) => { haenge(schild([t], 1.9, 0.36, f), x1 - 0.02, y + 2.7, z, O); haenge(nummernschild(nr), x1 - 0.012, y + 1.62, z - d, O); };
   tuer('Lehrer:innenzimmer', '101|LEHRER:INNEN', '#4c8a4a', 16, 1.35); tuer('Direktion', '104|DIREKTION', '#8a5a34', 27, 1.0); tuer('Sekretariat', '105|SEKRETARIAT', '#e0633c', 33.2, 1.0);
   // Textiles Werken: gelbe Wand mit Buchstaben
-  b.box(x0 + 0.012, y + 1.02, 33.2, 0.02, H - 1.02, 7, 0xf3d774, { ...deko, stoff: 'putz' });
-  haenge(schriftzug('TEXTILES WERKEN', 4.6, 0.55, '#fdfbf2', '#f3d774'), x0 + 0.03, y + 2.72, 33.2, W);
+  b.box(x0 + 0.012, y + 1.02, 33.2, 0.02, H - 1.02, 7, 0xd9cfae, { ...deko, stoff: 'putz' });
+  haenge(schriftzug('TEXTILES WERKEN', 4.6, 0.55, '#fbf9f2', '#d9cfae'), x0 + 0.03, y + 2.72, 33.2, W);
   tuerZu(b, haenge, x0, y, 33.6, W, F.GELB, '112|TEXTILES|WERKEN'); tuerZu(b, haenge, x0, y, 11.4, W, F.GELB, '110|WERKEN');
   for (let i = 0; i < 4; i++) haenge(kunstbild(i + 1, 0.8, 0.8), x0 + 0.03, y + 1.75, 30.4 + (i > 1 ? 4.6 : 0) + (i % 2) * 0.95, W);
 
@@ -270,9 +269,7 @@ function galerie(b: Bauer, haenge: Haenge) {
   rasterleuchte(b, 0, y + 2.6, km, 1.5, 'x');
   // Bänke, Sofas, Schaumstoff-Requisiten
   for (const x of [-6.6, 6.6]) { b.box(x, y + 0.42, 9.42, 1.9, 0.045, 0.42, F.ERLE, { moebel: true, stoff: 'holz', rund: 0.015 }); for (const k of [-0.8, 0.8]) b.box(x + k, y, 9.42, 0.05, 0.42, 0.36, F.STAHL, deko); }
-  sofa(b, -4.6, y, 36.35, 0, 2.1, 0x3b6f9f); sofa(b, 4.6, y, 36.35, 0, 2.1, 0xc9683a); pflanze(b, 7, y, 36.3, 1.3); pflanze(b, -7, y, 36.3, 1.2); pflanze(b, 13, y, 9.7, 1.2);
-  b.form(new THREE.TorusGeometry(0.36, 0.13, 12, 26, 4.6), new THREE.Matrix4().makeRotationZ(-0.6).setPosition(6, y + 1.55, LOCH.z1), 0xd99a4a, { ...deko, stoff: 'gewebe' }); // Riesenkipferl aus Schaumstoff
-  b.box(-6.2, y + 1.03, LOCH.z1, 1.5, 0.22, 0.24, 0xf0b63a, { ...deko, rund: 0.05, kippZ: 0.05 }); b.zylinder(-5.28, y + 1.04, LOCH.z1, 0.02, 0.13, 0.25, 0xe6c79a, { ...deko, kippZ: -1.52 }); // Riesenbleistift
+  sofa(b, -4.6, y, 36.35, 0, 2.1, 0x3b6f9f); sofa(b, 4.6, y, 36.35, 0, 2.1, 0x7d858c); pflanze(b, 7, y, 36.3, 1.3); pflanze(b, -7, y, 36.3, 1.2); pflanze(b, 13, y, 9.7, 1.2);
 
   // Decke des Atriums mit großem Oberlicht
   const ox = 3.7, a0 = 17.9, a1 = 31.1, dy = OG2 - 0.4, o: BauOpt = { ...deko, stoff: 'akustik' };
@@ -353,7 +350,7 @@ function stock2(b: Bauer, haenge: Haenge) {
   for (let i = 0; i < 4; i++) haenge(kunstbild(i + 3, 1.1, 0.85), [-10.5, -4, 4, 10.5][i], y + 1.85, z1 - 0.02, Math.PI);
   for (const [x, z] of [[-11.6, 9.42], [0, 9.42], [11.6, 9.42]]) { b.box(x, y + 0.42, z, 1.9, 0.045, 0.42, F.ERLE, { moebel: true, stoff: 'holz', rund: 0.015 }); for (const k of [-0.8, 0.8]) b.box(x + k, y, z, 0.05, 0.42, 0.36, F.STAHL, deko); }
   // Spinde an der Ostwand
-  const sf = [0x3f77b5, 0xe0a030, 0x3f8f6a]; for (let i = 0; i < 7; i++) { const z = 23 + i * 0.42; b.box(x1 - 0.22, y, z, 0.42, 1.8, 0.4, sf[Math.floor(i / 3) % 3], { ...deko, rund: 0.01 }); b.box(x1 - 0.44, y + 0.98, z + 0.13, 0.02, 0.1, 0.02, F.ALU, deko); for (let k = 0; k < 4; k++) b.box(x1 - 0.434, y + 1.5 + k * 0.05, z, 0.006, 0.012, 0.2, 0x1d2a36, deko); } b.kollision(x1 - 0.22, y + 0.9, 24.26, 0.44, 1.8, 2.95, undefined, true);
+  const sf = [0x3c6590, 0x9aa1a5, 0x55779a]; for (let i = 0; i < 7; i++) { const z = 23 + i * 0.42; b.box(x1 - 0.22, y, z, 0.42, 1.8, 0.4, sf[Math.floor(i / 3) % 3], { ...deko, rund: 0.01 }); b.box(x1 - 0.44, y + 0.98, z + 0.13, 0.02, 0.1, 0.02, F.ALU, deko); for (let k = 0; k < 4; k++) b.box(x1 - 0.434, y + 1.5 + k * 0.05, z, 0.006, 0.012, 0.2, 0x1d2a36, deko); } b.kollision(x1 - 0.22, y + 0.9, 24.26, 0.44, 1.8, 2.95, undefined, true);
   pflanze(b, 13, y, 36.3, 1.4); pflanze(b, -13, y, 36.3, 1.2); pflanze(b, 13, y, 9.7, 1.2); pflanze(b, -9.7, y, 13.4, 1.1);
 }
 
@@ -372,7 +369,7 @@ function suedgang(b: Bauer, haenge: Haenge) {
   }
   wand(b, 'x', a1 + 0.1, -X, X, BODEN, RH, 0.2, F.WEISS, [[0, 2.7, 2.6]], F.SOCKEL);
   // Rückwand der Atriumwand im Gang
-  const f = [0x3f77b5, 0xd9643c, 0x2f9c95, 0xe4a93a, 0xc94a68, 0x7f58a8];
+  const f = [0x3c6590, 0x9aa1a5, 0x55779a, 0xc3c7c8, 0x2f4f72, 0x868e94]; // Spinde in Blau und Grau
   for (const s of [-1, 1]) {
     for (let i = 0; i < 18; i++) {
       const x = s * (2.9 + i * 0.44); b.box(x, BODEN + 0.08, a1 - 0.25, 0.425, 1.8, 0.46, f[(Math.floor(i / 3) + (s > 0 ? 0 : 3)) % 6], { ...deko, rund: 0.01 });

@@ -32,6 +32,17 @@ export function bildtonEinrichten(renderer: THREE.WebGLRenderer) {
   renderer.toneMapping = THREE.CustomToneMapping;
 }
 
+/** Vorab-Probe auf einer Wegwerf-Zeichenfläche: Kann dieses Gerät in Gleitkomma-Bilder zeichnen? Danach richtet sich, ob die Zeichenfläche ihre eigene Kantenglättung braucht. */
+export function bildketteMoeglich(): boolean {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    if (!gl) return false;
+    const ok = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return ok;
+  } catch { return false; }
+}
+
 const VS = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }';
 /** Liest die nachgeführte Belichtung einmal je Ecke statt für jeden Bildpunkt */
 const VS_BEL = 'varying vec2 vUv; varying float vBel; uniform sampler2D tBel; uniform float uBel; void main(){ vUv=uv; vBel=uBel*texture2D(tBel,vec2(.5)).r; gl_Position=vec4(position.xy,0.,1.); }';
@@ -65,7 +76,7 @@ void main(){ float s=0.; for(int y=0;y<4;y++) for(int x=0;x<4;x++){ vec3 c=textu
 /** Belichtung wie das Auge langsam nachführen. Gleicht nur einen Teil aus: Dunkle Räume bleiben dunkler als helle. */
 const BEL_FS = KOPF + /* glsl */ `uniform sampler2D tMess, tAlt; uniform float uBel, uRate, uNeu;
 void main(){ float s=0., g=0.; for(int y=0;y<8;y++) for(int x=0;x<16;x++){ vec2 u=(vec2(x,y)+.5)/vec2(16.,8.); vec2 d=(u-vec2(.5,.45))*vec2(1.,.8); float w=1.-.75*smoothstep(.1,.5,length(d)); s+=texture2D(tMess,u).r*w; g+=w; }
-  float mittel=exp2(s/g)*uBel; float ziel=clamp(pow(.30/max(mittel,1e-4),.62),.62,2.1); float alt=texture2D(tAlt,vec2(.5)).r;
+  float mittel=exp2(s/g)*uBel; float ziel=clamp(pow(.25/max(mittel,1e-4),.62),.62,2.1); float alt=texture2D(tAlt,vec2(.5)).r;
   float r=uRate*(abs(log2(ziel/max(alt,1e-3)))>.8?4.:1.); gl_FragColor=vec4(uNeu>.5?ziel:mix(alt,ziel,clamp(r,0.,1.)),0.,0.,1.); }`;
 /**
  * Letzter Schritt, alles in einem Durchgang über das volle Bild: Kantenglättung (FXAA, gerechnet auf

@@ -10,15 +10,16 @@ interface Stimmung {
   hemiOben: number; hemiUnten: number; hemi: number; nacht: number;
 }
 
+// Sonne zu Himmel am Tag etwa 4 : 1 auf besonnten Flächen: klare Schatten, die kühl bleiben, aber durchzeichnet sind
 const TABELLE: Stimmung[] = [
-  { h: 0, oben: 0x07102a, horizont: 0x1d2b50, sonne: 0x9db7ff, staerke: 0.5, hemiOben: 0x6073a4, hemiUnten: 0x2c3247, hemi: 1.25, nacht: 1 },
-  { h: 5.2, oben: 0x14234c, horizont: 0x5a5f8a, sonne: 0xa9b8f0, staerke: 0.5, hemiOben: 0x6a80ba, hemiUnten: 0x343a54, hemi: 1.21, nacht: 0.9 },
-  { h: 7, oben: 0x3f7cc0, horizont: 0xffd0a0, sonne: 0xffbd7c, staerke: 2.8, hemiOben: 0xbcd4fa, hemiUnten: 0xa88f7a, hemi: 2.35, nacht: 0.15 },
-  { h: 9.5, oben: 0x2f78c8, horizont: 0xcfe4f0, sonne: 0xfff0d6, staerke: 3.8, hemiOben: 0xdbe6f6, hemiUnten: 0xb5ab96, hemi: 2.59, nacht: 0 },
-  { h: 16, oben: 0x2e74c4, horizont: 0xd4e6ee, sonne: 0xffeccb, staerke: 3.7, hemiOben: 0xdbe6f6, hemiUnten: 0xb5ab96, hemi: 2.59, nacht: 0 },
-  { h: 18.8, oben: 0x365a9e, horizont: 0xffa868, sonne: 0xff8a45, staerke: 3.0, hemiOben: 0xb4b8e6, hemiUnten: 0x967468, hemi: 2.19, nacht: 0.4 },
-  { h: 20.5, oben: 0x16244f, horizont: 0x755a84, sonne: 0xa8a8e8, staerke: 0.6, hemiOben: 0x6a76b8, hemiUnten: 0x3a354e, hemi: 1.21, nacht: 0.95 },
-  { h: 24, oben: 0x07102a, horizont: 0x1d2b50, sonne: 0x9db7ff, staerke: 0.5, hemiOben: 0x6073a4, hemiUnten: 0x2c3247, hemi: 1.25, nacht: 1 },
+  { h: 0, oben: 0x050b20, horizont: 0x141f3e, sonne: 0x9db7ff, staerke: 0.34, hemiOben: 0x55689c, hemiUnten: 0x23283c, hemi: 0.5, nacht: 1 },
+  { h: 5.2, oben: 0x101d42, horizont: 0x4c527c, sonne: 0xa9b8f0, staerke: 0.34, hemiOben: 0x6176b2, hemiUnten: 0x2c3149, hemi: 0.55, nacht: 0.9 },
+  { h: 7, oben: 0x3b76ba, horizont: 0xf6cfa6, sonne: 0xffbd7c, staerke: 4.0, hemiOben: 0xb4cdf6, hemiUnten: 0x8f7a68, hemi: 1.25, nacht: 0.15 },
+  { h: 9.5, oben: 0x2c70be, horizont: 0xc3dcec, sonne: 0xfff1da, staerke: 5.6, hemiOben: 0xc9dcfa, hemiUnten: 0x9a9384, hemi: 1.55, nacht: 0 },
+  { h: 16, oben: 0x2b6cba, horizont: 0xc8deea, sonne: 0xffedcf, staerke: 5.5, hemiOben: 0xc9dcfa, hemiUnten: 0x9a9384, hemi: 1.55, nacht: 0 },
+  { h: 18.8, oben: 0x315292, horizont: 0xf7a56a, sonne: 0xff8a45, staerke: 3.6, hemiOben: 0xa3a8dc, hemiUnten: 0x7c6258, hemi: 1.0, nacht: 0.45 },
+  { h: 20.5, oben: 0x121e44, horizont: 0x5f4a72, sonne: 0xa8a8e8, staerke: 0.4, hemiOben: 0x5f6cae, hemiUnten: 0x2c2a40, hemi: 0.52, nacht: 0.95 },
+  { h: 24, oben: 0x050b20, horizont: 0x141f3e, sonne: 0x9db7ff, staerke: 0.34, hemiOben: 0x55689c, hemiUnten: 0x23283c, hemi: 0.5, nacht: 1 },
 ];
 
 /** Wolkendecke als kachelbares Bild: einmal beim Laden berechnet */
@@ -48,7 +49,7 @@ export class Himmel {
   leuchtend: { mat: THREE.MeshLambertMaterial; staerke: number }[] = [];
   private letzteStunde = -1;
 
-  constructor(private szene: THREE.Scene, _bauer: Bauer, renderer: THREE.WebGLRenderer) {
+  constructor(private szene: THREE.Scene, private bauer: Bauer, renderer: THREE.WebGLRenderer) {
     this.kuppel = new THREE.Mesh(
       new THREE.SphereGeometry(900, 40, 24),
       new THREE.ShaderMaterial({
@@ -57,14 +58,19 @@ export class Himmel {
         vertexShader: 'varying vec3 v; void main(){ v = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
         fragmentShader: /* glsl */ `varying vec3 v; uniform vec3 oben, horizont, sonne, richtung; uniform float nacht, zeit, menge; uniform sampler2D wo;
           float z(vec3 p){ return fract(sin(dot(p, vec3(12.9898,78.233,37.719)))*43758.5453); }
-          float dichte(vec2 p){ return texture2D(wo,p+vec2(zeit*.00045,zeit*.0002)).r*.72+texture2D(wo,p*2.7-vec2(zeit*.0007,0.)).g*.28; }
+          float dichte(vec2 p){ return texture2D(wo,p+vec2(zeit*.00045,zeit*.0002)).r*.78+texture2D(wo,p*3.1-vec2(zeit*.0007,0.)).g*.22; }
           void main(){ vec3 d = normalize(v); float h = clamp(d.y,0.,1.); vec3 S=normalize(richtung);
-            vec3 c = mix(horizont, oben, 1.-pow(1.-h,2.6)); float s = max(dot(d,S),0.);
-            c += sonne*(pow(s,6.)*.10+pow(s,60.)*.22)*mix(1.,.35,nacht)*(1.-h*.4);
-            vec3 schein=sonne*smoothstep(.99955,.99975,s)*mix(14.,2.2,nacht);
-            if(d.y>.015){ vec2 p=d.xz/(d.y+.12)*.085; float n=dichte(p), g=1.-menge*.62; float w=smoothstep(g-.10,g+.17,n)*smoothstep(.015,.13,d.y);
-              float n2=dichte(p+S.xz*.012); float hell=clamp(.62+(n-n2)*5.,0.,1.); float dick=smoothstep(g,g+.3,n);
-              vec3 wf=mix(mix(horizont,oben,.35)*.86,vec3(1.)*mix(1.12,.16,nacht)*mix(vec3(1.),sonne,.38),hell); wf=mix(wf,wf*.80,dick*.6); wf+=sonne*pow(s,14.)*.42*(1.-dick)*(1.-nacht*.8); c=mix(c,wf,w*.94); schein*=1.-w; }
+            // Verlauf: am Horizont heller Dunst, nach oben rasch tiefer; um die Sonne ein weiter, heller Hof
+            vec3 c = mix(horizont, oben, 1.-pow(1.-h,3.4)); float s = max(dot(d,S),0.); float dunst=pow(1.-h,9.);
+            c = mix(c, horizont*1.12+vec3(.03), dunst*.65*(1.-nacht));
+            c += sonne*(pow(s,5.)*.16+pow(s,40.)*.3+pow(s,400.)*.8)*mix(1.,.3,nacht)*(1.-h*.4);
+            vec3 schein=sonne*smoothstep(.99955,.99975,s)*mix(30.,2.4,nacht);
+            if(d.y>.012){ // Haufenwolken: klare Ränder, helle Sonnenseite, graublaue Unterseite, zum Horizont hin im Dunst
+              vec2 p=d.xz/(d.y+.16)*.2; float n=dichte(p), g=.83-menge*.62; float w=smoothstep(g-.035,g+.085,n)*smoothstep(.012,.10,d.y);
+              float n2=dichte(p+S.xz*.02); float hell=clamp(.50+(n-n2)*7.,0.,1.); float dick=smoothstep(g,g+.26,n);
+              vec3 schatten=mix(horizont,oben,.42)*mix(.80,.55,dick), licht=mix(vec3(1.),sonne,.45)*mix(1.38,.14,nacht);
+              vec3 wf=mix(schatten,licht,hell*(1.-dick*.35)); wf+=sonne*pow(s,10.)*.5*(1.-dick)*(1.-nacht*.8);
+              wf=mix(wf,horizont*1.1,pow(1.-h,6.)*.8); c=mix(c,wf,w*.96); schein*=1.-w; }
             c+=schein; vec3 q = floor(d*210.); float st = step(.9972, z(q)) * nacht * smoothstep(.08,.4,d.y); c += st*(.35+.65*z(q+1.))*.8;
             gl_FragColor = vec4(c,1.);
             #include <tonemapping_fragment>
@@ -74,7 +80,7 @@ export class Himmel {
     );
     this.kuppel.renderOrder = 0.9; this.kuppel.frustumCulled = false; this.kuppel.name = 'himmel';
     szene.add(this.kuppel, this.hemi, this.sonne, this.sonne.target);
-    szene.fog = new THREE.Fog(0xffffff, 110, 780);
+    szene.fog = new THREE.Fog(0xffffff, 24, 640); // Dunst beginnt schon nah: Die Ferne wird heller und blauer
     const s = this.sonne;
     s.castShadow = true; s.shadow.mapSize.set(2048, 2048);
     Object.assign(s.shadow.camera, { left: -44, right: 44, top: 44, bottom: -44, near: 1, far: 240 });
@@ -106,7 +112,7 @@ export class Himmel {
     const u = this.kuppel.material.uniforms, hor = mix(a.horizont, b.horizont), oben = mix(a.oben, b.oben), sf = mix(a.sonne, b.sonne);
     u.oben.value.copy(oben); u.horizont.value.copy(hor); u.sonne.value.copy(sf);
     this.nacht = zahl(a.nacht, b.nacht); u.nacht.value = this.nacht;
-    (this.szene.fog as THREE.Fog).color.copy(hor).lerp(oben, 0.12);
+    (this.szene.fog as THREE.Fog).color.copy(hor).lerp(oben, 0.2);
     // Sonnenbahn: Osten (+x) über Süden (+z) nach Westen (-x); nachts steht der Mond im Süden
     const tag = h > 6 && h < 20, w = tag ? ((h - 6) / 14) * Math.PI : 1.15;
     this.richtung.set(Math.cos(w), Math.max(0.26, Math.sin(w) * 0.95), 0.62 * Math.sin(w) - 0.12).normalize();
@@ -114,11 +120,13 @@ export class Himmel {
     this.hemi.color.copy(mix(a.hemiOben, b.hemiOben)); this.hemi.groundColor.copy(mix(a.hemiUnten, b.hemiUnten)); this.hemi.intensity = zahl(a.hemi, b.hemi);
     if (jahreszeit() === 'winter') this.hemi.groundColor.lerp(new THREE.Color(0xdfe8f2), 0.45 * (1 - this.nacht));
     for (const l of this.leuchtend) l.mat.emissiveIntensity = l.staerke * this.nacht;
+    // Lampen sind heller als Weiß (die Bildkette lässt sie überstrahlen), abends deutlich
+    this.bauer.material.leucht.color.setScalar(2.6 + 4.4 * this.nacht);
     // Werte für die Innenräume, Fenster und fernen Bäume
     this.tag = 1 - this.nacht * 0.96; this.tagFarbe.setRGB(1, 1, 1).lerp(hor, 0.35).multiplyScalar(1.05);
     gemeinsam.uHimmelF.value.copy(hor).lerp(oben, 0.25).multiplyScalar(1.02); gemeinsam.uNacht.value = this.nacht;
     gemeinsam.uSonneR.value.copy(this.richtung); gemeinsam.uSonneF.value.copy(sf).multiplyScalar(1.35 * Math.max(0, 1 - this.nacht * 1.6));
-    gemeinsam.uBaumL.value.copy(sf).multiplyScalar(this.sonne.intensity * 0.21).add(this.hemi.color.clone().lerp(this.hemi.groundColor, 0.3).multiplyScalar(this.hemi.intensity * 0.32));
+    gemeinsam.uBaumL.value.copy(sf).multiplyScalar(this.sonne.intensity * 0.12).add(this.hemi.color.clone().lerp(this.hemi.groundColor, 0.3).multiplyScalar(this.hemi.intensity * 0.3));
   }
 
   update(_dt: number, zeit: number, pos: THREE.Vector3, innen: boolean) {

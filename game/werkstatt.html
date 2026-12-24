@@ -3,21 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Eigene Aufgaben für das Schmelz-Spiel schreiben, prüfen und ausprobieren.">
-  <title>Aufgaben-Werkstatt · Schmelz</title>
+  <meta name="description" content="Aus dem eigenen Arbeitsblatt eine Quest für das Schmelz-Spiel machen: Material einfügen, benennen, Link oder Datei an die Klasse geben. Ohne Konto.">
+  <title>Quest-Werkstatt · Schmelz</title>
 </head>
 <body class="seite">
-  <main>
-    <nav><a href="./index.html">Zum Spiel</a><a href="./pruefung.html">Codes prüfen</a></nav>
-    <h1>Aufgaben-Werkstatt</h1>
-    <p>Schreib hier eigene Aufgaben, sieh sie dir in der Vorschau an und spiel sie in der Schule zur Probe. Dein Entwurf bleibt in diesem Browser. Zum Weitergeben lädst du ihn als Tabelle herunter.</p>
-    <div class="reihe" id="leiste"></div>
-    <div class="werkstatt">
-      <section class="kasten"><h2 id="listen-titel">Aufgaben</h2><ul class="aufgaben-liste" id="liste"></ul><div class="reihe" id="listen-knoepfe"></div></section>
-      <section class="kasten" id="editor"></section>
-    </div>
-  </main>
-  <div id="meldungen" aria-live="polite"></div>
+  <main id="werkstatt"></main>
+  <div id="meldungen" role="status" aria-live="polite"></div>
+  <noscript>Diese Seite braucht JavaScript.</noscript>
   <script type="module" src="./src/werkstatt.ts"></script>
 </body>
 </html>

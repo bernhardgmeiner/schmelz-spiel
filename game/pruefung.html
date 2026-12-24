@@ -8,17 +8,17 @@
 </head>
 <body class="seite">
   <main>
-    <nav><a href="./index.html">Zum Spiel</a><a href="./werkstatt.html">Aufgaben-Werkstatt</a></nav>
-    <h1>Codes prüfen</h1>
-    <p>Füge die Abschlusscodes deiner Klasse ein, zum Beispiel aus Teams kopiert. Text rundherum stört nicht. Alles bleibt in diesem Browser, nichts wird gesendet.</p>
-    <textarea id="code-eingabe" aria-label="Abschlusscodes" placeholder="SCHMELZ-…"></textarea>
-    <div class="reihe"><button class="haupt" id="pruefen">Prüfen</button><button id="speichern" hidden>Als Tabelle speichern</button></div>
-    <div class="uebersicht" id="uebersicht"></div>
+    <nav><a href="./index.html" id="n-spiel">Zum Spiel</a><a href="./werkstatt.html" id="n-werkstatt">Quest-Werkstatt</a></nav>
+    <h1 id="titel">Codes prüfen</h1>
+    <p id="text"></p>
+    <textarea id="code-eingabe" placeholder="SCHMELZ-…"></textarea>
+    <div class="reihe"><button class="haupt" id="pruefen">Prüfen</button><button id="speichern" hidden></button></div>
+    <div class="uebersicht" id="uebersicht" role="status"></div>
     <div class="tabelle-wrap" id="tabelle-wrap" hidden><table id="tabelle">
-      <thead><tr><th>Kürzel</th><th>Paket</th><th>Datum</th><th>Gelöst</th><th>Punkte</th><th>Prüfsumme</th><th>Aufgaben</th></tr></thead>
+      <thead><tr></tr></thead>
       <tbody></tbody>
     </table></div>
-    <p class="hinweis-klein" style="margin-top:1rem">Die Prüfsumme erkennt Tippfehler und einfaches Herumbasteln. Ein Fälschungsschutz ist sie nicht, für Noten eignet sich der Code daher nicht.</p>
+    <p class="hinweis-klein" style="margin-top:1rem" id="fuss"></p>
   </main>
   <script type="module" src="./src/pruefung.ts"></script>
 </body>

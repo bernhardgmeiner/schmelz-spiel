@@ -165,3 +165,11 @@ Auslöser war Bernhards Urteil über 2.0: zu schlecht und zu verspielt. Leitlini
 - **Eine Geschichte mit Gewicht:** „Sieben Seiten“, mit Antworten zur Auswahl und einem Ende, das man selbst bestimmt.
 - **Schärfe vor Bildrate:** Die Automatik hält etwa 30 Bilder pro Sekunde und rechnet erst dann kleiner.
 - **Aufgaben, Tabelle, Codes und Prüfseite** sind unverändert; alte Codes und Pakete gelten weiter.
+
+## Eigenes Material als Quest (Dezember 2026)
+
+- **Quest:** Titel, Begrüßung, Schlusssatz und 1 bis 40 Aufgaben einer Lehrperson, mit der Geschichte „Sieben Seiten“ oder nur als Stationen. Das eingebaute Abenteuer bleibt unverändert.
+- **Geschichte ohne feste Stationszahl:** nötig sind je Raum min(3, vorhandene Stationen). Räume ohne Station gehen im Gespräch weiter. Minispiele ersetzen bei Quests keine Aufgabe.
+- **Weitergabe ohne Server:** Link `#q1-<gepackt>-<Prüfsumme>`, Datei `.json` oder veröffentlichtes Google Sheet. Die Kennung der Quest trennt Spielstände (`schmelz:v1:q-…`, `schmelz:v2:spiel:q-…`) und steht im Abschlusscode.
+- **Fremdes Material ist unvertrauenswürdig:** nur Text, nie HTML; Bilder eingebettet oder https; Grenzen für Menge und Größe auch beim Entpacken (`src/aufgaben/quest.ts`, `packen.ts`).
+- **Reihenfolge der Felder** im Link und in `TYPEN` nie ändern, nur hinten ergänzen. Sonst werden verteilte Links unlesbar.

@@ -215,15 +215,29 @@ def rucksack(G, koerper, H):
             w = math.radians(i * 180 / 9)  # 0 = vorn, 90 = Seite, 180 = hinten
             d = Vector((s * math.sin(w) * 0.9 + s * 0.25 * math.cos(w), -math.cos(w), 0)).normalized()
             hz = z_vorn + (unten.z - z_vorn) * min(1, i / 5)
-            p, n = treffer(Vector((0, unten.y, hz)) + d * 0.7, -d)
-            if p and abs(p.x) < schulter * 1.02:
+            # von außen nach innen; der Arm liegt davor, also weiter bis zur Außenseite des Rumpfs (sonst endete der Riemen auf der Brust)
+            von = Vector((0, unten.y, hz)) + d * 0.7
+            for _ in range(6):
+                p, n = treffer(von, -d)
+                if not p or (abs(p.x) < schulter * 0.98 and n.dot(d) > 0.2):
+                    break
+                von = p - d * 0.002
+            if p and abs(p.x) < schulter * 0.98 and n.dot(d) > 0.2:
                 pfad.append((p + n * 0.006, n))
         pfad.append((Vector((s * b * 0.42, yr + 0.01, z_unten + 0.05 * k)), Vector((s * 0.5, 0.5, 0)).normalized()))
         pfad.insert(0, (Vector((s * b * 0.2, yr + 0.012, z_oben - 0.03 * k)), Vector((0, -0.3, 1)).normalized()))
         # glätten
         for _ in range(2):
             pfad = [pfad[0]] + [((a[0] + b_[0] * 2 + c[0]) / 4, (a[1] + b_[1] * 2 + c[1]).normalized()) for a, b_, c in zip(pfad, pfad[1:], pfad[2:])] + [pfad[-1]]
-        _streifen(bm, pfad, 0.027 * k, 0.006 * k, 1)
+        # Das Glätten zieht den Weg an Wölbungen in den Stoff: jeden Punkt wieder auf die Oberfläche setzen, mit etwas Luft
+        for i in range(1, len(pfad) - 1):
+            q, n = pfad[i]
+            p2, n2 = treffer(q + n * 0.06, -n)
+            if p2 and (p2 - q).length < 0.05:
+                if n2.dot(n) < 0:
+                    n2 = -n2
+                pfad[i] = (p2 + n2 * 0.011 * k, n2)
+        _streifen(bm, pfad, 0.027 * k, 0.007 * k, 1)
     bm.normal_update()
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     me = bpy.data.meshes.new('rucksack')
@@ -387,7 +401,7 @@ def kopftuch(G, basis, kleid, aug, H, mantel=None):
     """Kopftuch als eigenes Netz: liegt weich über Kopf, Ohren und Hals, fällt bis über das Schlüsselbein, Gesicht frei mit sauberer Kante."""
     haut, b1 = _baum([basis]); alles, b2 = _baum([basis] + kleid)
     k = H / 1.7; Hk = H - aug.z
-    N = 30
+    N = 42
 
     def radius(baum, achse, th, z, weit=0.6):
         d = Vector((math.sin(th), -math.cos(th), 0))
@@ -421,6 +435,9 @@ def kopftuch(G, basis, kleid, aug, H, mantel=None):
             r = [x + (0.004 + 0.012 * (0.5 - 0.5 * math.cos(t))) * k * fuelle for x, t in zip(r, th)]
             if z < aug.z - 0.35 * Hk and r_vor:  # seitlich und hinten fällt der Stoff von der breitesten Stelle herab, statt dem Hals zu folgen
                 r = [max(x, v * 0.996) if 1.25 < t < 2 * math.pi - 1.25 else x for x, v, t in zip(r, r_vor, th)]
+            if z < aug.z - 0.2 * Hk:  # um Wangen und Hals liegt der Stoff in schrägen Falten
+                tief = min(1.0, (aug.z - 0.2 * Hk - z) / (0.5 * Hk))
+                r = [x + k * tief * 0.009 * (1 + math.sin(t * 7 + (z - z_u) / Hk * 11)) * (0.5 - 0.5 * math.cos(t)) for x, t in zip(r, th)]
             r_kinn = r
         else:
             t_ab = (z_u - z) / (z_u - z_ende)
@@ -432,7 +449,7 @@ def kopftuch(G, basis, kleid, aug, H, mantel=None):
             r = [(r[(i - 2) % N] + 2 * r[(i - 1) % N] + 3 * r[i % N] + 2 * r[(i + 1) % N] + r[(i + 2) % N]) / 9 for i in range(N + 1)]  # ruhiger Saum
             r = [max(x, min(v + 0.014 * k, grenze + 0.02 * k)) for x, v in zip(r, roh)]  # nach dem Glätten nirgends unter Schulter oder Kittel
             # weiche Falten, nach unten stärker
-            r = [x + k * t_ab * (0.007 * math.sin(t * 5 + 0.6) + 0.010) for x, t in zip(r, th)]
+            r = [x + k * t_ab * (0.024 * math.sin(t * 7 + 0.6) + 0.007 * math.sin(t * 15 + 2.1) + 0.024) for x, t in zip(r, th)]
             r = [max(x, min(v + 0.013 * k, grenze + 0.02 * k)) for x, v in zip(r, roh)]  # auch im Faltental nicht in den Stoff darunter
         r_vor = r
         zz = [z + (0.006 * k * math.sin(t * 5) - 0.035 * k * (0.5 + 0.5 * math.cos(t)) if j == len(zs) - 1 else 0) for t in th]  # vorne etwas länger
@@ -475,7 +492,7 @@ def kopftuch(G, basis, kleid, aug, H, mantel=None):
                 continue
             for l, (t, z) in zip(f.loops, w2):
                 l[uvl].uv = uv(t, z)
-    o = _fertig(bm, 'tuch', 2)
+    o = _fertig(bm, 'tuch', 1)
     # Kopf und Hals folgen dem Kopf; der Fall über die Schultern folgt dem Stoff darunter (Kittel, Hemd), damit er auch bei gehobenem Arm aufliegt
     def frei(co):
         t = min(1.0, max(0.0, (z_u - co.z) / (z_u - z_ende)))

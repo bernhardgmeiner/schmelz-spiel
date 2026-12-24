@@ -1,21 +1,23 @@
 {
  "id": "km",
  "ziele": {
-  "expression/units/caucasian/mouth-corner-puller": 0.7,
+  "expression/units/caucasian/mouth-corner-puller": 0.5,
   "expression/units/caucasian/eyebrows-left-up": 0.3,
   "expression/units/caucasian/eyebrows-right-up": 0.3,
   "expression/units/caucasian/eyebrows-left-extern-up": 0.25,
-  "expression/units/caucasian/eyebrows-right-extern-up": 0.25
+  "expression/units/caucasian/eyebrows-right-extern-up": 0.25,
+  "expression/units/caucasian/eyebrows-left-inner-up": 0.3,
+  "expression/units/caucasian/eyebrows-right-inner-up": 0.3
  },
  "schuhe": "shoes04",
  "augen": "brown",
- "brauen": "eyebrow003",
+ "brauen": "eyebrow001",
  "wimpern": "eyelashes01",
  "art": "m",
  "alter": 11,
  "groesse": 1.48,
  "makro": {
-  "gender": 0.75,
+  "gender": 0.85,
   "age": 0.2,
   "muscle": 0.35,
   "weight": 0.45,

@@ -1,27 +1,29 @@
 {
  "id": "ja",
  "ziele": {
-  "expression/units/caucasian/mouth-corner-puller": 0.7,
+  "expression/units/caucasian/mouth-corner-puller": 0.5,
   "expression/units/caucasian/eyebrows-left-up": 0.3,
   "expression/units/caucasian/eyebrows-right-up": 0.3,
   "expression/units/caucasian/eyebrows-left-extern-up": 0.25,
-  "expression/units/caucasian/eyebrows-right-extern-up": 0.25
+  "expression/units/caucasian/eyebrows-right-extern-up": 0.25,
+  "expression/units/caucasian/eyebrows-left-inner-up": 0.3,
+  "expression/units/caucasian/eyebrows-right-inner-up": 0.3
  },
  "schuhe": "shoes05",
- "augen": "brown",
+ "augen": "brownlight",
  "brauen": "eyebrow001",
  "wimpern": "eyelashes01",
  "art": "w",
  "alter": 15,
  "groesse": 1.64,
  "makro": {
-  "gender": 0.12,
+  "gender": 0.08,
   "age": 0.36,
   "muscle": 0.42,
   "weight": 0.42,
   "height": 0.5,
   "proportions": 0.55,
-  "cupsize": 0.3,
+  "cupsize": 0.42,
   "firmness": 0.5,
   "race": {
    "asian": 0.2,

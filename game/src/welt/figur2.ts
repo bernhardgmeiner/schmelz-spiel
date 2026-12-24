@@ -56,6 +56,8 @@ interface Neu {
   blinzel: number; takt0: number; lider: THREE.Mesh[]; mund: THREE.Mesh | null; sitzQ: Record<string, { basis: THREE.Quaternion; zuletzt: THREE.Quaternion }>;
   /** Sitzhöhe des Modells (weich nachgeführt) und Absenkung des Beckens durch die Fußstellung */
   sitzAkt: number; ikY: number; wechsel: number; fuss: [Fuss, Fuss] | null;
+  /** Tempo, zu dem die gerade gemischte Bewegung passt: läuft der Mischung nach, nicht dem Körper */
+  gangV: number;
 }
 
 const BASIS = `${import.meta.env.BASE_URL}figuren/`;
@@ -116,7 +118,7 @@ export function ausWahl(w: Parameters<typeof alt.ausWahl>[0]): FigurOpt {
 // ---------------------------------------------------------------- Laden
 function material(karte: THREE.Texture, haar: boolean) {
   karte.colorSpace = THREE.SRGBColorSpace; karte.flipY = false; karte.anisotropy = 4;
-  const m = belege(new THREE.MeshLambertMaterial({ map: karte, vertexColors: true, alphaTest: haar ? 0.08 : 0.5, alphaHash: haar, side: haar ? THREE.DoubleSide : THREE.FrontSide }), { art: 'beide', stoff: null });
+  const m = belege(new THREE.MeshLambertMaterial({ map: karte, vertexColors: true, alphaTest: haar ? 0.06 : 0.5, transparent: haar, side: haar ? THREE.DoubleSide : THREE.FrontSide }), { art: 'beide', stoff: null });
   m.color.setScalar(1 / GRUND);
   return m;
 }
@@ -238,7 +240,7 @@ function mache(f: Figur, k: Koerper) {
   };
   const sack = o.rucksack !== undefined, frisur = f.opt.frisur in FRISUR ? FRISUR[f.opt.frisur] : 'short02', h = frisur ? (k.haare[frisur] ?? k.haare.short02) : null;
   const n: Neu = {
-    k, modell, nah: [], fern: [], mixer: new THREE.AnimationMixer(modell), akt: {}, gew: {}, zeiten: {}, b, zeit: -1, ort: new THREE.Vector3(), tempo: 0, takt: (f.takt * 0.37) % 1, abstand: 0, gesehen: performance.now(), istFern: false, gier: 0, nick: 0, winkMass: 0, bild: 0, blinzel: -(f.takt * 1.7) % 4, takt0: f.takt % 6.28, lider: [], mund: null, sitzQ: {}, sitzAkt: 0, ikY: 0, wechsel: 0, fuss: null,
+    k, modell, nah: [], fern: [], mixer: new THREE.AnimationMixer(modell), akt: {}, gew: {}, zeiten: {}, b, zeit: -1, ort: new THREE.Vector3(), tempo: 0, gangV: 0, takt: (f.takt * 0.37) % 1, abstand: 0, gesehen: performance.now(), istFern: false, gier: 0, nick: 0, winkMass: 0, bild: 0, blinzel: -(f.takt * 1.7) % 4, takt0: f.takt % 6.28, lider: [], mund: null, sitzQ: {}, sitzAkt: 0, ikY: 0, wechsel: 0, fuss: null,
   };
   const mitKittel = !!o.kittel && !!k.kittel, mantel = o.frisur === 'tuch' && k.kittelTuch ? k.kittelTuch : k.kittel; // unter dem Kopftuch die Fassung ohne verdeckte Flächen
   const dazu = (g: THREE.BufferGeometry, i: 0 | 1) => (mitKittel ? mergeGeometries([g, mantel![i]], false)! : g);
@@ -286,7 +288,25 @@ function baueKiefer(g: THREE.BufferGeometry, mund: [number, number], wurzel: THR
   const kopf = skelett.bones[hi], M = new THREE.Matrix4().multiplyMatrices(kopf.matrixWorld, skelett.boneInverses[hi]), v = new THREE.Vector3();
   const kiefer = new THREE.Bone(); kiefer.name = 'Kiefer'; kopf.add(kiefer);
   const ki = skelett.bones.length; skelett.bones.push(kiefer); skelett.boneInverses.push(skelett.boneInverses[hi].clone());
-  const [my, mz] = mund, stufe = THREE.MathUtils.smoothstep;
+  let my = mund[0]; const mz = mund[1], stufe = THREE.MathUtils.smoothstep;
+  // Die Lippenlinie fällt in der Mitte zur Spitze der Oberlippe ab: offen hing sie als Zacken in den Mund. Die Mitte auf die Höhe daneben heben.
+  let rand = Infinity;
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i).applyMatrix4(M);
+    const ax = Math.abs(v.x);
+    if (ax > 0.009 && ax < 0.0135 && v.z > mz - 0.014 && Math.abs(v.y - my) < 0.006 && nor.getY(i) < -0.25) rand = Math.min(rand, v.y);
+  }
+  const heben = THREE.MathUtils.clamp(rand - my, 0, 0.004);
+  if (heben > 0.0002) {
+    const Mi = M.clone().invert();
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(M);
+      const ax = Math.abs(v.x), dy = Math.abs(v.y - my);
+      if (ax >= 0.011 || dy >= 0.0045 || v.z < mz - 0.016) continue;
+      v.y += heben * (1 - (ax / 0.011) ** 2) * (1 - dy / 0.0045); v.applyMatrix4(Mi); pos.setXYZ(i, v.x, v.y, v.z);
+    }
+    pos.needsUpdate = true; my += heben; mund[0] = my;
+  }
   for (let i = 0; i < pos.count; i++) {
     v.fromBufferAttribute(pos, i).applyMatrix4(M);
     const ax = Math.abs(v.x);
@@ -305,7 +325,7 @@ function baueKiefer(g: THREE.BufferGeometry, mund: [number, number], wurzel: THR
   const q = new THREE.Quaternion(), s = new THREE.Vector3(); kopf.matrixWorld.decompose(v, q, s);
   return new THREE.Vector3(0, -1, -0.25).applyQuaternion(q.invert()).divideScalar(s.x || 1);
 }
-let mundGeo: THREE.BufferGeometry | null = null, mundMat: THREE.Material | null = null;
+let mundGeo: THREE.BufferGeometry | null = null, mundMat: THREE.Material | null = null, zahnGeo: THREE.BufferGeometry | null = null, zahnMat: THREE.Material | null = null;
 function baueMund(n: Neu) {
   const k = n.k; if (!k.mund || !k.kieferAb || !n.b.Kiefer) return;
   // gewölbte Fläche wie die Lippen: in der Mitte vorn, zu den Mundwinkeln hin zurück
@@ -317,6 +337,10 @@ function baueMund(n: Neu) {
   const R = 0.036;
   halter.position.set(0, k.mund[0] - 0.002, k.mund[1] - 0.0035 - R); halter.applyMatrix4(kopf.matrixWorld.clone().invert());
   const m = new THREE.Mesh(mundGeo, mundMat); m.visible = false; m.castShadow = false; m.scale.setScalar(R / s);
+  // obere Zahnreihe als heller Streifen: Die Unterkante der Oberlippe steht dann vor den Zähnen und nicht als Zacken vor dem Dunkel
+  zahnGeo ??= new THREE.SphereGeometry(1.012, 10, 1, Math.PI / 2 - 0.6, 1.2, Math.PI / 2 - 0.17, 0.2);
+  zahnMat ??= new THREE.MeshBasicMaterial({ color: 0x8e887e });
+  const zahn = new THREE.Mesh(zahnGeo, zahnMat); zahn.castShadow = false; m.add(zahn);
   halter.add(m); n.b.Head.add(halter); n.mund = m;
 }
 /** Silben: rasches Auf und Zu mit kurzen Pausen, bei jeder Figur anders. */
@@ -327,6 +351,7 @@ function sprich(f: Figur, n: Neu, zeit: number) {
   const s = n.takt0, satz = THREE.MathUtils.smoothstep(Math.sin(zeit * 1.1 + s) + Math.sin(zeit * 0.37 + s * 2), -0.9, -0.3);
   const auf = satz * (0.5 - 0.5 * Math.cos(zeit * 15.5 + s)) * (0.6 + 0.4 * Math.sin(zeit * 3.1 + s * 3));
   m.visible = true; kiefer.position.copy(n.k.kieferAb!).multiplyScalar(0.0058 * auf);
+  if (m.children[0]) m.children[0].visible = auf > 0.22; // Zähne erst, wenn der Mund wirklich offen ist: im Spalt der geschlossenen Lippen bleibt es dunkel
 }
 
 // ---------------------------------------------------------------- Blinzeln: zwei kleine Lidflächen am Kopfknochen
@@ -575,7 +600,6 @@ function schritt(f: Figur, zeit: number, modus: number) {
     const vB = n.tempo / (mass * k.info.bein);
     dauer = gangart(vB, ziel);
     if (!gangTafel) eicheGang(k);
-    jeTakt = gangweite(vB) * mass * k.info.bein;
     const ruhe = f.zeigt !== undefined ? 'zeigen' : f.redet ? 'reden' : f.ruhe ?? 'stehen';
     if (ruhe !== 'stehen') { ziel[ruhe] = ziel.stehen; ziel.stehen = 0; }
     if (f.landung && c.landen) { // Knie federn nach, je nach Wucht; im Lauf kürzer
@@ -584,12 +608,14 @@ function schritt(f: Figur, zeit: number, modus: number) {
       if (l.t >= T) f.landung = undefined; else { for (const name in ziel) ziel[name] *= 1 - h; ziel.landen = h; }
     }
   }
-  // Der Schritt folgt dem zurückgelegten Weg, nicht der Uhr: so passt er auch beim Anlaufen und Bremsen
-  n.takt += modus === 1 && n.tempo > 0.04 && weg < 1.5 ? weg / jeTakt : dt / dauer;
   if (f.zeigt !== undefined) { f.zeigt += dt; if (f.zeigt > c.zeigen.dauer - 0.25) f.zeigt = undefined; }
   let summe = 0;
   const ausLuft = modus !== 2 && ((n.gew.luft ?? 0) > 0.05 || (n.gew.absprung ?? 0) > 0.05);
-  const rate = 1 - Math.exp(-dt * (modus === 2 ? (f.sprung !== undefined && f.sprung < 0.2 ? 30 : 14) : ausLuft || f.landung ? 18 : modus === 1 && n.tempo > 0.5 ? 11 : 7.5));
+  const rate = 1 - Math.exp(-dt * (modus === 2 ? (f.sprung !== undefined && f.sprung < 0.2 ? 30 : 14) : ausLuft || f.landung ? 18 : modus === 1 && n.tempo > 0.5 ? (Math.abs(n.tempo - n.gangV) > 1 ? 15 : 11) : 7.5));
+  // Der Schritt folgt dem zurückgelegten Weg, nicht der Uhr. Die Schrittlänge gehört zur Mischung, die gerade zu sehen ist:
+  // Sie läuft dem Tempo nach, also beginnt der Antritt mit kurzen Schritten und die Füße bleiben am Boden stehen.
+  if (modus === 1) { n.gangV += (n.tempo - n.gangV) * rate; jeTakt = gangweite(n.gangV / (mass * k.info.bein)) * mass * k.info.bein; } else n.gangV = n.tempo;
+  n.takt += modus === 1 && n.tempo > 0.04 && weg < 1.5 ? weg / jeTakt : dt / dauer;
   for (const name in c) {
     const z = ziel[name] ?? 0; let g = n.gew[name] ?? 0;
     if (z === 0 && g === 0) continue;

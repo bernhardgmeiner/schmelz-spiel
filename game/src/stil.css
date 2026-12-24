@@ -507,14 +507,17 @@ body.an-der-kapsel #hud { opacity: 0; visibility: hidden; }
 #start-warnung { padding: .7rem .9rem; background: #f9e3df; color: #7d2118; border-radius: 10px; font-size: .95rem; }
 #aktion:not(.an) { visibility: hidden; }
 
+@media (min-width: 761px) and (min-height: 521px) { .akte .fenster-fuss:has(button:not([hidden]) ~ button) .rueckmeldung { flex-basis: 100%; } }
+
 /* ---------- Anzeigen über dem Bild: immer mit dunklem Grund lesbar ---------- */
 #hud-ziel { padding: .45rem .8rem .5rem 0; background: rgba(12, 20, 30, .58); border-radius: 0 8px 8px 0; text-shadow: none; }
 #hud-ziel::before { margin: -.45rem 0 -.5rem; width: 4px; }
 #hud-ziel .ziel-text small { opacity: 1; }
 #hud-ziel.ruht { opacity: .88; }
 #hud-knoepfe .rund { background: rgba(12, 20, 30, .66); }
-.ankerpunkt.ruft { width: 22px; height: 22px; left: -11px; top: -11px; border-radius: 5px; transform: rotate(45deg); box-shadow: 0 0 0 2px #0f1a26; }
-.ankerpunkt.ruft::after { content: "!"; position: absolute; inset: 0; display: grid; place-items: center; transform: rotate(-45deg); font: 800 15px/1 var(--titel); color: #0f1a26; }
+.ankerpunkt.ruft { width: 22px; height: 22px; left: -11px; top: -11px; background: none; box-shadow: none !important; }
+.ankerpunkt.ruft::before { content: ""; position: absolute; inset: 0; background: var(--orange); border-radius: 5px; transform: rotate(45deg); box-shadow: 0 0 0 2px #0f1a26; }
+.ankerpunkt.ruft::after { content: "!"; position: absolute; inset: 0; display: grid; place-items: center; font: 800 15px/1 var(--titel); color: #0f1a26; }
 .ankerpunkt.ruft.nah { width: 26px; height: 26px; left: -13px; top: -13px; }
 @media (min-width: 900px) and (min-height: 481px) {
   body:not(.touch):has(#minikarte:not([hidden])) :is(#ortsname, #meldungen) { left: calc(200px + var(--links)); }

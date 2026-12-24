@@ -22,7 +22,10 @@
 - 3 Minispiele: Freiwürfe, Uni-Runde, Klavier-Echo
 - 12 Fundstücke, 12 Wissenstafeln mit Lexikon
 - Karte mit Schnellreise, Kapselbuch, Wegweiser auf Wunsch (Taste H), Figureneditor, Fotomodus, Tages- und Jahreszeiten
-- Deutsch und Englisch, Tastatur, Maus und Touch, Schriftgröße, weniger Bewegung
+- Deutsch und Englisch, Tastatur, Maus und Touch, eigene Anordnung für das Handy im Hoch- und Querformat
+- Rückmeldung bis zur einzelnen Lücke, Tippfehler kosten keinen Versuch, gelöste Stationen lassen sich ansehen und nochmal üben
+- Barrierefreiheit: große Schrift, hoher Kontrast, weniger Bewegung, Aufgaben vorlesen (nur mit Stimmen, die am Gerät liegen), Hör-Aufgaben mit Text
+- Spielstand mitnehmen: als Code oder Datei auf einem anderen Gerät weiterspielen
 - [Quest-Werkstatt](https://bernhardgmeiner.github.io/schmelz-spiel/werkstatt.html) und Prüfseite für Lehrkräfte
 
 **Erfunden:** Geschichte, Figuren und alle Innenräume. Die Räume sind absichtlich nicht der echte Plan der Schule; Farben, Möbel und Stimmung folgen Fotos aus dem Haus, die selbst nicht im Spiel sind. Das Gebäude außen folgt dem 3D-Modell, die Umgebung offenen Kartendaten.
@@ -48,7 +51,7 @@ game/
   public/daten/aufgaben.csv     Aufgabentabelle
   public/daten/dialoge.csv      Dialoge
   public/daten/einstellungen.json  optional: Link zu einem Google Sheet
-  public/medien/                Bilder, Audio, Video für Aufgaben
+  public/medien/                Bilder, Audio, Video für Aufgaben; ein gleichnamiger Text (ton.wav, ton.txt) erscheint als „Text zum Hören“
   public/daten/umgebung.json, boden.jpg  Häuser, Wege, Bäume und Boden aus offenen Karten (`tools/karte.mjs`)
   public/stoffe/                Materialien (`werkzeuge/material/packe.cjs`)
   public/figuren/               Körper, Frisuren, Bewegungen (`werkzeuge/figuren/alle.sh`, braucht Blender)

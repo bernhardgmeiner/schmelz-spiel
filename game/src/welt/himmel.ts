@@ -126,7 +126,9 @@ export class Himmel {
         geh(szene, false);
       }
       if (voll) { ohne(bewegtes, () => roh([this.sonne], szene, kamera)); groesse = s.mapSize.x; this.schattenNeu = false; sm.needsUpdate = true; }
-      ohne(festes, () => roh([this.sonne2], szene, kamera));
+      // ins kleine Schattenbild kommt nur, was nahe genug steht, um darin zu landen
+      const m = this.sonne2.target.position, fern = bewegtes.filter((o) => { const e = o.matrixWorld.elements; return Math.abs(e[12] - m.x) > WEITE / 2 + 14 || Math.abs(e[14] - m.z) > WEITE / 2 + 14; });
+      ohne(fern.length ? festes.concat(fern) : festes, () => roh([this.sonne2], szene, kamera));
     };
   }
   /** Zweites Schattenbild nur für Bewegliches: ein Licht ohne Helligkeit an derselben Stelle wie die Sonne (siehe schattenFilter in stoffe.ts) */

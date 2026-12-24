@@ -115,7 +115,7 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
     return true;
   };
 
-  const tagFarbe = new THREE.Color();
+  const tagFarbe = new THREE.Color(), schildWeite = new WeakMap<THREE.Object3D, number>();
   await stoffe;
   return {
     himmel, leben, zonen,
@@ -128,6 +128,12 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
     },
     sichtbarkeit: (k) => {
       draussen.update(k); letzteKamera.copy(k);
+      // Schilder und Plakate sind einzelne kleine Netze: Aus der Ferne erkennt man sie nicht, jedes kostet aber einen Zeichenaufruf
+      for (const g of schilder.values()) if (g.visible) for (const s of g.children) {
+        let w = schildWeite.get(s);
+        if (w === undefined) { const geo = (s as THREE.Mesh).geometry; if (geo && !geo.boundingSphere) geo.computeBoundingSphere(); w = (16 + 11 * (geo?.boundingSphere?.radius ?? 3)) ** 2; schildWeite.set(s, w); }
+        const e = s.matrixWorld.elements, dx = e[12] - k.x, dy = e[13] - k.y, dz = e[14] - k.z; s.visible = dx * dx + dy * dy + dz * dz < w;
+      }
       raum = raumBei(k.x, k.y, k.z);
       const neu = new Set(sichtVon(raum, k));
       if (neu.size !== sichtbar.size || [...neu].some((n) => !sichtbar.has(n))) { sichtbar = neu; zeige(neu); himmel.schattenNeu = true; }

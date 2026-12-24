@@ -50,6 +50,14 @@ const VS = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,
 /** Liest die nachgeführte Belichtung einmal je Ecke statt für jeden Bildpunkt */
 const VS_BEL = 'varying vec2 vUv; varying float vBel; uniform sampler2D tBel; uniform float uBel; void main(){ vUv=uv; vBel=uBel*texture2D(tBel,vec2(.5)).r; gl_Position=vec4(position.xy,0.,1.); }';
 const KOPF = 'precision highp float; varying vec2 vUv;\n';
+/**
+ * Die Tonwertkurve als Würfel zum Nachschlagen (32 Stufen je Farbe, Eingang gestaucht und gewurzelt für feine Stufen im Dunkeln):
+ * Die Kurve selbst zu rechnen kostet auf schwachen Grafikkarten je vollem Durchgang rund zwei Millisekunden.
+ */
+const LUT_FS = KOPF + BILDTON + /* glsl */ `
+void main(){ vec2 p=floor(gl_FragCoord.xy); vec3 k=vec3(mod(p.x,32.),p.y,floor(p.x/32.))/31.; vec3 t=min(k*k,vec3(.985)); gl_FragColor=vec4(bildtonRoh(t/(1.-t)),1.); }`;
+const TON = /* glsl */ `uniform highp sampler3D tLut;
+vec3 ton(vec3 c){ vec3 k=sqrt(clamp(c/(1.+c),0.,.985)); return texture(tLut,k*(31./32.)+.5/32.).rgb; }`;
 /** Tiefe in Metern, halbe Auflösung: Die Kontaktschatten lesen dann aus einem kleinen Bild */
 const TIEF_FS = KOPF + /* glsl */ `uniform sampler2D tTiefe; uniform float uNah, uFern;
 void main(){ float d=texture2D(tTiefe,vUv).x; float z=d*2.-1.; gl_FragColor=vec4(d>=.99999?1e4:2.*uNah*uFern/(uFern+uNah-z*(uFern-uNah)),0.,0.,1.); }`;
@@ -73,6 +81,9 @@ const HELL_FS = 'precision highp float; varying vec2 vUv; varying float vBel;\n'
 void main(){ vec3 c=vec3(0.); for(int y=0;y<2;y++) for(int x=0;x<2;x++){ vec3 a=min(texture2D(tBild,vUv+(vec2(x,y)-.5)*uPx*2.).rgb*vBel,vec3(12.)); float l=max(a.r,max(a.g,a.b)); c+=a*smoothstep(1.25,2.6,l); } gl_FragColor=vec4(c*.25,1.); }`;
 const KLEIN_FS = KOPF + /* glsl */ `uniform sampler2D tBild; uniform vec2 uPx;
 void main(){ vec3 c=texture2D(tBild,vUv).rgb*4.; c+=texture2D(tBild,vUv+uPx*vec2(-1.,-1.)).rgb+texture2D(tBild,vUv+uPx*vec2(1.,-1.)).rgb+texture2D(tBild,vUv+uPx*vec2(-1.,1.)).rgb+texture2D(tBild,vUv+uPx*vec2(1.,1.)).rgb; gl_FragColor=vec4(c/8.,1.); }`;
+/** Die drei Stufen der Lichthöfe zu einem Bild gemischt */
+const SUMME_FS = KOPF + /* glsl */ `uniform sampler2D tB1, tB2, tB3;
+void main(){ gl_FragColor=vec4(texture2D(tB1,vUv).rgb*.45+texture2D(tB2,vUv).rgb*.33+texture2D(tB3,vUv).rgb*.22,1.); }`;
 /** Belichtungsmessung: mittlere Helligkeit (logarithmisch), grob über das Bild verteilt */
 const MESS_FS = KOPF + /* glsl */ `uniform sampler2D tBild; uniform vec2 uPx;
 void main(){ float s=0.; for(int y=0;y<4;y++) for(int x=0;x<4;x++){ vec3 c=texture2D(tBild,vUv+(vec2(x,y)-1.5)*uPx).rgb; s+=log2(clamp(dot(c,vec3(.2126,.7152,.0722)),.004,6.)); } gl_FragColor=vec4(s/16.,0.,0.,1.); }`;
@@ -115,7 +126,7 @@ void main(){ vec2 u=vUv+uJit; vec3 m0=texture2D(tBild,u).rgb; vec3 f=vec3(1.);
  * Flächen, Kontaktschatten, Lichthöfe, Tonwert, Randabdunklung, feines Rauschen gegen Farbstufen.
  */
 const ENDE_FS = 'precision highp float; varying vec2 vUv; varying float vBel;\n' + /* glsl */ `uniform sampler2D tBild, tAo, tB1, tB2, tB3; uniform vec2 uPx; uniform float uAo, uBloom, uVig, uScharf;
-${BILDTON}
+${TON}
 const vec3 L=vec3(.2126,.7152,.0722);
 vec3 lies(vec2 u){ vec3 c=texture2D(tBild,u).rgb*vBel; return c/(1.+dot(c,L)); }
 float lu(vec3 c){ return sqrt(dot(c,L)); }
@@ -140,10 +151,44 @@ void main(){ vec3 m=lies(vUv); float lm=lu(m);
   #ifdef MIT_BLOOM
   c+=(texture2D(tB1,vUv).rgb*.45+texture2D(tB2,vUv).rgb*.33+texture2D(tB3,vUv).rgb*.22)*uBloom;
   #endif
-  c=bildtonRoh(c);
+  c=ton(c);
   vec2 v=vUv-.5; c*=1.-uVig*smoothstep(.3,1.,dot(v,v)*2.);
   c+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.;
   gl_FragColor=vec4(c,1.); }`;
+
+/**
+ * Glättung und letzter Schritt in einem Durchgang: Der Verlauf ist hier schon das fertige Schirmbild (nach Tonwert), es wird
+ * nur noch auf die Zeichenfläche kopiert. Das spart einen vollen Durchgang über alle Bildpunkte; auf schwachen Grafikkarten
+ * kostet jeder davon mehrere Millisekunden. Der Farbbereich der Nachbarn wird gestaucht bestimmt und nur an seinen Grenzen
+ * in Schirmwerte übersetzt. Feines, je Bild wechselndes Rauschen gleicht die grobe Stufung des 8-Bit-Verlaufs aus.
+ */
+const VEREINT_FS = 'precision highp float; varying vec2 vUv; varying float vBel;\n' + /* glsl */ `uniform sampler2D tBild, tTiefe, tAlt, tAo, tB1; uniform vec2 uPx, uJit, uAus, uSchraeg; uniform mat4 uRueck; uniform float uNeu, uAo, uScharf, uBloom, uVig, uPhase;
+${TON}
+const vec3 L=vec3(.2126,.7152,.0722);
+vec3 stauch(vec3 c){ c*=vBel; return c/(1.+dot(c,L)); }
+vec3 schirm(vec3 s,vec3 hof,float vig){ s/=max(1.-dot(s,L),.02); return ton(s+hof)*vig; }
+// Jeder Texturzugriff über das volle Bild kostet auf schwachen Grafikkarten spürbar Zeit: deshalb zwei statt vier Tiefenproben (die Schräge wechselt je Bild),
+// die Lichthöfe vorab zu einem Bild gemischt und der Tonwert nur an den Grenzen des Farbbereichs nachgeschlagen (dazwischen gerade verbunden).
+void main(){ vec2 u=vUv+uJit; vec3 m0=texture2D(tBild,u).rgb; vec3 f=vec3(1.);
+  #ifdef MIT_AO
+  { float ao=mix(1.,texture2D(tAo,u).r,uAo); ao=mix(ao,1.,smoothstep(.9,2.6,dot(m0,L)*vBel)*.7); f=ao*mix(vec3(.98,.96,.94),vec3(1.),ao); }
+  #endif
+  vec3 m=stauch(m0*f), a=stauch(texture2D(tBild,u+vec2(uPx.x,0.)).rgb*f), b=stauch(texture2D(tBild,u-vec2(uPx.x,0.)).rgb*f), c=stauch(texture2D(tBild,u+vec2(0.,uPx.y)).rgb*f), d=stauch(texture2D(tBild,u-vec2(0.,uPx.y)).rgb*f);
+  vec3 mi=min(m,min(min(a,b),min(c,d))), ma=max(m,max(max(a,b),max(c,d)));
+  float z=min(texture2D(tTiefe,u+uSchraeg).x,texture2D(tTiefe,u-uSchraeg).x);
+  vec4 p=uRueck*vec4(vUv*2.-1.,z*2.-1.,1.); vec2 v=p.xy/p.w*.5+.5;
+  vec2 q=abs(fract(u/uPx)-.5); float nah=(1.-q.x*2.)*(1.-q.y*2.);
+  float weg=length((v-vUv)/uAus); float al=mix(.045,.16,nah)*(1.+min(weg*.25,1.5));
+  if(uNeu>.5||v.x<0.||v.y<0.||v.x>1.||v.y>1.||p.w<=0.) al=1.;
+  vec3 hof=texture2D(tB1,vUv).rgb*uBloom;
+  vec2 vv=vUv-.5; float vig=1.-uVig*smoothstep(.3,1.,dot(vv,vv)*2.);
+  vec3 g0=schirm(mi,hof,vig), g1=schirm(ma,hof,vig); vec3 lo=min(g0,g1), hi=max(g0,g1);
+  vec3 alt=texture2D(tAlt,v).rgb;
+  vec3 mit=(lo+hi)*.5, halb=(hi-lo)*.5+.006; vec3 r=alt-mit; vec3 k=abs(r)/halb; float km=max(k.x,max(k.y,k.z)); if(km>1.){ alt=mit+r/km; al=min(1.,al*(1.+min(km-1.,2.)*.5)); }
+  vec3 mw=(a+b+c+d)*.25; float fremd=clamp(km-1.,0.,1.);
+  vec3 ns=mix(clamp(m+(m-mw)*uScharf,mi,ma),m*.6+mw*.4,max(fremd,uNeu)); vec3 neu=mix(g0,g1,clamp((ns-mi)/max(ma-mi,vec3(1e-4)),0.,1.));
+  vec3 o=mix(alt,neu,al)+(fract(52.9829189*fract(dot(gl_FragCoord.xy+uPhase*vec2(5.588,3.167),vec2(.06711056,.00583715))))-.5)/255.;
+  gl_FragColor=vec4(o,1.); }`;
 
 /** Halton-Folge: gleichmäßig verteilte Punkte in 0..1 */
 function halton(i: number, basis: number): number { let f = 1, r = 0; while (i > 0) { f /= basis; r += f * (i % basis); i = Math.floor(i / basis); } return r; }
@@ -167,7 +212,7 @@ export class Nach {
   /** Zeitliche Glättung an? (aus: einfache Kantenglättung wie in der niedrigen Stufe, zum Vergleichen) */
   zeitlich = true;
   private glatt: boolean;
-  private ziel!: Ziel; private z!: Ziel; private ao!: Ziel; private ao2!: Ziel; private b: Ziel[] = []; private mess!: Ziel; private bel: Ziel[] = [];
+  private ziel!: Ziel; private z!: Ziel; private ao!: Ziel; private ao2!: Ziel; private b: Ziel[] = []; private bSumme!: Ziel; private mSumme!: THREE.ShaderMaterial; private mess!: Ziel; private bel: Ziel[] = [];
   private k = new THREE.Camera(); private s = new THREE.Scene(); private netz!: THREE.Mesh;
   private mTief!: THREE.ShaderMaterial; private mAo!: THREE.ShaderMaterial; private mWeich!: THREE.ShaderMaterial; private mHell!: THREE.ShaderMaterial; private mKlein!: THREE.ShaderMaterial; private mMess!: THREE.ShaderMaterial; private mBel!: THREE.ShaderMaterial;
   private mEnde: THREE.ShaderMaterial[] = [];
@@ -205,12 +250,17 @@ export class Nach {
     this.z = new THREE.WebGLRenderTarget(4, 4, eins);
     const zwei: THREE.RenderTargetOptions = { ...ohne, type: THREE.HalfFloatType, format: THREE.RGFormat };
     this.ao = new THREE.WebGLRenderTarget(4, 4, zwei); this.ao2 = new THREE.WebGLRenderTarget(4, 4, zwei);
-    this.b = [0, 1, 2].map(() => new THREE.WebGLRenderTarget(4, 4, { ...ohne, ...hdr }));
+    this.b = [0, 1, 2].map(() => new THREE.WebGLRenderTarget(4, 4, { ...ohne, ...hdr })); this.bSumme = new THREE.WebGLRenderTarget(4, 4, { ...ohne, ...hdr });
+    this.mSumme = m(SUMME_FS, { tB1: null, tB2: null, tB3: null });
     this.mess = new THREE.WebGLRenderTarget(16, 8, eins); this.bel = [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, eins));
     this.mTief = m(TIEF_FS, { tTiefe: null, uNah: 0.1, uFern: 1000 });
     this.mAo = m(AO_FS, { tZ: null, uPx: new THREE.Vector2(), uPr: new THREE.Vector2(), uRadius: 0.5, uPhase: 0 }, { PROBEN: 8 });
-    this.alt = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, { ...ohne, ...hdr }));
-    this.mZeit = [{}, { MIT_AO: '' }].map((d) => m(ZEIT_FS, { tBild: null, tTiefe: null, tAlt: null, tAo: null, tBel: null, uBel: 1, uPx: new THREE.Vector2(), uJit: new THREE.Vector2(), uAus: new THREE.Vector2(), uRueck: new THREE.Matrix4(), uNeu: 1, uAo: 1, uScharf: 0.5 }, d, VS_BEL));
+    // Ohne eingebaute Kantenglättung der Zeichenfläche lässt sich das fertige Bild hineinkopieren: Dann erledigt ein Durchgang Glättung und Schluss
+    this.vereint = !this.glatt;
+    this.alt = [0, 1].map(() => {
+      return new THREE.WebGLRenderTarget(4, 4, this.vereint ? { ...ohne } : { ...ohne, ...hdr });
+    });
+    this.mZeit = [{}, { MIT_AO: '' }].map((d) => { const z = m(this.vereint ? VEREINT_FS : ZEIT_FS, { tBild: null, tTiefe: null, tAlt: null, tAo: null, tBel: null, tB1: null, uSchraeg: new THREE.Vector2(), uBloom: 0.16, uVig: 0.1, uPhase: 0, uBel: 1, uPx: new THREE.Vector2(), uJit: new THREE.Vector2(), uAus: new THREE.Vector2(), uRueck: new THREE.Matrix4(), uNeu: 1, uAo: 1, uScharf: 0.5 }, d, VS_BEL); return z; });
     this.mWeich = m(WEICH_FS, { tAo: null, uPx: new THREE.Vector2() });
     this.mHell = m(HELL_FS, { tBild: null, tBel: null, uPx: new THREE.Vector2(), uBel: 1 }, {}, VS_BEL);
     this.mKlein = m(KLEIN_FS, { tBild: null, uPx: new THREE.Vector2() });
@@ -220,9 +270,24 @@ export class Nach {
     const ende = (d: Record<string, unknown>) => m(ENDE_FS, { tBild: null, tAo: null, tB1: null, tB2: null, tB3: null, tBel: null, uPx: new THREE.Vector2(), uAo: 1, uBloom: 0.16, uBel: 1, uVig: 0.1, uScharf: 0.3 }, d, VS_BEL);
     this.mEnde = [ende({})]; this.mEndeZ = ende({ MIT_BLOOM: '', MIT_ZEIT: '' });
     this.netz = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mAo); this.netz.frustumCulled = false; this.s.add(this.netz);
+    { // Tonwertwürfel einmal von der Grafikkarte rechnen lassen und als 3D-Textur ablegen
+      const N = 32, z = new THREE.WebGLRenderTarget(N * N, N, { ...ohne, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), mat = m(LUT_FS, {}), px = new Uint8Array(N * N * N * 4);
+      this.lauf(mat, z); r.readRenderTargetPixels(z, 0, 0, N * N, N, px); r.setRenderTarget(null); z.dispose(); mat.dispose();
+      const d = new Uint8Array(px.length); for (let b = 0; b < N; b++) for (let g = 0; g < N; g++) d.set(px.subarray((g * N * N + b * N) * 4, (g * N * N + b * N + N) * 4), (b * N * N + g * N) * 4);
+      const lut = new THREE.Data3DTexture(d, N, N, N); lut.format = THREE.RGBAFormat; lut.type = THREE.UnsignedByteType; lut.minFilter = lut.magFilter = THREE.LinearFilter; lut.unpackAlignment = 1; lut.needsUpdate = true;
+      for (const x of [...this.mZeit, ...this.mEnde, this.mEndeZ]) x.uniforms.tLut = { value: lut };
+    }
     return true;
   }
 
+  /** Kopiert das fertige Bild auf die Zeichenfläche */
+  private zeige(z: Ziel) {
+    const r = this.r, gl = r.getContext() as WebGL2RenderingContext; r.setRenderTarget(null);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, (r.properties.get(z) as { __webglFramebuffer: WebGLFramebuffer }).__webglFramebuffer); 
+    gl.blitFramebuffer(0, 0, z.width, z.height, 0, 0, z.width, z.height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+  }
+  private vereint = false;
   private lauf(mat: THREE.ShaderMaterial, ziel: Ziel | null) { this.netz.material = mat; this.r.setRenderTarget(ziel); this.zeichne(this.s, this.k); }
 
   /** Meldet alle Programme an (Szene in der Fassung fürs Zwischenbild und die Schritte der Bildkette), damit sie beim Laden gemeinsam übersetzt werden. */
@@ -230,7 +295,7 @@ export class Nach {
     const r = this.r;
     if (!this.an) { r.compile(szene, kamera); return; }
     r.setRenderTarget(this.ziel); r.compile(szene, kamera); r.setRenderTarget(null);
-    for (const m of [this.mTief, this.mAo, this.mWeich, this.mHell, this.mKlein, this.mMess, this.mBel, ...this.mZeit, ...this.mEnde, this.mEndeZ]) { this.netz.material = m; r.compile(this.s, this.k); }
+    for (const m of [this.mTief, this.mAo, this.mWeich, this.mHell, this.mKlein, this.mMess, this.mBel, this.mSumme, ...this.mZeit, ...this.mEnde, this.mEndeZ]) { this.netz.material = m; r.compile(this.s, this.k); }
   }
 
   render(szene: THREE.Object3D, kamera: THREE.Camera) {
@@ -242,7 +307,7 @@ export class Nach {
     const w = Math.max(2, Math.round(W * ms)), h = Math.max(2, Math.round(H * ms)), w2 = Math.ceil(w / 2), h2 = Math.ceil(h / 2);
     if (this.ziel.width !== w || this.ziel.height !== h) {
       this.ziel.setSize(w, h); this.z.setSize(w2, h2); this.ao.setSize(w2, h2); this.ao2.setSize(w2, h2);
-      this.b.forEach((b, i) => b.setSize(Math.max(1, w2 >> (i + 1)), Math.max(1, h2 >> (i + 1))));
+      this.b.forEach((b, i) => b.setSize(Math.max(1, w2 >> (i + 1)), Math.max(1, h2 >> (i + 1)))); this.bSumme.setSize(this.b[0].width, this.b[0].height);
     }
     if (zeitlich && (this.alt[0].width !== W || this.alt[0].height !== H)) { this.alt.forEach((a) => a.setSize(W, H)); this.frisch = true; }
     const zaehlen = r.info.autoReset; r.info.autoReset = false; r.info.reset(); // die Zählung soll die Szene zeigen, nicht den letzten Schritt
@@ -264,6 +329,23 @@ export class Nach {
       const v = this.mWeich.uniforms; v.tAo.value = this.ao.texture; v.uPx.value.set(1 / w2, 0); this.lauf(this.mWeich, this.ao2);
       v.tAo.value = this.ao2.texture; v.uPx.value.set(0, 1 / h2); this.lauf(this.mWeich, this.ao);
     }
+    const hof = () => {
+      const hl = this.mHell.uniforms; hl.tBild.value = bild; hl.tBel.value = bel; hl.uBel.value = this.belichtung; hl.uPx.value.set(1 / bw, 1 / bh); this.lauf(this.mHell, this.b[0]);
+      for (let i = 1; i < 3; i++) { this.mKlein.uniforms.tBild.value = this.b[i - 1].texture; this.mKlein.uniforms.uPx.value.set(1 / this.b[i - 1].width, 1 / this.b[i - 1].height); this.lauf(this.mKlein, this.b[i]); }
+    };
+    if (zeitlich && this.vereint) {
+      hof(); // Lichthöfe aus dem neuen Bild, dann alles Weitere in einem Durchgang
+      { const s = this.mSumme.uniforms; s.tB1.value = this.b[0].texture; s.tB2.value = this.b[1].texture; s.tB3.value = this.b[2].texture; this.lauf(this.mSumme, this.bSumme); }
+      this.vp.multiplyMatrices(k.projectionMatrix, k.matrixWorldInverse); this.ort.setFromMatrixPosition(k.matrixWorld);
+      if (this.ort.distanceToSquared(this.ortAlt) > 9) this.frisch = true;
+      const m = this.mZeit[st > 1 ? 1 : 0], u = m.uniforms;
+      u.uRueck.value.copy(this.vp).invert().premultiply(this.vpAlt); this.vpAlt.copy(this.vp); this.ortAlt.copy(this.ort);
+      u.tBild.value = bild; u.tTiefe.value = this.ziel.depthTexture; u.tAlt.value = this.alt[0].texture; u.tAo.value = this.ao.texture; u.tBel.value = bel; u.uBel.value = this.belichtung;
+      u.tB1.value = this.bSumme.texture; u.uPhase.value = this.nr; u.uSchraeg.value.set(0.75 / w, (this.nr & 1 ? 0.75 : -0.75) / h);
+      u.uPx.value.set(1 / w, 1 / h); u.uJit.value.set(-jx / w, -jy / h); u.uAus.value.set(1 / W, 1 / H); u.uNeu.value = this.frisch ? 1 : 0; u.uScharf.value = this.schaerfe; this.frisch = false;
+      this.lauf(m, this.alt[1]); this.alt.reverse(); this.zeige(this.alt[0]);
+      r.info.autoReset = zaehlen; return;
+    }
     if (zeitlich) {
       // Wohin gehört jeder Punkt des alten Bildes? Aus dem Blick von eben und dem von jetzt (beide ohne Zittern)
       this.vp.multiplyMatrices(k.projectionMatrix, k.matrixWorldInverse); this.ort.setFromMatrixPosition(k.matrixWorld);
@@ -274,10 +356,7 @@ export class Nach {
       u.uPx.value.set(1 / w, 1 / h); u.uJit.value.set(-jx / w, -jy / h); u.uAus.value.set(1 / W, 1 / H); u.uNeu.value = this.frisch ? 1 : 0; u.uScharf.value = this.schaerfe; this.frisch = false;
       this.lauf(m, this.alt[1]); this.alt.reverse(); bild = this.alt[0].texture; bw = W; bh = H;
     } else this.frisch = true;
-    if (st > 0) {
-      const hl = this.mHell.uniforms; hl.tBild.value = bild; hl.tBel.value = bel; hl.uBel.value = this.belichtung; hl.uPx.value.set(1 / bw, 1 / bh); this.lauf(this.mHell, this.b[0]);
-      for (let i = 1; i < 3; i++) { this.mKlein.uniforms.tBild.value = this.b[i - 1].texture; this.mKlein.uniforms.uPx.value.set(1 / this.b[i - 1].width, 1 / this.b[i - 1].height); this.lauf(this.mKlein, this.b[i]); }
-    }
+    if (st > 0) hof();
     const ende = zeitlich ? this.mEndeZ : this.mEnde[0], e = ende.uniforms;
     e.tBild.value = bild; e.tAo.value = this.ao.texture; e.tB1.value = this.b[0].texture; e.tB2.value = this.b[1].texture; e.tB3.value = this.b[2].texture; e.tBel.value = bel; e.uBel.value = this.belichtung; e.uPx.value.set(1 / bw, 1 / bh); e.uScharf.value = this.schaerfe;
     this.lauf(ende, null);

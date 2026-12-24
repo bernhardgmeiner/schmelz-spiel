@@ -101,10 +101,10 @@ function krone(art: number, saat: number, kahl = false): THREE.BufferGeometry {
       const nn = d.clone().cross(new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5)).normalize(), a = Math.abs(nn.y) > 0.95 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0), u = a.cross(nn).normalize(), v = nn.clone().cross(u), g = (art === 2 ? 0.26 : 0.34) * (0.8 + r() * 0.4);
       karte(new THREE.Vector3(d.x * rx * 0.56, cy - 0.03 + d.y * ry * 0.74, d.z * rx * 0.56), nn, g, g, Math.atan2(-d.dot(u), d.dot(v)), 0.75 + 0.25 * r(), M);
     }
-    const ballen = Array.from({ length: 9 }, (_, i) => { const w = i * 2.4 + r(), h = (i % 3) * 0.55 - 0.45; return new THREE.Vector3(Math.cos(w) * rx * 0.5 * Math.sqrt(1 - h * h * 0.6), cy + h * ry * 0.8, Math.sin(w) * rx * 0.5 * Math.sqrt(1 - h * h * 0.6)); });
+    const ballen = Array.from({ length: 9 }, (_, i) => { const w = i * 2.4 + r(), h = (i % 3) * 0.55 - 0.45; return new THREE.Vector3(Math.cos(w) * rx * 0.66 * Math.sqrt(1 - h * h * 0.6), cy + h * ry * 0.88, Math.sin(w) * rx * 0.66 * Math.sqrt(1 - h * h * 0.6)); }); // Laubballen weiter auseinander: dazwischen sieht man Äste und Himmel
     if (!kahl) for (let i = 0; i < n; i++) {
       const y = 1 - (2 * (i + 0.5)) / n, w = i * 2.39996, q = Math.sqrt(1 - y * y), d = new THREE.Vector3(Math.cos(w) * q, y, Math.sin(w) * q), b = ballen[i % 9], t = 0.55 + r() * 0.4;
-      const m = b.clone().add(new THREE.Vector3(d.x * rx * t * 0.72, d.y * ry * t * 0.6, d.z * rx * t * 0.72)), aus = Math.hypot((m.x) / rx, (m.y - cy) / ry, m.z / rx), g = (art === 2 ? 0.17 : 0.225) * (0.75 + r() * 0.6);
+      const m = b.clone().add(new THREE.Vector3(d.x * rx * t * 0.5, d.y * ry * t * 0.44, d.z * rx * t * 0.5)), aus = Math.hypot((m.x) / rx, (m.y - cy) / ry, m.z / rx), g = (art === 2 ? 0.16 : 0.2) * (0.75 + r() * 0.6);
       karte(m, d.clone().add(new THREE.Vector3((r() - 0.5) * 1.3, (r() - 0.5) * 0.9, (r() - 0.5) * 1.3)).normalize(), g, g, r() * 6.28, Math.min(1.12, 0.3 + 0.58 * aus + 0.26 * ((m.y - cy) / ry)), M);
     }
   }

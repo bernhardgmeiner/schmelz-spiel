@@ -127,7 +127,6 @@ const leer2d = () => { const t = new THREE.DataTexture(new Uint8Array([255, 255,
 export const gemeinsam = {
   uFarbe: { value: null as THREE.Texture | null },
   uStapel: { value: null as THREE.Texture | null },
-  uKachel: { value: KACHEL },
   uL0: { value: leer3d() as THREE.Data3DTexture },
   uL1: { value: leer3d() as THREE.Data3DTexture },
   uBoden: { value: leer2d() as THREE.Texture },
@@ -175,6 +174,9 @@ export function schattenFilter() {
 				for ( int i = 0; i < 6; i ++ ) { float a = w + float( i ) * 2.39996; shadow += texture2DCompare( shadowMap, uv + vec2( cos( a ), sin( a ) ) * sqrt( ( float( i ) + 0.5 ) / 6.0 ) * e * 1.25, shadowCoord.z ); }
 				shadow = ( shadow + ecken * 0.4 ) / 8.0; }
 `;
+  // Ohne Ableitungen lesen (das Schattenbild hat keine Verkleinerungen): Mit texture2D darf Direct3D die Verzweigungen nicht überspringen
+  // und liest für jeden Bildpunkt immer alle 22 Proben. Das war fast die halbe Zeit der Szene.
+  C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.replace('unpackRGBAToDepth( texture2D( depths, uv ) )', 'unpackRGBAToDepth( textureLod( depths, uv, 0.0 ) )');
   const a = C.shadowmap_pars_fragment.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )'), b = C.shadowmap_pars_fragment.indexOf('#elif defined( SHADOWMAP_TYPE_VSM )');
   if (a > 0 && b > a) C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.slice(0, a) + '#elif defined( SHADOWMAP_TYPE_PCF_SOFT )\n' + neu + '\n\t\t' + C.shadowmap_pars_fragment.slice(b);
   // Zwei Schattenbilder für die Sonne (Festes und Bewegliches, siehe Himmel): Das erste Licht nimmt den dunkleren Wert aus beiden, das zweite hat keine Helligkeit
@@ -195,7 +197,7 @@ export interface Spiegel { uWuerfel: { value: THREE.Texture | null }; uKMin: { v
 
 const KOPF_F = /* glsl */ `
 precision highp sampler3D; precision highp sampler2DArray;
-uniform sampler2DArray uFarbe, uStapel; uniform float uKachel[${EBENEN}]; uniform sampler3D uL0, uL1; uniform sampler2D uBoden, uMaske; uniform vec3 uGMin, uGGr, uHimmelF, uSonneR, uSonneF; uniform float uSpiegelAn, uNacht; uniform vec4 uLampen[8];
+uniform sampler2DArray uFarbe, uStapel; const float uKachel[${EBENEN}]=float[](${KACHEL.map((k) => k.toFixed(3)).join(',')}); uniform sampler3D uL0, uL1; uniform sampler2D uBoden, uMaske; uniform vec3 uGMin, uGGr, uHimmelF, uSonneR, uSonneF; uniform float uSpiegelAn, uNacht; uniform vec4 uLampen[8];
 // Warmes Licht der Laternen
 vec3 laternen(vec3 p, vec3 n){ float s=0.; for(int i=0;i<8;i++){ vec4 l=uLampen[i]; if(l.w<.01) continue; vec3 d=l.xyz-p; float q=dot(d,d), r=l.w>1.5?9000.:l.w>1.2?1700.:260.; if(q>r) continue; float f=1.-q/r; s+=l.w*max(dot(n,d)/sqrt(q)*.8+.2,0.)*f*f/(1.+q*(l.w>1.5?.0006:l.w>1.2?.008:.05)); } return vec3(1.,.70,.40)*s; }
 #ifdef SPIEGEL
@@ -204,6 +206,9 @@ uniform samplerCube uWuerfel; uniform vec3 uKMin, uKMax, uKPos;
 varying vec3 vWP; varying vec3 vWN; varying vec2 vS; flat varying float vStoff; varying float vDrin;
 vec4 gTex; vec3 gN, gFarbe;
 vec3 raumlicht(vec3 p, vec3 n){ vec3 q=(p+n*.24-uGMin)/uGGr; vec3 a=texture(uL0,q).rgb; a*=a*3.; vec3 d=texture(uL1,q).rgb*2.-1.; a*=max(.12,1.+1.7*dot(d,n)); return pow(a+.003,vec3(.84))*1.08; } // leichte Kurve: Ecken unter den Galerien bleiben lesbar, das Licht behält sein Gefälle
+// Lesen ohne Ableitungen, wo eine Verzweigung davorsteht: Sonst liest Direct3D auch dann, wenn der Zweig gar nicht gilt. gStufe = Meter je Bildpunkt, logarithmisch.
+float gStufe;
+vec3 fern3(vec2 u,float ebene,float mass,float plus){ return textureLod(uFarbe,vec3(u,ebene),max(0.,gStufe+log2(float(textureSize(uFarbe,0).x)*mass)+plus)).rgb; }
 float rk(float v,float a,float b,float w){ return smoothstep(a-w,a+w,v)*(1.-smoothstep(b-w,b+w,v)); }
 // Trifft die Sonne diesen Punkt durch ein Fenster? (Fensterlagen wie in innen.ts und moebel.ts)
 float sonnenfleck(vec3 p, vec3 n){
@@ -228,17 +233,18 @@ void stoffLesen(){
   gTex=texture(uStapel,vec3(u,float(i)));
   gFarbe=texture(uFarbe,vec3(u,float(i))).rgb; gFarbe*=gFarbe*4.;
   float gross=texture(uFarbe,vec3(u*.137+.31,float(i)),3.).g; gFarbe*=mix(1.,gross*gross*4.,.5); // große, weiche Flecken gegen sichtbare Wiederholung
-  if(i==2){ float f=texture(uFarbe,vec3(vWP.xz*.035,1.),2.).g, f2=texture(uFarbe,vec3(vWP.xz*.011+.4,1.),1.).g; gFarbe*=.72+f*.36+f2*.2; } // Linoleum: große, weiche Helligkeitsunterschiede wie bei begangenem Boden
+  vec3 dx=dFdx(vWP), dy=dFdy(vWP); gStufe=.5*log2(max(max(dot(dx.xz,dx.xz),dot(dy.xz,dy.xz)),1e-10));
+  if(i==2){ float f=fern3(vWP.xz*.035,1.,.035,2.).g, f2=fern3(vWP.xz*.011+.4,1.,.011,1.).g; gFarbe*=.72+f*.36+f2*.2; } // Linoleum: große, weiche Helligkeitsunterschiede wie bei begangenem Boden
   #ifdef RAND
   { // Wege aus Kies und Erde fransen zum Rasen hin aus, Asphalt nur leicht: keine messerscharfen Kanten
     float st=i==17||i==13?1.:i==16?.4:0.;
-    if(st>0.){ float gm=texture(uMaske,(vWP.xz+330.)/660.).r; if(gm>.01){ float n=texture(uFarbe,vec3(vWP.xz*.21,8.)).g*.65+texture(uFarbe,vec3(vWP.xz*.047,8.),1.).g*.7; if(gm>mix(.34,.10,st)+(n-.5)*mix(.25,.5,st)) discard; } } }
+    if(st>0.){ float gm=textureLod(uMaske,(vWP.xz+330.)/660.,0.).r; if(gm>.01){ float n=fern3(vWP.xz*.21,8.,.21,0.).g*.65+fern3(vWP.xz*.047,8.,.047,1.).g*.7; if(gm>mix(.34,.10,st)+(n-.5)*mix(.25,.5,st)) discard; } } }
   #endif
   #ifdef TRAMPEL
   { // am Wegrand und an Hauswänden ist der Rasen abgetreten und erdig
-    float gm=texture(uMaske,(vWP.xz+330.)/660.).r; if(gm<.97){ float n=texture(uFarbe,vec3(vWP.xz*.21,8.)).g; float e=smoothstep(.72,.25,gm+(n-.5)*.5); vec3 erde=texture(uFarbe,vec3(vWP.xz*.5,13.)).rgb; erde*=erde*4.; gFarbe=mix(gFarbe,erde*vec3(.50,.44,.30),e*.5); } }
+    float gm=textureLod(uMaske,(vWP.xz+330.)/660.,0.).r; if(gm<.97){ float n=fern3(vWP.xz*.21,8.,.21,0.).g; float e=smoothstep(.72,.25,gm+(n-.5)*.5); vec3 erde=fern3(vWP.xz*.5,13.,.5,0.); erde*=erde*4.; gFarbe=mix(gFarbe,erde*vec3(.50,.44,.30),e*.5); } }
   #endif
-  vec3 dx=dFdx(vWP), dy=dFdy(vWP); vec2 ux=dFdx(vS), uy=dFdy(vS);
+  vec2 ux=dFdx(vS), uy=dFdy(vS);
   float det=ux.x*uy.y-ux.y*uy.x;
   if(abs(det)>1e-12){ vec3 T=normalize((dx*uy.y-dy*ux.y)*sign(det)), B=normalize((dy*ux.x-dx*uy.x)*sign(det)); vec2 nn=(gTex.gb-.5)*1.5; gN=normalize(gN+T*nn.x+B*nn.y); }
 }`;
@@ -295,7 +301,7 @@ export function belege<T extends THREE.MeshBasicMaterial | THREE.MeshLambertMate
 
 /** Glas: durchsichtig, spiegelt am Rand den Himmel. */
 export function glasMaterial(): THREE.MeshBasicMaterial {
-  const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
   m.onBeforeCompile = (s) => {
     s.uniforms.uHimmelF = gemeinsam.uHimmelF;
     s.vertexShader = 'varying vec3 vWP; varying vec3 vWN;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vWP=(modelMatrix*vec4(transformed,1.)).xyz; vWN=normal;');

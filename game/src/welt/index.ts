@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { Bauer, RAEUME } from './bauer';
+import { Bauer, FERN, RAEUME, ZELLE } from './bauer';
 import { baueDachhof } from './dachhof';
 import { Himmel } from './himmel';
 import { baueGebaeude } from './gebaeude';
@@ -11,6 +11,7 @@ import { baueUmgebung, ladeDraussen } from './umgebung';
 import { Leben } from './leben';
 import { Raumlicht } from './licht';
 import { imDachhof, imHaus, stockwerk } from './masse';
+import { festsetzen } from './matrizen';
 import { gemeinsam, ladeStoffe, programmeFertig } from './stoffe';
 
 export interface Welt {
@@ -92,7 +93,23 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
   for (const [n, g] of zonen) if (n.startsWith('innen-')) for (const m of [...g.children] as THREE.Mesh[]) if (m.name === 'innen') { const t = new THREE.Mesh(m.geometry, tiefe); t.name = 'tiefe'; t.renderOrder = -10; t.matrixAutoUpdate = false; g.add(t); }
   const kacheln: [THREE.Mesh, THREE.Box3][] = [];
   for (const m of zonen.get('aussen')!.children as THREE.Mesh[]) if (m.isMesh && m.geometry) { m.geometry.computeBoundingBox(); kacheln.push([m, m.geometry.boundingBox!]); }
+  festsetzen(bauer.gruppe); for (const g of schilder.values()) festsetzen(g); // hier bewegt sich nichts mehr
   let letzter = 0, schatten = true;
+  const weiteOrt = new THREE.Vector3(1e6, 0, 0), nahDran = new Map<THREE.Mesh, boolean>();
+  /** Welche Kacheln im Freien sind sichtbar, und in welcher Fassung (nah mit allen Einzelheiten, fern einfach)? */
+  const stelle = () => {
+    let anders = false;
+    for (const [m, bb] of kacheln) {
+      let an = letzter === 0 || (letzter === 1 ? bb.min.z < 3 : letzter === 2 ? bb.max.z > 82 : bb.min.z < 84 || bb.min.x < -30 || bb.max.x > 30);
+      const w = m.userData.weite as string | undefined;
+      if (w) { // Raster statt Umriss, damit beide Fassungen einer Kachel am selben Ort umschalten; 6 m Spielraum gegen Hin und Her
+        const [zx, zz] = m.userData.kachel as [number, number], d = Math.hypot(Math.max(0, zx - weiteOrt.x, weiteOrt.x - zx - ZELLE), Math.max(0, zz - weiteOrt.z, weiteOrt.z - zz - ZELLE));
+        const nah = d < (nahDran.get(m) ? FERN + 6 : FERN); nahDran.set(m, nah); an = an && nah === (w === 'nah');
+      }
+      if (m.visible !== an) { m.visible = an; anders = true; }
+    }
+    if (anders) himmel.schattenNeu = true;
+  };
 
   // ---------- Sichtbarkeit ----------
   const letzteKamera = new THREE.Vector3();
@@ -148,9 +165,8 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
       // Von drinnen sieht man durch die Türen nur einen Streifen, vom Vorplatz aus nichts hinter dem Haus
       const drin = raum !== 'aussen' && raum !== 'dachhof', vorne = !drin && k.z < 1 && Math.abs(k.x) < 26 && k.y < 11, streifen = raum === 'gang' ? 0 : drin ? (raum === 'turnsaal' ? 2 : 1) : vorne ? 3 : 0;
       if (streifen !== letzter) {
-        letzter = streifen; himmel.schattenNeu = true;
-        for (const [m, bb] of kacheln) m.visible = streifen === 0 || (streifen === 1 ? bb.min.z < 3 : streifen === 2 ? bb.max.z > 82 : bb.min.z < 84 || bb.min.x < -30 || bb.max.x > 30);
-      }
+        letzter = streifen; himmel.schattenNeu = true; weiteOrt.copy(k); stelle();
+      } else if (Math.hypot(k.x - weiteOrt.x, k.z - weiteOrt.z) > 4) { weiteOrt.copy(k); stelle(); }
     },
     licht: (sofort) => {
       tagFarbe.copy(himmel.tagFarbe);

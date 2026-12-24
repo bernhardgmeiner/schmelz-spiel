@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { jahreszeit, stunde } from '../kern/stand';
 import type { Bauer } from './bauer';
+import { schattenFassung } from './figur2';
 import { gemeinsam, naechsteLampen } from './stoffe';
 
 /** Halbe Kantenlänge des Schattenbilds in Metern: 44 m Sichtweite der Schatten und 8 m Spielraum zum Gehen, ohne neu zu zeichnen */
@@ -129,7 +130,8 @@ export class Himmel {
       if (voll) { ohne(bewegtes, () => roh([this.sonne], szene, kamera)); groesse = s.mapSize.x; this.schattenNeu = false; sm.needsUpdate = true; }
       // ins kleine Schattenbild kommt nur, was nahe genug steht, um darin zu landen
       const m = this.sonne2.target.position, fern = bewegtes.filter((o) => { const e = o.matrixWorld.elements; return Math.abs(e[12] - m.x) > WEITE / 2 + 14 || Math.abs(e[14] - m.z) > WEITE / 2 + 14; });
-      ohne(fern.length ? festes.concat(fern) : festes, () => roh([this.sonne2], szene, kamera));
+      schattenFassung(true);
+      try { ohne(fern.length ? festes.concat(fern) : festes, () => roh([this.sonne2], szene, kamera)); } finally { schattenFassung(false); }
     };
   }
   /** Zweites Schattenbild nur für Bewegliches: ein Licht ohne Helligkeit an derselben Stelle wie die Sonne (siehe schattenFilter in stoffe.ts) */

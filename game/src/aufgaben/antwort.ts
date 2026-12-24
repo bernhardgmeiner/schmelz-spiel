@@ -1,21 +1,38 @@
 // Vergleicht getippte Antworten: Was ist richtig, was nur vertippt, was falsch? Ohne Oberfläche, damit es sich einzeln prüfen lässt.
 
+import { lesarten, leseLoesung } from './zahl';
+
+/** Gleich aussehende Zeichen werden gleich: Umlaute aus PDF und vom Mac bestehen aus zwei Zeichen, dazu ﬁ, Gedankenstrich und tiefgestellte Ziffern. */
 export function norm(s: string): string {
-  return s.trim().toLowerCase().replace(/\s+/g, ' ').replace(/[’‘`´]/g, "'").replace(/∣/g, '|').replace(/[¼½¾⅓⅔⅛]/g, (c) => c.normalize('NFKC')).replace(/\s*[⁄/]\s*/g, '/');
+  return s.normalize('NFC').replace(/[\u00ad\u200b-\u200d\u2060\ufeff]/g, '').replace(/[ﬀ-ﬆ₀-₉]|[a-zA-Z][²³¹⁰⁴-⁹]/g, (c) => c.normalize('NFKC')).replace(/[‐‑‒–−]/g, '-')
+    .trim().toLowerCase().replace(/\s+/g, ' ').replace(/[’‘`´]/g, "'").replace(/∣/g, '|').replace(/[¼½¾⅓⅔⅛]/g, (c) => c.normalize('NFKC')).replace(/\s*[⁄/]\s*/g, '/');
 }
 /** Satzzeichen und Anführungszeichen am Rand zählen nicht (Handytastaturen setzen Punkte selbst), außer sie sind die ganze Antwort. */
 function ohneRand(s: string): string {
   const k = s.replace(/^[\s"„“”«»(]+/, '').replace(/[\s.,;:!?…"„“”«»)]+$/, '');
   return k || s;
 }
-const alsZahl = (s: string) => (/^[-−]?\d+([.,]\d+)?$/.test(s) ? +s.replace('−', '-').replace(',', '.') : NaN);
+/** „1000 km“ und „1.000km“ sind dieselbe Angabe. */
+function gleicheZahl(a: string, b: string, sprache: string): boolean {
+  const [x, y] = [a, b].map((s) => /^([-+]?[\d.,'\s]*\d)(\D.*)?$/.exec(s));
+  if (!x || !y || (x[2] ?? '').replace(/\s/g, '') !== (y[2] ?? '').replace(/\s/g, '')) return false;
+  const w = lesarten(y[1], sprache).map((z) => z.wert);
+  return lesarten(x[1], sprache).some((z) => w.includes(z.wert));
+}
 
 export type Treffer = 'richtig' | 'fast' | 'falsch';
 
+const gueltige = (loesung: string) => [...loesung.split('/'), loesung].map((x) => ohneRand(norm(x))).filter(Boolean);
+/** Aus einer Liste gewählt: Steht die Lösung wörtlich darin, zählt nur sie („1.500“ und „1,5“ sind dann zwei Antworten). */
+export function pruefeWahl(wahl: string, loesung: string, liste: string[], sprache = ''): Treffer {
+  const g = gueltige(loesung), da = (x: string) => g.includes(ohneRand(norm(x)));
+  return (liste.some(da) ? da(wahl) : pruefeWort(wahl, loesung, sprache) === 'richtig') ? 'richtig' : 'falsch';
+}
+
 /** loesung: eine oder mehrere gültige Lösungen, mit Schrägstrich getrennt. */
-export function pruefeWort(eingabe: string, loesung: string): Treffer {
-  const e = ohneRand(norm(eingabe)), gueltig = [...loesung.split('/'), loesung].map((x) => ohneRand(norm(x))).filter(Boolean);
-  if (gueltig.some((x) => x === e || alsZahl(x) === alsZahl(e))) return 'richtig';
+export function pruefeWort(eingabe: string, loesung: string, sprache = ''): Treffer {
+  const e = ohneRand(norm(eingabe)), gueltig = gueltige(loesung);
+  if (gueltig.some((x) => x === e || gleicheZahl(x, e, sprache))) return 'richtig';
   return gueltig.some((x) => vertippt(e, x)) ? 'fast' : 'falsch';
 }
 
@@ -45,24 +62,23 @@ function wortVertippt(e: string, soll: string): boolean {
 
 export type Zahlurteil = 'richtig' | 'keine' | 'komma' | 'klein' | 'gross';
 /** Liest „1.344 €“, „€ 1344“, „-5,5 °C“, „1 000 m2“. Null, wenn nicht genau eine Zahl dasteht. */
-function lesarten(s: string, sprache: string): number[] | null {
-  const z = s.replace(/[−–]/g, '-'), m = /[-+]?\s*\d[\d\s.,'’]*/.exec(z);
+function eingaben(s: string, sprache: string): number[] | null {
+  const z = s.replace(/[−–‐‑]/g, '-').replace(/^([^\d.,]*[\s+-])?([.,])(?=\d)/, (_, vor = '', k) => `${vor}0${k}`), m = /[-+]?\s*\d[\d\s.,'’]*/.exec(z);
   if (!m || /(^|[^a-z²³])\d/i.test(z.slice(m.index + m[0].length))) return null;
-  const k = m[0].replace(/[\s'’]/g, '').replace(/[.,]+$/, ''), w: number[] = [];
+  const k = m[0].replace(/[\s'’]/g, '').replace(/[.,]+$/, ''), w = lesarten(k, sprache).map((x) => x.wert);
   // 1.344 und 1.344,5 sind deutsche Schreibweise mit Tausenderpunkt; „1.344“ kann auch 1,344 heißen: beides zählt
-  if (/^[-+]?\d{1,3}(\.\d{3})+(,\d+)?$/.test(k)) w.push(+k.replace(/\./g, '').replace(',', '.'));
-  if (/^[-+]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(k) && (k.includes('.') || k.split(',').length > 2 || sprache.startsWith('en'))) w.push(+k.replace(/,/g, ''));
-  if (/^[-+]?\d+([.,]\d+)?$/.test(k)) w.push(+k.replace(',', '.'));
+  // „1,344“ heißt nur auf Englisch auch 1344
+  if (w.length > 1 && k.includes(',') && !k.endsWith('000') && !sprache.startsWith('en')) w.length = 1;
   return w.length ? w : null;
 }
 /** richtig: „42“, „42±2“ oder „42+-2“ */
 export function pruefeZahl(eingabe: string, richtig: string, sprache = ''): Zahlurteil {
-  const [wertS, tolS] = richtig.replace('+-', '±').split('±'), soll = parseFloat(wertS.replace(/\s/g, '').replace('−', '-').replace(',', '.'));
-  const tol = (tolS ? Math.abs(parseFloat(tolS.replace(',', '.'))) : 0) + 1e-9, w = lesarten(eingabe, sprache);
+  const l = leseLoesung(richtig, sprache), alle = l?.werte.map((x) => x.wert) ?? [parseFloat(richtig)], tol = (l?.ab?.wert ?? 0) + 1e-9, w = eingaben(eingabe, sprache);
   if (!w) return 'keine';
-  if (w.some((v) => Math.abs(v - soll) <= tol)) return 'richtig';
-  if (soll && w.some((v) => [0.001, 0.01, 0.1, 10, 100, 1000].some((f) => Math.abs(v * f - soll) <= tol))) return 'komma';
-  return w[0] < soll ? 'klein' : 'gross';
+  // Ältere Quests speichern „1.125“ so, wie es getippt wurde: Dann gelten beide Lesarten
+  if (alle.some((soll) => w.some((v) => Math.abs(v - soll) <= tol))) return 'richtig';
+  if (alle.some((soll) => soll && w.some((v) => [0.001, 0.01, 0.1, 10, 100, 1000].some((f) => Math.abs(v * f - soll) <= tol)))) return 'komma';
+  return w[0] < alle[0] ? 'klein' : 'gross';
 }
 
 const HALB: Record<string, string> = { e: 'Es', a: 'As', b: 'B', h: 'B' };

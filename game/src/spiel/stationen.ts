@@ -32,7 +32,7 @@ export function verteile(aufgaben: Aufgabe[]): { zuteilung: [Aufgabe, string][];
   for (const a of aufgaben) {
     const ort = a.ort.toLowerCase();
     if (ort && frei.has(ort)) { frei.delete(ort); zuteilung.push([a, ort]); continue; }
-    if (ort && !(ort in PLAETZE)) warnungen.push(`Aufgabe ${a.id}: Ort "${a.ort}" gibt es nicht, Platz wird automatisch gewählt.`);
+    if (ort && !Object.hasOwn(PLAETZE, ort)) warnungen.push(`Aufgabe ${a.id}: Ort "${a.ort}" gibt es nicht, Platz wird automatisch gewählt.`);
     else if (ort) warnungen.push(`Aufgabe ${a.id}: Ort "${a.ort}" ist schon belegt, Platz wird automatisch gewählt.`);
     ohneOrt.push(a);
   }

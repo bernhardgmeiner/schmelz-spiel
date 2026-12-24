@@ -128,7 +128,7 @@ const texte = {
     lehrSchritte: ['Material einfügen: Text, Tabelle oder einzelne Aufgaben', 'Quest benennen, Begrüßung schreiben', 'Link, QR-Code oder Datei an die Klasse geben'],
     lehrEigene: 'Eigene Quest bauen', lehrMeine: 'Deine Quests in diesem Browser', lehrFertig: 'Fertige Aufgaben des Spiels', lehrSpielen: 'Spielen', lehrBearbeiten: 'Bearbeiten',
     lehrMaterial: 'Eigenes Material einbauen', ohneTitel: 'Quest ohne Titel', zurWerkstatt: 'Zurück zur Werkstatt', dateiOeffnen: 'Quest-Datei öffnen',
-    questVon: 'Dieses Material stammt von einer Lehrperson. Das Spiel hat es nicht geprüft.', questBilder: (s: string) => `Bilder oder Töne werden von hier geladen: ${s}.`, questSheet: 'Die Aufgaben werden aus einem Google Sheet geladen.',
+    questVon: 'Dieses Material stammt von einer Lehrperson. Das Spiel hat es nicht geprüft.', questBilder: (s: string) => `Bilder oder Töne werden von hier geladen: ${s}.`, questSheet: 'Die Aufgaben werden aus einem Google Sheet geladen.', undWeitere: (s: string, n: number) => `${s} und ${n} ${n === 1 ? 'weiterer' : 'weitere'}`, alleServer: 'Alle Adressen zeigen',
     questUmfang: (n: number, g: boolean) => `${n === 1 ? 'Eine Aufgabe' : `${n} Aufgaben`} ${g ? 'in der Geschichte „Sieben Seiten“' : 'an Stationen im Schulhaus'}`,
     questStand: (n: number, g: number) => `Zuletzt: ${n} von ${g} Stationen gelöst.`, questVerlassen: 'Stattdessen das Abenteuer spielen',
     questFehler: {
@@ -293,7 +293,7 @@ const texte = {
     lehrSchritte: ['Add material: text, a table or single tasks', 'Name the quest, write a greeting', 'Give your class a link, a QR code or a file'],
     lehrEigene: 'Build your own quest', lehrMeine: 'Your quests in this browser', lehrFertig: 'Ready-made tasks', lehrSpielen: 'Play', lehrBearbeiten: 'Edit',
     lehrMaterial: 'Add your own material', ohneTitel: 'Untitled quest', zurWerkstatt: 'Back to the workshop', dateiOeffnen: 'Open quest file',
-    questVon: 'This material comes from a teacher. The game hasn’t checked it.', questBilder: (s: string) => `Pictures or sounds are loaded from: ${s}.`, questSheet: 'The tasks are loaded from a Google Sheet.',
+    questVon: 'This material comes from a teacher. The game hasn’t checked it.', questBilder: (s: string) => `Pictures or sounds are loaded from: ${s}.`, questSheet: 'The tasks are loaded from a Google Sheet.', undWeitere: (s: string, n: number) => `${s} and ${n} more`, alleServer: 'Show all addresses',
     questUmfang: (n: number, g: boolean) => `${n === 1 ? 'One task' : `${n} tasks`} ${g ? 'in the story “Seven pages”' : 'at stations in the school'}`,
     questStand: (n: number, g: number) => `Last time: ${n} of ${g} stations solved.`, questVerlassen: 'Play the adventure instead',
     questFehler: {

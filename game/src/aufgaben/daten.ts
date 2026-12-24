@@ -73,7 +73,7 @@ async function ladeCsv(url: string): Promise<Record<string, string>[]> {
 }
 
 export function leseCsv(text: string): Zeile[] {
-  const erg = Papa.parse<Zeile>(text.replace(/^\uFEFF/, ''), {
+  const erg = Papa.parse<Zeile>(text.replace(/^\uFEFF/, '').normalize('NFC'), {
     header: true,
     skipEmptyLines: 'greedy',
     transformHeader: (h) => h.trim().toLowerCase(),

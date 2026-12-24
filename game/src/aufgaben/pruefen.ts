@@ -4,6 +4,8 @@
 import { l } from '../i18n';
 import { PLAETZE } from '../spiel/orte';
 import { TYPEN, type AufgabenTyp, type Zeile } from './daten';
+import { GRENZEN } from './quest';
+import { leseLoesung } from './zahl';
 
 export const teile = (s = '') => (s ? s.split('|').map((x) => x.trim()) : []);
 export const luecken = (s = '') => s.split(/_{3,}/).length - 1;
@@ -14,6 +16,8 @@ export function maengel(z: Zeile, dialoge?: { has: (n: string) => boolean }): st
   if (!TYPEN.includes(z.typ as AufgabenTyp)) m.push(T('Die Aufgabenart ist unbekannt.', 'The task type is unknown.'));
   if (!z.frage?.trim() && !(z.typ === 'dialog' && a.length)) m.push(z.typ === 'dialog' ? T('Schreib das Gespräch auf.', 'Write the conversation.') : T('Der Aufgabentext fehlt.', 'The task text is missing.'));
   if (z.ort && !Object.hasOwn(PLAETZE, z.ort.toLowerCase())) m.push(T('Diesen Platz gibt es im Spiel nicht.', 'This place does not exist in the game.'));
+  const viele = Math.max(a.length, alleR.length);
+  if (viele > GRENZEN.eintraege) m.push(T(`Das sind zu viele Einträge: ${viele}, höchstens ${GRENZEN.eintraege} gehen. Mach daraus zwei Aufgaben.`, `There are too many items: ${viele}, at most ${GRENZEN.eintraege} work. Make two tasks from them.`));
   switch (z.typ) {
     case 'multiple_choice':
       if (a.length < 2) m.push(T('Es braucht mindestens zwei Antworten.', 'At least two answers are needed.'));
@@ -30,7 +34,7 @@ export function maengel(z: Zeile, dialoge?: { has: (n: string) => boolean }): st
       break;
     case 'zuordnen': if (a.length < 2 || a.some((x) => !/\S\s*=\s*\S/.test(x))) m.push(T('Es braucht mindestens zwei vollständige Paare.', 'At least two complete pairs are needed.')); break;
     case 'reihenfolge': if (r[0] === '?') m.push(T('Prüf die Reihenfolge.', 'Check the order.')); if (a.length < 2) m.push(T('Es braucht mindestens zwei Einträge.', 'At least two items are needed.')); break;
-    case 'zahl': if (!/^\s*-?\d+([.,]\d+)?\s*((±|\+-)\s*\d+([.,]\d+)?)?\s*$/.test(r[0] ?? '')) m.push(T('Die richtige Zahl fehlt.', 'The correct number is missing.')); break;
+    case 'zahl': if (!leseLoesung(r[0] ?? '', z.sprache)) m.push(T('Die richtige Zahl fehlt.', 'The correct number is missing.')); break;
     case 'bild_klick': {
       if (!z.medien) m.push(T('Das Bild fehlt.', 'The picture is missing.'));
       const p = (r[0] ?? '').split(',');

@@ -21,6 +21,7 @@ Du musst nichts umschreiben. Die Werkstatt kommt mit vielem zurecht, was auf Arb
 - **Tabellen** aus Word mit einer Überschrift über jeder Spalte: Jede Spalte wird mit der ersten zu einer Aufgabe zum Zuordnen.
 - **Vokabeln** in der Form `house – Haus`.
 - **Richtig oder falsch** mit Kästchen oder mit `R / F` hinter der Aussage.
+- **Zahlen** darfst du mit Tausenderzeichen schreiben: 1.000, 1 000 oder 1.000,5. Die Werkstatt zeigt, wie sie eine Zahl wie 1.125 versteht, und du kannst das ändern.
 - Namensfelder, Seitenzahlen, Punkteangaben und Zeilenumbrüche aus PDF-Dateien stören nicht.
 
 Stehen Paare oder Schritte auf dem Blatt gemischt, bestätigst du sie in der Liste. **Offene Fragen** („Warum …?“, „Beschreibe …“) kann das Spiel nicht prüfen. Die Werkstatt zählt sie auf und schlägt die Umwandlung mit KI vor.
@@ -100,7 +101,7 @@ Wenn du eine Quest änderst, ändert sich auch der Link. Schick deiner Klasse da
 
 Öffnest du dieselbe Quest in zwei Fenstern und änderst beide, wird aus der zweiten Fassung eine Kopie. Überschrieben wird nichts.
 
-Deine Quests liegen nur in deinem Browser. Lade wichtige als Datei herunter. Link oder Datei kannst du in der Werkstatt jederzeit wieder öffnen und ändern.
+Deine Quests liegen nur in deinem Browser. Lade wichtige als Datei herunter, auch unfertige Aufgaben sind darin. Was beim Übernehmen nicht mitkommt, bleibt im Textfeld stehen. Link oder Datei kannst du in der Werkstatt jederzeit wieder öffnen und ändern.
 
 ## Abschlusscodes
 

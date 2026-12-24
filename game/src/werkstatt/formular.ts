@@ -5,10 +5,12 @@ import { verkleinere } from '../aufgaben/bild';
 import { leseAufgaben, medienUrl, SPALTEN, type AufgabenTyp, type Zeile } from '../aufgaben/daten';
 import { maengel, teile, luecken, TYPNAMEN } from '../aufgaben/pruefen';
 import { mitBruch, ohneStrich } from '../aufgaben/lesen';
+import { leseLoesung, zeigeZahl } from '../aufgaben/zahl';
 import { erlaubtesMedium, GRENZEN, neueKennung } from '../aufgaben/quest';
 import { l } from '../i18n';
 import { BEREICHE, PLAETZE } from '../spiel/orte';
-import { el, knopf, oeffneFenster } from '../ui/dom';
+import { el, frage, knopf, oeffneFenster } from '../ui/dom';
+import { deuteZahl, lesartZeile, zahlSprache } from './zahlfeld';
 
 const T = (de: string, en: string) => l({ de, en });
 const HILFE = (): Record<AufgabenTyp, string> => ({
@@ -17,7 +19,7 @@ const HILFE = (): Record<AufgabenTyp, string> => ({
   lueckentext: T('Setz im Text drei Unterstriche ___ für jede Lücke. Mehrere gültige Lösungen trennst du mit einem Schrägstrich: colour/color', 'Put three underscores ___ in the text for each gap. Separate several valid solutions with a slash: colour/color'),
   zuordnen: T('Links der Begriff, rechts das Gegenstück. Das Spiel mischt die rechte Seite.', 'The term on the left, its counterpart on the right. The game shuffles the right side.'),
   reihenfolge: T('Schreib die Einträge in der richtigen Reihenfolge auf. Das Spiel mischt sie.', 'Write the items in the correct order. The game shuffles them.'),
-  zahl: T('Komma und Punkt gelten beide als Dezimalzeichen.', 'Both comma and point work as decimal separators.'),
+  zahl: T('Darunter siehst du, wie das Spiel große Zahlen wie 1.500 liest. Beim Spielen gelten Komma und Punkt.', 'Below you see how the game reads large numbers such as 1,500. In the game, both comma and point work.'),
   bild_klick: T('Wähl ein Bild und klick dann auf die richtige Stelle.', 'Choose a picture, then click the right spot.'),
   dialog: T('Eine Zeile pro Satz: „Name: Satz“. Darunter die richtige Antwort mit * und falsche mit - am Anfang.', 'One line per sentence: “Name: sentence”. Below it, the correct answer starting with * and wrong ones with -.'),
 });
@@ -47,7 +49,12 @@ export function textfeld(name: string, wert: string, f: (v: string) => void, o: 
 /** bilderFrei: Zeichen, die für Bilder dieser Quest noch übrig sind */
 export function bearbeite(alt: Zeile, neu: boolean, bilderFrei: number, fertig: (z: Zeile) => void) {
   const z = { ...alt }, typen = TYPNAMEN();
-  const w = oeffneFenster({ titel: neu ? T('Neue Aufgabe', 'New task') : T('Aufgabe bearbeiten', 'Edit task'), klasse: 'weit formular-fenster' });
+  let anfang = JSON.stringify(z), gespeichert = false;
+  const w = oeffneFenster({ titel: neu ? T('Neue Aufgabe', 'New task') : T('Aufgabe bearbeiten', 'Edit task'), klasse: 'weit formular-fenster', vorZu: () => {
+    if (gespeichert || JSON.stringify(z) === anfang) return true;
+    frage(T('Änderungen verwerfen?', 'Discard changes?'), T('Was du hier geschrieben hast, ist noch nicht in der Liste.', 'What you have written here is not in the list yet.'), T('Verwerfen', 'Discard'), () => { gespeichert = true; w.schliessen(); });
+    return false;
+  } });
   const antworten = el('div', 'breit'), bildBox = el('div', 'breit'), pruef = el('div', 'pruef'), form = el('div', 'formular');
   const zeigen = knopf(T('Vorschau', 'Preview'), '', () => vorschau(z));
   const geaendert = () => {
@@ -70,7 +77,9 @@ export function bearbeite(alt: Zeile, neu: boolean, bilderFrei: number, fertig: 
       if (fokus >= 0) box.children[fokus]?.querySelector<HTMLElement>('input[type="text"]')?.focus();
     };
     male();
-    return el('div', '', box, knopf(dazu, 'klein', () => { if (werte.length < GRENZEN.eintraege) { werte.push(structuredClone(leer)); male(werte.length - 1); } }));
+    const mehr = knopf(dazu, 'klein', () => { werte.push(structuredClone(leer)); male(werte.length - 1); mehr.disabled = werte.length >= GRENZEN.eintraege; });
+    mehr.disabled = werte.length >= GRENZEN.eintraege; box.addEventListener('click', () => { mehr.disabled = werte.length >= GRENZEN.eintraege; });
+    return el('div', '', box, mehr);
   }
 
   function maleAntworten() {
@@ -90,8 +99,8 @@ export function bearbeite(alt: Zeile, neu: boolean, bilderFrei: number, fertig: 
       case 'lueckentext': {
         const e = Array.from({ length: luecken(z.frage) }, (_, i) => r[i] ?? '');
         let liste = a.join('; ');
-        const s = () => setze(liste.split(';').map((x) => mitBruch(x.trim())).filter(Boolean).join('|'), e.map((x) => mitBruch(x.trim())).join('|'));
-        inhalt.push(...e.map((x, i) => textfeld(T(`Lücke ${i + 1}`, `Gap ${i + 1}`), x, (v) => { e[i] = ohneStrich(v); s(); })),
+        const s = () => setze(liste.split(';').map((x) => mitBruch(x.trim())).filter(Boolean).join('|'), e.map((x) => x.trim()).join('|'));
+        inhalt.push(...e.map((x, i) => textfeld(T(`Lücke ${i + 1}`, `Gap ${i + 1}`), x, (v) => { e[i] = mitBruch(ohneStrich(v)); s(); })),
           textfeld(T('Auswahlliste (freiwillig)', 'Word list (optional)'), liste, (v) => { liste = ohneStrich(v); s(); }, { platzhalter: 'goes; go; going', hilfe: T('Mit Liste wählt man aus, ohne Liste tippt man. Trenn die Wörter mit Strichpunkt, die Lösungen gehören dazu.', 'With a list you choose, without a list you type. Separate the words with semicolons and include the solutions.') }));
         break;
       }
@@ -107,8 +116,12 @@ export function bearbeite(alt: Zeile, neu: boolean, bilderFrei: number, fertig: 
         break;
       }
       case 'zahl': {
-        const v = (r[0] ?? '').replace('+-', '±').split('±').map((x) => x.trim()), s = () => setze('', (v[0] ?? '').trim() + (v[1]?.trim() ? `±${v[1].trim()}` : ''));
-        inhalt.push(el('div', 'zwei', textfeld(T('Richtige Zahl', 'Correct number'), v[0] ?? '', (x) => { v[0] = x; s(); }, { max: 20 }), textfeld(T('Erlaubte Abweichung (freiwillig)', 'Allowed difference (optional)'), v[1] ?? '', (x) => { v[1] = x; s(); }, { max: 20, platzhalter: '0,5' })));
+        const sp = zahlSprache(z), n = leseLoesung(r[0] ?? '', sp), roh = (r[0] ?? '').replace('+-', '±').split('±').map((x) => x.trim()), lesart = el('div', 'lesart');
+        // Mehrdeutiges aus älteren Quests bleibt so stehen, wie es getippt wurde, bis sich jemand entscheidet
+        const v = [n && n.werte.length < 2 ? zeigeZahl(n.werte[0], sp) : roh[0] ?? '', n?.ab ? zeigeZahl(n.ab, sp) : roh[1] ?? ''];
+        const s = () => { const ganz = v[0].trim() + (v[1].trim() ? `±${v[1].trim()}` : ''), d = deuteZahl(ganz, sp); setze('', d.richtig); lesart.replaceChildren(...lesartZeile(d, ganz, sp, (x) => setze('', x))); };
+        if (n && n.werte.length > 1) { const d = deuteZahl(r[0], sp); lesart.replaceChildren(...lesartZeile(d, r[0], sp, (x) => setze('', x))); }
+        inhalt.push(el('div', 'zwei', textfeld(T('Richtige Zahl', 'Correct number'), v[0], (x) => { v[0] = x; s(); }, { max: 20 }), textfeld(T('Erlaubte Abweichung (freiwillig)', 'Allowed difference (optional)'), v[1], (x) => { v[1] = x; s(); }, { max: 20, platzhalter: sp.startsWith('en') ? '0.5' : '0,5' })), lesart);
         break;
       }
       case 'dialog': {
@@ -186,15 +199,15 @@ export function bearbeite(alt: Zeile, neu: boolean, bilderFrei: number, fertig: 
       textfeld(T('Gut zu wissen, nach dem Lösen', 'Good to know, after solving'), z.wissen, (v) => { z.wissen = v; }, { lang: 2, klasse: 'halb', max: GRENZEN.text }),
       el('details', 'breit mehr', el('summary', '', T('Mehr Angaben', 'More options')), el('div', 'formular',
         textfeld(T('Fach', 'Subject'), z.fach, (v) => { z.fach = v; }, { max: 40 }),
-        auswahl(T('Sprache der Aufgabe', 'Language of the task'), z.sprache, SPRACHEN(), (v) => { z.sprache = v; }),
+        auswahl(T('Sprache der Aufgabe', 'Language of the task'), z.sprache, SPRACHEN(), (v) => { z.sprache = v; if (z.typ === 'zahl') maleAntworten(); }),
         textfeld(T('Punkte', 'Points'), z.punkte, (v) => { z.punkte = v.replace(/\D/g, ''); }, { max: 3 }),
         auswahl(T('Platz im Schulhaus', 'Place in the school'), z.ort.toLowerCase(), [['', T('automatisch', 'automatic')], ...platz], (v) => { z.ort = v; geaendert(); }),
         textfeld(T('Person statt Pult (erfunden)', 'Person instead of a desk (invented)'), z.figur, (v) => { z.figur = v; }, { max: 40 }),
         textfeld(T('Quelle und Lizenz', 'Source and licence'), z.quelle, (v) => { z.quelle = v; }))));
     maleBild(); maleAntworten();
   }
-  male(); geaendert();
+  male(); geaendert(); anfang = JSON.stringify(z);
   w.inhalt.append(form, pruef);
-  const nehmen = () => { if (z.typ === 'reihenfolge') z.richtig = ''; z.punkte = String(Math.min(100, Math.max(1, +z.punkte || 10))); w.schliessen(); fertig(z); };
+  const nehmen = () => { if (z.typ === 'reihenfolge') z.richtig = ''; z.punkte = String(Math.min(100, Math.max(1, +z.punkte || 10))); gespeichert = true; w.schliessen(); fertig(z); };
   w.fuss.append(zeigen, knopf(T('Abbrechen', 'Cancel'), '', w.schliessen), knopf(T('Übernehmen', 'Save task'), 'haupt', nehmen));
 }

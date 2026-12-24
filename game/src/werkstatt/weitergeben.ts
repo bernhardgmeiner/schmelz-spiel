@@ -12,7 +12,7 @@ import { bereichDesPlatzes, verteileQuest } from '../spiel/verteilen';
 import { speichereDatei } from '../ui/datei';
 import { el, knopf, oeffneFenster } from '../ui/dom';
 import { textfeld } from './formular';
-import { aufgabenZahl, type Umgebung } from './material';
+import { aufgabenZahl, gemerkterText, type Umgebung } from './material';
 
 const T = (de: string, en: string) => l({ de, en });
 const gute = (q: Quest) => q.zeilen.filter((z) => !maengel(z).length);
@@ -51,16 +51,25 @@ export function schrittQuest(q: Quest, u: Umgebung): HTMLElement {
 const QR_GUT = 900, QR_GEHT = 1800, LINK_LANG = 8000;
 export const spielAdresse = () => new URL('./', location.href).href.split(/[?#]/)[0];
 
+/** Die Datei ist auch die Sicherung: Unfertige Aufgaben sind dabei, das Spiel lässt sie weg. */
+const ladeHerunter = (q: Quest) => speichereDatei(dateiname(q.titel, 'json'), alsDatei(q), 'application/json');
+
 export function schrittWeitergeben(q: Quest, gespeichert: boolean): HTMLElement {
   const da = gute(q), offen = q.zeilen.length - da.length, box = el('div', 'schritt');
-  if (!da.length) { box.append(el('section', 'kasten', el('h2', '', T('Noch keine fertige Aufgabe', 'No finished task yet')), el('p', '', T('Füg in Schritt 1 Material ein. Dann bekommst du hier Link, QR-Code und Datei.', 'Add material in step 1. Then you get the link, QR code and file here.')))); return box; }
+  const textDa = !q.tabelle && gemerkterText(q.id).trim() ? el('p', 'hinweis-klein', T('In Schritt 1 steht noch Text, den du nicht übernommen hast. Er ist nicht in der Datei.', 'There is still text in step 1 that you have not added. It is not in the file.')) : null;
+  if (!da.length) {
+    box.append(el('section', 'kasten', el('h2', '', T('Noch keine fertige Aufgabe', 'No finished task yet')), el('p', '', T('Füg in Schritt 1 Material ein. Dann bekommst du hier Link, QR-Code und Datei.', 'Add material in step 1. Then you get the link, QR code and file here.')),
+      ...(q.zeilen.length || q.titel || q.gruss || q.schluss ? [el('p', '', T('Was du bisher hast, kannst du schon als Sicherung herunterladen.', 'You can already download what you have so far as a backup.')), el('div', 'reihe', knopf(T('Datei herunterladen', 'Download file'), '', () => ladeHerunter(q)))] : []), ...(textDa ? [textDa] : [])));
+    return box;
+  }
   const spielen = el('a', 'knopf-link', T('Im Spiel ausprobieren', 'Try it in the game')); spielen.href = `./index.html?probe=${q.id}`; spielen.target = '_blank';
   box.append(el('section', 'kasten probe', el('div', '', el('h2', '', T('Zuerst selbst spielen', 'Play it yourself first')), el('p', '', T(`${aufgabenZahl(da.length)} ${da.length === 1 ? 'steht' : 'stehen'} bereit. Prüf Fragen und Lösungen, bevor du die Quest weitergibst.`, `${aufgabenZahl(da.length)} ready. Check questions and solutions before you share the quest.`)),
     offen ? el('p', 'offen', offen === 1 ? T('Eine Aufgabe ist unvollständig und fehlt im Spiel. Schau in Schritt 1 nach.', 'One task is incomplete and missing in the game. See step 1.') : T(`${offen} Aufgaben sind unvollständig und fehlen im Spiel. Schau in Schritt 1 nach.`, `${offen} tasks are incomplete and missing in the game. See step 1.`)) : null), spielen));
-  const link = el('section', 'kasten'), dateiName = dateiname(q.titel, 'json');
+  const link = el('section', 'kasten');
   const datei = el('section', 'kasten', el('h2', '', T('Datei', 'File')),
     el('p', '', T('Deine Klasse öffnet das Spiel und wählt am Startbildschirm „Quest-Datei öffnen“. Bilder sind dabei. Heb die Datei auch als Sicherung auf.', 'Your class opens the game and chooses “Open quest file” on the start screen. Pictures are included. Keep the file as a backup, too.')),
-    el('div', 'reihe', knopf(T('Datei herunterladen', 'Download file'), !q.tabelle && da.some((z) => z.medien.startsWith('data:')) ? 'haupt' : '', () => speichereDatei(dateiName, alsDatei({ ...q, zeilen: da }), 'application/json'))),
+    el('div', 'reihe', knopf(T('Datei herunterladen', 'Download file'), !q.tabelle && da.some((z) => z.medien.startsWith('data:')) ? 'haupt' : '', () => ladeHerunter(q))),
+    offen ? el('p', 'hinweis-klein', T('Unfertige Aufgaben sind in der Datei auch dabei, damit nichts verloren geht. Das Spiel lässt sie weg.', 'Unfinished tasks are in the file too, so nothing gets lost. The game leaves them out.')) : null, textDa,
     el('p', 'adresse-zeile', T('Adresse des Spiels: ', 'Address of the game: ') + spielAdresse()));
   const danach = el('section', 'kasten', el('h2', '', T('Nach dem Spielen', 'After the game')),
     el('p', '', T('Am Ende bekommt jede Person einen Abschlusscode. Lass dir die Codes schicken und füg alle auf einmal in die Prüfseite ein.', 'At the end everyone gets a completion code. Collect the codes and paste them all at once on the check page.')),

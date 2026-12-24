@@ -1,6 +1,7 @@
 // Findet heraus, ob eine Quest gespielt werden soll, und lädt sie: aus dem Link (#q1-…), aus einer
 // geöffneten Datei (?quest=…) oder aus der Werkstatt im selben Browser (?probe=…).
 
+import { ohneStand } from '../aufgaben/adresse';
 import type { Aufgabe } from '../aufgaben/daten';
 import { entpacke, istQuestLink, leseDatei, QuestFehler, type Ladefehler } from '../aufgaben/packen';
 import { fremdeServer, questPaket, type Quest } from '../aufgaben/quest';
@@ -16,7 +17,7 @@ export interface GeladeneQuest { quest: Quest; paket: string; aufgaben: Aufgabe[
 export async function holeQuest(): Promise<GeladeneQuest | null> {
   const p = new URLSearchParams(location.search), datei = p.get('quest'), probe = p.get('probe');
   let quest: Quest | null;
-  if (istQuestLink(location.hash)) quest = await entpacke(location.hash);
+  if (istQuestLink(location.hash)) quest = await entpacke(ohneStand(location.hash));
   else if (datei || probe) {
     quest = await (datei ? hole('gespielt', datei) : hole('bibliothek', probe!)).catch(() => null);
     if (!quest) throw new QuestFehler('fehlt');
@@ -47,7 +48,7 @@ const fehlerText = (art: Ladefehler) => t().questFehler[art];
 
 export async function questLaden(): Promise<GeladeneQuest | null> {
   // Wer in derselben Seite einen anderen Link öffnet, bekommt die neue Quest
-  addEventListener('hashchange', () => { if (istQuestLink(location.hash)) location.reload(); });
+  addEventListener('hashchange', () => { if (istQuestLink(location.hash) || /[#&]stand=/.test(location.hash)) location.reload(); });
   try {
     const g = await holeQuest();
     if (g) merkeTitel(g.paket, g.quest.titel || t().ohneTitel);
@@ -58,6 +59,9 @@ export async function questLaden(): Promise<GeladeneQuest | null> {
     return null;
   }
 }
+
+const SERVER = 5;
+export const serverListe = (s: string[]) => (s.length > SERVER ? t().undWeitere(s.slice(0, SERVER).join(', '), s.length - SERVER) : s.join(', '));
 
 export const questStart = {
   texte(g: GeladeneQuest | null) {
@@ -71,7 +75,9 @@ export const questStart = {
     $('start-unter').textContent = q.titel || x.ohneTitel;
     $('start-vorspann').textContent = q.gruss || (q.art === 'geschichte' ? x.vorspann : x.vorspannFrei);
     kasten.append(el('p', 'quest-umfang', x.questUmfang(g.aufgaben.length, q.art === 'geschichte')),
-      el('p', 'quest-hinweis', [x.questVon, q.tabelle && x.questSheet, server.length && x.questBilder(server.slice(0, 3).join(', '))].filter(Boolean).join(' ')));
+      el('p', 'quest-hinweis', [x.questVon, q.tabelle && x.questSheet, server.length && x.questBilder(serverListe(server))].filter(Boolean).join(' ')));
+    // Niemand soll einen Server hinter anderen verstecken können: Alle lassen sich aufklappen
+    if (server.length > SERVER) kasten.append(el('details', 'quest-hinweis', el('summary', '', x.alleServer), el('p', '', server.join(', '))));
   },
   /** Gibt true zurück, wenn es nichts zu spielen gibt. */
   knoepfe(g: GeladeneQuest | null, lehrkraefte: () => void, geloest: number, anzahl: number): boolean {

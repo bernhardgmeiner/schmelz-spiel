@@ -6,8 +6,9 @@ import { stand } from '../kern/stand';
 import { klang, spieleNoten } from '../kern/ton';
 import { beiStimmen, kannVorlesen, liesVor, stopp } from '../kern/vorlesen';
 import { el, knopf, oeffneFenster, symbol, type Fenster } from '../ui/dom';
-import { norm, notenNamen, pruefeWort, pruefeZahl } from './antwort';
+import { norm, notenNamen, pruefeWahl, pruefeWort, pruefeZahl } from './antwort';
 import { gespraechAus, medienUrl, type Aufgabe, type DialogSchritt } from './daten';
+import { leseLoesung, zeigeZahl } from './zahl';
 
 export interface Ergebnis {
   geloest: boolean;
@@ -98,6 +99,7 @@ function medium(datei: string): HTMLElement | null {
   const endung = datei.startsWith('data:') ? '' : datei.replace(/[?#].*$/, '').split('.').pop()?.toLowerCase() ?? '';
   const film = ['mp4', 'webm'].includes(endung);
   if (film || ['mp3', 'ogg', 'wav', 'm4a'].includes(endung)) {
+    // Für Ton und Video gibt es kein referrerPolicy am Element, dort gilt <meta name="referrer"> der Seite
     const m = film ? el('video', 'medium') : el('audio', 'medium');
     m.controls = true; m.preload = 'metadata'; m.src = url;
     if (m instanceof HTMLVideoElement) m.playsInline = true;
@@ -218,8 +220,8 @@ function lueckentext(a: Aufgabe): Pruefer {
     box.append(el('span', 'luecke-box', f));
   });
   const urteil = (f: Feld, i: number): Marke => {
-    const u = pruefeWort(f.value, a.richtig[i] ?? '');
-    return u === 'fast' && f instanceof HTMLSelectElement ? 'falsch' : u; // aus einer Liste kann man sich nicht vertippen
+    // aus einer Liste kann man sich nicht vertippen
+    return f instanceof HTMLSelectElement ? pruefeWahl(f.value, a.richtig[i] ?? '', a.antworten, a.sprache) : pruefeWort(f.value, a.richtig[i] ?? '', a.sprache);
   };
   return {
     el: box,
@@ -295,7 +297,7 @@ function zahl(a: Aufgabe): Pruefer {
   const inp = el('input');
   inp.type = 'text'; inp.inputMode = 'decimal'; inp.autocomplete = 'off';
   // Die Zifferntastatur am iPhone hat kein Minus
-  if (/^\s*[-−]/.test(a.richtig[0] ?? '')) inp.inputMode = 'text';
+  if (/^\s*[-−–]/.test(a.richtig[0] ?? '')) inp.inputMode = 'text';
   inp.setAttribute('aria-label', a.frage);
   const box = el('div', 'zahl', inp);
   inp.addEventListener('input', () => markiere(box, null, inp));
@@ -306,7 +308,7 @@ function zahl(a: Aufgabe): Pruefer {
       markiere(box, u === 'richtig' ? 'richtig' : u === 'keine' ? 'fast' : 'falsch', inp);
       return { ok: u === 'richtig', frei: u === 'keine' ? t().keineZahl : undefined, genauer: u === 'komma' ? t().kommaPruefen : u === 'klein' ? t().zuKlein : u === 'gross' ? t().zuGross : '' };
     },
-    loese: () => { inp.value = (a.richtig[0] ?? '').replace('+-', '±').split('±')[0].trim().replace('.', sprache() === 'de' ? ',' : '.'); markiere(box, 'richtig', inp); },
+    loese: () => { const z = leseLoesung(a.richtig[0] ?? '', a.sprache)?.werte[0]; inp.value = z ? zeigeZahl(z, sprache()) : a.richtig[0] ?? ''; markiere(box, 'richtig', inp); },
     leere: () => leereFelder([inp], () => box),
     text: () => [],
   };

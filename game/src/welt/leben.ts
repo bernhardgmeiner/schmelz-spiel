@@ -1,42 +1,49 @@
-// Bewegtes: Schüler:innen auf Wegen, Straßenbahn, Krähen, Schmetterlinge, Katze.
+// Bewegtes: Schüler:innen auf Wegen, Linienbusse, Krähen, Schmetterlinge, Katze.
 
 import * as THREE from 'three';
-import { baueFigur, bewege, FRISUREN, HAAR, HAUT, HOSE, JACKE, RUCKSACK, type Figur } from './figur';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { baueFigur, bewege, FRISUREN, HAAR, HAUT, HOSE, JACKE, RUCKSACK, SITZ, sitze, type Figur } from './figur';
+import { belege } from './stoffe';
 import { pseudoZufall } from './bauer';
 import { HAUPTSTRASSE } from './umgebung';
-import { BODEN, GRUBE } from './innen';
+import { BODEN, GALERIE, GRUBE, OG2 } from './masse';
 import { jahreszeit } from '../kern/stand';
 
 type Weg = { punkte: [number, number][]; y: number; tempo: number };
 
-const WEGE: Weg[] = [
-  { punkte: [[-9, -11], [-3, -17.5], [4, -17.8], [9, -13.6], [3, -11.5]], y: 0, tempo: 1.2 },
-  { punkte: [[-40, -23], [40, -23], [40, -24.4], [-40, -24.4]], y: 0, tempo: 1.5 },
-  { punkte: [[-9.6, 12], [-9.6, 33.5], [-9, 35.6], [-9, 12.4]], y: BODEN, tempo: 1.1 },
+export const WEGE: Weg[] = [
+  { punkte: [[-4.2, -9], [-4.2, -17.6], [4.2, -17.6], [4.2, -9]], y: 0, tempo: 1.2 },
+  { punkte: [[-34, -23.2], [34, -23.2], [34, -23.6], [-34, -23.6]], y: 0, tempo: 1.5 },
+  { punkte: [[-11.4, 10.8], [-11.4, 35.2], [-10.8, 35.2], [-10.8, 10.8]], y: BODEN, tempo: 1.2 },
   { punkte: [[-18, 41.4], [18, 41.4], [18, 39.6], [-18, 39.6]], y: BODEN, tempo: 1.3 },
-  { punkte: [[46.6, 0], [46.6, 80], [45.4, 80], [45.4, 0]], y: 0, tempo: 1.4 },
-  { punkte: [[9.4, 14], [9.4, 32], [9.8, 34], [9.8, 14]], y: BODEN, tempo: 1.0 },
+  { punkte: [[49.2, 4], [49.2, 76], [48.3, 76], [48.3, 4]], y: 0, tempo: 1.4 },
+  { punkte: [[11, 10.8], [-11, 10.8], [-11, 10.2], [11, 10.2]], y: BODEN, tempo: 1.1 },
+  { punkte: [[-11.9, 11], [-11.9, 34.6], [-11.4, 34.6], [-11.4, 11]], y: GALERIE, tempo: 1.1 },
+  { punkte: [[11.4, 34], [11.4, 11.4], [10.9, 11.4], [10.9, 34]], y: OG2, tempo: 1.2 },
   { punkte: [[-8, 87], [9, 87], [9, 85.8], [-8, 85.8]], y: 0, tempo: 1.1 },
 ];
 /** Sitzende und stehende Figuren: x, y, z, Blick, sitzt */
-const RUHEND: [number, number, number, number, boolean][] = [
-  [-7.6, GRUBE + 0.7, 19.6, -Math.PI / 2, true], [-7.6, GRUBE + 0.7, 20.6, -Math.PI / 2, true], [7.6, GRUBE + 0.7, 23, Math.PI / 2, true], [2, GRUBE + 0.7, 30.6, 0, true], [-8.9, BODEN, 25, Math.PI / 2, false],
-  [-10, 0.05, -12, 0, true], [17.4, BODEN, 20.2, 0, false], [-6.2, BODEN, 66, 0.5, false], [40, 0, -88, Math.PI / 2, false],
+export const RUHEND: [number, number, number, number, boolean][] = [
+  [-6.85, GRUBE + 0.75, 17.6, -Math.PI / 2, true], [-6.85, GRUBE + 0.75, 18.4, -Math.PI / 2 - 0.25, true], [6.85, GRUBE + 0.75, 20.4, Math.PI / 2, true], [1.8, GRUBE + 0.75, 29.35, 0, true], [2.6, GRUBE + 0.75, 29.35, 0.3, true], [-9.6, BODEN, 21, -Math.PI / 2, false],
+  [-10.4, 0.5, -12, 0, true], [17.4, BODEN, 20.2, 0, false], [-6.2, BODEN, 66, 0.5, false], [17, 0.02, -100, -Math.PI / 2, false], [-9.4, GALERIE, 20, -Math.PI / 2, false], [-9.4, GALERIE, 21, -Math.PI / 2 - 0.6, false],
 ];
 
 export class Leben {
   private gehende: { f: Figur; weg: Weg; i: number; phase: number; pause: number }[] = [];
   private ruhende: Figur[] = [];
-  private bahn = new THREE.Group();
-  private bahnWeg: THREE.CatmullRomCurve3;
+  private busse: THREE.Group[] = [];
+  private strasse: THREE.CatmullRomCurve3;
   private kraehen: { g: THREE.Group; fl: THREE.Mesh[]; r: number; h: number; v: number; x: number; z: number }[] = [];
   private falter: THREE.Group[] = [];
   private katze: THREE.Group;
 
-  constructor(szene: THREE.Scene) {
+  readonly gruppe = new THREE.Group();
+
+  constructor(eltern: THREE.Scene) {
+    const szene = this.gruppe; eltern.add(szene);
     const r = pseudoZufall(88);
     const wahl = <T>(a: T[]) => a[Math.floor(r() * a.length)];
-    const person = () => baueFigur({ haut: wahl(HAUT), haar: wahl(HAAR.slice(0, 6)), frisur: wahl(FRISUREN.slice(0, 7)), jacke: wahl(JACKE), hose: wahl(HOSE), rucksack: r() < 0.6 ? wahl(RUCKSACK) : undefined, groesse: 0.88 + r() * 0.14, hut: jahreszeit() === 'winter' && r() < 0.4 ? 'haube' : 'keiner' });
+    const person = () => baueFigur({ haut: wahl(HAUT), haar: wahl(HAAR.slice(0, 6)), frisur: wahl(FRISUREN.slice(0, 7)), jacke: wahl(JACKE), hose: wahl(HOSE), rucksack: r() < 0.6 ? wahl(RUCKSACK) : undefined, groesse: 0.88 + r() * 0.14, hut: jahreszeit() === 'winter' && r() < 0.4 ? 'haube' : 'keiner' }, 0.36);
     WEGE.forEach((weg, k) => {
       const n = k === 1 || k === 3 ? 3 : k === 0 || k === 4 ? 2 : 1;
       for (let j = 0; j < n; j++) {
@@ -48,12 +55,12 @@ export class Leben {
     });
     for (const [x, y, z, d, sitzt] of RUHEND) {
       const f = person();
-      f.gruppe.position.set(x, sitzt ? y - 0.38 : y, z); f.gruppe.rotation.y = d;
-      if (sitzt) { f.beine.forEach((b) => { b.rotation.x = 1.45; }); f.arme.forEach((a) => { a.rotation.x = 0.7; }); }
+      f.gruppe.position.set(x, sitzt ? y - SITZ : y, z); f.gruppe.rotation.y = d;
+      if (sitzt) sitze(f);
       szene.add(f.gruppe); this.ruhende.push(f);
     }
-    this.bahnWeg = new THREE.CatmullRomCurve3(HAUPTSTRASSE.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'catmullrom', 0.12);
-    this.baueBahn(); szene.add(this.bahn);
+    this.strasse = new THREE.CatmullRomCurve3(HAUPTSTRASSE.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'catmullrom', 0.12);
+    for (let i = 0; i < 2; i++) { const g = bus(); szene.add(g); this.busse.push(g); }
     for (let i = 0; i < 9; i++) {
       const k = kraehe(); szene.add(k.g);
       this.kraehen.push({ ...k, r: 14 + r() * 30, h: 17 + r() * 16, v: 0.12 + r() * 0.12, x: -10 + r() * 30, z: r() * 80 });
@@ -66,22 +73,10 @@ export class Leben {
     this.katze = katze(); this.katze.position.set(14.6, 0.62, -7.4); szene.add(this.katze);
   }
 
-  private baueBahn() {
-    const rot = new THREE.MeshLambertMaterial({ color: 0xd4312b }), creme = new THREE.MeshLambertMaterial({ color: 0xfaf3e2 }), glas = new THREE.MeshLambertMaterial({ color: 0x3d5a6c, emissive: 0xffe0a0, emissiveIntensity: 0.12 }), grau = new THREE.MeshLambertMaterial({ color: 0x4a5057 });
-    for (let w = 0; w < 3; w++) {
-      const g = new THREE.Group(); g.name = 'wagen';
-      const teil = (m: THREE.Material, b: number, h: number, t: number, y: number, z = 0) => { const q = new THREE.Mesh(new THREE.BoxGeometry(b, h, t), m); q.position.set(0, y, z); q.castShadow = true; g.add(q); };
-      teil(grau, 2.1, 0.4, 9.2, 0.35); teil(rot, 2.4, 1.05, 10, 1.05); teil(glas, 2.36, 1.05, 9.9, 2.1); teil(creme, 2.42, 0.42, 10, 2.85); teil(grau, 1.4, 0.3, 4, 3.2);
-      for (let z = -4; z <= 4; z += 2) teil(creme, 2.43, 1.05, 0.14, 2.1, z);
-      if (w === 0) teil(grau, 0.08, 1.2, 1.2, 3.8);
-      this.bahn.add(g);
-    }
-  }
-
-  update(dt: number, zeit: number, spieler: THREE.Vector3) {
+  update(dt: number, zeit: number, spieler: THREE.Vector3, zeigt: (p: THREE.Vector3) => boolean = () => true) {
     for (const g of this.gehende) {
       const p = g.f.gruppe.position, [zx, zz] = g.weg.punkte[g.i];
-      const weit = p.distanceToSquared(spieler) > 90 * 90;
+      const weit = p.distanceToSquared(spieler) > (g.weg.y > 0.1 ? 40 * 40 : 80 * 80) || !zeigt(p);
       g.f.gruppe.visible = !weit;
       const dx = zx - p.x, dz = zz - p.z, d = Math.hypot(dx, dz);
       const nahe = Math.hypot(spieler.x - p.x, spieler.z - p.z) < 1.3 && Math.abs(spieler.y - p.y) < 1.5;
@@ -89,21 +84,24 @@ export class Leben {
       g.pause -= dt;
       if (d < 0.3) g.i = (g.i + 1) % g.weg.punkte.length;
       const geht = g.pause <= 0;
-      if (geht && d > 0) { const v = (g.weg.tempo * dt) / d; p.x += dx * v; p.z += dz * v; g.phase += dt * g.weg.tempo * 3.6; }
+      if (geht && d > 0) { const v = (g.weg.tempo * dt) / d; p.x += dx * v; p.z += dz * v; g.phase += dt * g.weg.tempo * 4.4; }
       const ziel = nahe ? Math.atan2(spieler.x - p.x, spieler.z - p.z) + Math.PI : Math.atan2(dx, dz) + Math.PI;
       const diff = ziel - g.f.gruppe.rotation.y;
       g.f.gruppe.rotation.y += Math.atan2(Math.sin(diff), Math.cos(diff)) * Math.min(1, dt * 6);
       if (!weit) bewege(g.f, g.phase, geht ? 0.8 : 0, zeit + g.phase);
     }
-    this.ruhende.forEach((f, i) => { f.kopf.rotation.y = Math.sin(zeit * 0.5 + i * 2) * 0.35; f.koerper.position.y = Math.sin(zeit * 1.6 + i) * 0.007; });
-    // Straßenbahn: hin und zurück, mit Pause an den Enden
-    const T = 46, t = (zeit % (2 * T)) / T, u = t < 1 ? t : 2 - t, vor = t < 1 ? 1 : -1;
-    const laenge = this.bahnWeg.getLength();
-    this.bahn.children.forEach((w, i) => {
-      const s = THREE.MathUtils.clamp(u + (vor * (1 - i) * 10.6) / laenge, 0.001, 0.999);
-      w.position.copy(this.bahnWeg.getPointAt(s));
-      const r = this.bahnWeg.getTangentAt(s);
-      w.rotation.y = Math.atan2(r.x, r.z);
+    this.ruhende.forEach((f, i) => {
+      const [, y, , , sitzt] = RUHEND[i];
+      f.gruppe.visible = f.gruppe.position.distanceToSquared(spieler) < (y > 0.6 || y < 0 ? 40 * 40 : 70 * 70) && zeigt(f.gruppe.position);
+      if (!f.gruppe.visible) return;
+      if (sitzt) sitze(f, zeit); else bewege(f, 0, 0, zeit);
+      f.kopf.rotation.y = Math.sin(zeit * 0.5 + i * 2) * 0.3;
+    });
+    // Zwei Busse, je einer pro Fahrtrichtung, rechts der Mitte
+    this.busse.forEach((g, i) => {
+      const u = (zeit / 62 + i * 0.45) % 1, s = THREE.MathUtils.clamp(i ? 1 - u : u, 0.002, 0.998), p = this.strasse.getPointAt(s), r = this.strasse.getTangentAt(s).multiplyScalar(i ? -1 : 1);
+      g.position.set(p.x - r.z * 1.9, 0, p.z + r.x * 1.9); g.rotation.y = Math.atan2(-r.x, -r.z);
+      for (const rad of g.children) if (rad.name === 'rad') rad.rotation.x = -zeit * 20;
     });
     for (const k of this.kraehen) {
       const w = zeit * k.v + k.r;
@@ -118,6 +116,26 @@ export class Leben {
     });
     (this.katze.getObjectByName('schwanz') as THREE.Object3D).rotation.z = Math.sin(zeit * 1.8) * 0.4;
   }
+}
+
+/** Niederflurbus in Rot und Weiß, 12 m lang, fährt nach -z */
+function bus(): THREE.Group {
+  const g = new THREE.Group(), L = 12, B = 2.5;
+  const lack = belege(new THREE.MeshLambertMaterial({ vertexColors: true }), { art: 'aussen', stoff: 'glatt' }), scheibe = new THREE.MeshPhongMaterial({ color: 0x1d2a33, shininess: 120, specular: 0xbfd4e0, emissive: 0x2a2416 });
+  const farbig: THREE.BufferGeometry[] = [], glas: THREE.BufferGeometry[] = [];
+  const kasten = (b: number, h: number, t: number, y: number, z: number, f: number, r = 0.12, ziel = farbig) => {
+    const s = new THREE.Shape(), x = b / 2, k = h / 2; s.moveTo(-x + r, -k); s.lineTo(x - r, -k); s.quadraticCurveTo(x, -k, x, -k + r); s.lineTo(x, k - r); s.quadraticCurveTo(x, k, x - r, k); s.lineTo(-x + r, k); s.quadraticCurveTo(-x, k, -x, k - r); s.lineTo(-x, -k + r); s.quadraticCurveTo(-x, -k, -x + r, -k);
+    const q = new THREE.ExtrudeGeometry(s, { depth: t, bevelEnabled: false, curveSegments: 4 }).translate(0, y + k, z - t / 2), c = new THREE.Color(f), n = q.getAttribute('position').count;
+    q.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n * 3 }, (_, i) => [c.r, c.g, c.b][i % 3]), 3)); q.deleteAttribute('uv'); ziel.push(q);
+  };
+  kasten(B, 0.86, L, 0.32, 0, 0xd2232a); kasten(B, 1.75, L - 0.1, 1.1, 0, 0xf1efe9, 0.24); kasten(B - 0.5, 0.24, 5, 2.84, 1, 0xdedcd6, 0.06); kasten(B - 0.1, 0.3, L - 0.4, 0.22, 0, 0x25282c);
+  kasten(B + 0.02, 1.08, L - 1.6, 1.24, 0.3, 0, 0.05, glas); kasten(B - 0.24, 1.5, L + 0.03, 1.1, 0, 0, 0.12, glas);
+  for (const z of [-3.9, -1.2, 1.5, 4.2]) kasten(B + 0.05, 1.12, 0.09, 1.22, z, 0x2c3034, 0.02);
+  for (const s of [-0.95, 0.95]) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 8).scale(1.3, 0.9, 0.35), new THREE.MeshBasicMaterial({ color: 0xfff6dc })); l.position.set(s, 0.72, -L / 2 - 0.01); const h = new THREE.Mesh(l.geometry, new THREE.MeshBasicMaterial({ color: 0xb8161c })); h.position.set(s, 0.8, L / 2 + 0.01); g.add(l, h); }
+  const rumpf = new THREE.Mesh(mergeGeometries(farbig), lack), fenster = new THREE.Mesh(mergeGeometries(glas), scheibe); rumpf.castShadow = true; g.add(rumpf, fenster);
+  const reifen = new THREE.MeshLambertMaterial({ color: 0x1b1d20 }), felge = new THREE.MeshLambertMaterial({ color: 0xa9afb3 });
+  for (const z of [-3.6, 3.2]) for (const s of [-1, 1]) { const r = new THREE.Group(); r.name = 'rad'; r.add(new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.3, 24).rotateZ(Math.PI / 2), reifen), new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.32, 8).rotateZ(Math.PI / 2), felge)); r.position.set(s * (B / 2 - 0.13), 0.48, z); g.add(r); }
+  return g;
 }
 
 export function kraehe(): { g: THREE.Group; fl: THREE.Mesh[] } {

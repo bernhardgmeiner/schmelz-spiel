@@ -5,9 +5,11 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { belege, fensterMaterial, scheibenMaterial, glasMaterial, stoffNr, type Spiegel, type Stoff } from './stoffe';
 
-/** matt = Außenlicht · innen = eingebackenes Raumlicht · leucht = Lampen · glas · fenster = Tageslicht durchs Fenster */
-export type Art = 'matt' | 'innen' | 'leucht' | 'glas' | 'fenster';
+/** matt = Außenlicht · innen = vorberechnetes Raumlicht · leucht = Lampen · glas · fenster = Tageslicht durchs Fenster */
+export type Art = 'matt' | 'innen' | 'leucht' | 'glas' | 'fenster' | 'scheibe';
 
 export interface BauOpt {
   kollision?: boolean;
@@ -15,10 +17,13 @@ export interface BauOpt {
   moebel?: boolean;
   schatten?: boolean;
   art?: Art;
+  stoff?: Stoff;
   drehung?: number;
   kippX?: number;
   kippZ?: number;
-  /** unten etwas dunkler (weiche Kontaktschatten) */
+  /** Kantenradius in Metern: weiche Kanten statt scharfer Klötze */
+  rund?: number;
+  /** unten etwas dunkler (nur draußen) */
   verlauf?: boolean;
 }
 
@@ -28,24 +33,61 @@ export const GRUPPE_MOEBEL = (0x0002 << 16) | 0xffff;
 /** Filter für die Kamera: nur Wände */
 export const FILTER_KAMERA = (0xffff << 16) | 0x0001;
 
-const ZELLE = 80;
+const ZELLE = 44;
+
+/** Räume mit eigener Spiegelung: Zone → Quader (min, max) und Aufnahmepunkt */
+export const RAEUME: Record<string, [number[], number[], number[]]> = {
+  'innen-halle': [[-7, 0.3, 0.3], [7, 3.9, 9], [0, 1.7, 5]],
+  'innen-atrium': [[-13.7, 0.3, 9], [13.7, 7.9, 37], [0, 2.4, 21]],
+  'innen-galerie': [[-13.7, 4.3, 9], [13.7, 7.9, 37], [0, 6.2, 21]],
+  'innen-stock2': [[-13.7, 8.3, 9], [13.7, 11.9, 37], [11.3, 10, 22]],
+  'innen-bibliothek': [[14, 0.3, 10], [21.1, 3.9, 22.5], [17.5, 1.8, 16]],
+  'innen-klasse': [[14, 0.3, 24], [21.1, 3.9, 36.5], [17.5, 1.9, 30]],
+  'innen-labor': [[-21.1, 0.3, 10], [-14, 3.9, 22.5], [-17.5, 1.9, 16]],
+  'innen-musik': [[-21.1, 0.3, 24], [-14, 3.9, 36.5], [-17.5, 1.9, 29]],
+  'innen-lehrer': [[14, 4.3, 10], [21.1, 7.9, 22.5], [17.5, 5.9, 16]],
+  'innen-direktion': [[14, 4.3, 24], [21.1, 7.9, 29.6], [17.5, 5.9, 26.8]],
+  'innen-sekretariat': [[14, 4.3, 30], [21.1, 7.9, 36.5], [17.5, 5.9, 33.2]],
+  'innen-klasse2': [[14, 8.3, 10], [21.1, 11.9, 22.5], [17.5, 9.9, 16]],
+  'innen-klasse3': [[-21.1, 8.3, 24], [-14, 11.9, 36.5], [-17.5, 9.9, 30]],
+  'innen-gang': [[-21, 0.3, 37.3], [21, 3.9, 43.7], [0, 1.9, 40.5]],
+  'innen-turnsaal': [[-9.7, 0.3, 57], [9.7, 6.4, 82.8], [0, 2.4, 70]],
+};
+
+const v3 = (a: number[]) => new THREE.Vector3(a[0], a[1], a[2]);
 
 export class Bauer {
   gruppe = new THREE.Group();
   zone = 'aussen';
   standard: Art = 'matt';
+  /** Oberfläche, wenn keine angegeben ist */
+  stoff: Stoff = 'glatt';
   private stapel = new Map<string, THREE.BufferGeometry[]>();
-  private wuerfel = new THREE.BoxGeometry(1, 1, 1).toNonIndexed();
+  private wuerfel = new THREE.BoxGeometry(1, 1, 1);
+  readonly spiegel = new Map<string, Spiegel>();
   readonly material = {
-    matt: new THREE.MeshLambertMaterial({ vertexColors: true }),
-    innen: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
+    matt: belege(new THREE.MeshLambertMaterial({ vertexColors: true }), { art: 'aussen' }),
     leucht: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
-    glas: new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide }),
-    fenster: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
+    glas: glasMaterial(),
+    fenster: fensterMaterial(),
+    scheibe: scheibenMaterial(),
   };
+  private innenMat = new Map<string, THREE.MeshBasicMaterial>();
 
   constructor(public szene: THREE.Scene, public physik: RAPIER.World) {
     szene.add(this.gruppe);
+  }
+
+  private innenMaterial(zone: string) {
+    let m = this.innenMat.get(zone);
+    if (!m) {
+      const r = RAEUME[zone] ?? RAEUME['innen-atrium'];
+      const sp: Spiegel = { uWuerfel: { value: null }, uKMin: { value: v3(r[0]) }, uKMax: { value: v3(r[1]) }, uKPos: { value: v3(r[2]) } };
+      this.spiegel.set(zone, sp);
+      m = belege(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }), { art: 'innen', spiegel: sp });
+      this.innenMat.set(zone, m);
+    }
+    return m;
   }
 
   /** Alles innerhalb von f gehört zu dieser Zone und nutzt diese Standardart. */
@@ -55,13 +97,24 @@ export class Bauer {
     f();
     this.zone = z; this.standard = a;
   }
+  /** Alles innerhalb von f hat diese Oberfläche. */
+  mit(stoff: Stoff, f: () => void) { const s = this.stoff; this.stoff = stoff; f(); this.stoff = s; }
 
   /** Quader, Bezugspunkt unten in der Mitte. */
   box(x: number, y: number, z: number, b: number, h: number, t: number, farbe: number, opt: BauOpt = {}) {
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(opt.kippX ?? 0, opt.drehung ?? 0, opt.kippZ ?? 0, 'YXZ'));
     const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y + h / 2, z), q, new THREE.Vector3(b, h, t));
-    this.form(this.wuerfel, m, farbe, opt);
+    if (opt.rund) this.form(new RoundedBoxGeometry(b, h, t, 1, Math.min(opt.rund, b / 2.02, h / 2.02, t / 2.02)), new THREE.Matrix4().compose(new THREE.Vector3(x, y + h / 2, z), q, new THREE.Vector3(1, 1, 1)), farbe, opt);
+    else this.form(this.wuerfel, m, farbe, opt);
     if (opt.kollision ?? true) this.kollision(x, y + h / 2, z, b, h, t, q, opt.moebel);
+  }
+
+  /** Stab zwischen zwei Punkten (rund oder eckig). */
+  stab(a: number[], e: number[], dicke: number, farbe: number, opt: BauOpt & { seiten?: number; breite?: number } = {}) {
+    const A = v3(a), E = v3(e), d = E.clone().sub(A), l = d.length();
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+    const g = opt.breite ? new THREE.BoxGeometry(opt.breite, l, dicke) : new THREE.CylinderGeometry(dicke / 2, dicke / 2, l, opt.seiten ?? 7);
+    this.form(g, new THREE.Matrix4().compose(A.add(E).multiplyScalar(0.5), q, new THREE.Vector3(1, 1, 1)), farbe, opt);
   }
 
   kollision(x: number, y: number, z: number, b: number, h: number, t: number, q?: THREE.Quaternion, moebel = false) {
@@ -72,7 +125,7 @@ export class Bauer {
   }
 
   zylinder(x: number, y: number, z: number, ro: number, ru: number, h: number, farbe: number, opt: BauOpt & { seiten?: number } = {}) {
-    const g = new THREE.CylinderGeometry(ro, ru, h, opt.seiten ?? 10);
+    const g = new THREE.CylinderGeometry(ro, ru, h, opt.seiten ?? 14);
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(opt.kippX ?? 0, opt.drehung ?? 0, opt.kippZ ?? 0, 'YXZ'));
     this.form(g, new THREE.Matrix4().compose(new THREE.Vector3(x, y + h / 2, z), q, new THREE.Vector3(1, 1, 1)), farbe, opt);
     if (opt.kollision) {
@@ -82,33 +135,52 @@ export class Bauer {
   }
 
   kugel(x: number, y: number, z: number, r: number, farbe: number, opt: BauOpt & { sx?: number; sy?: number; sz?: number; fein?: number } = {}) {
-    const g = new THREE.IcosahedronGeometry(r, opt.fein ?? 1);
+    const f = opt.fein ?? 1, g = f === 0 ? new THREE.IcosahedronGeometry(r, 1) : new THREE.SphereGeometry(r, 8 + f * 4, 6 + f * 3);
     this.form(g, new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion(), new THREE.Vector3(opt.sx ?? 1, opt.sy ?? 1, opt.sz ?? 1)), farbe, opt);
   }
 
   /** Beliebige Geometrie einfärben und einreihen. */
   form(geo: THREE.BufferGeometry, m: THREE.Matrix4, farbe: number, opt: BauOpt = {}) {
-    const art = opt.art ?? this.standard;
-    const g = (geo.index ? geo.toNonIndexed() : geo.clone()).applyMatrix4(m);
-    for (const n of Object.keys(g.attributes)) if (n !== 'position' && n !== 'normal') g.deleteAttribute(n);
-    const pos = g.getAttribute('position') as THREE.BufferAttribute;
-    const nor = g.getAttribute('normal') as THREE.BufferAttribute;
-    g.computeBoundingBox();
-    const bb = g.boundingBox!;
-    const hoehe = bb.max.y - bb.min.y;
-    const verlauf = (opt.verlauf ?? hoehe > 0.4) && art !== 'leucht' && art !== 'fenster';
-    const c = new THREE.Color(farbe);
-    const farben = new Float32Array(pos.count * 3);
-    for (let i = 0; i < pos.count; i++) {
-      let f = 1;
-      if (verlauf) f *= 0.86 + 0.14 * Math.min(1, (pos.getY(i) - bb.min.y) / Math.min(hoehe, 2.2));
-      if (art === 'innen') {
-        const nx = Math.abs(nor.getX(i)), ny = nor.getY(i), nz = nor.getZ(i);
-        f *= ny > 0.5 ? 1 : ny < -0.5 ? 0.9 : 0.96 - 0.11 * Math.abs(nz) - 0.03 * nx;
+    const art = opt.art ?? this.standard, stoff = opt.stoff ?? this.stoff;
+    const roh = geo.clone();
+    if (!roh.index) roh.setIndex(Array.from({ length: roh.getAttribute('position').count }, (_, i) => i));
+    roh.clearGroups();
+    for (const n of Object.keys(roh.attributes)) if (n !== 'position' && n !== 'normal') roh.deleteAttribute(n);
+    const pos = roh.getAttribute('position') as THREE.BufferAttribute, nor = roh.getAttribute('normal') as THREE.BufferAttribute;
+    const n = pos.count, uv = new Float32Array(n * 2);
+    // Holz läuft entlang der längsten Seite, alles andere liegt im Weltraster (Fugen gehen durch)
+    const lokal = stoff === 'holz' || stoff === 'rinde' || stoff === 'gewebe';
+    if (lokal) {
+      const s = new THREE.Vector3().setFromMatrixScale(m), t = new THREE.Vector3().setFromMatrixPosition(m);
+      roh.computeBoundingBox();
+      const g = roh.boundingBox!.getSize(new THREE.Vector3()).multiply(s), dim = [g.x, g.y, g.z];
+      const ox = (t.x * 3.7 + t.z * 1.9) % 5, oy = (t.y * 2.3 + t.z * 5.1) % 5;
+      for (let i = 0; i < n; i++) {
+        const p = [pos.getX(i) * s.x, pos.getY(i) * s.y, pos.getZ(i) * s.z], a = [Math.abs(nor.getX(i)), Math.abs(nor.getY(i)), Math.abs(nor.getZ(i))];
+        const k = a[0] > a[1] && a[0] > a[2] ? 0 : a[1] > a[2] ? 1 : 2, e = [0, 1, 2].filter((w) => w !== k).sort((c, d) => dim[d] - dim[c]);
+        uv[i * 2] = p[e[0]] + ox; uv[i * 2 + 1] = p[e[1]] + oy;
       }
+    }
+    const g = roh.applyMatrix4(m);
+    if (!lokal) for (let i = 0; i < n; i++) {
+      const a = Math.abs(nor.getX(i)), h = Math.abs(nor.getY(i)), c = Math.abs(nor.getZ(i));
+      if (h >= a && h >= c) { uv[i * 2] = pos.getX(i); uv[i * 2 + 1] = pos.getZ(i); }
+      else if (a > c) { uv[i * 2] = pos.getZ(i); uv[i * 2 + 1] = pos.getY(i); }
+      else { uv[i * 2] = pos.getX(i); uv[i * 2 + 1] = pos.getY(i); }
+    }
+    g.computeBoundingBox();
+    const bb = g.boundingBox!, hoehe = bb.max.y - bb.min.y;
+    const verlauf = art === 'matt' && (opt.verlauf ?? hoehe > 0.4);
+    const c = new THREE.Color(farbe), farben = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      const f = verlauf ? 0.8 + 0.2 * Math.min(1, (pos.getY(i) - bb.min.y) / Math.min(hoehe, 1.6)) : 1;
       farben[i * 3] = c.r * f; farben[i * 3 + 1] = c.g * f; farben[i * 3 + 2] = c.b * f;
     }
     g.setAttribute('color', new THREE.BufferAttribute(farben, 3));
+    if (art === 'matt' || art === 'innen') {
+      g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      g.setAttribute('stoff', new THREE.BufferAttribute(new Float32Array(n).fill(stoffNr(stoff)), 1));
+    }
     const schatten = (opt.schatten ?? true) && art === 'matt';
     let zone = this.zone;
     if (zone === 'aussen') zone += `:${Math.floor((bb.min.x + bb.max.x) / 2 / ZELLE)}:${Math.floor((bb.min.z + bb.max.z) / 2 / ZELLE)}`;
@@ -126,8 +198,9 @@ export class Bauer {
       const name = zone.split(':')[0];
       let g = zonen.get(name);
       if (!g) { g = new THREE.Group(); g.name = name; zonen.set(name, g); this.gruppe.add(g); }
-      const netz = new THREE.Mesh(mergeGeometries(geos), this.material[art as Art]);
+      const netz = new THREE.Mesh(mergeGeometries(geos), art === 'innen' ? this.innenMaterial(name) : this.material[art as Exclude<Art, 'innen'>]);
       geos.forEach((x) => x.dispose());
+      netz.name = art;
       netz.castShadow = s === '1';
       netz.receiveShadow = art === 'matt';
       if (art === 'glas') netz.renderOrder = 2;
@@ -158,7 +231,7 @@ export function bildflaeche(b: number, h: number, zeichne: (g: CanvasRenderingCo
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
-  return new THREE.Mesh(new THREE.PlaneGeometry(b, h), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+  return new THREE.Mesh(new THREE.PlaneGeometry(b, h), belege(new THREE.MeshLambertMaterial({ map: tex }), { art: 'beide', stoff: null, welt: true }));
 }
 
 export const SCHRIFT = '"Bricolage Grotesque Variable", system-ui, sans-serif';

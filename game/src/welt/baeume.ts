@@ -1,0 +1,200 @@
+// Bäume und Gras. Nahe Bäume haben Äste und Blattbüschel, ferne sind Bilder, die
+// das Spiel beim Laden von den nahen Bäumen selbst aufnimmt. Beides wandert mit.
+
+import * as THREE from 'three';
+import RAPIER from '@dimforge/rapier3d-compat';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { pseudoZufall } from './bauer';
+import { RAND } from './boden';
+import type { Maske } from './karte';
+import type { Jahreszeit } from './jahr';
+import { belege, gemeinsam } from './stoffe';
+
+/** x, z, Höhe in Metern, Art (0 Laub, 1 Nadel, 2 Birke) */
+export type Baum = [number, number, number, number];
+const NAH = 46, LAUB: Record<Jahreszeit, number[]> = {
+  fruehling: [0x8db24e, 0xa3c05a, 0x7da648, 0xb5c766, 0xe8c4d0, 0x94b858], sommer: [0x5f8a3a, 0x6d9640, 0x557f38, 0x7a9c48, 0x648c3e, 0x4f7636],
+  herbst: [0xd98a2e, 0xc9682a, 0xdfae38, 0xa8542a, 0xa9a044, 0xe0b94a], winter: [0x8a7a6a, 0x7d6e60, 0x958676, 0x84766a, 0x8a7a6a, 0x7d6e60],
+};
+const NADEL = [0x4a6e44, 0x3f6340, 0x557a4c];
+
+/** Kahler Ast im Winter: verzweigt sich von unten nach oben, Schnee auf den Oberseiten */
+function kahlerAst(): THREE.CanvasTexture {
+  const S = 512, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d')!, r = pseudoZufall(23);
+  g.fillStyle = 'rgba(120,120,120,0.004)'; g.fillRect(0, 0, S, S); g.lineCap = 'round';
+  const ast = (x: number, y: number, w: number, l: number, d: number, tiefe: number) => {
+    const n = 5; for (let i = 0; i < n; i++) {
+      w += (r() - 0.5) * 0.28; const nx = x + Math.cos(w) * (l / n), ny = y + Math.sin(w) * (l / n), h = 105 + Math.round(r() * 30);
+      g.strokeStyle = `rgb(${h},${h},${h})`; g.lineWidth = d; g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke();
+      if (d > 3.4) { g.strokeStyle = 'rgb(250,250,250)'; g.lineWidth = d * 0.38; g.beginPath(); g.moveTo(x, y - d * 0.34); g.lineTo(nx, ny - d * 0.34); g.stroke(); }
+      x = nx; y = ny; d *= 0.93;
+      if (tiefe && (i > 0 || tiefe < 3)) for (const s of r() < 0.6 ? [-1, 1] : [r() < 0.5 ? -1 : 1]) ast(x, y, w + s * (0.38 + r() * 0.42), l * (0.42 + r() * 0.2), Math.max(1.7, d * 0.62), tiefe - 1);
+    }
+  };
+  ast(S / 2, S - 4, -Math.PI / 2, S * 0.8, 9, 3);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+
+function bueschel(art: 'laub' | 'nadel'): THREE.CanvasTexture {
+  const S = art === 'laub' ? 512 : 256, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d')!, r = pseudoZufall(art === 'laub' ? 3 : 11);
+  // Grundfarbe unter den Blättern, damit verkleinerte Bilder keinen dunklen Rand bekommen
+  g.fillStyle = 'rgba(150,150,150,0.004)'; g.fillRect(0, 0, S, S);
+  if (art !== 'nadel') { g.strokeStyle = '#6b6b6b'; g.lineCap = 'round'; for (let i = 0; i < 7; i++) { const w = r() * 6.28, l = S * (0.2 + r() * 0.27); let x = S / 2, y = S / 2; g.lineWidth = 2.5; for (let k = 0; k < 4; k++) { const nx = x + Math.cos(w + (r() - 0.5) * 0.9) * l * 0.25, ny = y + Math.sin(w + (r() - 0.5) * 0.9) * l * 0.25; g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke(); x = nx; y = ny; } } }
+  if (art === 'laub') for (let i = 0; i < 950; i++) {
+    const w = r() * 6.28, d = Math.sqrt(r()) * S * 0.41, x = S / 2 + Math.cos(w) * d, y = S / 2 + Math.sin(w) * d, h = Math.round(120 + r() * 105 + (i / 950) * 30), l = 8 + r() * 6;
+    g.save(); g.translate(x, y); g.rotate(r() * 6.28); g.fillStyle = `rgb(${h},${h},${h})`; g.beginPath(); g.moveTo(-l, 0); g.quadraticCurveTo(0, -l * 0.62, l, 0); g.quadraticCurveTo(0, l * 0.62, -l, 0); g.fill(); g.strokeStyle = `rgba(255,255,255,.28)`; g.lineWidth = 1; g.beginPath(); g.moveTo(-l, 0); g.lineTo(l, 0); g.stroke(); g.restore();
+  }
+  if (art === 'nadel') for (let i = 0; i < 520; i++) { const x = S * (0.08 + r() * 0.84), y = S * (0.12 + r() * 0.7), h = Math.round(105 + r() * 130); g.strokeStyle = `rgb(${h},${h},${h})`; g.lineWidth = 2.2; const w = 1.57 + (x / S - 0.5) * 1.6 + (r() - 0.5) * 0.7, l = 14 + r() * 16; if (Math.abs(x / S - 0.5) > 0.46 - Math.abs(y / S - 0.45) * 0.4) continue; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(w) * l, y + Math.sin(w) * l); g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+
+/** Krone aus Blattkarten, Baumhöhe = 1 */
+function krone(art: number, saat: number, kahl = false): THREE.BufferGeometry {
+  const r = pseudoZufall(saat), pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [], ix: number[] = [];
+  const karte = (m: THREE.Vector3, n: THREE.Vector3, b: number, h: number, dreh: number, hell: number, mitte: THREE.Vector3) => {
+    const a = new THREE.Vector3(0, 1, 0); if (Math.abs(n.y) > 0.95) a.set(1, 0, 0); const u = a.clone().cross(n).normalize(), v = n.clone().cross(u); const c = Math.cos(dreh), s = Math.sin(dreh), U = u.clone().multiplyScalar(c).addScaledVector(v, s), V = v.clone().multiplyScalar(c).addScaledVector(u, -s), k = pos.length / 3;
+    for (const [p, q] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const e = m.clone().addScaledVector(U, (p * b) / 2).addScaledVector(V, (q * h) / 2), nn = e.clone().sub(mitte).normalize().lerp(new THREE.Vector3(0, 1, 0), 0.18).normalize(); pos.push(e.x, e.y, e.z); nor.push(nn.x, nn.y, nn.z); uv.push((p + 1) / 2, (q + 1) / 2); col.push(hell, hell, hell); }
+    ix.push(k, k + 1, k + 2, k, k + 2, k + 3);
+  };
+  if (art === 1) { // Nadelbaum: hängende Lagen
+    for (let e = 0; e < 9; e++) { const y = 0.16 + e * 0.09, rad = 0.24 * (1 - e / 9.6) + 0.02; for (let i = 0; i < 6; i++) { const w = i * 1.047 + e * 0.5 + r() * 0.3, d = new THREE.Vector3(Math.cos(w), 0, Math.sin(w)), n = new THREE.Vector3(d.x * 0.62, 0.78, d.z * 0.62).normalize(); karte(new THREE.Vector3(d.x * rad * 0.62, y, d.z * rad * 0.62), n, rad * 1.5, rad * 1.45, Math.PI, 0.66 + e * 0.04, new THREE.Vector3(0, y - 0.1, 0)); } }
+    for (let i = 0; i < 3; i++) karte(new THREE.Vector3(0, 0.94, 0), new THREE.Vector3(Math.cos(i * 1.047), 0, Math.sin(i * 1.047)), 0.1, 0.17, 0, 1, new THREE.Vector3(0, 0.8, 0));
+  } else {
+    const [cy, rx, ry, n] = art === 2 ? [0.62, 0.2, 0.35, 34] : [0.63, 0.33, 0.34, 46], M = new THREE.Vector3(0, cy, 0);
+    if (kahl) for (let i = 0; i < 40; i++) {
+      const y = 0.96 - (1.35 * i) / 40, w = i * 2.39996, q = Math.sqrt(Math.max(0, 1 - y * y)), d = new THREE.Vector3(Math.cos(w) * q, y * 0.9 + 0.25, Math.sin(w) * q).normalize();
+      const nn = d.clone().cross(new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5)).normalize(), a = Math.abs(nn.y) > 0.95 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0), u = a.cross(nn).normalize(), v = nn.clone().cross(u), g = (art === 2 ? 0.26 : 0.34) * (0.8 + r() * 0.4);
+      karte(new THREE.Vector3(d.x * rx * 0.62, cy - 0.06 + d.y * ry * 0.5, d.z * rx * 0.62), nn, g, g, Math.atan2(-d.dot(u), d.dot(v)), 0.75 + 0.25 * r(), M);
+    }
+    const ballen = Array.from({ length: 7 }, (_, i) => { const w = i * 0.9 + r(), h = (i % 3) * 0.55 - 0.45; return new THREE.Vector3(Math.cos(w) * rx * 0.5 * Math.sqrt(1 - h * h * 0.6), cy + h * ry * 0.8, Math.sin(w) * rx * 0.5 * Math.sqrt(1 - h * h * 0.6)); });
+    if (!kahl) for (let i = 0; i < n; i++) {
+      const y = 1 - (2 * (i + 0.5)) / n, w = i * 2.39996, q = Math.sqrt(1 - y * y), d = new THREE.Vector3(Math.cos(w) * q, y, Math.sin(w) * q), b = ballen[i % 7], t = 0.55 + r() * 0.4;
+      const m = b.clone().add(new THREE.Vector3(d.x * rx * t * 0.72, d.y * ry * t * 0.6, d.z * rx * t * 0.72)), aus = Math.hypot((m.x) / rx, (m.y - cy) / ry, m.z / rx), g = (art === 2 ? 0.2 : 0.27) * (0.8 + r() * 0.45);
+      karte(m, d.clone().add(new THREE.Vector3((r() - 0.5) * 1.3, (r() - 0.5) * 0.9, (r() - 0.5) * 1.3)).normalize(), g, g, r() * 6.28, Math.min(1.08, 0.5 + 0.36 * aus + 0.24 * ((m.y - cy) / ry)), M);
+    }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(ix); return g;
+}
+
+function stamm(art: number): THREE.BufferGeometry {
+  const t: THREE.BufferGeometry[] = [], ast = (a: THREE.Vector3, e: THREE.Vector3, r0: number, r1: number, s: number) => { const d = e.clone().sub(a), l = d.length(); t.push(new THREE.CylinderGeometry(r1, r0, l, s, 1, true).translate(0, l / 2, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())).translate(a.x, a.y, a.z)); };
+  const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  if (art === 1) ast(v(0, 0, 0), v(0, 0.95, 0), 0.022, 0.004, 7);
+  else { const d = art === 2 ? 0.014 : 0.024; ast(v(0, 0, 0), v(0.008, 0.34, 0.004), d * 1.25, d * 0.82, 9); ast(v(0.008, 0.34, 0.004), v(-0.01, 0.75, 0), d * 0.8, d * 0.28, 7); for (let i = 0; i < 6; i++) { const w = i * 2.4, y = 0.31 + i * 0.05, l = 0.2 - i * 0.012; ast(v(0, y, 0), v(Math.cos(w) * l, y + 0.2, Math.sin(w) * l), d * 0.42, d * 0.12, 5); } }
+  const g = mergeGeometries(t); g.deleteAttribute('uv'); return g;
+}
+
+/** Blätter wiegen sich leicht im Wind. */
+function wind(m: THREE.Material, staerke: number) {
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uZeit = gemeinsam.uZeit;
+    s.vertexShader = 'uniform float uZeit;\n' + s.vertexShader.replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
+      { vec3 o=(instanceMatrix*vec4(0.,0.,0.,1.)).xyz; float p=uZeit*1.3+o.x*.23+o.z*.31; float a=${staerke.toFixed(3)}*position.y; transformed.x+=a*(sin(p)+.4*sin(p*2.7+position.z*20.)); transformed.z+=a*(cos(p*.8)+.4*sin(p*3.1+position.x*20.)); }`);
+    // Licht scheint durch die Blätter: beide Seiten gleich hell
+    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal=normalize(vNormal);').replace('#include <alphatest_fragment>', 'diffuseColor.a=clamp((diffuseColor.a-.42)/max(fwidth(diffuseColor.a),.0001)+.5,0.,1.);\n#include <alphatest_fragment>');
+  };
+  m.customProgramCacheKey = () => `wind${staerke}`;
+}
+
+export class Baeume {
+  readonly gruppe = new THREE.Group();
+  private nah: { stamm: THREE.InstancedMesh; krone: THREE.InstancedMesh; fern: THREE.InstancedMesh; liste: number[] }[] = [];
+  private letzte = new THREE.Vector3(1e6, 0, 0);
+  private farben: THREE.Color[];
+
+  constructor(renderer: THREE.WebGLRenderer, physik: RAPIER.World, private liste: Baum[], zeit: Jahreszeit) {
+    const winter = zeit === 'winter', r = pseudoZufall(5);
+    this.farben = liste.map(([, , , a]) => new THREE.Color(a === 1 ? NADEL[Math.floor(r() * 3)] : a === 2 && zeit === 'herbst' ? 0xe3c04a : LAUB[zeit][Math.floor(r() * (zeit === 'fruehling' ? 6 : 6))]).multiplyScalar(0.92 + r() * 0.2));
+    const tex = [winter ? kahlerAst() : bueschel('laub'), bueschel('nadel')];
+    for (let art = 0; art < 3; art++) {
+      const mein = liste.map((b, i) => [b, i] as const).filter(([b]) => b[3] === art).map(([, i]) => i), n = Math.max(1, mein.length), max = Math.min(n, 260);
+      const map = tex[art === 1 ? 1 : 0], kg = krone(art, 7 + art, winter), sg = stamm(art);
+      const km = new THREE.MeshLambertMaterial({ map, vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.5 }); wind(km, 0.006);
+      const rinde = belege(new THREE.MeshLambertMaterial({ color: art === 2 ? 0xd8d4ca : winter ? 0x6a5f55 : 0x7b7064 }), { art: 'aussen', stoff: 'rinde' });
+      const S = new THREE.InstancedMesh(sg, rinde, max), K = new THREE.InstancedMesh(kg, km, max);
+      K.setColorAt(0, this.farben[0]); // legt den Farbpuffer an
+      const F = this.fernNetz(this.aufnahme(renderer, kg, sg, map), n, art === 2);
+      for (const m of [S, K]) { m.castShadow = true; m.frustumCulled = false; } S.receiveShadow = true; F.frustumCulled = false;
+      this.gruppe.add(S, K, F); this.nah.push({ stamm: S, krone: K, fern: F, liste: mein });
+    }
+    for (const [x, z, h] of liste) if (x > RAND.x0 && x < RAND.x1 && z > RAND.z0 && z < RAND.z1) physik.createCollider(RAPIER.ColliderDesc.cylinder(1.5, Math.max(0.12, h * 0.024)).setTranslation(x, 1.5, z).setCollisionGroups((0x0002 << 16) | 0xffff));
+  }
+
+  /** Nimmt einen nahen Baum von der Seite auf: rot = Helligkeit, grün = Rinde */
+  private aufnahme(renderer: THREE.WebGLRenderer, kg: THREE.BufferGeometry, sg: THREE.BufferGeometry, map: THREE.Texture): THREE.Texture {
+    const ziel = new THREE.WebGLRenderTarget(256, 256, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, samples: 4 }), s = new THREE.Scene();
+    const VS = 'varying vec2 vU; varying vec3 vN; varying float vC; attribute vec3 color; void main(){ vU=uv; vN=normal; vC=color.r; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }';
+    const kr = new THREE.ShaderMaterial({ uniforms: { t: { value: map } }, side: THREE.DoubleSide, toneMapped: false, vertexShader: VS, fragmentShader: 'varying vec2 vU; varying vec3 vN; varying float vC; uniform sampler2D t; void main(){ vec4 a=texture2D(t,vU); if(a.a<.42) discard; float l=(.62+.38*vN.y)*(.86+.2*vN.x)*vC*pow(a.r,.8)*1.25; gl_FragColor=vec4(l,0.,0.,1.); }' });
+    const st = new THREE.ShaderMaterial({ side: THREE.DoubleSide, toneMapped: false, vertexShader: 'varying vec3 vN; void main(){ vN=normal; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec3 vN; void main(){ gl_FragColor=vec4(.55+.25*vN.x,1.,0.,1.); }' });
+    s.add(new THREE.Mesh(kg, kr), new THREE.Mesh(sg, st));
+    const k = new THREE.OrthographicCamera(-0.55, 0.55, 1.08, -0.02, 0, 10); k.position.set(0, 0, 5);
+    const alt = renderer.getRenderTarget(), f = renderer.getClearColor(new THREE.Color()), a = renderer.getClearAlpha();
+    renderer.setRenderTarget(ziel); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(s, k); renderer.setRenderTarget(alt); renderer.setClearColor(f, a);
+    kr.dispose(); st.dispose(); return ziel.texture;
+  }
+
+  private fernNetz(t: THREE.Texture, n: number, birke: boolean) {
+    const g = new THREE.PlaneGeometry(1.1, 1.1).translate(0, 0.53, 0), m = new THREE.MeshBasicMaterial({ map: t, alphaTest: 0.4 });
+    m.onBeforeCompile = (s) => {
+      s.uniforms.uBaumL = gemeinsam.uBaumL;
+      s.vertexShader = s.vertexShader.replace('#include <project_vertex>', /* glsl */ `
+        vec4 o=modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.); float hh=length(instanceMatrix[1].xyz), bb=length(instanceMatrix[0].xyz)*(fract(o.x*7.3)>.5?1.:-1.); vec2 q=normalize(cameraPosition.xz-o.xz+vec2(1e-4)); vec3 re=vec3(q.y,0.,-q.x);
+        vec4 mvPosition=viewMatrix*vec4(o.xyz+re*position.x*bb+vec3(0.,position.y*hh,0.),1.); gl_Position=projectionMatrix*mvPosition;`);
+      s.fragmentShader = 'uniform vec3 uBaumL;\n' + s.fragmentShader.replace('#include <map_fragment>', 'vec4 tt=texture2D(map,vMapUv); vec2 c2=tt.rg/max(tt.a,.02); diffuseColor.a=clamp((tt.a-.4)/max(fwidth(tt.a),.001)+.5,0.,1.);').replace('#include <color_fragment>', `diffuseColor.rgb=mix(vColor,vec3(${birke ? '.62,.6,.55' : '.18,.13,.09'}),c2.g)*c2.r*uBaumL;`);
+    };
+    m.customProgramCacheKey = () => `fern${birke}`;
+    const F = new THREE.InstancedMesh(g, m, n); F.setColorAt(0, this.farben[0] ?? new THREE.Color()); return F;
+  }
+
+  /** Nach größeren Schritten neu verteilen: wer ist nah, wer fern? */
+  update(p: THREE.Vector3, sofort = false) {
+    if (!sofort && Math.hypot(p.x - this.letzte.x, p.z - this.letzte.z) < 5) return;
+    this.letzte.copy(p); const m = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), o = new THREE.Vector3(), g = new THREE.Vector3();
+    for (const a of this.nah) {
+      let i0 = 0, i1 = 0;
+      for (const i of a.liste) {
+        const [x, z, h, art] = this.liste[i], b = h * (art === 1 ? 1 : 0.92 + ((i * 7) % 10) * 0.025), d = Math.hypot(x - p.x, z - p.z);
+        m.compose(o.set(x, -0.03, z), q.setFromAxisAngle(Y, i * 1.7), g.set(b, h, b));
+        if (d < NAH && i0 < a.krone.instanceMatrix.count) { a.stamm.setMatrixAt(i0, m); a.krone.setMatrixAt(i0, m); a.krone.setColorAt(i0++, this.farben[i]); }
+        else { a.fern.setMatrixAt(i1, m); a.fern.setColorAt(i1++, this.farben[i]); }
+      }
+      a.stamm.count = a.krone.count = i0; a.fern.count = i1;
+      for (const n of [a.stamm, a.krone, a.fern]) { n.instanceMatrix.needsUpdate = true; if (n.instanceColor) n.instanceColor.needsUpdate = true; n.visible = n.count > 0; }
+    }
+  }
+}
+
+// ---------- Gras rund um die Figur ----------
+export class Gras {
+  readonly netz: THREE.InstancedMesh; private laub: THREE.InstancedMesh | null = null; readonly gruppe = new THREE.Group();
+  private zelle = [1e9, 1e9];
+  constructor(private maske: Maske, private zeit: Jahreszeit, private baeume: Baum[]) {
+    const S = 128, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d')!, r = pseudoZufall(9);
+    for (let i = 0; i < 46; i++) { const x = 8 + r() * (S - 16), h = 40 + r() * 78, n = (r() - 0.5) * 44, f = Math.round(120 + r() * 120); g.fillStyle = `rgb(${f},${f},${f})`; g.beginPath(); g.moveTo(x - 2.6, S); g.quadraticCurveTo(x + n * 0.3 - 2, S - h * 0.6, x + n, S - h); g.quadraticCurveTo(x + n * 0.3 + 2, S - h * 0.6, x + 2.6, S); g.fill(); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const teile = [0, 1.05, 2.1].map((w) => new THREE.PlaneGeometry(0.62, 0.3).translate(0, 0.14, 0).rotateY(w)), geo = mergeGeometries(teile), n = geo.getAttribute('normal') as THREE.BufferAttribute; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
+    const mat = new THREE.MeshLambertMaterial({ map: t, alphaTest: 0.5, side: THREE.DoubleSide }); wind(mat, 0.12);
+    this.netz = new THREE.InstancedMesh(geo, mat, 3400); this.netz.setColorAt(0, new THREE.Color()); this.netz.frustumCulled = false; this.netz.receiveShadow = true; this.gruppe.add(this.netz);
+    if (zeit === 'herbst') {
+      const f = new THREE.Shape(); f.moveTo(-0.075, 0); f.quadraticCurveTo(0, -0.05, 0.075, 0); f.quadraticCurveTo(0, 0.05, -0.075, 0);
+      this.laub = new THREE.InstancedMesh(new THREE.ShapeGeometry(f, 4).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), 2600); this.laub.setColorAt(0, new THREE.Color()); this.laub.frustumCulled = false; this.laub.receiveShadow = true; this.gruppe.add(this.laub);
+    }
+    if (zeit === 'winter') this.netz.visible = false;
+  }
+  update(p: THREE.Vector3) {
+    const Z = 0.72, R = 24, cx = Math.floor(p.x / 3), cz = Math.floor(p.z / 3); if (cx === this.zelle[0] && cz === this.zelle[1]) return; this.zelle = [cx, cz];
+    const h = (a: number, b: number) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); }, m = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), f = new THREE.Color(), o = new THREE.Vector3(), g = new THREE.Vector3();
+    const [f0, f1] = this.zeit === 'herbst' ? [0x8f9142, 0xa9a050] : this.zeit === 'fruehling' ? [0x7fa03c, 0x9ab84e] : [0x6f8f38, 0x90a548];
+    let n = 0, l = 0; const i0 = Math.floor((p.x - R) / Z), i1 = Math.ceil((p.x + R) / Z), k0 = Math.floor((p.z - R) / Z), k1 = Math.ceil((p.z + R) / Z);
+    if (this.zeit !== 'winter') for (let i = i0; i <= i1; i++) for (let k = k0; k <= k1; k++) {
+      const x = (i + h(i, k)) * Z, z = (k + h(k, i + 7)) * Z, d = Math.hypot(x - p.x, z - p.z); if (d > R || !this.maske.frei(x, z)) continue;
+      const s = (0.5 + h(i + 3, k) * 0.75) * Math.min(1, (R - d) / 7); if (s < 0.12 || n >= this.netz.instanceMatrix.count) continue;
+      m.compose(o.set(x, -0.02, z), q.setFromAxisAngle(Y, h(i, k + 5) * 6.28), g.set(0.8 + s * 0.4, s, 0.8 + s * 0.4)); this.netz.setMatrixAt(n, m); this.netz.setColorAt(n++, f.setHex(f0).lerp(new THREE.Color(f1), h(i + 11, k + 2)));
+    }
+    this.netz.count = n; this.netz.instanceMatrix.needsUpdate = true; this.netz.instanceColor!.needsUpdate = true;
+    if (this.laub) {
+      for (const [bi, b] of this.baeume.entries()) { if (b[3] === 1 || Math.hypot(b[0] - p.x, b[1] - p.z) > 34) continue; for (let i = 0; i < 70 && l < 2600; i++) { const w = h(i, bi) * 6.28, d = Math.sqrt(h(bi, i + 2)) * b[2] * 0.48; m.compose(o.set(b[0] + Math.cos(w) * d, 0.045 + h(i, 3) * 0.03, b[1] + Math.sin(w) * d), q.setFromEuler(new THREE.Euler((h(i, 5) - 0.5) * 0.5, h(i, 7) * 6.28, (h(i, 9) - 0.5) * 0.5)), g.setScalar(0.8 + h(i, 4) * 0.7)); this.laub.setMatrixAt(l, m); this.laub.setColorAt(l++, f.setHex(LAUB.herbst[(i + bi) % 6])); } }
+      this.laub.count = l; this.laub.instanceMatrix.needsUpdate = true; this.laub.instanceColor!.needsUpdate = true;
+    }
+  }
+}

@@ -1,38 +1,156 @@
-// Setzt die Spielwelt zusammen.
+// Setzt die Spielwelt zusammen und zeigt immer nur, was man von hier aus sehen kann.
 
 import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { Bauer } from './bauer';
+import { Bauer, RAEUME } from './bauer';
+import { baueDachhof } from './dachhof';
 import { Himmel } from './himmel';
-import { ladeGebaeude } from './gebaeude';
+import { baueGebaeude } from './gebaeude';
 import { baueInnen } from './innen';
 import { baueUmgebung } from './umgebung';
 import { Leben } from './leben';
+import { Raumlicht } from './licht';
+import { imDachhof, imHaus, stockwerk } from './masse';
+import { gemeinsam, ladeStoffe, programmeFertig } from './stoffe';
 
 export interface Welt {
   himmel: Himmel;
   leben: Leben;
-  /** Blendet das Innere aus, wenn man weit weg ist (spart Zeichenaufrufe). */
+  zonen: Map<string, THREE.Group>;
+  /** Blendet aus, was von der Kamera aus nicht zu sehen ist. */
   sichtbarkeit: (kamera: THREE.Vector3) => void;
+  /** Raumlicht und Spiegelungen nachführen (einmal pro Bild, vor dem Zeichnen). */
+  licht: (sofort?: boolean) => void;
+  spiegelung: (an: boolean) => void;
+  /** Übersetzt die Programme für die Spiegelbilder im Hintergrund. */
+  bereiteSpiegel: (k: THREE.Camera) => Promise<void>;
+  /** Könnte man etwas an dieser Stelle gerade sehen? (für Figuren und Stationen) */
+  zeigt: (p: THREE.Vector3) => boolean;
+  /** Ist Sonnenlicht im Bild, braucht es also eine Schattenkarte? */
+  readonly schatten: boolean;
 }
 
-export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, laden: (a: number) => void): Promise<Welt> {
+const UNTEN = ['bibliothek', 'klasse', 'labor', 'musik'], OBEN = ['lehrer', 'direktion', 'sekretariat'];
+
+/** In welchem Raum steht die Kamera? */
+export function raumBei(x: number, y: number, z: number): string {
+  if (imDachhof(x, y, z)) return 'dachhof';
+  if (!imHaus(x, y, z)) return 'aussen';
+  const s = stockwerk(y), a = Math.abs(x);
+  if (z > 57) return 'turnsaal';
+  if (z > 37.2 && s === 0) return 'gang';
+  if (z < 9) return 'halle';
+  if (a > 13.95) for (const [n, [mi, ma]] of Object.entries(RAEUME)) if (x > mi[0] - 0.2 && x < ma[0] + 0.2 && z > mi[2] - 0.8 && z < ma[2] + 0.8 && y > mi[1] - 0.6 && y < ma[1] + 0.4 && !/atrium|galerie|stock2/.test(n)) return n.slice(6);
+  return s === 0 ? 'atrium' : s === 1 ? 'galerie' : 'stock2';
+}
+
+function sichtVon(raum: string, k: THREE.Vector3): string[] {
+  switch (raum) {
+    case 'aussen': {
+      const d = Math.hypot(Math.max(0, Math.abs(k.x) - 24), Math.max(0, -k.z, k.z - 84));
+      if (d > 60) return ['aussen'];
+      return ['aussen', ...(k.z < 1 ? ['halle', 'atrium', 'galerie'] : []), ...(k.z > 82 ? ['turnsaal'] : []), ...(k.y > 9 ? ['dachhof'] : [])];
+    }
+    case 'dachhof': return ['dachhof', 'stock2', ...(k.y > 11 ? ['aussen'] : [])];
+    case 'halle': return ['aussen', 'halle', 'atrium', 'galerie'];
+    case 'atrium': return ['halle', 'atrium', 'galerie', 'gang', ...UNTEN, ...(Math.abs(k.x) < 7.2 ? ['aussen'] : [])];
+    case 'gang': return ['gang', 'atrium', 'galerie', ...(Math.abs(k.x) < 5 ? ['turnsaal', 'halle'] : [])];
+    case 'turnsaal': return ['turnsaal', 'gang', 'aussen'];
+    case 'galerie': return ['galerie', 'atrium', 'halle', 'gang', ...UNTEN, ...OBEN, ...(k.x < -8 ? ['stock2'] : [])];
+    case 'stock2': return ['stock2', 'dachhof', 'klasse2', 'klasse3', ...(k.x < -8 ? ['galerie'] : [])];
+    case 'klasse2': case 'klasse3': return [raum, 'stock2', 'dachhof'];
+    default: return OBEN.includes(raum) ? [raum, 'galerie', 'atrium'] : [raum, 'atrium', 'galerie'];
+  }
+}
+
+export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, renderer: THREE.WebGLRenderer, laden: (a: number) => void): Promise<Welt> {
+  const stoffe = ladeStoffe(renderer); // läuft nebenher
+  const raumlicht = new Raumlicht();
   const bauer = new Bauer(szene, physik);
-  const himmel = new Himmel(szene, bauer);
-  await ladeGebaeude(szene, physik, himmel, laden);
+  const himmel = new Himmel(szene, bauer, renderer);
+  laden(0.1); await raumlicht.lade(); laden(0.35);
+  baueGebaeude(bauer);
   const schilder = baueInnen(bauer, szene);
-  baueUmgebung(bauer, szene, physik, himmel);
+  let oberlicht!: THREE.Mesh;
+  bauer.in('dachhof', 'matt', () => { oberlicht = baueDachhof(bauer, himmel); });
+  const draussen = await baueUmgebung(bauer, physik, himmel, renderer);
+  laden(0.85);
   const zonen = bauer.fertig();
+  zonen.get('dachhof')!.add(oberlicht);
+  zonen.get('aussen')!.add(draussen.gruppe);
   const leben = new Leben(szene);
   himmel.setze();
-  const innen = zonen.get('innen');
+
+  // Undurchsichtiges im Haus zuerst nur in die Tiefe zeichnen: Verdecktes kostet dann nichts mehr
+  const tiefe = new THREE.MeshBasicMaterial({ colorWrite: false });
+  for (const [n, g] of zonen) if (n.startsWith('innen-')) for (const m of [...g.children] as THREE.Mesh[]) if (m.name === 'innen') { const t = new THREE.Mesh(m.geometry, tiefe); t.name = 'tiefe'; t.renderOrder = -10; t.matrixAutoUpdate = false; g.add(t); }
+  const kacheln: [THREE.Mesh, THREE.Box3][] = [];
+  for (const m of zonen.get('aussen')!.children as THREE.Mesh[]) if (m.isMesh && m.geometry) { m.geometry.computeBoundingBox(); kacheln.push([m, m.geometry.boundingBox!]); }
+  let letzter = 0, schatten = true;
+
+  // ---------- Sichtbarkeit ----------
+  const letzteKamera = new THREE.Vector3();
+  let raum = '', sichtbar = new Set<string>();
+  const zeige = (an: Set<string>) => {
+    for (const [n, g] of zonen) g.visible = an.has(n === 'aussen' || n === 'dachhof' ? n : n.slice(6));
+    for (const [n, g] of schilder) g.visible = an.has(n === 'aussen' ? n : n.slice(6));
+  };
+
+  // ---------- Spiegelungen ----------
+  // Jeder Raum bekommt ein Rundumbild von sich selbst, aufgenommen beim ersten Betreten.
+  const bilder = new Map<string, { ziel: THREE.WebGLCubeRenderTarget; stand: number }>();
+  let lichtStand = 1, spiegelAn = true, spiegelBereit = false;
+  const nimmAuf = (n: string) => {
+    const zone = `innen-${n}`, sp = bauer.spiegel.get(zone);
+    if (!sp || !spiegelAn || !spiegelBereit) return false;
+    let e = bilder.get(n);
+    if (e && e.stand === lichtStand) return false;
+    if (!e) { e = { ziel: new THREE.WebGLCubeRenderTarget(192, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), stand: 0 }; bilder.set(n, e); }
+    e.stand = lichtStand;
+    const p = sp.uKPos.value, an = new Set(sichtVon(n, p)), alt = gemeinsam.uSpiegelAn.value, sch = renderer.shadowMap.needsUpdate;
+    zeige(an); leben.gruppe.visible = false; gemeinsam.uSpiegelAn.value = 0; renderer.shadowMap.needsUpdate = false;
+    const kam = new THREE.CubeCamera(0.1, 400, e.ziel); kam.position.copy(p); szene.add(kam); kam.update(renderer, szene); szene.remove(kam);
+    gemeinsam.uSpiegelAn.value = alt; renderer.shadowMap.needsUpdate = sch; leben.gruppe.visible = true; zeige(sichtbar);
+    sp.uWuerfel.value = e.ziel.texture;
+    return true;
+  };
+
+  const tagFarbe = new THREE.Color();
+  await stoffe;
   return {
-    himmel, leben,
-    sichtbarkeit: (k) => {
-      const d = Math.hypot(Math.max(0, Math.abs(k.x) - 24), Math.max(0, -k.z, k.z - 84));
-      const an = d < 32;
-      if (innen) innen.visible = an;
-      schilder.visible = an;
+    himmel, leben, zonen,
+    get schatten() { return schatten; },
+    zeigt: (p) => {
+      const n = raumBei(p.x, p.y + 0.6, p.z);
+      if (n === raum) return true;
+      if (!sichtbar.has(n)) return false;
+      return n === 'aussen' ? Math.hypot(p.x - letzteKamera.x, p.z - letzteKamera.z) < 26 && p.z < 1 || raum === 'aussen' : raum === 'aussen' ? p.distanceToSquared(letzteKamera) < 24 * 24 : ['atrium', 'galerie', 'halle', 'gang', 'stock2', 'dachhof', 'turnsaal'].includes(n) || p.distanceToSquared(letzteKamera) < 14 * 14;
     },
+    sichtbarkeit: (k) => {
+      draussen.update(k); letzteKamera.copy(k);
+      raum = raumBei(k.x, k.y, k.z);
+      const neu = new Set(sichtVon(raum, k));
+      if (neu.size !== sichtbar.size || [...neu].some((n) => !sichtbar.has(n))) { sichtbar = neu; zeige(neu); }
+      schatten = neu.has('aussen') || neu.has('dachhof');
+      // Von drinnen sieht man durch die Türen nur einen Streifen, vom Vorplatz aus nichts hinter dem Haus
+      const drin = raum !== 'aussen' && raum !== 'dachhof', vorne = !drin && k.z < 1 && Math.abs(k.x) < 26 && k.y < 11, streifen = drin ? (raum === 'turnsaal' ? 2 : 1) : vorne ? 3 : 0;
+      if (streifen !== letzter) {
+        letzter = streifen;
+        for (const [m, bb] of kacheln) m.visible = streifen === 0 || (streifen === 1 ? bb.min.z < 3 : streifen === 2 ? bb.max.z > 82 : bb.min.z < 84 || bb.min.x < -30 || bb.max.x > 30);
+      }
+    },
+    licht: (sofort) => {
+      tagFarbe.copy(himmel.tagFarbe);
+      if (raumlicht.setze(himmel.tag, tagFarbe)) lichtStand++;
+      if (nimmAuf(raum) && !sofort) return;
+      for (const n of sichtbar) if (n !== 'aussen' && n !== 'dachhof' && nimmAuf(n) && !sofort) return;
+    },
+    bereiteSpiegel: async (k) => {
+      // Rundumbilder brauchen eigene Fassungen der Grafikprogramme. Die entstehen nebenher, während man schon spielt.
+      const probe = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }), alt = renderer.getRenderTarget();
+      renderer.setRenderTarget(probe); renderer.compile(szene, k); renderer.setRenderTarget(alt); probe.dispose();
+      await programmeFertig(renderer); spiegelBereit = true;
+    },
+    spiegelung: (an) => { spiegelAn = an; gemeinsam.uSpiegelAn.value = an ? 1 : 0; },
   };
 }

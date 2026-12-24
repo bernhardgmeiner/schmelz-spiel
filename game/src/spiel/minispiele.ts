@@ -1,4 +1,4 @@
-// Fünf Minispiele: Freiwurf, Stadionrunde, Krähenflug (in der Welt),
+// Fünf Minispiele: Freiwurf, Uni-Runde, Krähenflug (in der Welt),
 // Klavier-Echo und Blitzquiz (als Fenster).
 
 import * as THREE from 'three';
@@ -8,15 +8,16 @@ import { l, sprache, t } from '../i18n';
 import { bestwert, stand } from '../kern/stand';
 import { klang, klavier, tonStart } from '../kern/ton';
 import { el, knopf, oeffneFenster } from '../ui/dom';
-import { BODEN, FREIWURF_Z, KORB } from '../welt/innen';
+import { BODEN, FREIWURF_Z, STADION } from '../welt/masse';
+import { KORB } from '../welt/turnsaal';
 import { kraehe } from '../welt/leben';
-import { bahnPunkt, STADION } from '../welt/umgebung';
+import { bahnPunkt } from '../welt/umgebung';
 import { QUIZ } from './quizfragen';
 import { PUNKTE, type P3, type Zweisprachig } from './orte';
 
 export const SPIELNAMEN: Record<string, Zweisprachig> = {
   freiwurf: { de: 'Freiwürfe', en: 'Free throws' },
-  lauf: { de: 'Stadionrunde', en: 'Stadium lap' },
+  lauf: { de: 'Uni-Runde', en: 'Campus lap' },
   flug: { de: 'Krähenflug', en: 'Crow flight' },
   klavier: { de: 'Klavier-Echo', en: 'Piano echo' },
   quiz: { de: 'Blitzquiz', en: 'Lightning quiz' },
@@ -153,8 +154,8 @@ function freiwurf({ szene, kamera, spieler, eingabe }: Umfeld): Lauf {
     update(dt) {
       kamera.position.set(0.95, BODEN + 2.25, FREIWURF_Z - 2.6);
       kamera.lookAt(-0.1, BODEN + 2.35, KORB.z);
-      const arm = spieler.figur.arme;
-      arm[0].rotation.set(2.6, 0, 0); arm[1].rotation.set(2.6, 0, 0);
+      const { arme: arm, ellbogen } = spieler.figur;
+      arm[0].rotation.set(2.45, 0, 0.12); arm[1].rotation.set(2.55, 0, -0.05); ellbogen[0].rotation.set(0.5, 0, 0); ellbogen[1].rotation.set(0.35, 0, 0);
       pause = Math.max(0, pause - dt);
       if (!fliegt) {
         ball.position.copy(hand); ball.visible = true;
@@ -210,7 +211,7 @@ function faerbe(ringe: THREE.Mesh<THREE.TorusGeometry, THREE.MeshBasicMaterial>[
 }
 const entferne = (ms: THREE.Mesh<THREE.BufferGeometry, THREE.Material>[]) => ms.forEach((m) => { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); });
 
-// ---------- Stadionrunde ----------
+// ---------- Uni-Runde ----------
 function stadion({ szene, spieler, eingabe }: Umfeld): Lauf {
   const R = 36.6, umfang = 2 * STADION.gerade + 2 * Math.PI * R, TORE = 14, anfang = 4.5 / umfang;
   const punkt = (t0: number) => { const [x, z] = bahnPunkt(R, t0); return new THREE.Vector3(x, 0, z); };

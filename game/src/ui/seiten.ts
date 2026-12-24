@@ -1,5 +1,7 @@
 // Die Seiten des Spiels: Karte, Journal, Menü, Einstellungen, Figur, Hilfe, Abschlusscode.
 
+import { ladeKarte, type Karte } from '../welt/karte';
+import { STADION, stockwerk } from '../welt/masse';
 import type { Fortschritt } from '../fortschritt';
 import { l, setzeSprache, sprache, t } from '../i18n';
 import { erzeugeCode } from '../code';
@@ -34,12 +36,13 @@ export interface Spielsicht {
 export const paketName = (p: string) => (p === 'abenteuer' ? t().abenteuer : p === 'demo' ? t().demo : p === 'probe' ? 'Probe' : p);
 
 // ---------- Karte ----------
-type Sicht = 'eg' | 'oben' | 'umgebung';
-const RAHMEN: Record<Sicht, [x: number, z: number, breite: number, hoehe: number]> = { eg: [-27, -27, 54, 142], oben: [-27, -2, 54, 46], umgebung: [-112, -222, 276, 384] };
+type Sicht = 'eg' | 'og1' | 'og2' | 'umgebung';
+const RAHMEN: Record<Sicht, [x: number, z: number, breite: number, hoehe: number]> = { eg: [-27, -27, 54, 142], og1: [-27, 4, 54, 38], og2: [-27, 4, 54, 38], umgebung: [-118, -226, 330, 400] };
 
-/** Weltkoordinaten zu Karte. Hochformat: Norden oben. Querformat: Norden rechts, dann ist der Plan viel größer. */
+/** Weltkoordinaten (x = Osten, z = Süden) zu Karte. Sonst ist Norden oben; das lange Erdgeschoß liegt im Querformat, dann ist Norden links. */
 let quer = true;
-const kx = (x: number, z: number) => (quer ? z : -x), ky = (x: number, z: number) => (quer ? -x : -z);
+const kx = (x: number, z: number) => (quer ? z : x), ky = (x: number, z: number) => (quer ? -x : z);
+let gelaende: Promise<Karte> | null = null;
 const NS = 'http://www.w3.org/2000/svg';
 function s<K extends keyof SVGElementTagNameMap>(tag: K, attr: Record<string, string | number>, text = ''): SVGElementTagNameMap[K] {
   const e = document.createElementNS(NS, tag);
@@ -51,41 +54,53 @@ function s<K extends keyof SVGElementTagNameMap>(tag: K, attr: Record<string, st
 export function zeigeKarte(sp: Spielsicht) {
   const w = oeffneFenster({ titel: t().karte, unter: t().karteHilfe, klasse: 'weit karte-fenster' });
   const ort = sp.ort();
-  quer = innerWidth > 760;
-  let sicht: Sicht = ort.y > 3.6 ? 'oben' : Math.abs(ort.x) < 26 && ort.z > -26 && ort.z < 114 ? 'eg' : 'umgebung';
+  const breit = innerWidth > 760, hier = stockwerk(ort.y);
+  let sicht: Sicht = hier === 2 ? 'og2' : hier === 1 ? 'og1' : Math.abs(ort.x) < 26 && ort.z > -26 && ort.z < 114 ? 'eg' : 'umgebung';
   const reiter = el('div', 'reiter'), bild = el('div', 'karte-bild'), liste = el('div', 'karte-liste');
   reiter.setAttribute('role', 'tablist');
   const reise = (b: Bereich) => { w.schliessen(); sp.reise(b.reise, b.blick); };
-  const inSicht = (b: Bereich) => (sicht === 'umgebung' ? b.stock === 0 : sicht === 'oben' ? b.stock > 0 : b.stock === 0 && b.flaeche[0] > -26 && b.flaeche[2] < 26 && b.flaeche[3] - b.flaeche[1] < 60);
+  const inSicht = (b: Bereich) => (sicht === 'umgebung' ? b.stock === 0 : sicht === 'og1' ? b.stock === 1 : sicht === 'og2' ? b.stock === 2 : b.stock === 0 && b.flaeche[0] > -26 && b.flaeche[2] < 26 && b.flaeche[3] - b.flaeche[1] < 60);
   const zeichne = () => {
-    reiter.replaceChildren(...(['eg', 'oben', 'umgebung'] as Sicht[]).map((x) => {
-      const b = knopf(x === 'eg' ? t().erdgeschoss : x === 'oben' ? t().oben : l({ de: 'Umgebung', en: 'Surroundings' }), x === sicht ? 'an' : '', () => { sicht = x; zeichne(); (reiter.querySelector('.an') as HTMLElement).focus(); });
+    quer = breit && sicht === 'eg';
+    reiter.replaceChildren(...(['eg', 'og1', 'og2', 'umgebung'] as Sicht[]).map((x) => {
+      const b = knopf(x === 'eg' ? t().erdgeschoss : x === 'og1' ? t().stock1 : x === 'og2' ? t().stock2 : l({ de: 'Umgebung', en: 'Surroundings' }), x === sicht ? 'an' : '', () => { sicht = x; zeichne(); (reiter.querySelector('.an') as HTMLElement).focus(); });
       b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(x === sicht));
       return b;
     }));
     const [x0, z0, bw, bh] = RAHMEN[sicht];
-    const [vb, vh] = quer ? [bh, bw] : [bw, bh], vx = quer ? z0 : -(x0 + bw), vy = quer ? -(x0 + bw) : -(z0 + bh);
+    const [vb, vh] = quer ? [bh, bw] : [bw, bh], vx = quer ? z0 : x0, vy = quer ? -(x0 + bw) : z0;
     const svg = s('svg', { viewBox: `${vx} ${vy} ${vb} ${vh}`, class: 'plan' });
-    const e = quer ? bw / 72 : bh / 105; // Größeneinheit
+    const e = quer ? bw / 72 : sicht === 'umgebung' ? (breit ? 3.6 : 4.4) : bh / (sicht === 'eg' ? 105 : 62); // Größeneinheit
     const rechteck = (ax: number, az: number, bx: number, bz: number) => ({ x: Math.min(kx(ax, az), kx(bx, bz)), y: Math.min(ky(ax, az), ky(bx, bz)), width: quer ? bz - az : bx - ax, height: quer ? bx - ax : bz - az });
     if (sicht === 'umgebung') {
-      svg.append(s('rect', { ...rechteck(-22, 0, 22, 83), rx: 2, fill: '#e6bb8c' }));
-      svg.append(s('ellipse', { cx: kx(0, -125), cy: ky(0, -125), rx: quer ? 80 : 36, ry: quer ? 36 : 80, fill: 'none', stroke: '#c9573c', 'stroke-width': 7, opacity: 0.8 }));
+      const land = s('g', { class: 'plan-land' });
+      svg.append(land);
+      gelaende ??= ladeKarte();
+      gelaende.then((k) => {
+        const pfad = (g: [number, number][], zu = true) => `M${g.map(([x, z]) => `${x.toFixed(1)} ${z.toFixed(1)}`).join('L')}${zu ? 'Z' : ''}`;
+        for (const p of k.plaetze) land.append(s('path', { d: pfad(p.g), fill: p.art === 'pitch' ? '#d98a6a' : '#cfe0b4' }));
+        for (const w of k.wege) land.append(s('path', { d: pfad(w.g, false), fill: 'none', stroke: w.k ? '#ffffff' : '#f3e7cf', 'stroke-width': w.b, 'stroke-linejoin': 'round' }));
+        land.append(s('path', { d: k.haeuser.map((h) => pfad(h.g)).join(''), fill: '#d8cbb6', stroke: '#b9a98e', 'stroke-width': 0.5 }));
+        land.append(s('path', { d: k.huetten.map(([x, z, b, q]) => `M${x - b / 2} ${z - q / 2}h${b}v${q}h${-b}Z`).join(''), fill: '#c9b48f' }));
+      }).catch(() => { gelaende = null; });
+      svg.append(s('rect', { ...rechteck(-22, 0, 22, 83), rx: 2, fill: '#e6bb8c', stroke: '#17324a', 'stroke-width': 1 }));
+      const { x: ux, gerade, zN, zS } = STADION, ur = 37;
+      svg.append(s('path', { d: `M${ux + ur} ${zN}V${zN - gerade}A${ur} ${ur} 0 0 0 ${ux - ur} ${zS}V${zN}A${ur} ${ur} 0 0 0 ${ux + ur} ${zN}Z`, fill: '#a9c98a', stroke: '#c9573c', 'stroke-width': 9, opacity: 0.9 }));
       svg.append(s('text', { x: kx(0, 41), y: ky(0, 41) + e, class: 'plan-text', 'font-size': e * 3.4, 'text-anchor': 'middle' }, l({ de: 'Schule', en: 'School' })));
     }
-    for (const b of BEREICHE.filter(inSicht)) {
+    for (const b of BEREICHE.filter(inSicht).sort((p, q) => groesse(q) - groesse(p))) {
       if (sicht === 'umgebung' && Math.abs(b.reise[0]) < 26 && b.id !== 'garten' && b.id !== 'stadion') continue;
       const [ax, az, bx, bz] = b.flaeche, g = s('g', { class: 'plan-ort', tabindex: -1 });
       g.append(s('rect', { ...rechteck(ax, az, bx, bz), rx: e * 1.2, fill: b.farbe, 'fill-opacity': b.id === 'dach' ? 0.75 : 0.26, stroke: b.farbe, 'stroke-width': e * 0.5 }));
-      const mx = (ax + bx) / 2, mz = b.id === 'galerie' ? 30 : b.id === 'gang' ? (quer ? 47 : 41) : (az + bz) / 2;
+      const mx = (ax + bx) / 2, mz = b.id === 'galerie' || b.id === 'stock2' ? 34 : b.id === 'gang' ? (quer ? 47 : 41) : (az + bz) / 2;
       const cx = kx(mx, mz), cy = ky(mx, mz);
-      g.append(s('text', { x: cx, y: cy, class: 'plan-text', 'font-size': e * 3, 'text-anchor': 'middle' }, l(b.kurz)));
+      g.append(s('text', { x: cx, y: cy, class: 'plan-text', 'font-size': sicht === 'og1' ? Math.min(e * 3, 13 / l(b.kurz).length) : e * 3, 'text-anchor': 'middle' }, l(b.kurz)));
       const z = sp.stationen.filter((x) => x.bereich === b.id);
       if (z.length) g.append(s('text', { x: cx, y: cy + e * 3, class: 'plan-zahl', 'font-size': e * 2.4, 'text-anchor': 'middle' }, `${z.filter((x) => sp.fortschritt.istGeloest(x.aufgabe.id)).length}/${z.length}`));
       g.addEventListener('click', () => reise(b));
       svg.append(g);
     }
-    const stockPasst = (y: number) => (sicht === 'oben' ? y > 3.6 : y < 3.6);
+    const stockPasst = (y: number) => stockwerk(y) === (sicht === 'og2' ? 2 : sicht === 'og1' ? 1 : 0);
     for (const st of sp.stationen) {
       if (!stockPasst(st.pos.y)) continue;
       const r = e * 0.95, x = kx(st.pos.x, st.pos.z), y = ky(st.pos.x, st.pos.z);
@@ -94,11 +109,11 @@ export function zeigeKarte(sp: Spielsicht) {
     const ziel = sp.geschichte.ziel(ort).ort;
     if (ziel && stockPasst(ziel[1])) svg.append(s('circle', { cx: kx(ziel[0], ziel[2]), cy: ky(ziel[0], ziel[2]), r: e * 2.1, fill: 'none', stroke: '#e0483b', 'stroke-width': e * 0.6, class: 'plan-ziel' }));
     if (stockPasst(ort.y)) {
-      // Figur schaut bei blick 0 nach Süden (-z), auf der Karte also nach unten
-      const grad = (quer ? 270 : 180) - (ort.blick * 180) / Math.PI;
+      // Figur schaut bei blick 0 nach Norden
+      const grad = (quer ? -90 : 0) - (ort.blick * 180) / Math.PI;
       svg.append(s('path', { d: `M0 ${-e * 2.4}L${e * 1.7} ${e * 1.8}L0 ${e * 0.9}L${-e * 1.7} ${e * 1.8}Z`, fill: '#17324a', stroke: '#fdf8ee', 'stroke-width': e * 0.45, transform: `translate(${kx(ort.x, ort.z)} ${ky(ort.x, ort.z)}) rotate(${grad})`, 'pointer-events': 'none' }));
     }
-    svg.append(s('text', { x: vx + vb - e * 2, y: vy + e * 4.5, class: 'plan-text', 'font-size': e * 3, 'text-anchor': 'end' }, l(quer ? { de: 'Norden →', en: 'North →' } : { de: '↑ Norden', en: '↑ North' })));
+    svg.append(s('text', { x: vx + vb - e * 2, y: vy + e * 4.5, class: 'plan-text', 'font-size': e * 3, 'text-anchor': 'end' }, l(quer ? { de: '← Norden', en: '← North' } : { de: '↑ Norden', en: '↑ North' })));
     bild.replaceChildren(svg);
     liste.replaceChildren(...BEREICHE.filter((b) => (sicht === 'umgebung' ? !inSichtEg(b) && b.stock === 0 : inSicht(b))).map((b) => {
       const k = knopf(l(b.name), 'ort-knopf', () => reise(b));
@@ -106,6 +121,7 @@ export function zeigeKarte(sp: Spielsicht) {
       return k;
     }));
   };
+  const groesse = (b: Bereich) => (b.flaeche[2] - b.flaeche[0]) * (b.flaeche[3] - b.flaeche[1]);
   const inSichtEg = (b: Bereich) => b.stock === 0 && b.flaeche[0] > -26 && b.flaeche[2] < 26 && b.flaeche[3] - b.flaeche[1] < 60;
   zeichne();
   w.inhalt.append(reiter, el('div', 'karte-reihe', bild, liste), el('p', 'hilfe', l({ de: 'Die Räume sind für das Spiel erfunden und zeigen nicht den echten Plan der Schule.', en: 'The rooms are invented for the game and do not show the school’s real floor plan.' })));

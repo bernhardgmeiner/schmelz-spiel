@@ -1,0 +1,63 @@
+// Vorberechnetes Raumlicht laden und je nach Tageszeit mischen.
+// Die Datei entsteht mit "npm run licht" (tools/licht.mjs) und muss nach
+// Umbauten an den Innenräumen neu gerechnet werden.
+
+import * as THREE from 'three';
+import { gunzipSync } from 'three/examples/jsm/libs/fflate.module.js';
+import { gemeinsam, GITTER } from './stoffe';
+
+const N = GITTER.nx * GITTER.ny * GITTER.nz;
+export const BODENKARTE = [440, 840] as const;
+
+export class Raumlicht {
+  private d: Uint8Array | null = null;
+  private l0 = new Uint8Array(N * 4);
+  private l1 = new Uint8Array(N * 4);
+  private t0 = this.textur(this.l0);
+  private t1 = this.textur(this.l1);
+  private stand = -1;
+
+  private textur(a: Uint8Array) {
+    const t = new THREE.Data3DTexture(a, GITTER.nx, GITTER.ny, GITTER.nz);
+    t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1;
+    return t;
+  }
+
+  async lade() {
+    try {
+      const a = await fetch(new URL('licht/raumlicht.bin', document.baseURI).href);
+      if (!a.ok) throw new Error(String(a.status));
+      const roh = gunzipSync(new Uint8Array(await a.arrayBuffer()));
+      // Je Ebene stehen Unterschiede zum Nachbarn, das packt besser
+      for (let e = 0; e < 12; e++) { let v = 0; for (let i = e * N, z = i + N; i < z; i++) roh[i] = v = (v + roh[i]) & 255; }
+      this.d = roh;
+      const [b, h] = BODENKARTE, bk = new Uint8Array(b * h * 4);
+      for (let i = 0; i < b * h; i++) { bk[i * 4] = bk[i * 4 + 1] = bk[i * 4 + 2] = roh[12 * N + i]; bk[i * 4 + 3] = 255; }
+      const t = new THREE.DataTexture(bk, b, h);
+      t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+      gemeinsam.uBoden.value = t;
+    } catch (e) { console.warn('[Licht] Raumlicht fehlt:', e); }
+  }
+
+  /** tag: 0 = Nacht, 1 = heller Tag. Gibt zurück, ob sich etwas geändert hat. */
+  setze(tag: number, farbe: THREE.Color): boolean {
+    if (!this.d || Math.abs(tag - this.stand) < 0.03) return false;
+    this.stand = tag;
+    const d = this.d, l0 = this.l0, l1 = this.l1;
+    // abends sind die Lampen etwas kräftiger, weil sie allein leuchten
+    const la = 0.85 + 0.3 * (1 - tag), tg = [tag * farbe.r, tag * farbe.g, tag * farbe.b];
+    for (let i = 0; i < N; i++) {
+      let hd = 0, hl = 0;
+      for (let k = 0; k < 3; k++) {
+        const a = d[k * N + i] / 255, b = d[(3 + k) * N + i] / 255, x = a * a * tg[k], y = b * b * la;
+        hd += x; hl += y;
+        l0[i * 4 + k] = Math.min(255, Math.sqrt(x + y) * 255);
+      }
+      const s = hd + hl || 1;
+      for (let k = 0; k < 3; k++) l1[i * 4 + k] = (d[(6 + k) * N + i] * hd + d[(9 + k) * N + i] * hl) / s;
+    }
+    this.t0.needsUpdate = this.t1.needsUpdate = true;
+    gemeinsam.uL0.value = this.t0; gemeinsam.uL1.value = this.t1;
+    return true;
+  }
+}

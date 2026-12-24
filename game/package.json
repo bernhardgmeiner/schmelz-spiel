@@ -1,13 +1,14 @@
 {
   "name": "schmelz-spiel",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "veroeffentlichen": "node tools/veroeffentlichen.mjs"
+    "veroeffentlichen": "node tools/veroeffentlichen.mjs",
+    "licht": "node tools/licht.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.14.0",

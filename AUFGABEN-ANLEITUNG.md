@@ -67,7 +67,7 @@ Ein Schritt ohne Optionen beendet den Dialog: Die Aufgabe ist gelöst.
 | Atrium | `aula-1` bis `aula-5` |
 | Bibliothek, Klassenzimmer, Labor, Musiksaal | `bibliothek-1` bis `-4`, `klasse-1` bis `-4`, `labor-1` bis `-4`, `musik-1` bis `-4` |
 | Turnsaal, Schulgarten, Galerie | `turnsaal-1` bis `-4`, `garten-1` bis `-4`, `galerie-1` bis `-4` |
-| Dach, Stadion, Kleingärten, Hartplatz | `dach-1`, `stadion-1`, `kleingaerten-1`, `hartplatz-1` |
+| Dach, Universität Schmelz, Kleingärten, Hartplatz | `dach-1`, `stadion-1`, `kleingaerten-1`, `hartplatz-1` |
 
 Ein Paket hat damit höchstens 40 Stationen.
 

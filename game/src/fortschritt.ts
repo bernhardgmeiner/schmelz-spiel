@@ -113,7 +113,7 @@ export class Fortschritt {
       { id: 'kipferlalle', name: { de: 'Alle Kipferl', en: 'All Kipferl' }, symbol: 'kipferl', da: stand.kipferl.length >= KIPFERL.length },
       { id: 'tafeln', name: { de: 'Alle Tafeln gelesen', en: 'All signs read' }, symbol: 'buch', da: stand.tafeln.length >= TAFELN.length },
       { id: 'korb', name: { de: 'Freiwurf: 15 Punkte', en: 'Free throws: 15 points' }, symbol: 'pokal', da: (b.freiwurf ?? 0) >= 15 },
-      { id: 'lauf', name: { de: 'Stadionrunde unter 45 Sekunden', en: 'Stadium lap under 45 seconds' }, symbol: 'pokal', da: (b.lauf ?? 999) < 45 },
+      { id: 'lauf', name: { de: 'Uni-Runde unter 45 Sekunden', en: 'Campus lap under 45 seconds' }, symbol: 'pokal', da: (b.lauf ?? 999) < 45 },
       { id: 'flug', name: { de: 'Krähenflug unter 60 Sekunden', en: 'Crow flight under 60 seconds' }, symbol: 'pokal', da: (b.flug ?? 999) < 60 },
       { id: 'klavier', name: { de: 'Klavier-Echo: 8 Töne', en: 'Piano echo: 8 notes' }, symbol: 'ton', da: (b.klavier ?? 0) >= 8 },
       { id: 'quiz', name: { de: 'Blitzquiz: 15 Richtige', en: 'Lightning quiz: 15 correct' }, symbol: 'hilfe', da: (b.quiz ?? 0) >= 15 },

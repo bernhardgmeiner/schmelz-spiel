@@ -1,0 +1,284 @@
+// Oberflächen: Beton, Linoleum, Holz, Akustikdecke, Rasen ... Alle Muster rechnet
+// die Grafikkarte beim Laden selbst aus (keine Bilddateien). Dazu kommt das
+// vorberechnete Raumlicht (siehe licht.ts) und die Spiegelung in glatten Böden.
+
+import * as THREE from 'three';
+
+/** Nummer = Ebene im Texturstapel. Zweiter Wert: Kachelgröße in Metern. */
+export const STOFFE = {
+  glatt: [0, 1.5], beton: [1, 2.4], lino: [2, 3], holz: [3, 1.2], akustik: [4, 1.6], raster: [5, 1.24], putz: [6, 2],
+  gewebe: [7, 0.5], gras: [8, 3], tartan: [9, 1.6], pflaster: [10, 2], metall: [11, 0.8], rinde: [12, 1], erde: [13, 2], parkett: [14, 1.6], fliesen: [15, 1.2],
+} as const;
+export type Stoff = keyof typeof STOFFE;
+export const stoffNr = (s: Stoff) => STOFFE[s][0];
+const KACHEL = Object.values(STOFFE).map((s) => s[1]);
+const EBENEN = KACHEL.length;
+
+const MUSTER = /* glsl */ `
+precision highp float; precision highp int;
+uniform int art; uniform float px; varying vec2 vUv;
+float z(vec2 p){ p = fract(p*vec2(.1031,.1030)); p += dot(p, p.yx+33.33); return fract((p.x+p.y)*p.x*97.31); }
+// kachelbares Rauschen: P = Wiederholung
+float r(vec2 p, float P){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); vec2 a=mod(i,P), b=mod(i+1.,P);
+  return mix(mix(z(a),z(vec2(b.x,a.y)),f.x), mix(z(vec2(a.x,b.y)),z(b),f.x), f.y); }
+float fbm(vec2 u, float P){ float s=0., a=.5; for(int i=0;i<5;i++){ s+=a*r(u*P+float(i)*17., P); P*=2.; a*=.5; } return s; }
+float fleck(vec2 u, float P, float gr, float menge){ vec2 g=u*P, i=floor(g), f=fract(g); float m=0.;
+  for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 o=vec2(x,y), q=mod(i+o,P); float a=z(q+3.1); if(a>menge) continue; vec2 c=o+.2+.6*vec2(z(q),z(q+7.7)); float rad=gr*(.4+.6*z(q+1.3)); m=max(m, 1.-smoothstep(rad*.7,rad,length(f-c))); } return m; }
+float fuge(float x, float n, float b){ float f=abs(fract(x*n+.5)-.5)/n; return 1.-smoothstep(b*.5,b,f); }
+// Höhe, Helligkeit (0.5 = neutral), Glanz
+vec3 m(vec2 u){
+  float n=fbm(u,4.), f=r(u*128.,128.), h=.5, c=.5, g=0.;
+  if(art==0){ h=.5+.05*fbm(u,24.); c=.47+.06*n; g=.28; }
+  else if(art==1){ float wol=fbm(u,3.); float por=fleck(u,34.,.2,.28); float anker=0.; vec2 q=abs(fract(u*2.)-.5); anker=1.-smoothstep(.016,.021,length(q-vec2(.25,.0)));
+    float brett=fuge(u.y,2.,.0022)+.6*fuge(u.x,1.,.0022); h=.5+.12*fbm(u,12.)-.25*por-.7*anker-.3*brett; c=.42+.16*wol-.07*por-.24*anker-.09*brett; g=.1; }
+  else if(art==2){ float kr=smoothstep(.72,.78,r(vec2(u.x*6.+n*2.,u.y*90.),90.))*smoothstep(.55,.75,r(u*5.+9.,5.)); h=.5+.02*f+.06*fbm(u,7.); c=.455+.06*n+.03*f-.02*kr; g=.62+.25*fbm(u+.3,5.)-.25*kr; }
+  else if(art==3){ float w=fbm(vec2(u.x*.5,u.y),4.); float ma=r(vec2(u.x*3.+w*2.,u.y*46.+w*9.),256.); float fein=r(vec2(u.x*10.,u.y*190.),256.); h=.5+.12*ma+.1*fein; c=.36+.18*ma+.1*fein; g=.34; }
+  else if(art==4){ float l=max(fleck(u,64.,.26,.6),fleck(u+.37,96.,.22,.5)); h=.6-.35*l+.04*f; c=.51-.15*l+.02*n; g=0.; }
+  else if(art==5){ float ra=max(fuge(u.x,2.,.012),fuge(u.y,2.,.012)); float l=fleck(u,72.,.24,.45); h=.5-.25*l+.5*ra; c=.5-.13*l+.03*n; c=mix(c,.53,ra); vec2 k=abs(fract(u*2.)-.5); c-=.1*smoothstep(.455,.475,max(k.x,k.y))*(1.-ra); g=.05; }
+  else if(art==6){ h=.5+.4*fbm(u,30.); c=.455+.07*n+.04*fbm(u,40.); g=.02; }
+  else if(art==7){ float w=sin(u.x*6.2832*60.)*sin(u.y*6.2832*60.); h=.5+.25*w+.1*f; c=.44+.05*w+.09*n; g=0.; }
+  else if(art==8){ float ha=r(vec2(u.x*150.,u.y*46.),256.)*.6+r(vec2(u.x*70.+n*6.,u.y*150.),256.)*.4; h=.3+.6*ha; c=.24+.38*ha+.16*(fbm(u,5.)-.5); g=0.; }
+  else if(art==9){ float k=r(u*180.,180.)*.5+r(u*90.,90.)*.5; h=.5+.5*k; c=.36+.2*k+.1*(n-.5); c+=.1*fleck(u,110.,.3,.1); g=0.; }
+  else if(art==10){ vec2 q=u*vec2(5.,10.); q.x+=.5*mod(floor(q.y),2.); vec2 i=mod(floor(q),vec2(5.,10.)), e=abs(fract(q)-.5); float fu=max(smoothstep(.468,.49,e.x),smoothstep(.44,.475,e.y)); h=.6+.12*fbm(u,30.)-.5*fu; c=.41+.12*z(i+2.)+.08*f+.05*(n-.5)-.2*fu; g=.03; }
+  else if(art==11){ float s=r(vec2(u.x*3.,u.y*220.),256.); h=.5+.06*s; c=.46+.06*s; g=.6; }
+  else if(art==12){ float s=r(vec2(u.x*18.+n*5.,u.y*4.),64.); h=s; c=.22+.42*s; g=0.; }
+  else if(art==13){ float k=fbm(u,24.); h=k; c=.3+.34*k+.12*fleck(u,40.,.35,.3); g=0.; }
+  else if(art==14){ float y=u.y*16., i=floor(y); float xo=u.x*2.+z(vec2(i,4.)); float br=z(vec2(mod(floor(xo),2.),i)); float ma=r(vec2(u.x*5.+br*30.,u.y*120.),256.); float fu=max(smoothstep(.47,.5,abs(fract(y)-.5)),smoothstep(.494,.5,abs(fract(xo)-.5))); h=.5+.08*ma-.25*fu; c=.38+.13*br+.1*ma-.16*fu; g=.5; }
+  else { vec2 q=u*8.; float fu=max(smoothstep(.47,.49,abs(fract(q.x)-.5)),smoothstep(.47,.49,abs(fract(q.y)-.5))); h=.6-.4*fu; c=.49+.03*z(mod(floor(q),8.))-.12*fu; g=.7*(1.-fu); }
+  return vec3(h,c,g);
+}
+void main(){ gl_FragColor=vec4(m(vUv),1.); }`;
+/** Zweiter Schritt: aus Höhen werden Neigungen. Rechnet das Muster nicht dreimal und übersetzt sich darum viel schneller. */
+const NEIGUNG = /* glsl */ `varying vec2 vUv; uniform float px; uniform int art; uniform sampler2D roh;
+void main(){ vec3 a=texture2D(roh,vUv).xyz; float e=1./px; float s=art==8||art==12?1.6:1.; vec2 d=vec2(texture2D(roh,vUv+vec2(e,0.)).x-a.x, texture2D(roh,vUv+vec2(0.,e)).x-a.x)*3.2*s;
+  gl_FragColor=vec4(clamp(a.y,0.,1.), .5-clamp(d.x,-.5,.5), .5-clamp(d.y,-.5,.5), clamp(a.z,0.,1.)); }`;
+
+/** Wartet, bis die Grafikkarte alle angemeldeten Programme übersetzt hat (sie macht das gleichzeitig). */
+export async function programmeFertig(renderer: THREE.WebGLRenderer, melde?: (anteil: number) => void) {
+  const liste = () => (renderer.info.programs ?? []) as unknown as { isReady?: () => boolean }[], ende = performance.now() + 40000;
+  for (;;) {
+    const l = liste(), fertig = l.filter((p) => !p.isReady || p.isReady()).length; melde?.(fertig / Math.max(1, l.length));
+    if (fertig === l.length || performance.now() > ende) return;
+    await new Promise((r) => setTimeout(r, 25));
+  }
+}
+
+async function baueStapel(renderer: THREE.WebGLRenderer): Promise<THREE.DataArrayTexture> {
+  const px = 512, daten = new Uint8Array(px * px * 4 * EBENEN);
+  const ziel = new THREE.WebGLRenderTarget(px, px, { depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+  const rohZiel = new THREE.WebGLRenderTarget(px, px, { depthBuffer: false, type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping });
+  const uniforms = { art: { value: 0 }, px: { value: px }, roh: { value: rohZiel.texture } }, fest = { uniforms, vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }', depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false };
+  const flaeche = new THREE.PlaneGeometry(2, 2), k = new THREE.Camera();
+  const szeneMit = (fragmentShader: string) => { const n = new THREE.Mesh(flaeche, new THREE.ShaderMaterial({ ...fest, fragmentShader })), s = new THREE.Scene(); n.frustumCulled = false; s.add(n); return { s, mat: n.material }; };
+  const eins = szeneMit(MUSTER), zwei = szeneMit(NEIGUNG), vorher = renderer.getRenderTarget();
+  renderer.setRenderTarget(rohZiel); renderer.compile(eins.s, k); renderer.setRenderTarget(ziel); renderer.compile(zwei.s, k); renderer.setRenderTarget(vorher);
+  await programmeFertig(renderer);
+  for (let i = 0; i < EBENEN; i++) {
+    uniforms.art.value = i;
+    renderer.setRenderTarget(rohZiel); renderer.render(eins.s, k);
+    renderer.setRenderTarget(ziel); renderer.render(zwei.s, k);
+    renderer.readRenderTargetPixels(ziel, 0, 0, px, px, daten.subarray(i * px * px * 4, (i + 1) * px * px * 4));
+  }
+  renderer.setRenderTarget(vorher);
+  ziel.dispose(); rohZiel.dispose(); eins.mat.dispose(); zwei.mat.dispose(); flaeche.dispose();
+  const t = new THREE.DataArrayTexture(daten, px, px, EBENEN);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
+  t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+  return t;
+}
+
+// ---------- Gemeinsame Werte für alle Materialien ----------
+/** Bereich des Raumlicht-Gitters in Metern */
+export const GITTER = { min: new THREE.Vector3(-22, -1.6, -0.4), zelle: 0.4, nx: 110, ny: 34, nz: 210 };
+const leer3d = () => { const t = new THREE.Data3DTexture(new Uint8Array([150, 150, 150, 255]), 1, 1, 1); t.needsUpdate = true; return t; };
+const leer2d = () => { const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); t.needsUpdate = true; return t; };
+export const gemeinsam = {
+  uStapel: { value: null as THREE.DataArrayTexture | null },
+  uKachel: { value: KACHEL },
+  uL0: { value: leer3d() as THREE.Data3DTexture },
+  uL1: { value: leer3d() as THREE.Data3DTexture },
+  uBoden: { value: leer2d() as THREE.Texture },
+  uGMin: { value: GITTER.min },
+  uGGr: { value: new THREE.Vector3(GITTER.nx, GITTER.ny, GITTER.nz).multiplyScalar(GITTER.zelle) },
+  uSpiegelAn: { value: 1 },
+  uHimmelF: { value: new THREE.Color(0xbfd8ea) },
+  uZeit: { value: 0 },
+  /** 0 = Tag, 1 = Nacht */
+  uNacht: { value: 0 },
+  /** Mittleres Licht auf Baumkronen (für die fernen Bäume) */
+  uBaumL: { value: new THREE.Color(1, 1, 1) },
+  /** Richtung zur Sonne und ihre Farbe (schwarz = keine Sonnenflecken) */
+  uSonneR: { value: new THREE.Vector3(0.4, 0.7, 0.5) },
+  uSonneF: { value: new THREE.Color(0, 0, 0) },
+  /** Die nächsten Laternen: Ort und Stärke */
+  uLampen: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -99, 0, 0)) },
+};
+
+/** Alle Lampen im Freien (Ort, Stärke). Der Himmel sucht laufend die acht nächsten aus. */
+export const LAMPEN: THREE.Vector4[] = [];
+export function naechsteLampen(p: THREE.Vector3) {
+  const ab = (l: THREE.Vector4) => Math.hypot(l.x - p.x, l.z - p.z) - (l.w > 1.5 ? 25 : 0), l = [...LAMPEN].sort((a, b) => ab(a) - ab(b)), ziel = gemeinsam.uLampen.value;
+  const grenze = l.length > ziel.length ? ab(l[ziel.length]) : 1e9; // die fernste blendet weich aus
+  ziel.forEach((z, i) => { if (l[i]) z.copy(l[i]).setW(l[i].w * THREE.MathUtils.clamp((grenze - ab(l[i])) / 9, 0, 1)); else z.set(0, -99, 0, 0); });
+}
+export async function ladeStoffe(renderer: THREE.WebGLRenderer) { gemeinsam.uStapel.value = await baueStapel(renderer); }
+
+/** Günstigerer weicher Schatten: Nur an Schattenkanten wird voll gefiltert, abgewandte Flächen gar nicht. */
+export function schattenFilter() {
+  const C = THREE.ShaderChunk as unknown as Record<string, string>;
+  C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.replace(/(uv -= f \* texelSize;)\s*shadow = \(/, '$1\n float ecken = texture2DCompare( shadowMap, uv - texelSize, shadowCoord.z ) + texture2DCompare( shadowMap, uv + vec2( 2.0 * dx, -dy ), shadowCoord.z ) + texture2DCompare( shadowMap, uv + vec2( -dx, 2.0 * dy ), shadowCoord.z ) + texture2DCompare( shadowMap, uv + 2.0 * texelSize, shadowCoord.z );\n if ( ecken < 0.01 || ecken > 3.99 ) shadow = ecken * 0.25; else shadow = (');
+  C.lights_fragment_begin = C.lights_fragment_begin.replace('( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap', '( directLight.visible && receiveShadow && dot( geometryNormal, directLight.direction ) > 0.0 ) ? getShadow( directionalShadowMap');
+}
+
+export interface Spiegel { uWuerfel: { value: THREE.Texture | null }; uKMin: { value: THREE.Vector3 }; uKMax: { value: THREE.Vector3 }; uKPos: { value: THREE.Vector3 } }
+
+const KOPF_F = /* glsl */ `
+precision highp sampler3D; precision highp sampler2DArray;
+uniform sampler2DArray uStapel; uniform float uKachel[${EBENEN}]; uniform sampler3D uL0, uL1; uniform sampler2D uBoden; uniform vec3 uGMin, uGGr, uHimmelF, uSonneR, uSonneF; uniform float uSpiegelAn, uNacht; uniform vec4 uLampen[8];
+// Warmes Licht der Laternen
+vec3 laternen(vec3 p, vec3 n){ float s=0.; for(int i=0;i<8;i++){ vec4 l=uLampen[i]; if(l.w<.01) continue; vec3 d=l.xyz-p; float q=dot(d,d), r=l.w>1.5?9000.:260.; if(q>r) continue; float f=1.-q/r; s+=l.w*max(dot(n,d)/sqrt(q)*.8+.2,0.)*f*f/(1.+q*(l.w>1.5?.0006:.05)); } return vec3(1.,.70,.40)*s; }
+#ifdef SPIEGEL
+uniform samplerCube uWuerfel; uniform vec3 uKMin, uKMax, uKPos;
+#endif
+varying vec3 vWP; varying vec3 vWN; varying vec2 vS; flat varying float vStoff; varying float vDrin;
+vec4 gTex; vec3 gN;
+vec3 raumlicht(vec3 p, vec3 n){ vec3 q=(p+n*.24-uGMin)/uGGr; vec3 a=texture(uL0,q).rgb; a*=a*3.; vec3 d=texture(uL1,q).rgb*2.-1.; a*=max(.12,1.+1.7*dot(d,n)); return pow(a+.004,vec3(.70))*1.42; } // Kurve wie das Auge: dunkle Ecken bleiben lesbar
+float rk(float v,float a,float b,float w){ return smoothstep(a-w,a+w,v)*(1.-smoothstep(b-w,b+w,v)); }
+// Trifft die Sonne diesen Punkt durch ein Fenster? (Fensterlagen wie in innen.ts und moebel.ts)
+float sonnenfleck(vec3 p, vec3 n){
+  float nl=dot(n,uSonneR); if(nl<.02||uSonneF.r+uSonneF.g<.01) return 0.;
+  vec3 d=uSonneR; float a=abs(p.x), s=0.;
+  if(a<13.7&&p.z>9.&&p.z<37.&&p.y<7.95){ // Oberlicht über dem Atrium
+    float w=.03+.018*(9.4-p.y); vec3 h=p+d*((9.4-p.y)/d.y), u=p+d*((7.9-p.y)/d.y);
+    s=rk(h.x,-3.6,3.6,w)*rk(h.z,18.,31.,w)*rk(u.x,-3.7,3.7,w)*rk(u.z,17.9,31.1,w);
+    float m=abs(fract((h.z-18.)/1.625+.5)-.5)*1.625; s*=smoothstep(.03,.06+w,m)*smoothstep(.03,.06+w,abs(h.x));
+    if(p.y<3.95){ vec3 g=p+d*((4.1-p.y)/d.y); s*=rk(g.x,-8.9,8.9,w)*rk(g.z,12.6,31.4,w); }
+  } else if(a>14.&&a<21.15&&p.z>9.9&&p.z<36.6&&p.y<11.9){ // Fensterband der Räume
+    float sx=sign(p.x); if(d.x*sx>.05){ float t=(21.2-a)/abs(d.x), w=.025+.02*t; vec3 h=p+d*t; float y0=p.y<4.1?.3:p.y<8.1?4.3:8.3; float z0=10., z1=22.5, n0=4.;
+      if(p.z>23.2){ z0=24.; z1=36.5; if(p.x>0.&&p.y>4.1&&p.y<8.1){ if(p.z<29.8){ z1=29.6; n0=2.; } else { z0=30.; n0=2.; } } }
+      float f=(z1-z0)/n0, q=fract((h.z-z0)/f)*f; s=rk(h.y-y0,.99,2.91,w)*rk(h.z,z0,z1,w)*rk(q,.33,f*.5-.05,w)+rk(h.y-y0,.99,2.91,w)*rk(h.z,z0,z1,w)*rk(q,f*.5+.05,f-.33,w); s*=1.-.9*rk(h.y-y0,2.36,2.42,w); } }
+  else if(p.z>57.&&p.z<82.8&&a<9.8&&d.z>.05){ // Glaswand des Turnsaals im Süden
+    float t=(82.85-p.z)/d.z, w=.02+.012*t; vec3 h=p+d*t; float q=abs(fract(h.x*.5)-.5)*2.; s=rk(h.y,.3,3.9,w)*rk(h.x,-9.8,9.8,w)*smoothstep(.06,.1+w,1.-q)*(1.-.8*rk(h.y,1.38,1.46,w)); }
+  return s*nl; }
+void stoffLesen(){
+  gN=normalize(vWN);
+  if(vStoff<-.5){ gTex=vec4(.5,.5,.5,0.); return; }
+  int i=int(vStoff+.5); vec2 u=vS/uKachel[i];
+  gTex=texture(uStapel,vec3(u,float(i)));
+  float gross=texture(uStapel,vec3(u*.137+.31,float(i))).r;
+  gTex.r=clamp(gTex.r+(gross-.46)*.55,.0,1.);
+  vec3 dx=dFdx(vWP), dy=dFdy(vWP); vec2 ux=dFdx(vS), uy=dFdy(vS);
+  float det=ux.x*uy.y-ux.y*uy.x;
+  if(abs(det)>1e-12){ vec3 T=normalize((dx*uy.y-dy*ux.y)*sign(det)), B=normalize((dy*ux.x-dx*uy.x)*sign(det)); vec2 nn=(gTex.gb-.5)*1.5; gN=normalize(gN+T*nn.x+B*nn.y); }
+}`;
+
+/** Liegt der Punkt im Haus? Gleiche Regel wie imHaus in masse.ts */
+const DRIN = /* glsl */ `
+float drin(vec3 p){ float a=abs(p.x); if(p.y>12.1||p.z<.2||p.z>82.9) return 0.; if(p.y>7.8&&a<8.8&&p.z>12.7&&p.z<31.3) return 0.;
+  if(p.z<9.) return a<7.2&&p.y<4.?1.:0.; if(p.z<44.) return a<21.2&&(p.z<37.2||p.y<4.)?1.:0.; if(p.z<57.) return a<1.6&&p.y<4.?1.:0.; return a<9.9&&p.y<6.6?1.:0.; }`;
+
+const KOPF_V = DRIN + /* glsl */ `
+attribute float stoff; varying vec3 vWP; varying vec3 vWN; varying vec2 vS; flat varying float vStoff; varying float vDrin; uniform vec3 uGMin, uGGr;`;
+
+export interface StoffOpt { art: 'innen' | 'aussen' | 'beide'; stoff?: Stoff | null; spiegel?: Spiegel; welt?: boolean }
+
+/** Erweitert ein Basic- (innen) oder Lambert-Material (aussen, beide) um Oberflächen und Raumlicht. */
+export function belege<T extends THREE.MeshBasicMaterial | THREE.MeshLambertMaterial>(m: T, o: StoffOpt): T {
+  const fest = o.stoff === undefined ? null : o.stoff === null ? -1 : stoffNr(o.stoff);
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, gemeinsam, o.spiegel ?? {});
+    const lambert = (m as THREE.MeshLambertMaterial).isMeshLambertMaterial;
+    const nrm = lambert ? 'objectNormal' : 'normal';
+    s.vertexShader = KOPF_V + '\n' + s.vertexShader.replace('#include <project_vertex>', /* glsl */ `#include <project_vertex>
+      { mat4 mm=modelMatrix;
+      #ifdef USE_INSTANCING
+        mm=modelMatrix*instanceMatrix;
+      #endif
+      vWP=(mm*vec4(transformed,1.)).xyz; vWN=normalize(mat3(mm)*${nrm});
+      ${fest === null ? 'vStoff=stoff; vS=uv;' : `vStoff=float(${fest}); { vec3 a=abs(vWN); vS=a.y>a.x&&a.y>a.z?vWP.xz:a.x>a.z?vWP.zy:vWP.xy; }`}
+      vec3 mi=mm[3].xyz; ${o.welt ? 'mi=vWP;' : ''} vDrin=drin(mi); }`);
+    s.fragmentShader = KOPF_F + '\n' + s.fragmentShader
+      .replace('#include <color_fragment>', '#include <color_fragment>\n stoffLesen(); diffuseColor.rgb*=gTex.r*2.; diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.6,.1))),diffuseColor.rgb,.86);')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal=normalize((viewMatrix*vec4(gN,0.)).xyz)*(gl_FrontFacing?1.:-1.);')
+      .replace(/vec3 outgoingLight = [^;]+;/, (alt) => /* glsl */ `${lambert ? alt : 'vec3 outgoingLight = vec3(0.);'}
+        ${o.art === 'innen' ? '' : 'if(uNacht>.05) outgoingLight+=diffuseColor.rgb*laternen(vWP,gl_FrontFacing?gN:-gN)*uNacht*1.25;'}
+        ${o.art === 'aussen' ? '' : `${o.art === 'beide' ? 'if(vDrin>.5)' : ''} {
+          vec3 nr=gl_FrontFacing?gN:-gN; vec3 li=raumlicht(vWP,nr);
+          float ao=1.;
+          ${o.art === 'innen' ? 'if(vWN.y>.9&&vWP.y<.45&&vWP.y>-1.3){ ao=texture(uBoden,(vWP.xz-vec2(-22.,0.))/vec2(44.,84.)).r; }' : ''}
+          li+=uSonneF*sonnenfleck(vWP,nr);
+          outgoingLight=diffuseColor.rgb*li*mix(1.,ao,.92) ${lambert ? '+totalEmissiveRadiance' : ''};
+          #ifdef SPIEGEL
+          { vec3 V=normalize(vWP-cameraPosition); vec3 nn=normalize(mix(normalize(vWN),nr,.35)); float nv=clamp(-dot(V,nn),0.,1.);
+            float gl=gTex.a; float F=(.035+.62*pow(1.-nv,4.))*gl;
+            if(F*uSpiegelAn>.004){ vec3 R=reflect(V,nn); vec3 a=(uKMax-vWP)/R, b=(uKMin-vWP)/R, f=max(a,b); float d=min(min(f.x,f.y),f.z); vec3 h=vWP+R*max(d,0.)-uKPos; vec3 e=textureLod(uWuerfel,h,(1.-gl)*5.+1.).rgb; outgoingLight+=min(e,vec3(6.))*F*uSpiegelAn*mix(.5,1.,ao); } }
+          #endif
+        }`}`);
+  };
+  if (o.spiegel) m.defines = { ...(m.defines ?? {}), SPIEGEL: '' };
+  m.customProgramCacheKey = () => `st-${o.art}-${fest}-${o.spiegel ? 1 : 0}-${o.welt ? 1 : 0}`;
+  return m;
+}
+
+/** Glas: durchsichtig, spiegelt am Rand den Himmel. */
+export function glasMaterial(): THREE.MeshBasicMaterial {
+  const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uHimmelF = gemeinsam.uHimmelF;
+    s.vertexShader = 'varying vec3 vWP; varying vec3 vWN;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vWP=(modelMatrix*vec4(transformed,1.)).xyz; vWN=normal;');
+    s.fragmentShader = 'uniform vec3 uHimmelF; varying vec3 vWP; varying vec3 vWN;\n' + s.fragmentShader.replace('#include <opaque_fragment>', /* glsl */ `
+      { vec3 V=normalize(vWP-cameraPosition); float nv=abs(dot(V,normalize(vWN))); float F=.05+.8*pow(1.-nv,4.); vec3 R=reflect(V,normalize(vWN)); float st=smoothstep(.0,.03,sin(vWP.x*.7+vWP.y*1.1+vWP.z*.7+R.y*2.)-.86)*.05;
+        outgoingLight=mix(diffuseColor.rgb*uHimmelF*.7,uHimmelF*(.55+.6*max(R.y,0.)),clamp(F*2.,0.,1.)); diffuseColor.a=clamp(.1+F+st,0.,.8); }
+      #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'st-glas';
+  return m;
+}
+
+/** Fenster der Innenräume: Himmel und Baumkronen, die sich mit dem Blick verschieben. */
+export function fensterMaterial(): THREE.MeshBasicMaterial {
+  const m = new THREE.MeshBasicMaterial({ vertexColors: true });
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uHimmelF = gemeinsam.uHimmelF;
+    s.vertexShader = 'varying vec3 vWP; varying vec3 vWN;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vWP=(modelMatrix*vec4(transformed,1.)).xyz; vWN=normal;');
+    s.fragmentShader = `uniform vec3 uHimmelF; varying vec3 vWP; varying vec3 vWN;
+      float hz(vec2 p){ return fract(sin(dot(p,vec2(12.98,78.23)))*43758.5); }
+      float rz(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hz(i),hz(i+vec2(1,0)),f.x),mix(hz(i+vec2(0,1)),hz(i+1.),f.x),f.y); }
+      ` + s.fragmentShader.replace('#include <opaque_fragment>', /* glsl */ `
+      { vec3 d=normalize(vWP-cameraPosition); float w=atan(d.x,d.z)*9.+dot(vWP.xz,vec2(.05)); float ho=d.y*9.-.2+ (vWP.y-2.)*.12;
+        float kr=.55+1.1*rz(vec2(w*.8,1.))+.5*rz(vec2(w*2.6,4.))+.22*rz(vec2(w*9.,7.)); float laub=smoothstep(kr,kr-.25,ho);
+        float fl=rz(vec2(w*5.,ho*6.))*.6+rz(vec2(w*14.,ho*15.))*.4;
+        vec3 him=uHimmelF*mix(1.5,1.15,clamp(d.y*2.,0.,1.)); vec3 gr=mix(vec3(.05,.10,.035),vec3(.30,.40,.13),fl)*dot(uHimmelF,vec3(.5));
+        vec3 c=mix(him,mix(gr,him,.22),laub); c=mix(c,uHimmelF*(.42),smoothstep(-.7,-1.1,ho));
+        if(vWN.y<-.5) c=uHimmelF*1.9; outgoingLight=c; }
+      #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'st-fenster';
+  return m;
+}
+
+/** Fensterscheiben von außen: Einblick ins Zimmer mit Tiefe, Spiegelung von Himmel und Bäumen, nachts Licht. */
+export function scheibenMaterial(): THREE.MeshBasicMaterial {
+  const m = new THREE.MeshBasicMaterial({ vertexColors: true });
+  m.onBeforeCompile = (s) => {
+    for (const k of ['uHimmelF', 'uNacht', 'uSonneR', 'uSonneF'] as const) s.uniforms[k] = gemeinsam[k];
+    s.vertexShader = 'varying vec3 vWP; varying vec3 vWN;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vWP=(modelMatrix*vec4(transformed,1.)).xyz; vWN=normal;');
+    s.fragmentShader = `uniform vec3 uHimmelF, uSonneR, uSonneF; uniform float uNacht; varying vec3 vWP; varying vec3 vWN;
+      float hz(vec2 p){ return fract(sin(dot(p,vec2(12.98,78.23)))*43758.5); }
+      float rz(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hz(i),hz(i+vec2(1,0)),f.x),mix(hz(i+vec2(0,1)),hz(i+1.),f.x),f.y); }
+      ` + s.fragmentShader.replace('#include <opaque_fragment>', /* glsl */ `
+      { vec3 N=normalize(vWN), V=normalize(vWP-cameraPosition), T=normalize(vec3(-N.z,0.,N.x)); float u=dot(vWP,T), st=floor((vWP.y+.2)/4.), y=vWP.y-(st*4.+.3); vec2 z=vec2(floor(u/6.2+dot(N.xz,vec2(3.1,5.7))),st); float h=hz(z), h2=hz(z+7.3);
+        float vn=max(-dot(V,N),.02), vt=dot(V,T); float d=6./vn, dk=V.y>.001?(3.5-y)/V.y:V.y<-.001?-y/V.y:99.; bool ruck=d<dk; float w=min(d,dk); float U=u+vt*w, Y=y+V.y*w, tief=vn*w;
+        vec3 wandf=mix(vec3(.62,.60,.55),mix(vec3(.55,.62,.42),vec3(.60,.42,.26),step(.6,h2)),step(.45,h2)*.7); float hell=.30*exp(-tief*.25)+.05; vec3 c=wandf*hell;
+        if(!ruck&&V.y>0.){ c=vec3(.7)*(hell+.04); float la=smoothstep(.16,.13,abs(fract(U/2.6)-.5)*2.6-.02)*smoothstep(.75,.7,abs(fract(tief/2.6)-.5)*2.); float an=step(.35,h); c+=la*vec3(1.,.95,.85)*mix(.35,1.6,uNacht)*an; }
+        else if(!ruck) c=vec3(.20,.22,.24)*hell; else { float bild=step(abs(fract(U/3.1)-.5),.27)*step(abs(Y-1.7),.5); c=mix(c,mix(vec3(.10,.22,.16),vec3(.75),step(.5,h))*hell*1.2,bild); }
+        c*=uHimmelF*1.6*(1.-uNacht); float an=step(hz(z+3.1),.4)*uNacht; c+=an*wandf*vec3(1.,.78,.48)*(1.25-tief*.1)*(ruck?1.:V.y>0.?1.4:.6);
+        float r0=1.3+1.6*hz(z+1.7); float roll=step(.62,hz(z+vec2(floor(u/1.45),4.)))*smoothstep(-.01,.01,y-r0); c=mix(c,vec3(.80,.78,.72)*(uHimmelF*.62*(1.-uNacht)+an*vec3(.75,.6,.4)+.015),roll*.92);
+        vec3 R=reflect(V,N); float az=atan(R.x,R.z)*9., ho=R.y*9.+.1+vWP.y*.06; float kr=.5+1.1*rz(vec2(az*.8,1.))+.5*rz(vec2(az*2.6,4.))+.2*rz(vec2(az*9.,7.)); vec3 sp=uHimmelF*mix(1.05,.62,clamp(R.y*1.6,0.,1.)); sp+=vec3(.22)*smoothstep(.45,.75,rz(R.xz/(R.y+.25)*2.))*(1.-uNacht);
+        sp=mix(sp,uHimmelF*vec3(.20,.24,.14)*(.7+.6*rz(vec2(az*7.,ho*7.))),smoothstep(kr,kr-.22,ho)); float F=.14+.86*pow(1.-vn,4.); sp+=uSonneF*pow(max(dot(R,uSonneR),0.),900.)*9.;
+        outgoingLight=mix(c,sp,clamp(F,0.,1.)); }
+      #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'st-scheibe';
+  return m;
+}

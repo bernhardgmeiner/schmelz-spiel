@@ -52,7 +52,7 @@ export class Fotomodus {
     // Kamera steht auf der Seite, in die die Figur schaut (winkel = Blickrichtung + 180 Grad)
     this.kamera.position.set(m.x + Math.sin(this.winkel) * Math.cos(this.hoehe) * this.abstand, Math.max(g.position.y + 0.15, m.y + Math.sin(this.hoehe) * this.abstand), m.z + Math.cos(this.winkel) * Math.cos(this.hoehe) * this.abstand);
     this.kamera.lookAt(m);
-    if (this.winkt) this.spieler.figur.arme[1].rotation.set(0, 0, 2.6 + Math.sin(zeit * 7) * 0.25);
+    if (this.winkt) { const f = this.spieler.figur; f.arme[1].rotation.set(0.25, 0, 2.35); f.ellbogen[1].rotation.set(0.2, 0, 0.55 + Math.sin(zeit * 7) * 0.38); }
   }
 
   ausloesen() {

@@ -23,6 +23,8 @@ import { Fotomodus } from './ui/foto';
 import { hutName, paketName, zeigeEinstellungen, zeigeFigur, zeigeHilfe, zeigeJournal, zeigeKarte, zeigeMenue, zeigeTafel, type Spielsicht } from './ui/seiten';
 import { HUETE } from './welt/figur';
 import { baueWelt, type Welt } from './welt';
+import { stockwerk } from './welt/masse';
+import { programmeFertig, schattenFilter } from './welt/stoffe';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const paket = (new URLSearchParams(location.search).get('paket') || 'abenteuer').trim().toLowerCase();
@@ -35,7 +37,10 @@ try {
   $('start-meldung').textContent = t().fehlerGrafik;
   throw e;
 }
+schattenFilter();
 renderer.shadowMap.enabled = true;
+renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.needsUpdate = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.NeutralToneMapping;
 const szene = new THREE.Scene();
@@ -43,10 +48,12 @@ const kamera = new THREE.PerspectiveCamera(62, 1, 0.1, 1000);
 
 const STUFEN = [{ px: 0.75, schatten: 0 }, { px: 1, schatten: 1024 }, { px: 1.6, schatten: 2048 }];
 let stufe = 1;
+/** Automatik: Anteil der Auflösung, passt sich laufend der Bildrate an */
+let dichte = 1;
 function setzeStufe(n: number) {
   stufe = n;
-  renderer.setPixelRatio(Math.min(devicePixelRatio, STUFEN[n].px));
-  groesse();
+  setzeDichte(1);
+  welt?.spiegelung(n > 0);
   const s = welt?.himmel.sonne;
   if (!s) return;
   s.castShadow = STUFEN[n].schatten > 0;
@@ -55,11 +62,13 @@ function setzeStufe(n: number) {
     s.shadow.map?.dispose(); s.shadow.map = null;
   }
 }
+function setzeDichte(d: number) { dichte = d; renderer.setPixelRatio(Math.min(devicePixelRatio, STUFEN[stufe].px) * d); groesse(); }
 function groesse() {
   renderer.setSize(innerWidth, innerHeight);
   kamera.aspect = innerWidth / innerHeight;
   // Hochformat: weiter aufziehen, sonst sieht man zu wenig vom Raum
   kamera.fov = kamera.aspect < 0.8 ? 76 : 62;
+  if (spieler) spieler.sichtfeld = kamera.fov;
   kamera.updateProjectionMatrix();
 }
 const wunschStufe = () => ({ auto: eingabe.touch ? 1 : 2, niedrig: 0, mittel: 1, hoch: 2 })[stand.einst.qualitaet];
@@ -108,7 +117,7 @@ async function laden() {
   balken(0.1);
   physik = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
   const [w, daten] = await Promise.all([
-    baueWelt(szene, physik, (a) => balken(0.1 + a * 0.6)),
+    baueWelt(szene, physik, renderer, (a) => balken(0.1 + a * 0.6)),
     (async () => {
       const e = await ladeEinstellungen();
       const [a, d] = await Promise.all([paket === PROBE ? leseAufgaben(ladeEntwurf().map((z) => ({ ...z, paket: PROBE }))) : ladeAufgaben(e.aufgabenQuelle), ladeDialoge(e.dialogQuelle)]);
@@ -139,6 +148,7 @@ async function laden() {
   kipferl = new Kipferl(szene, () => stand.kipferl);
   fest = new Fest(szene);
   spieler = new Spieler(szene, physik, kamera, BEREICHE[0].reise, BEREICHE[0].blick);
+  spieler.sichtfeld = kamera.fov;
   geschichte = new Geschichte(paket === 'abenteuer', () => stationen, fortschritt.istGeloest, () => { faerbeKapsel(); pruefeErfolge(); hud(); }, finale);
   mini = new Minispiele({ szene, kamera, spieler, eingabe, nachher: () => { pruefeErfolge(); hud(); } });
   foto = new Fotomodus(renderer, szene, kamera, spieler, eingabe, () => { document.body.classList.remove('foto-an'); eingabeRegeln(); });
@@ -148,13 +158,17 @@ async function laden() {
   setzeStufe(wunschStufe());
   physik.step();
   welt.sichtbarkeit(kamera.position);
+  // Alle Grafikprogramme auf einmal anmelden, die Grafikkarte übersetzt sie gleichzeitig
   renderer.compile(szene, kamera);
+  await programmeFertig(renderer, (a) => balken(0.8 + a * 0.19));
+  welt.licht(true);
   balken(1);
   $('start-meldung').textContent = ladetext;
   document.body.classList.add('geladen');
   baueStart();
   baueHud();
   schleife();
+  setTimeout(() => void welt?.bereiteSpiegel(kamera), 1500);
 }
 
 // ---------- Startbildschirm ----------
@@ -189,8 +203,8 @@ function startTexte() {
   $('start-unter').textContent = abenteuer ? t().untertitel : t().untertitelFrei;
   $('start-vorspann').textContent = abenteuer ? t().vorspann : `${t().paket}: ${paketName(paket)}. ${t().vorspannFrei}`;
   $('start-credits').textContent = l({
-    de: 'Gebäudemodell: 3D Warehouse „Grg15 Auf der Schmelz“, mit Erlaubnis. Räume, Geschichte und Figuren sind erfunden.',
-    en: 'Building model: 3D Warehouse “Grg15 Auf der Schmelz”, with permission. Rooms, story and characters are made up.',
+    de: 'Karten: © OpenStreetMap-Mitwirkende (ODbL), Stadt Wien – data.wien.gv.at, basemap.at (CC BY 4.0). Gebäudeform nach einem Modell aus dem 3D Warehouse. Raumplan, Geschichte und Figuren sind erfunden.',
+    en: 'Maps: © OpenStreetMap contributors (ODbL), City of Vienna – data.wien.gv.at, basemap.at (CC BY 4.0). Building shape based on a 3D Warehouse model. Floor plan, story and characters are made up.',
   });
   $('mini-ende').textContent = t().abbrechen;
 }
@@ -287,8 +301,7 @@ function zielAnzeige(dt: number, pos: THREE.Vector3) {
   let [zx, zy, zz] = ziel!.ort!;
   // Liegt das Ziel in einem anderen Stock, zeigt der Pfeil zuerst zum Lift
   let zumLift = false;
-  const stock = (y: number) => (y > 9 ? 2 : y > 3.6 ? 1 : 0);
-  if (stock(zy) !== stock(pos.y)) { [zx, zy, zz] = PUNKTE.lift[stock(pos.y)]; zumLift = true; }
+  if (stockwerk(zy) !== stockwerk(pos.y)) { [zx, zy, zz] = PUNKTE.lift[stockwerk(pos.y)]; zumLift = true; }
   const d = Math.hypot(zx - pos.x, zy - pos.y, zz - pos.z);
   const v = new THREE.Vector3(zx, zy + 2.5, zz).applyMatrix4(kamera.matrixWorldInverse);
   const hinten = v.z > -0.1;
@@ -313,15 +326,15 @@ function minikarte(dt: number, pos: THREE.Vector3) {
   if (miniUhr > 0 || eingabe.touch || innerWidth < 900) return;
   miniUhr = 0.07;
   const c = $<HTMLCanvasElement>('minikarte'), g = c.getContext('2d')!, m = 5.2;
-  const stock = pos.y > 9 ? 2 : pos.y > 3.6 ? 1 : 0;
+  const stock = stockwerk(pos.y);
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.clearRect(0, 0, 320, 320);
   g.save();
   g.beginPath(); g.arc(160, 160, 156, 0, 7); g.clip();
   g.fillStyle = '#e9efdc'; g.fillRect(0, 0, 320, 320);
-  g.translate(160, 160); g.rotate(spieler.gierwinkel + Math.PI);
-  // Norden oben, Westen links; danach dreht sich die Karte mit dem Blick
-  g.scale(-m, -m); g.translate(-pos.x, -pos.z);
+  g.translate(160, 160); g.rotate(spieler.gierwinkel);
+  // Norden oben, Osten rechts; danach dreht sich die Karte mit dem Blick
+  g.scale(m, m); g.translate(-pos.x, -pos.z);
   for (const b of BEREICHE) {
     if (b.stock !== stock) continue;
     const [x0, z0, x1, z1] = b.flaeche;
@@ -330,7 +343,7 @@ function minikarte(dt: number, pos: THREE.Vector3) {
     g.strokeStyle = '#17324a'; g.lineWidth = b.innen ? 0.5 : 0.2; g.strokeRect(x0, z0, x1 - x0, z1 - z0);
   }
   const raute = (x: number, z: number, r: number, f: string) => { g.fillStyle = f; g.strokeStyle = '#17324a'; g.lineWidth = 0.25; g.beginPath(); g.moveTo(x, z - r); g.lineTo(x + r, z); g.lineTo(x, z + r); g.lineTo(x - r, z); g.closePath(); g.fill(); g.stroke(); };
-  const gleich = (y: number) => (y > 9 ? 2 : y > 3.6 ? 1 : 0) === stock;
+  const gleich = (y: number) => stockwerk(y) === stock;
   for (const s of stationen) if (gleich(s.pos.y)) raute(s.pos.x, s.pos.z, 1.3, fortschritt.istGeloest(s.aufgabe.id) ? '#3fae72' : '#ffa62b');
   if (geschichte.aktiv) for (const b of bewohner) if (gleich(b.pos.y) && geschichte.ruft(b.c.id)) raute(b.pos.x, b.pos.z, 1.7, '#e0483b');
   g.restore();
@@ -377,7 +390,7 @@ function finale() {
   fest.wirfKonfetti(o, 260);
   fest.feuerwerk(o, 14);
   klang.gong();
-  spieler.gierwinkel = Math.PI; spieler.neigung = -0.05;
+  spieler.gierwinkel = Math.atan2(spieler.position.x - o.x, spieler.position.z - o.z); spieler.neigung = 0.05;
   meldung(l({ de: 'Die Zeitkapsel ist offen!', en: 'The time capsule is open!' }), '', 'raute');
 }
 
@@ -461,11 +474,11 @@ function reise(z: P3, blick: number) {
 }
 function lift() {
   const w = oeffneFenster({ titel: 'Lift', klasse: 'schmal' });
-  const namen = [{ de: 'Dachgarten', en: 'Roof garden' }, { de: '1. Stock: Galerie', en: '1st floor: gallery' }, { de: 'Erdgeschoss: Atrium', en: 'Ground floor: atrium' }];
-  const y = spieler.position.y, hier = y > 9 ? 2 : y > 3.6 ? 1 : 0;
-  // Blick beim Aussteigen: im Haus nach Süden ins Atrium, am Dach nach Westen zur Kapsel
+  const namen = [{ de: '2. Stock: Klassen und Dachgarten', en: '2nd floor: classrooms and roof garden' }, { de: '1. Stock: Galerie, Sekretariat, Direktion', en: '1st floor: gallery, offices' }, { de: 'Erdgeschoß: Atrium', en: 'Ground floor: atrium' }];
+  const hier = stockwerk(spieler.position.y);
+  // Beim Aussteigen schaut man unten ins Atrium, oben den Gang entlang
   w.inhalt.append(el('div', 'menue-liste', ...namen.map((n, i) => {
-    const s = 2 - i, b = knopf(l(n), 'menuepunkt', () => { w.schliessen(); klang.lift(); const [px, py, pz] = PUNKTE.lift[s]; reise([px, py, pz], s === 2 ? -Math.PI / 2 : 0); }, s === 0 ? 'runter' : 'hoch');
+    const s = 2 - i, b = knopf(l(n), 'menuepunkt', () => { w.schliessen(); klang.lift(); const [px, py, pz] = PUNKTE.lift[s]; reise([px, py, pz], s ? -Math.PI / 2 : 0); }, s === 0 ? 'runter' : 'hoch');
     b.disabled = s === hier;
     return b;
   })));
@@ -491,7 +504,7 @@ beiSprachwechsel(() => { startTexte(); if (!spieler) return; baueStart(); baueHu
 // ---------- Gesprächskamera ----------
 let gespraech: Charakter | null = null;
 setzeGespraechKamera((c) => { gespraech = c; spieler.kameraFrei = !!c; });
-const kZiel = new THREE.Vector3(), kBlick = new THREE.Vector3(), kBlickAkt = new THREE.Vector3();
+const kZiel = new THREE.Vector3(), kBlick = new THREE.Vector3(), kBlickAkt = new THREE.Vector3(); let ersterBlick = true;
 function freieKamera(dt: number, zeit: number) {
   let schnell = 5;
   if (figurAnsicht) {
@@ -510,11 +523,11 @@ function freieKamera(dt: number, zeit: number) {
     kBlick.copy(c).add(new THREE.Vector3(0, 1.08, 0));
   } else if (!gestartet) {
     const w = stand.einst.ruhig ? 0 : Math.sin(zeit * 0.06) * 0.35;
-    kZiel.set(Math.sin(w) * 22, 5.4, -20.5 - Math.cos(w) * 5);
-    kBlick.set(innerWidth > 900 ? 9 : 0, innerWidth > 900 ? 5 : 1, 6);
+    kZiel.set(4 + Math.sin(w) * 9, 2.6 + Math.cos(w) * 0.6, -19.5);
+    kBlick.set(innerWidth > 900 ? -5 : 0, innerWidth > 900 ? 3.6 : innerWidth < innerHeight ? -4.2 : 1.5, 2);
     schnell = 1.2;
   } else return;
-  const sprung = kamera.position.distanceTo(kZiel) > 30;
+  const sprung = ersterBlick || kamera.position.distanceTo(kZiel) > 30; ersterBlick = false;
   kamera.position.lerp(kZiel, sprung ? 1 : Math.min(1, dt * schnell));
   kBlickAkt.lerp(kBlick, sprung ? 1 : Math.min(1, dt * schnell * 1.4));
   kamera.lookAt(kBlickAkt);
@@ -522,7 +535,7 @@ function freieKamera(dt: number, zeit: number) {
 
 // ---------- Schleife ----------
 const uhr = new THREE.Clock();
-let angehalten = false, zeit = 0, bilder = 0, messung = 0, traege = 0;
+let angehalten = false, zeit = 0, bilder = 0, messung = 0, traege = 0, ruhigeZeit = 0, dichteMax = 1, bildNr = 0;
 function schleife() {
   requestAnimationFrame(schleife);
   const roh = uhr.getDelta();
@@ -530,15 +543,23 @@ function schleife() {
   messe(roh);
   bild(Math.min(roh, 1 / 20));
 }
-/** Automatische Qualität: bei unter 32 Bildern pro Sekunde eine Stufe herunter. */
+/** Automatische Qualität: zuerst die Auflösung anpassen, erst wenn das nicht reicht, eine Stufe herunter. */
 function messe(dt: number) {
   if (stand.einst.qualitaet !== 'auto' || document.hidden || !gestartet || dt > 0.5) return;
   bilder++; messung += dt;
-  if (messung < 2.5) return;
-  const fps = bilder / messung;
+  if (messung < 0.8) return;
+  const fps = bilder / messung, dauer = messung;
   bilder = messung = 0;
-  traege = fps < 32 ? traege + 1 : 0;
-  if (traege >= 2 && stufe > 0) { traege = 0; setzeStufe(stufe - 1); }
+  const kleinste = 0.6;
+  if (fps < 46 && dichte > kleinste) {
+    if (ruhigeZeit < 6) dichteMax = Math.max(kleinste, dichte - 0.05); // Diese Auflösung war zu viel
+    ruhigeZeit = 0; setzeDichte(Math.max(kleinste, dichte * THREE.MathUtils.clamp(Math.sqrt(fps / 54), 0.75, 0.95)));
+  } else if (fps > 56) {
+    ruhigeZeit += dauer;
+    if (ruhigeZeit > 5 && dichte < dichteMax - 0.01) { ruhigeZeit = 0; setzeDichte(Math.min(dichteMax, dichte + 0.08)); }
+  }
+  traege = fps < 27 && dichte <= kleinste + 0.01 ? traege + 1 : 0;
+  if (traege >= 3 && stufe > 0) { traege = 0; dichteMax = 1; setzeStufe(stufe - 1); }
 }
 
 function bild(dt: number) {
@@ -547,7 +568,6 @@ function bild(dt: number) {
   if (!gestartet || figurAnsicht || gespraech) spieler.kameraFrei = true;
   mini.update(dt, zeit);
   spieler.update(dt, eingabe, zeit);
-  physik.step();
   const pos = spieler.position;
   if (!foto.an) freieKamera(dt, zeit); else foto.update(dt, zeit);
   const innen = istInnen(kamera.position.x, kamera.position.y, kamera.position.z);
@@ -555,10 +575,10 @@ function bild(dt: number) {
   setzeInnen(spieler.innen);
   const mitte = gestartet && !mini.laeuft ? pos : kamera.position;
   welt!.himmel.update(dt, zeit, mitte, innen);
-  welt!.leben.update(dt, zeit, mitte);
+  welt!.leben.update(dt, zeit, mitte, welt!.zeigt);
   welt!.sichtbarkeit(kamera.position);
-  animiere(stationen, zeit, mitte);
-  animiereCharaktere(bewohner, zeit, mitte, (id) => geschichte.ruft(id), gespraech?.id ?? null);
+  animiere(stationen, zeit, mitte, welt!.zeigt);
+  animiereCharaktere(bewohner, zeit, mitte, (id) => geschichte.ruft(id), gespraech?.id ?? null, welt!.zeigt);
   tafeln.forEach((x, i) => { x.marke.rotation.y = zeit + i; x.marke.visible = !stand.tafeln.includes(x.id); });
   punkte.forEach((p) => { if (p.raute) { p.raute.rotation.y = zeit * 1.2; p.raute.parent!.visible = !mini.laeuft; } });
   kipferl.update(zeit);
@@ -571,6 +591,9 @@ function bild(dt: number) {
     minikarte(dt, pos);
     tipps(dt);
   }
+  // Schattenkarte: draußen jedes zweite Bild, drinnen selten
+  renderer.shadowMap.needsUpdate = ++bildNr % (innen ? 8 : 2) === 0 && welt!.schatten;
+  welt!.licht();
   renderer.render(szene, kamera);
 }
 
@@ -583,6 +606,7 @@ laden().catch((e) => {
 (window as unknown as { spiel: unknown }).spiel = {
   get spieler() { return spieler; }, get stationen() { return stationen; }, get fortschritt() { return fortschritt; }, get geschichte() { return geschichte; },
   get mini() { return mini; }, get stufe() { return stufe; }, get nahe() { return nahe?.id ?? null; }, get physik() { return physik; }, get info() { return renderer.info.render; },
+  get welt() { return welt; }, renderer, szene, kamera,
   stand, eingabe, oeffne, starte, reise,
   anhalten: (a: boolean) => { angehalten = a; },
   tick: (n: number, dt = 1 / 60) => { for (let i = 0; i < n; i++) bild(dt); },

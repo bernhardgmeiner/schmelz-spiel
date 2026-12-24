@@ -1,0 +1,295 @@
+// Bauteile und Möbel für die Innenräume, nach Fotos der Schule.
+// Alles entsteht aus Code und wird vom Bauer zu wenigen Netzen verschmolzen.
+
+import * as THREE from 'three';
+import { Bauer, bildflaeche, SCHRIFT, type BauOpt } from './bauer';
+import { BODEN, RH } from './masse';
+
+export const F = {
+  WEISS: 0xf4f1e9, BETON: 0xe6e2d8, SOCKEL: 0x4478b4, BLAU: 0x3f78b0, CREME: 0xe9d3ac, STUFE: 0xe2c398, HOLZ: 0x5a3422, GELB: 0xf0d27a, ORANGE: 0xd06a35,
+  DECKE: 0xf1eee6, GRAU: 0x9aa3a8, STAHL: 0x4b535a, ERLE: 0xcf9d5e, BUCHE: 0xdcb27a, OCKER: 0xd18a35, ALU: 0xc9cfd2, SCHWARZ: 0x23262b, ROTBRAUN: 0x9c4a32, GRUEN: 0x3f8a55,
+} as const;
+
+export const deko: BauOpt = { kollision: false };
+export const moebel: BauOpt = { moebel: true };
+export const licht: BauOpt = { kollision: false, art: 'leucht' };
+export const LAMPE = 0xfffaec;
+
+export type Haenge = (o: THREE.Object3D, x: number, y: number, z: number, drehung?: number) => void;
+/** [Mitte, Breite, Höhe] entlang der Wand */
+export type Oeffnung = [number, number, number];
+
+/** Örtliche Koordinaten: dreht (dx, dz) um d und verschiebt nach x, y, z. */
+const lokal = (x: number, y: number, z: number, d: number) => {
+  const s = Math.sin(d), c = Math.cos(d);
+  return (dx: number, dy: number, dz: number): [number, number, number] => [x + dx * c + dz * s, y + dy, z - dx * s + dz * c];
+};
+
+// ---------- Wände, Decken, Fenster, Türen ----------
+export function wand(b: Bauer, laengs: 'x' | 'z', fest: number, a: number, e: number, y: number, h: number, dicke: number, farbe: number, loecher: Oeffnung[] = [], sockel = 0, zarge: number = 0x565c61) {
+  const lege = (m: number, l: number, yy: number, hh: number, t: number, f: number, o: BauOpt) => { if (laengs === 'x') b.box(m, yy, fest, l, hh, t, f, o); else b.box(fest, yy, m, t, hh, l, f, o); };
+  const stueck = (von: number, bis: number, yy: number, hh: number) => {
+    if (bis - von < 0.01 || hh < 0.01) return;
+    const m = (von + bis) / 2, l = bis - von;
+    lege(m, l, yy, hh, dicke, farbe, { stoff: 'putz' });
+    if (yy === y) {
+      if (sockel) lege(m, l, yy, 1.02, dicke + 0.02, sockel, { ...deko, stoff: 'glatt' });
+      lege(m, l, yy, 0.09, dicke + 0.05, sockel ? 0x3a4652 : 0x5c6166, { ...deko, stoff: 'glatt' });
+    }
+  };
+  let pos = a;
+  for (const [m, br, hh] of [...loecher].sort((p, q) => p[0] - q[0])) {
+    stueck(pos, m - br / 2, y, h);
+    stueck(m - br / 2, m + br / 2, y + hh, h - hh);
+    for (const s of [-1, 1]) lege(m + (s * (br - 0.08)) / 2, 0.08, y, hh, dicke + 0.09, zarge, { ...deko, stoff: 'glatt' });
+    lege(m, br, y + hh - 0.08, 0.08, dicke + 0.09, zarge, { ...deko, stoff: 'glatt' });
+    pos = m + br / 2;
+  }
+  stueck(pos, e, y, h);
+}
+
+/** Türblatt. Steht offen, wenn auf > 0 (Bogenmaß). Angel bei (x, z), Blatt zeigt bei auf=0 in Richtung d. */
+export function tuerblatt(b: Bauer, x: number, y: number, z: number, d: number, br = 1, farbe: number = F.GELB, h = 2.12) {
+  const p = lokal(x, y, z, d), [mx, , mz] = p(br / 2, 0, 0);
+  b.box(mx, y + 0.01, mz, br, h, 0.045, farbe, { ...deko, drehung: d, stoff: 'glatt' });
+  for (const s of [-1, 1]) {
+    const [gx, gy, gz] = p(br - 0.09, 1.04, s * 0.05), [hx, hy, hz] = p(br - 0.2, 1.04, s * 0.06);
+    b.box(gx, gy - 0.1, gz, 0.045, 0.2, 0.02, F.ALU, { ...deko, drehung: d, stoff: 'metall' });
+    b.stab([gx, gy + 0.03, gz], [hx, hy + 0.03, hz], 0.022, F.ALU, { ...deko, stoff: 'metall' });
+  }
+}
+
+/** Geschlossene Tür mit Zarge an einer Wand. n = Richtung, in die sie zeigt (Bogenmaß, 0 = +z). */
+export function tuerZu(b: Bauer, haenge: Haenge, x: number, y: number, z: number, n: number, farbe: number = F.GELB, text = '') {
+  const p = lokal(x, y, z, n);
+  for (const [dx, br, dy, h] of [[-0.53, 0.09, 0, 2.2], [0.53, 0.09, 0, 2.2], [0, 1.15, 2.13, 0.09]]) { const [a, , c] = p(dx, 0, 0.03); b.box(a, y + dy, c, br, h, 0.12, F.SCHWARZ, { ...deko, drehung: n, stoff: 'glatt' }); }
+  const [ax, , az] = p(0, 0, 0.03); b.box(ax, y, az, 0.98, 2.13, 0.05, farbe, { ...deko, drehung: n, stoff: 'glatt' });
+  const [gx, gy, gz] = p(0.4, 1.02, 0.07), [hx, , hz] = p(0.28, 1.02, 0.09);
+  b.box(gx, gy - 0.1, gz, 0.045, 0.2, 0.02, F.ALU, { ...deko, drehung: n }); b.stab([gx, gy, gz], [hx, gy, hz], 0.022, F.ALU, deko);
+  if (text) { const [tx, , tz] = p(0.85, 0, 0.025); haenge(nummernschild(text), tx, y + 1.62, tz, n); }
+}
+
+/** Schwarze Rillentafel mit gesteckten weißen Buchstaben, wie vor den Räumen der Schule. */
+export function nummernschild(text: string, br = 0.42, h = 0.26): THREE.Mesh {
+  return bildflaeche(br, h, (g, w, hh) => {
+    g.fillStyle = '#1c1d20'; g.fillRect(0, 0, w, hh); g.strokeStyle = '#a9adb0'; g.lineWidth = w * 0.03; g.strokeRect(0, 0, w, hh);
+    g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 1; for (let y = 0; y < hh; y += hh / 22) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+    g.fillStyle = '#f5f4ee'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const z = text.split('|'); z.forEach((q, i) => { let gr = (hh / z.length) * (i || z.length === 1 ? 0.5 : 0.72); do { g.font = `600 ${gr}px ${SCHRIFT}`; gr -= 1; } while (g.measureText(q).width > w * 0.84 && gr > 6); g.fillText(q, w / 2, (hh * (i + 0.53)) / z.length); });
+  }, 640);
+}
+
+/** Einzelne aufgeklebte Großbuchstaben an der Wand. */
+export function schriftzug(text: string, br: number, h: number, farbe: string, hinter: string): THREE.Mesh {
+  return bildflaeche(br, h, (g, w, hh) => {
+    g.fillStyle = hinter; g.fillRect(0, 0, w, hh); g.fillStyle = farbe; g.textAlign = 'center'; g.textBaseline = 'middle';
+    let gr = hh * 0.86; do { g.font = `800 ${gr}px ${SCHRIFT}`; gr -= 2; } while (g.measureText(text).width > w * 0.94 && gr > 8); g.fillText(text, w / 2, hh * 0.54);
+  }, 200);
+}
+
+/** Lange Rasterleuchte unter der Decke. */
+export function rasterleuchte(b: Bauer, x: number, y: number, z: number, l: number, laengs: 'x' | 'z') {
+  const X = laengs === 'x', br = 0.28;
+  b.box(x, y - 0.035, z, X ? l : br, 0.02, X ? br : l, LAMPE, licht);
+  for (const s of [-1, 1]) b.box(x + (X ? 0 : (s * br) / 2), y - 0.075, z + (X ? (s * br) / 2 : 0), X ? l : 0.02, 0.075, X ? 0.02 : l, F.WEISS, deko);
+  for (let p = -l / 2; p <= l / 2 + 0.01; p += 0.3) b.box(x + (X ? p : 0), y - 0.07, z + (X ? 0 : p), X ? 0.012 : br, 0.045, X ? br : 0.012, 0xe8eaea, deko);
+}
+
+/** Faltenvorhang. Läuft von a nach e (nur x oder z ändert sich), seite = Richtung der sichtbaren Seite. */
+export function vorhang(b: Bauer, laengs: 'x' | 'z', fest: number, a: number, e: number, y: number, h: number, farbe: number, tief = 0.07, falten = 7) {
+  const l = Math.abs(e - a), n = Math.max(6, Math.round(l * falten * 4));
+  const g = new THREE.PlaneGeometry(l, h, n, 1), p = g.getAttribute('position');
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), u = p.getY(i) > 0 ? 0.75 : 1; p.setZ(i, (Math.sin(x * falten * 6.283) * 0.75 + Math.sin(x * falten * 2.9 + 1.3) * 0.35) * tief * u); }
+  g.computeVertexNormals();
+  const m = (a + e) / 2;
+  for (const s of [0, Math.PI]) {
+    const M = new THREE.Matrix4().makeRotationY((laengs === 'x' ? 0 : Math.PI / 2) + s).setPosition(laengs === 'x' ? m : fest, y + h / 2, laengs === 'x' ? fest : m);
+    const q = g.clone(); if (s) { const o = q.getAttribute('position'); for (let i = 0; i < o.count; i++) { const x = -o.getX(i); o.setZ(i, -(Math.sin(x * falten * 6.283) * 0.75 + Math.sin(x * falten * 2.9 + 1.3) * 0.35) * tief * (o.getY(i) > 0 ? 0.75 : 1)); } q.computeVertexNormals(); }
+    b.form(q, M, farbe, { ...deko, stoff: 'gewebe' });
+  }
+}
+
+export function heizkoerper(b: Bauer, x: number, y: number, z: number, l: number, laengs: 'x' | 'z', s: number) {
+  const X = laengs === 'x';
+  for (let p = -l / 2 + 0.04; p < l / 2; p += 0.085) b.box(x + (X ? p : 0), y + 0.12, z + (X ? 0 : p), X ? 0.055 : 0.1, 0.55, X ? 0.1 : 0.055, 0xf3f1ea, deko);
+  for (const h of [0.14, 0.62]) b.box(x - (X ? 0 : s * 0.0), y + h, z, X ? l : 0.05, 0.04, X ? 0.05 : l, 0xf3f1ea, deko);
+}
+
+export interface RaumOpt { boden: number; bodenStoff?: 'lino' | 'parkett' | 'glatt'; farben: [aussen: number, sued: number, innen: number, nord: number]; seite: 1 | -1; y?: number; tueren: number[]; vorhang?: number; h?: number }
+/**
+ * Boden, Decke, Außen- und Querwände, Fensterband, Heizkörper und Lampen eines Raums.
+ * Die Gangwand steht schon; hier kommt nur ihre Farbe auf der Raumseite dazu.
+ */
+export function raum(b: Bauer, x0: number, x1: number, z0: number, z1: number, o: RaumOpt) {
+  const y = o.y ?? BODEN, h = o.h ?? RH, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, bx = x1 - x0, tz = z1 - z0, s = o.seite;
+  const ax = s > 0 ? x1 : x0, gx = s > 0 ? x0 : x1;
+  b.box(mx, y - 0.3, mz, bx, 0.3, tz, o.boden, { stoff: o.bodenStoff ?? 'lino' });
+  b.box(mx, y + h, mz, bx, 0.12, tz, F.DECKE, { stoff: 'raster' });
+  wand(b, 'x', z0 - 0.1, x0, x1, y, h, 0.2, o.farben[3]);
+  wand(b, 'x', z1 + 0.1, x0, x1, y, h, 0.2, o.farben[1]);
+  // Gangwand, Raumseite: dünne Farbschicht mit Türöffnungen
+  wand(b, 'z', gx + s * 0.02, z0, z1, y, h, 0.04, o.farben[2], o.tueren.map((t): Oeffnung => [t, 1.9, 2.35]));
+  // Fensterwand: Brüstung, Sturz, Pfeiler, Fensterband mit Rahmen
+  const br = 0.92, ho = 2.98, F0 = o.farben[0];
+  b.box(ax + s * 0.12, y, mz, 0.24, br, tz, F0, { stoff: 'putz' });
+  b.box(ax + s * 0.12, y + ho, mz, 0.24, h - ho, tz, F0, { stoff: 'putz' });
+  const n = Math.max(1, Math.round((tz - 0.6) / 3)), feld = tz / n, fb = feld - 0.5;
+  for (let i = 0; i <= n; i++) b.box(ax + s * 0.12, y + br, THREE.MathUtils.clamp(z0 + i * feld, z0 + 0.125, z1 - 0.125), 0.24, ho - br, i === 0 || i === n ? 0.25 : 0.5, F0, { stoff: 'putz' });
+  b.kollision(ax + s * 0.2, y + h / 2, mz, 0.2, h, tz);
+  for (let i = 0; i < n; i++) {
+    const z = z0 + (i + 0.5) * feld;
+    b.box(ax + s * 0.16, y + br, z, 0.02, ho - br, fb, 0xffffff, { ...deko, art: 'fenster' });
+    for (const d of [-fb / 2 + 0.04, 0, fb / 2 - 0.04]) b.box(ax + s * 0.11, y + br, z + d, 0.09, ho - br, d ? 0.08 : 0.1, F.WEISS, deko);
+    for (const [q, d] of [[br, 0.07], [ho - 0.07, 0.07], [ho - 0.62, 0.06]]) b.box(ax + s * 0.11, y + q, z, 0.09, d, fb, F.WEISS, deko);
+    b.stab([ax + s * 0.04, y + 1.75, z + 0.09], [ax + s * 0.04, y + 1.6, z + 0.09], 0.02, F.ALU, deko);
+    heizkoerper(b, ax - s * 0.1, y, z, Math.min(2.2, fb), 'z', s);
+    if (o.vorhang) for (const q of [-1, 1]) vorhang(b, 'z', ax - s * 0.3, z + q * (fb / 2 + 0.12) - 0.26, z + q * (fb / 2 + 0.12) + 0.26, y + 0.35, ho - 0.2, o.vorhang, 0.055, 8);
+  }
+  if (o.vorhang) b.box(ax - s * 0.3, y + ho + 0.16, mz, 0.04, 0.03, tz - 0.1, F.ALU, deko);
+  b.box(ax - s * 0.06, y + br - 0.04, mz, 0.4, 0.045, tz, 0xf1efe8, { ...deko, stoff: 'glatt' });
+  const reihen = bx > 5 ? [-0.25, 0.25] : [0];
+  for (const r of reihen) for (let z = z0 + 2; z < z1 - 0.9; z += 3.1) rasterleuchte(b, mx + r * bx, y + h, z, 2.5, 'z');
+}
+
+// ---------- Möbel ----------
+/** Schulstuhl: Schale aus Holz oder Kunststoff auf Stahlrohr. d = 0: Lehne bei +z. */
+export function stuhl(b: Bauer, x: number, y: number, z: number, d: number, farbe: number = F.ERLE, rohr = 0x3b4a63, h = 0.45) {
+  const p = lokal(x, y, z, d), so: BauOpt = { ...deko, drehung: d, stoff: farbe === F.ERLE || farbe === F.BUCHE ? 'holz' : 'glatt' };
+  const [sx, sy, sz] = p(0, h - 0.02, 0), [lx, ly, lz] = p(0, h + 0.2, 0.2);
+  b.box(sx, sy, sz, 0.4, 0.025, 0.39, farbe, { ...so, kippX: 0.04, rund: 0.012 });
+  b.box(lx, ly, lz, 0.39, 0.22, 0.022, farbe, { ...so, kippX: 0.16, rund: 0.01 });
+  for (const s of [-0.18, 0.18]) {
+    b.stab(p(s, 0.012, -0.2), p(s, 0.012, 0.23), 0.024, rohr, deko); b.stab(p(s, 0.012, -0.19), p(s * 0.95, h - 0.02, -0.12), 0.024, rohr, deko);
+    b.stab(p(s * 0.95, h - 0.02, -0.14), p(s * 0.95, h - 0.02, 0.17), 0.024, rohr, deko); b.stab(p(s * 0.95, h - 0.02, 0.17), p(s * 0.95, h + 0.4, 0.225), 0.024, rohr, deko);
+  }
+}
+
+/** Schultisch auf Kufen- oder Vierfußgestell. */
+export function tisch(b: Bauer, x: number, y: number, z: number, br: number, t: number, platte: number, bein: number = F.STAHL, h = 0.74, kufen = false, d = 0) {
+  const p = lokal(x, y, z, d), holz = platte === F.ERLE || platte === F.BUCHE || platte === 0x8a5a38;
+  b.box(x, y + h - 0.03, z, br, 0.03, t, platte, { ...deko, drehung: d, stoff: holz ? 'holz' : 'glatt', rund: 0.008 });
+  for (const s of [-1, 1]) {
+    const q = s * (br / 2 - 0.07);
+    if (kufen) { b.stab(p(q, 0.02, -t / 2 + 0.04), p(q, 0.02, t / 2 - 0.04), 0.045, bein, deko); b.stab(p(q, 0.02, 0.06), p(q, h - 0.03, 0.06), 0.05, bein, deko); b.stab(p(q, h - 0.05, -t / 2 + 0.06), p(q, h - 0.05, t / 2 - 0.06), 0.035, bein, deko); }
+    else for (const r of [-1, 1]) b.stab(p(q, 0, r * (t / 2 - 0.06)), p(q, h - 0.03, r * (t / 2 - 0.06)), 0.035, bein, deko);
+  }
+  const qu = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, d, 0));
+  for (const r of kufen ? [0.06] : [-t / 2 + 0.06, t / 2 - 0.06]) b.stab(p(-br / 2 + 0.07, h - 0.09, r), p(br / 2 - 0.07, h - 0.09, r), 0.03, bein, deko);
+  b.kollision(x, y + h / 2, z, br, h, t, qu, true);
+}
+
+/** Blätter als kreuzweise Flächen: sieht auf Augenhöhe echter aus als Kugeln. */
+export function pflanze(b: Bauer, x: number, y: number, z: number, g = 1, topf = 0xb8603f) {
+  b.zylinder(x, y, z, 0.21 * g, 0.155 * g, 0.34 * g, topf, { kollision: true, seiten: 18, stoff: 'putz' });
+  b.zylinder(x, y + 0.31 * g, z, 0.19 * g, 0.19 * g, 0.02 * g, 0x3a2a20, { ...deko, stoff: 'erde' });
+  for (let i = 0; i < 26; i++) {
+    const w = i * 2.4, neig = 0.25 + (i % 7) * 0.16, l = (0.55 + ((i * 37) % 10) * 0.055) * g;
+    const f = new THREE.Shape(); f.moveTo(0, 0); f.quadraticCurveTo(0.075 * g, l * 0.45, 0, l); f.quadraticCurveTo(-0.075 * g, l * 0.45, 0, 0);
+    const geo = new THREE.ShapeGeometry(f, 4), p = geo.getAttribute('position');
+    for (let k = 0; k < p.count; k++) { const u = p.getY(k) / l; p.setZ(k, u * u * l * neig * 0.8 + Math.abs(p.getX(k)) * 0.5); p.setY(k, p.getY(k) * (1 - neig * 0.25 * u)); }
+    geo.computeVertexNormals();
+    const gegen = geo.clone(); { const ix = gegen.index!; for (let k = 0; k < ix.count; k += 3) { const a = ix.getX(k); ix.setX(k, ix.getX(k + 1)); ix.setX(k + 1, a); } gegen.computeVertexNormals(); }
+    const M = new THREE.Matrix4().makeRotationY(w).setPosition(x + Math.sin(w) * 0.05 * g, y + 0.3 * g, z + Math.cos(w) * 0.05 * g);
+    const farbe = [0x3c7a3e, 0x4f9148, 0x2f6b3c, 0x67a455][i % 4];
+    b.form(geo, M, farbe, deko); b.form(gegen, M, farbe, deko);
+  }
+}
+
+export function uhr(b: Bauer, x: number, y: number, z: number, d = 0, r = 0.36) {
+  const M = (t: number) => new THREE.Matrix4().makeRotationY(d).multiply(new THREE.Matrix4().makeTranslation(0, 0, t)).premultiply(new THREE.Matrix4().makeTranslation(x, y, z));
+  b.form(new THREE.CylinderGeometry(r, r, 0.07, 36).rotateX(Math.PI / 2), M(0), F.SCHWARZ, deko);
+  b.form(new THREE.CylinderGeometry(r * 0.92, r * 0.92, 0.02, 36).rotateX(Math.PI / 2), M(0.032), 0xfdfcf6, deko);
+  for (let i = 0; i < 12; i++) b.form(new THREE.BoxGeometry(i % 3 ? 0.012 : 0.026, r * 0.15, 0.006).translate(0, r * 0.78, 0).rotateZ((i * Math.PI) / 6), M(0.045), 0x1a1a1c, deko);
+  for (const [l, w, t] of [[0.5, -0.95, 0.03], [0.72, 0.42, 0.02]]) b.form(new THREE.BoxGeometry(t, r * l, 0.006).translate(0, r * l * 0.4, 0).rotateZ(w), M(0.052), 0x1a1a1c, deko);
+}
+
+/** Grüne Kreidetafel auf Pylonen, davor Ablage. n = Blickrichtung der Tafel. */
+export function tafel(b: Bauer, haenge: Haenge, x: number, y: number, z: number, n: number, br: number, inhalt: (g: CanvasRenderingContext2D, w: number, h: number) => void, weiss = false) {
+  const p = lokal(x, y, z, n), o: BauOpt = { ...deko, drehung: n };
+  for (const s of [-1, 1]) { const [a, , c] = p(s * (br / 2 + 0.05), 0, 0.06); b.box(a, y + 0.25, c, 0.09, 2.75, 0.1, F.ALU, { ...o, stoff: 'metall' }); }
+  const [mx, , mz] = p(0, 0, 0.08); b.box(mx, y + 0.86, mz, br + 0.02, 1.26, 0.05, F.ALU, o);
+  const [ax, , az] = p(0, 0, 0.16); b.box(ax, y + 0.84, az, br, 0.03, 0.12, F.ALU, { ...o, stoff: 'metall' });
+  const [kx, , kz] = p(-br * 0.3, 0, 0.16); b.box(kx, y + 0.87, kz, 0.14, 0.05, 0.06, 0xe9c94a, o); for (let i = 0; i < 4; i++) { const [cx, , cz] = p(br * 0.1 + i * 0.12, 0, 0.16); b.box(cx, y + 0.87, cz, 0.08, 0.012, 0.012, [0xffffff, 0xf4e08a, 0xf2a4a4, 0xffffff][i], o); }
+  const [tx, , tz] = p(0, 0, 0.112);
+  haenge(bildflaeche(br - 0.06, 1.18, (g, w, h) => {
+    g.fillStyle = weiss ? '#f7f9f9' : '#285c46'; g.fillRect(0, 0, w, h);
+    if (!weiss) for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(255,255,255,${0.012 + (i % 5) * 0.006})`; g.save(); g.translate(((i * 197) % 100) / 100 * w, ((i * 83) % 100) / 100 * h); g.rotate(((i % 7) - 3) * 0.12); g.fillRect(-w * 0.16, -h * 0.045, w * 0.32, h * 0.09); g.restore(); }
+    g.save(); inhalt(g, w, h); g.restore();
+  }), tx, y + 1.49, tz, n);
+}
+
+/** Projektor mit kurzem Ausleger über der Tafel. */
+export function projektor(b: Bauer, x: number, y: number, z: number, n: number) {
+  const p = lokal(x, y, z, n), o: BauOpt = { ...deko, drehung: n };
+  b.stab(p(0, 0.12, 0), p(0, 0.12, 0.62), 0.05, F.ALU, deko);
+  const [a, , c] = p(0, 0, 0.62); b.box(a, y - 0.06, c, 0.42, 0.14, 0.32, 0xf2f2ee, { ...o, rund: 0.03 });
+  const [lx, , lz] = p(0.08, 0, 0.47); b.box(lx, y - 0.085, lz, 0.14, 0.03, 0.09, 0x1d2126, o);
+}
+
+export function lautsprecher(b: Bauer, x: number, y: number, z: number, n: number) {
+  b.box(x, y, z, 0.24, 0.38, 0.2, 0x24272b, { ...deko, drehung: n, kippX: 0.18 });
+}
+
+/** Waschbecken mit Fliesenspiegel, Spiegel und Seifenspender. n = Richtung in den Raum. */
+export function waschplatz(b: Bauer, x: number, y: number, z: number, n: number) {
+  const p = lokal(x, y, z, n), o: BauOpt = { ...deko, drehung: n }, q = (dx: number, dy: number, dz: number, br: number, h: number, t: number, f: number, e: BauOpt = {}) => { const [a, , c] = p(dx, 0, dz); b.box(a, y + dy, c, br, h, t, f, { ...o, ...e }); };
+  q(0, 0.7, 0.01, 1.3, 1.45, 0.02, 0xb9c0c2, { stoff: 'fliesen' });
+  q(0, 0.78, 0.24, 0.62, 0.1, 0.44, 0xfbfbf8, { rund: 0.04 }); q(0, 0.872, 0.25, 0.48, 0.012, 0.3, 0xd2d8da);
+  q(0, 0.35, 0.12, 0.2, 0.45, 0.2, 0xfbfbf8, { rund: 0.05 });
+  b.stab(p(0, 0.9, 0.06), p(0, 1.06, 0.08), 0.03, F.ALU, deko); b.stab(p(0, 1.06, 0.07), p(0, 1.04, 0.22), 0.025, F.ALU, deko);
+  q(0, 1.25, 0.03, 0.5, 0.7, 0.015, 0xdfe9ec, { stoff: 'metall' }); q(0.45, 1.15, 0.07, 0.11, 0.2, 0.1, 0xf6f6f2, { rund: 0.02 }); q(-0.47, 1.1, 0.08, 0.26, 0.34, 0.12, 0xf6f6f2, { rund: 0.02 });
+  q(0.62, 0, 0.3, 0.26, 0.36, 0.26, 0x3a4048);
+}
+
+/** Regal mit Büchern. */
+export function regal(b: Bauer, x: number, y: number, z: number, l: number, laengs: 'x' | 'z', beidseitig: boolean, h: number, r: () => number) {
+  const buch = [0xa8372f, 0x2f5f96, 0xd9a432, 0x2f7a58, 0x6a4287, 0xe4dcc8, 0x28323f, 0xcf6a30, 0x2a857f, 0x8a2f4a, 0xf1ede2, 0x51606e];
+  const t = beidseitig ? 0.6 : 0.32, X = laengs === 'x', H: BauOpt = { ...deko, stoff: 'holz' };
+  const q = (p: number, yy: number, c: number, lx: number, hh: number, tt: number, f: number, o: BauOpt = deko) => b.box(x + (X ? p : c), yy, z + (X ? c : p), X ? lx : tt, hh, X ? tt : lx, f, o);
+  q(0, y, beidseitig ? 0 : 0, l, h, beidseitig ? 0.03 : 0.02, 0xb07c44, H);
+  b.kollision(x, y + h / 2, z, X ? l : t, h, X ? t : l, undefined, true);
+  const seg = Math.max(1, Math.round(l / 0.95));
+  for (let i = 0; i <= seg; i++) q(-l / 2 + (i * l) / seg, y, 0, 0.03, h, t, F.ERLE, H);
+  const f = Math.round(h / 0.37);
+  for (let i = 0; i <= f; i++) {
+    const yy = y + 0.05 + (i * (h - 0.08)) / f; q(0, yy, 0, l, 0.025, t, F.ERLE, H);
+    if (i === f) break;
+    for (const s of beidseitig ? [-1, 1] : [0]) for (let p = -l / 2 + 0.04; p < l / 2 - 0.08;) {
+      if (r() < 0.07) { p += 0.1 + r() * 0.22; continue; }
+      const c = buch[Math.floor(r() * buch.length)], n = 2 + Math.floor(r() * 4), hh = 0.19 + r() * 0.1, br = 0.022 + r() * 0.03; // Reihen gleicher Bände
+      for (let k = 0; k < n && p < l / 2 - 0.07; k++) { q(p + br / 2, yy + 0.025, s * 0.15, br - 0.003, hh + (r() - 0.5) * 0.012, 0.18 + r() * 0.02, c); p += br; }
+    }
+  }
+}
+
+/** Sessel und Sofas mit weichen Kanten. */
+export function sofa(b: Bauer, x: number, y: number, z: number, d: number, br: number, farbe: number) {
+  const p = lokal(x, y, z, d), dk = new THREE.Color(farbe).multiplyScalar(0.85).getHex(), o: BauOpt = { ...deko, drehung: d, stoff: 'gewebe' }, n = Math.max(1, Math.round(br / 0.75));
+  const q = (dx: number, dy: number, dz: number, w: number, h: number, t: number, f: number, e = 0.06) => { const [a, , c] = p(dx, 0, dz); b.box(a, y + dy, c, w, h, t, f, { ...o, rund: e }); };
+  q(0, 0.08, 0, br, 0.26, 0.82, dk); q(0, 0.3, 0.34, br, 0.52, 0.2, dk, 0.08);
+  for (const s of [-1, 1]) q(s * (br / 2 + 0.07), 0.08, 0, 0.18, 0.54, 0.84, dk, 0.07);
+  for (let i = 0; i < n; i++) q(-br / 2 + ((i + 0.5) * br) / n, 0.32, -0.06, br / n - 0.02, 0.15, 0.66, farbe, 0.06);
+  b.kollision(x, y + 0.3, z, br + 0.3, 0.6, 0.85, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, d, 0)), true);
+}
+
+/** Bildschirm, Tastatur und Maus. */
+export function computer(b: Bauer, x: number, y: number, z: number, d: number) {
+  const p = lokal(x, y, z, d), o: BauOpt = { ...deko, drehung: d }, q = (dx: number, dy: number, dz: number, w: number, h: number, t: number, f: number, e: BauOpt = {}) => { const [a, , c] = p(dx, 0, dz); b.box(a, y + dy, c, w, h, t, f, { ...o, ...e }); };
+  q(0, 0, -0.14, 0.22, 0.015, 0.18, 0x2a2d32); q(0, 0, -0.16, 0.05, 0.2, 0.03, 0x2a2d32); q(0, 0.12, -0.13, 0.54, 0.33, 0.03, 0x1f2226); q(0, 0.137, -0.112, 0.51, 0.295, 0.004, 0x9cc4e4, { art: 'leucht' });
+  q(0, 0, 0.12, 0.42, 0.018, 0.14, 0x34383e); q(0.3, 0, 0.12, 0.06, 0.025, 0.1, 0x34383e);
+}
+
+/** Zettel und Bücher auf einem Tisch. */
+export function kram(b: Bauer, x: number, y: number, z: number, saat: number) {
+  const f = [0xd4483b, 0x3f77b5, 0xf0b63a, 0x3f8f6a, 0x8a5bb0], w = ((saat * 37) % 100) / 100 - 0.5;
+  b.box(x, y, z, 0.21, 0.004, 0.297, 0xfdfdfa, { ...deko, drehung: w });
+  if (saat % 2) b.box(x + 0.27, y, z - 0.03, 0.18, 0.022, 0.25, f[saat % 5], { ...deko, drehung: -w * 1.4 });
+  if (saat % 3 === 0) { b.box(x - 0.25, y, z + 0.05, 0.2, 0.045, 0.07, f[(saat + 2) % 5], { ...deko, drehung: w * 2, stoff: 'gewebe', rund: 0.018 }); }
+  b.stab([x - 0.03, y + 0.01, z + 0.12], [x + 0.1, y + 0.01, z + 0.05], 0.008, f[(saat + 1) % 5], { ...deko, seiten: 5 });
+}
+
+/** Schulrucksack am Boden. */
+export function rucksack(b: Bauer, x: number, y: number, z: number, d: number, farbe: number) {
+  b.box(x, y, z, 0.3, 0.42, 0.18, farbe, { ...deko, drehung: d, kippX: -0.15, rund: 0.07, stoff: 'gewebe' });
+  const p = lokal(x, y, z, d), [a, , c] = p(0, 0, -0.12); b.box(a, y + 0.03, c, 0.22, 0.2, 0.08, new THREE.Color(farbe).multiplyScalar(0.75).getHex(), { ...deko, drehung: d, kippX: -0.15, rund: 0.03, stoff: 'gewebe' });
+}

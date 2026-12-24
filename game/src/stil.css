@@ -76,6 +76,7 @@ body:has(.seitlich) #hud, .minispiel #hud, .foto-an #hud, .foto-an #aktion, .fot
 .rund:hover { background: #fff; }
 #minikarte { position: absolute; left: calc(18px + var(--links)); bottom: calc(18px + var(--unten)); width: 160px; height: 160px; border-radius: 50%; border: 4px solid var(--papier); box-shadow: 0 4px 16px rgba(15, 32, 48, .28); background: #e9efdc; }
 .touch #minikarte { display: none; }
+@media (max-width: 899px) { #minikarte { display: none; } }
 #ortsname { position: absolute; left: 50%; top: 17%; transform: translate(-50%, -8px); padding: .1em .7em; font: 700 clamp(1.5rem, 3.4vw, 2.3rem)/1.3 var(--titel); color: #fff; background: var(--farbe, var(--tinte)); border-radius: 10px; opacity: 0; transition: opacity .35s, transform .35s; white-space: nowrap; }
 #ortsname.an { opacity: 1; transform: translate(-50%, 0); }
 #wegweiser { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity .2s; }

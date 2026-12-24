@@ -6,12 +6,13 @@ import type { Eingabe } from './eingabe';
 import { ausWahl, baueFigur, bewege, entsorge, type Figur } from './welt/figur';
 import { FILTER_KAMERA } from './welt/bauer';
 import { stand } from './kern/stand';
-import { klang } from './kern/ton';
+import { klang, type Untergrund } from './kern/ton';
+import { BODEN, imDachhof, STADION } from './welt/masse';
 import type { P3 } from './spiel/orte';
 
 const RADIUS = 0.32;
 const HALBE_HOEHE = 0.5; // Zylinderteil der Kapsel
-const GEHEN = 3.6;
+const GEHEN = 3.4;
 const LAUFEN = 7.0;
 const SCHWERKRAFT = -20;
 const SPRUNG = 7.2;
@@ -28,6 +29,12 @@ export class Spieler {
   tempoFaktor = 1;
   innen = false;
   geschwindigkeit = 0;
+  /** Grundwert für das Sichtfeld; beim Laufen geht es etwas auf. */
+  sichtfeld = 62;
+  private weite = 0;
+  private neigt = 0;
+  private nick = 0;
+  private sturz = 0;
   private koerper: RAPIER.RigidBody;
   private form: RAPIER.Collider;
   private regler: RAPIER.KinematicCharacterController;
@@ -60,15 +67,14 @@ export class Spieler {
     this.szene.add(this.figur.gruppe);
   }
 
-  /** Sofort an einen Ort setzen. blick = Drehung der Figur (0 = Süden). */
+  /** Sofort an einen Ort setzen. blick = Drehung der Figur (0 = Norden). */
   versetze([x, y, z]: P3, blick?: number) {
     const m = { x, y: y + HALBE_HOEHE + RADIUS + 0.03, z };
     this.koerper.setTranslation(m, true);
-    this.koerper.setNextKinematicTranslation(m);
     this.fallen = 0; this.tempo.set(0, 0, 0);
     this.figur.gruppe.position.set(x, y, z);
     if (blick !== undefined) { this.gierwinkel = blick; this.figur.gruppe.rotation.y = blick; }
-    this.blickpunkt.set(x, y + 1.5, z);
+    this.blickpunkt.set(x, y + 1.5, z); this.nick = this.sturz = 0;
     this.aktAbstand = 2;
     this.physik.propagateModifiedBodyPositionsToColliders();
   }
@@ -93,7 +99,7 @@ export class Spieler {
     const s = Math.min(1, wunsch.length());
     if (s > 0.01) wunsch.normalize();
     const v = (e.laufen ? LAUFEN : GEHEN) * s * this.tempoFaktor;
-    this.tempo.lerp(wunsch.clone().multiplyScalar(v), Math.min(1, dt * (this.amBoden ? 13 : 4)));
+    this.tempo.lerp(wunsch.clone().multiplyScalar(v), 1 - Math.exp(-dt * (!this.amBoden ? 3.5 : s > 0.01 ? 9 : 13)));
 
     // Springen mit kleiner Nachsicht nach der Kante
     this.luftzeit = this.amBoden ? 0 : this.luftzeit + dt;
@@ -104,9 +110,14 @@ export class Spieler {
     this.regler.computeColliderMovement(this.form, { x: this.tempo.x * dt, y: this.fallen * dt, z: this.tempo.z * dt });
     const k = this.regler.computedMovement();
     if (this.fallen > 0 && k.y < this.fallen * dt * 0.4) this.fallen = 0; // Kopf angestoßen
+    const vorher = this.amBoden;
     this.amBoden = this.regler.computedGrounded();
+    if (this.amBoden && !vorher && this.sturz < -4) { this.nick = Math.min(0.24, -this.sturz * 0.017); klang.schritt(this.untergrund(), 1.8); }
+    this.sturz = this.amBoden ? 0 : this.fallen;
     const p = this.koerper.translation();
-    this.koerper.setNextKinematicTranslation({ x: p.x + k.x, y: p.y + k.y, z: p.z + k.z });
+    // Außer der Figur bewegt sich nichts in der Physik, deshalb braucht es keinen Weltschritt je Bild
+    this.koerper.setTranslation({ x: p.x + k.x, y: p.y + k.y, z: p.z + k.z }, true);
+    this.physik.propagateModifiedBodyPositionsToColliders();
     this.geschwindigkeit = Math.hypot(k.x, k.z) / Math.max(dt, 1e-4);
 
     const g = this.figur.gruppe, pos = this.position;
@@ -115,20 +126,39 @@ export class Spieler {
     g.position.y = THREE.MathUtils.lerp(g.position.y, pos.y, Math.min(1, dt * (this.amBoden ? 18 : 40)));
     if (s > 0.01) {
       const ziel = Math.atan2(wunsch.x, wunsch.z) + Math.PI, d = ziel - g.rotation.y;
-      g.rotation.y += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 13);
-    }
+      const dreh = Math.atan2(Math.sin(d), Math.cos(d)) * (1 - Math.exp(-dt * 11));
+      g.rotation.y += dreh;
+      // In die Kurve legen
+      this.neigt = THREE.MathUtils.lerp(this.neigt, THREE.MathUtils.clamp((dreh / Math.max(dt, 1e-3)) * this.geschwindigkeit * 0.0065, -0.16, 0.16), Math.min(1, dt * 7));
+    } else this.neigt = THREE.MathUtils.lerp(this.neigt, 0, Math.min(1, dt * 7));
     const real = Math.min(1.7, this.geschwindigkeit / GEHEN);
     this.staerke = THREE.MathUtils.lerp(this.staerke, real, Math.min(1, dt * 10));
-    this.schritt += dt * this.geschwindigkeit * 2.35;
+    this.schritt += dt * this.geschwindigkeit * THREE.MathUtils.lerp(3.15, 1.75, THREE.MathUtils.clamp((this.geschwindigkeit - GEHEN) / (LAUFEN - GEHEN), 0, 1));
     bewege(this.figur, this.schritt, this.staerke < 0.05 ? 0 : this.staerke, zeit, !this.amBoden && this.luftzeit > 0.14);
-    if (this.amBoden && this.staerke > 0.2 && Math.floor(this.schritt / Math.PI) !== this.zuletztSchritt) { this.zuletztSchritt = Math.floor(this.schritt / Math.PI); klang.schritt(); }
+    this.figur.koerper.rotation.z = this.neigt;
+    if (this.amBoden && this.staerke > 0.2 && Math.floor(this.schritt / Math.PI) !== this.zuletztSchritt) { this.zuletztSchritt = Math.floor(this.schritt / Math.PI); klang.schritt(this.untergrund(), 0.65 + 0.35 * this.staerke); }
 
     if (!this.kameraFrei) this.kameraNachziehen(dt);
   }
 
+  /** Worauf steht die Figur? Bestimmt das Schrittgeräusch. */
+  private untergrund(): Untergrund {
+    const { x, y, z } = this.figur.gruppe.position;
+    if (imDachhof(x, y, z)) return 'gras';
+    if (this.innen) return z > 57 && y < BODEN + 2 ? 'holz' : 'lino';
+    if (Math.hypot(x - STADION.x, (z < STADION.zS ? z - STADION.zS : z > STADION.zN ? z - STADION.zN : 0)) < 31.5 && z < -45) return 'gras';
+    return Math.abs(x) < 17 && z > 90 && z < 113 ? 'gras' : 'stein';
+  }
+
   private kameraNachziehen(dt: number) {
     const ziel = this.figur.gruppe.position.clone().add(new THREE.Vector3(0, 1.62, 0));
-    this.blickpunkt.x = ziel.x; this.blickpunkt.z = ziel.z;
+    // Weich nachziehen, die Kamera hängt beim Antritt leicht zurück
+    const folge = 1 - Math.exp(-dt * 20);
+    this.blickpunkt.x += (ziel.x - this.blickpunkt.x) * folge; this.blickpunkt.z += (ziel.z - this.blickpunkt.z) * folge;
+    this.nick *= Math.exp(-dt * 8);
+    const ruhig = stand.einst.ruhig, lauf = THREE.MathUtils.clamp((this.geschwindigkeit - GEHEN) / (LAUFEN - GEHEN), 0, 1);
+    this.weite = THREE.MathUtils.lerp(this.weite, ruhig ? 0 : lauf * 7, Math.min(1, dt * 4));
+    if (Math.abs(this.kamera.fov - this.sichtfeld - this.weite) > 0.02) { this.kamera.fov = this.sichtfeld + this.weite; this.kamera.updateProjectionMatrix(); }
     this.blickpunkt.y = THREE.MathUtils.lerp(this.blickpunkt.y, ziel.y, Math.min(1, dt * 12));
     const r = new THREE.Vector3(Math.sin(this.gierwinkel) * Math.cos(this.neigung), Math.sin(this.neigung), Math.cos(this.gierwinkel) * Math.cos(this.neigung));
     const wunsch = this.innen ? Math.min(this.abstand, 3.8) : this.abstand;
@@ -137,7 +167,8 @@ export class Spieler {
     this.aktAbstand = frei < this.aktAbstand ? THREE.MathUtils.lerp(this.aktAbstand, frei, Math.min(1, dt * 25)) : THREE.MathUtils.lerp(this.aktAbstand, frei, Math.min(1, dt * 4));
     if (h && this.aktAbstand > h.timeOfImpact - 0.1) this.aktAbstand = frei;
     this.kamera.position.copy(this.blickpunkt).addScaledVector(r, this.aktAbstand);
-    this.kamera.lookAt(this.blickpunkt);
+    if (!ruhig) this.kamera.position.y += Math.abs(Math.cos(this.schritt)) * 0.022 * lauf - this.nick;
+    this.kamera.lookAt(this.blickpunkt.x, this.blickpunkt.y - (ruhig ? 0 : this.nick * 0.6), this.blickpunkt.z);
     this.figur.gruppe.visible = this.aktAbstand > 0.95;
   }
 }

@@ -1,6 +1,6 @@
 // Welche Modell-Dreiecke liegen im geplanten Innenraum (Eingangs-Koordinaten)?
 import { NodeIO } from '@gltf-transform/core';
-const doc = await new NodeIO().read('public/modell/grg15-gebaeude.glb');
+const doc = await new NodeIO().read('../werkzeuge/modell/grg15-gebaeude.glb');
 const E=[-2.70,-33.055], W=-0.1101, c=Math.cos(W), s=Math.sin(W);
 const lokal=(x,z)=>{const dx=x-E[0], dz=z-E[1]; return [dx*c - dz*s, dx*s + dz*c];}; // inverse Drehung
 const [x0,x1,z0,z1]=process.argv.slice(2).map(Number);

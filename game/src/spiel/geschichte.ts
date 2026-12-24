@@ -56,7 +56,7 @@ export const AUFTRAEGE: Auftrag[] = [
     gruss: { de: 'Hey, gut dass du da bist! Das Siegel hängt an meiner Trillerpfeife. Drei Stationen im Turnsaal, dann fliegt es zu dir.', en: 'Hey, good to see you! The seal is on my whistle. Three stations in the gym and it’s coming your way.' },
     warten: { de: 'Noch nicht aufgeben! Drei brauch ich von dir.', en: 'Don’t give up! I need three from you.' },
     dank: { de: 'Stark! Fang: dein Z.', en: 'Strong! Catch: your Z.' },
-    danach: { de: 'Freiwürfe kannst du hier üben, und im Stadion wartet die 400-Meter-Runde.', en: 'You can practise free throws here, and the 400-metre lap is waiting in the stadium.' } },
+    danach: { de: 'Freiwürfe kannst du hier üben, und auf der Universität Schmelz wartet die 400-Meter-Runde.', en: 'You can practise free throws here, and the 400-metre lap is waiting in the stadium.' } },
 ];
 
 const BRANDL = {

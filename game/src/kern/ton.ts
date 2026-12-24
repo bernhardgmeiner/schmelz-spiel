@@ -7,6 +7,9 @@ let effekte: GainNode;
 let musik: GainNode;
 let hall: ConvolverNode;
 let innen = false;
+let raumhall: GainNode;
+let luftDraussen: GainNode, luftDrinnen: GainNode;
+export type Untergrund = 'lino' | 'holz' | 'stein' | 'gras';
 
 /** Muss einmal nach einer Benutzeraktion aufgerufen werden. */
 export function tonStart() {
@@ -26,6 +29,19 @@ export function tonStart() {
   hall.buffer = puffer;
   const hg = ctx.createGain(); hg.gain.value = 0.35;
   hall.connect(hg); hg.connect(musik);
+  // Im Haus hallen auch Schritte und Geräusche nach
+  raumhall = ctx.createGain(); raumhall.gain.value = 0;
+  const h2 = ctx.createConvolver(); h2.buffer = puffer;
+  effekte.connect(raumhall); raumhall.connect(h2); h2.connect(aus);
+  // Leises Grundrauschen: draußen Wind und ferne Stadt, drinnen Lüftung
+  const rb = ctx.createBuffer(1, ctx.sampleRate * 6, ctx.sampleRate), rd = rb.getChannelData(0);
+  let w = 0;
+  for (let i = 0; i < rd.length; i++) { w = (w + 0.02 * (Math.random() * 2 - 1)) / 1.02; rd[i] = w * 3.2 * Math.min(1, i / 4000, (rd.length - i) / 4000); }
+  const rs = ctx.createBufferSource(); rs.buffer = rb; rs.loop = true;
+  const band = (f: number) => { const fil = ctx!.createBiquadFilter(), g = ctx!.createGain(); fil.type = 'lowpass'; fil.frequency.value = f; g.gain.value = 0; rs.connect(fil); fil.connect(g); g.connect(effekte); return g; };
+  luftDraussen = band(900); luftDrinnen = band(190);
+  rs.start();
+  mischeRaum();
   lautstaerke();
   musikSchleife();
   vogelSchleife();
@@ -37,7 +53,14 @@ export function lautstaerke() {
   musik.gain.setTargetAtTime(stand.einst.musik * 0.6, ctx.currentTime, 0.2);
 }
 
-export function setzeInnen(i: boolean) { innen = i; }
+export function setzeInnen(i: boolean) { if (i !== innen) { innen = i; mischeRaum(); } }
+function mischeRaum() {
+  if (!ctx) return;
+  const t0 = ctx.currentTime;
+  raumhall.gain.setTargetAtTime(innen ? 0.16 : 0, t0, 0.25);
+  luftDraussen.gain.setTargetAtTime(innen ? 0.006 : 0.09, t0, 0.5);
+  luftDrinnen.gain.setTargetAtTime(innen ? 0.05 : 0, t0, 0.5);
+}
 
 export function frequenz(note: string): number {
   // "C4", "F#4", "Bb3"
@@ -98,7 +121,12 @@ export const klang = {
   kipferl: () => { ton(988, 0.09, { typ: 'square', laut: 0.05 }); ton(1319, 0.3, { typ: 'square', laut: 0.05, ab: 0.08 }); },
   siegel: () => ['G4', 'C5', 'E5', 'G5', 'E5', 'G5', 'C6'].forEach((n, i) => ton(frequenz(n), 0.5, { laut: 0.17, ab: i * 0.11 })),
   stufe: () => ['C5', 'G5', 'E5', 'C6'].forEach((n, i) => ton(frequenz(n), 0.4, { laut: 0.14, ab: i * 0.1 })),
-  schritt: () => rauschen(0.07, innen ? 0.09 : 0.06, innen ? 900 : 420, 0.8),
+  schritt: (auf: Untergrund = 'lino', staerke = 1) => {
+    const [f, q, laut, dauer, tief] = ({ lino: [1150, 0.9, 0.07, 0.06, 105], holz: [620, 1.4, 0.11, 0.08, 82], stein: [1900, 0.6, 0.05, 0.06, 90], gras: [3200, 0.4, 0.035, 0.12, 0] } as const)[auf];
+    const v = 0.88 + Math.random() * 0.24;
+    rauschen(dauer, laut * staerke, f * v, q);
+    if (tief) ton(tief * v, 0.07, { typ: 'sine', laut: 0.05 * staerke, ende: tief * 0.6, an: 0.004 });
+  },
   sprung: () => ton(260, 0.16, { typ: 'sine', laut: 0.12, ende: 460 }),
   wurf: () => rauschen(0.22, 0.12, 700, 0.6),
   korb: () => { rauschen(0.3, 0.25, 2600, 0.7); ton(784, 0.3, { laut: 0.12, ab: 0.1 }); },

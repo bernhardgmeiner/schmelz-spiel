@@ -155,3 +155,13 @@ Die Abschnitte oben sind das freigegebene Konzept. Der Ausbau hält sich daran u
 - **Aufgaben-Werkstatt:** Lehrkräfte brauchen die Rohtabelle nicht mehr anzugreifen.
 - **Ton:** Musik und Geräusche entstehen im Browser, getrennt regelbar.
 - **Ideen von Tiny Wien** (tinyvienna.at): verkleinerte Welt zum Herumgehen, kurze Wege, Sammeln, Schnellreise. Übernommen sind nur Ideen, kein Code und keine Dateien.
+
+## 12. Umbau 3.0
+
+Auslöser war Bernhards Urteil über 2.0: zu schlecht und zu verspielt. Leitlinien seither:
+
+- **Glaubhaft statt niedlich:** echte Materialien, ruhige Farben, Menschen statt Puppen. Keine Hüte, Ränge, Kipferl und kein Konfetti mehr.
+- **Ruhiger Bildschirm:** Schulterkamera, nur ein Ziel, Hilfe auf Wunsch (Taste H), Weiterspielen am letzten Ort.
+- **Eine Geschichte mit Gewicht:** „Sieben Seiten“, mit Antworten zur Auswahl und einem Ende, das man selbst bestimmt.
+- **Schärfe vor Bildrate:** Die Automatik hält etwa 30 Bilder pro Sekunde und rechnet erst dann kleiner.
+- **Aufgaben, Tabelle, Codes und Prüfseite** sind unverändert; alte Codes und Pakete gelten weiter.

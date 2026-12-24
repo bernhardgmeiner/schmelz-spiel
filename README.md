@@ -9,18 +9,19 @@
 | [AUFGABEN-ANLEITUNG.md](AUFGABEN-ANLEITUNG.md) | wie man Aufgaben und Pakete anlegt |
 | [HANDOFF.md](HANDOFF.md) | Ausgangslage und 3D-Modell |
 
-## Stand: Version 2.0 (24.12.2026)
+## Stand: Version 3.0
 
-**Das Abenteuer** (Start ohne Paket): Auf dem Schuldach steht seit 1973 eine Zeitkapsel. Wer in sieben Bereichen je drei Stationen löst und mit der Person dort redet, bekommt ein Siegel. Mit allen sieben geht die Kapsel auf.
+**„Sieben Seiten“** (Start ohne Paket): Auf dem Schuldach steht seit 1973 eine Zeitkapsel, die 1998 geöffnet hätte werden sollen. Aus dem Kapselbuch fehlen sieben Seiten. Wer die Stationen löst und mit den Leuten im Haus redet, setzt das Buch wieder zusammen und erfährt, warum.
 
 - 14 Orte: Vorplatz, Atrium, Bibliothek, Klassenzimmer, Labor, Musiksaal, Südgang, Turnsaal, Schulgarten, Galerie, Dachgarten, Universität Schmelz, Kleingärten, Hartplatz
 - Drei Stockwerke: Erdgeschoß rund ums Atrium, 1. Stock mit Galerie, Sekretariat, Direktion und Lehrer:innenzimmer, 2. Stock mit Klassen rund ums Dach
 - Umgebung aus amtlichen Karten: echte Häuser, Wege, Bäume und Gärten rund um die Schule
-- Vorberechnetes Raumlicht, Materialien, Spiegelungen und Figuren entstehen ganz aus Code, ohne gekaufte Modelle
+- Bild wie in einem heutigen Spiel: fotografierte Materialien, vorberechnetes Raumlicht, Kontaktschatten, Spiegelungen, Belichtung, die sich wie ein Auge anpasst
+- Menschen verschiedenen Alters mit Skelett und aufgenommenen Bewegungen
 - 38 Aufgaben aus vielen Fächern, dazu eigene Pakete der Lehrkräfte über `?paket=name`
-- 5 Minispiele: Freiwürfe, Uni-Runde, Krähenflug, Klavier-Echo, Blitzquiz
-- 30 Kipferl, 12 Wissenstafeln mit Lexikon, Ränge, Abzeichen, Hüte
-- Karte mit Schnellreise, Journal, Figureneditor, Fotomodus, Tages- und Jahreszeiten
+- 3 Minispiele: Freiwürfe, Uni-Runde, Klavier-Echo
+- 12 Fundstücke, 12 Wissenstafeln mit Lexikon
+- Karte mit Schnellreise, Kapselbuch, Wegweiser auf Wunsch (Taste H), Figureneditor, Fotomodus, Tages- und Jahreszeiten
 - Deutsch und Englisch, Tastatur, Maus und Touch, Schriftgröße, weniger Bewegung
 - [Aufgaben-Werkstatt](https://bernhardgmeiner.github.io/schmelz-spiel/werkstatt.html) und Prüfseite für Lehrkräfte
 
@@ -49,6 +50,8 @@ game/
   public/daten/einstellungen.json  optional: Link zu einem Google Sheet
   public/medien/                Bilder, Audio, Video für Aufgaben
   public/daten/umgebung.json, boden.jpg  Häuser, Wege, Bäume und Boden aus offenen Karten (`tools/karte.mjs`)
+  public/stoffe/                Materialien (`werkzeuge/material/packe.cjs`)
+  public/figuren/               Körper, Frisuren, Bewegungen (`werkzeuge/figuren/alle.sh`, braucht Blender)
   public/licht/                 vorberechnetes Raumlicht (`npm run licht`, nach Umbauten im Haus neu rechnen)
   src/main.ts                   Start, Schleife, Verbindung aller Teile
   src/welt/                     Gebäude, Räume, Umgebung, Himmel, Figuren
@@ -63,6 +66,8 @@ grg15-spiel-handoff/            Originalmodell, Texturen, Vorschaubilder
 ## Credits
 
 Schriften: Bricolage Grotesque und Atkinson Hyperlegible (SIL Open Font License), im Spiel enthalten. Musik und Geräusche erzeugt das Spiel selbst.
+
+Materialien: [Poly Haven](https://polyhaven.com) und [ambientCG](https://ambientcg.com). Figuren: [MakeHuman](http://www.makehumancommunity.org), gebaut mit Blender und MPFB. Bewegungen: Universal Animation Library von [Quaternius](https://quaternius.com). Alles CC0.
 
 Kartendaten: © OpenStreetMap-Mitwirkende (ODbL), Datenquelle: Stadt Wien – data.wien.gv.at, basemap.at (CC BY 4.0).
 

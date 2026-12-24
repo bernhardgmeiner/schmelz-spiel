@@ -465,24 +465,26 @@ function setzeImModell(bn: THREE.Bone, modell: THREE.Object3D, w: THREE.Quaterni
 
 /** Gewichte der Laufbewegungen für ein Tempo (m/s, auf die Bibliotheksfigur bezogen); gibt die Dauer eines Doppelschritts zurück. */
 function gangart(v: number, g: Record<string, number>): number {
-  const c = bewegung!.clips, G = c.gehen, F = c.gehenFlott ?? c.gehen, J = c.joggen, S = c.sprinten, rMax = 1.85;
+  // Das Tempo richtet sich nach den Aufnahmen: Gehen bis etwa 1,4 m/s (Schritt höchstens ein Fünftel gestreckt, etwas rascher),
+  // dann ein lockerer Trab (die Laufaufnahme mit kleinerem Ausschlag und rascherem Schritt), ab 5,4 m/s der volle Lauf.
+  const c = bewegung!.clips, G = c.gehen, F = c.gehenFlott ?? c.gehen, J = c.joggen, S = c.sprinten, rGeh = 1.2, rTrab = 0.62;
   const geh = (t: number) => {
     if (t <= G.tempo) { const a = t / G.tempo; g.gehen = a; g.stehen = 1 - a; return G.dauer; }
-    // schneller: die Schritte werden länger (flotter Schritt) und etwas rascher
-    const u = Math.min(1, (t - G.tempo) / Math.max(0.01, F.tempo * rMax - G.tempo)), r = 1 + (rMax - 1) * u;
+    const u = Math.min(1, (t - G.tempo) / Math.max(0.01, F.tempo * rGeh - G.tempo)), r = 1 + (rGeh - 1) * u;
     const w = F === G ? 0 : THREE.MathUtils.clamp((t / r - G.tempo) / (F.tempo - G.tempo), 0, 1);
     g.gehenFlott = w; g.gehen = 1 - w; return G.dauer / r;
   };
-  const jog = (t: number) => { const r = THREE.MathUtils.clamp(t / J.tempo, 0.86, 1), a = Math.min(1, t / (J.tempo * r)); g.joggen = a; g.stehen = 1 - a; return J.dauer / r; };
+  // Trab: die Laufaufnahme mit etwa 70 % Ausschlag und kaum langsamer abgespielt; so bleiben Abdruck und Flugphase erhalten
+  const trab = (t: number) => { const a = THREE.MathUtils.lerp(rTrab, 1, THREE.MathUtils.clamp((t - 2.9) / (J.tempo - 2.9), 0, 1)), r = t / (J.tempo * a); g.joggen = a; g.stehen = 1 - a; return J.dauer / r; };
   g.stehen = g.gehen = g.gehenFlott = g.joggen = g.sprinten = 0;
-  const gehMax = F.tempo * rMax, jogMin = Math.max(J.tempo * 0.42, gehMax * 1.12);
+  const gehMax = F.tempo * rGeh, trabMin = 2.9;
   if (v < 0.04) { g.stehen = 1; return G.dauer; }
   if (v <= gehMax) return geh(v);
-  if (v < jogMin) { // Übergang: beide Gangarten überblenden
-    const t = (v - gehMax) / (jogMin - gehMax), d1 = geh(gehMax), g1 = g.gehen, f1 = g.gehenFlott, d2 = jog(jogMin);
+  if (v < trabMin) { // Übergang in gleicher Schrittphase
+    const x = (v - gehMax) / (trabMin - gehMax), t = x * x * (3 - 2 * x), d1 = geh(gehMax), g1 = g.gehen, f1 = g.gehenFlott, d2 = trab(trabMin);
     g.gehen = g1 * (1 - t); g.gehenFlott = f1 * (1 - t); g.joggen *= t; g.stehen *= t; return d1 * (1 - t) + d2 * t;
   }
-  if (v <= J.tempo) return jog(v);
+  if (v <= J.tempo) return trab(v);
   if (v < S.tempo) { // Schrittlänge mischen, damit die Füße nicht rutschen
     const sj = J.tempo * J.dauer - v * J.dauer, ss = S.tempo * S.dauer - v * S.dauer, w = ss / (ss - sj);
     g.joggen = w; g.sprinten = 1 - w; return w * J.dauer + (1 - w) * S.dauer;

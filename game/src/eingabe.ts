@@ -6,6 +6,8 @@ export class Eingabe {
   vor = 0;
   seite = 0;
   laufen = false;
+  /** langsames Gehen (Taste C oder Strg rechts) */
+  langsam = false;
   springen = false;
   /** Sprungtaste wird gehalten: der Sprung geht auf volle Höhe */
   sprungHalten = false;
@@ -155,6 +157,7 @@ export class Eingabe {
     this.vor = an ? begrenzt(vor) : 0;
     this.seite = an ? begrenzt(seite) : 0;
     this.laufen = laufen;
+    this.langsam = k('KeyC', 'ControlRight');
     this.springen = an && this.sprungWunsch;
     this.sprungHalten = an && (k('Space') || this.sprungKnopf || pad.sprung);
     this.halten = an && (k('KeyE', 'Space', 'Enter') || this.knopfHalten || pad.hold || this.zeiger);

@@ -324,8 +324,8 @@ export function zeigeFigur(sp: Spielsicht, erst?: () => void) {
 export function zeigeHilfe(sp: Spielsicht) {
   const w = oeffneFenster({ titel: t().hilfe });
   const pc: [string, string][] = sprache() === 'de'
-    ? [['W A S D', 'Gehen (oder Pfeiltasten)'], ['Umschalt', 'Laufen'], ['Leertaste', 'Springen'], ['Maus ziehen', 'Umsehen'], ['Mausrad', 'Abstand'], ['E', 'Untersuchen, ansprechen, lesen'], ['H', 'Weg zeigen'], ['M', 'Karte'], ['J', 'Kapselbuch'], ['Esc', 'Menü']]
-    : [['W A S D', 'Walk (or arrow keys)'], ['Shift', 'Run'], ['Space', 'Jump'], ['Drag mouse', 'Look around'], ['Wheel', 'Distance'], ['E', 'Examine, talk, read'], ['H', 'Show the way'], ['M', 'Map'], ['J', 'Capsule book'], ['Esc', 'Menu']];
+    ? [['W A S D', 'Bewegen (oder Pfeiltasten)'], ['Umschalt', 'Laufen'], ['C', 'Langsam gehen'], ['Leertaste', 'Springen'], ['Maus ziehen', 'Umsehen'], ['Mausrad', 'Abstand'], ['E', 'Untersuchen, ansprechen, lesen'], ['H', 'Weg zeigen'], ['M', 'Karte'], ['J', 'Kapselbuch'], ['Esc', 'Menü']]
+    : [['W A S D', 'Move (or arrow keys)'], ['Shift', 'Run'], ['C', 'Walk slowly'], ['Space', 'Jump'], ['Drag mouse', 'Look around'], ['Wheel', 'Distance'], ['E', 'Examine, talk, read'], ['H', 'Show the way'], ['M', 'Map'], ['J', 'Capsule book'], ['Esc', 'Menu']];
   const touch: [string, string][] = sprache() === 'de'
     ? [['Linker Daumen', 'Gehen, ganz außen laufen'], ['Rechter Daumen', 'Umsehen'], ['Taste rechts unten', 'Untersuchen, ansprechen, lesen'], ['Pfeil nach oben', 'Springen'], ['Tipp aufs Ziel', 'Weg zeigen']]
     : [['Left thumb', 'Walk, push to the edge to run'], ['Right thumb', 'Look around'], ['Button at the bottom right', 'Examine, talk, read'], ['Up arrow', 'Jump'], ['Tap the goal', 'Show the way']];

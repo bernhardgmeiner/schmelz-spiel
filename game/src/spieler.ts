@@ -18,7 +18,8 @@ const HALBE_HOEHE = 0.5; // Zylinderteil der Kapsel
 const GEHEN = 3.4;
 const LAUFEN = 7.0;
 /** Tempo und Kamera im freien Spiel: drinnen ruhiger als draußen */
-const FREI = { gehInnen: 2.2, laufInnen: 4.8, gehAussen: 2.6, laufAussen: 6.2, sprung: 5.2, schulter: 0.38, folgt: 0.9, folgtMax: 1.1, abstandInnen: 3.0, abstand: 3.8 };
+/** schritt = natürliches Gehen (Taste C, halber Stick, enge Stellen), trab = volle Taste oder voller Stick, lauf = mit Umschalt */
+const FREI = { schritt: 1.4, trabInnen: 3.2, laufInnen: 4.8, trabAussen: 3.5, laufAussen: 6.2, sprung: 5.2, schulter: 0.38, folgt: 0.9, folgtMax: 1.1, abstandInnen: 3.0, abstand: 3.8 };
 /** Fester Rechenschritt der Bewegung */
 /** Stockwerkshöhe und Stufen je Treppenlauf, wie in welt/innen.ts gebaut */
 const STOCK = 4, STUFEN = 23;
@@ -151,7 +152,10 @@ export class Spieler {
     const s = Math.min(1, wunsch.length());
     if (s > 0.01) wunsch.normalize();
     const frei = this.tempoFaktor === 1;
-    const v = (frei ? (e.laufen ? (this.innen ? FREI.laufInnen : FREI.laufAussen) : (this.innen ? FREI.gehInnen : FREI.gehAussen)) : (e.laufen ? LAUFEN : GEHEN)) * s * this.tempoFaktor;
+    // Tempo nach der Gangart: bis zum halben Ausschlag Gehen, darüber Trab; dazwischen ein kurzer Übergang, kein Dauerzustand
+    const trab = this.innen ? FREI.trabInnen : FREI.trabAussen;
+    const stufen = e.langsam ? FREI.schritt * s : s <= 0.6 ? FREI.schritt * (s / 0.6) : THREE.MathUtils.lerp(FREI.schritt, trab, THREE.MathUtils.smoothstep(s, 0.6, 0.85));
+    const v = frei ? (e.laufen && !e.langsam ? (this.innen ? FREI.laufInnen : FREI.laufAussen) * s : stufen) : (e.laufen ? LAUFEN : GEHEN) * s * this.tempoFaktor;
     this.ohneBlick = Math.abs(e.blickX) + Math.abs(e.blickY) > 1e-4 ? 0 : this.ohneBlick + dt;
     if (e.springen) this.sprungMerker = 0.12;
 

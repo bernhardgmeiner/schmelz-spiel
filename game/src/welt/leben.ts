@@ -92,7 +92,8 @@ export class Leben {
       // Innenseite der Runde: dorthin darf die Figur ausweichen, dort ist sicher Boden und kein Möbel
       const innen = Math.sign((g.mitte[0] - g.x) * -rz + (g.mitte[1] - g.z) * rx) || 1;
       // wer umgedreht hat, geht auf der inneren Spur zurück und kommt den anderen nicht in die Quere
-      let tempo = g.weg.tempo, seite = g.dir < 0 ? Math.min(g.platz, 0.45) : 0;
+      // nie schneller als natürliches Gehen
+      let tempo = Math.min(g.weg.tempo, 1.35), seite = g.dir < 0 ? Math.min(g.platz, 0.45) : 0;
       // ganz nah und vor der Nase: stehen bleiben. Seitlich daneben darf sie vorbei
       const nah = gleicheHoehe && ab < 0.8 && voraus > 0.05 && Math.abs(quer - g.seite * innen) < 0.5, imWeg = gleicheHoehe && voraus > -0.2 && voraus < 2.6 && Math.abs(quer - g.seite * innen) < 0.75;
       if (imWeg) {

@@ -13,7 +13,7 @@ export function maengel(z: Zeile, dialoge?: { has: (n: string) => boolean }): st
   const m: string[] = [], a = teile(z.antworten).filter(Boolean), alleR = teile(z.richtig), r = alleR.filter(Boolean), n = luecken(z.frage);
   if (!TYPEN.includes(z.typ as AufgabenTyp)) m.push(T('Die Aufgabenart ist unbekannt.', 'The task type is unknown.'));
   if (!z.frage?.trim() && !(z.typ === 'dialog' && a.length)) m.push(z.typ === 'dialog' ? T('Schreib das Gespräch auf.', 'Write the conversation.') : T('Der Aufgabentext fehlt.', 'The task text is missing.'));
-  if (z.ort && !(z.ort.toLowerCase() in PLAETZE)) m.push(T('Diesen Platz gibt es im Spiel nicht.', 'This place does not exist in the game.'));
+  if (z.ort && !Object.hasOwn(PLAETZE, z.ort.toLowerCase())) m.push(T('Diesen Platz gibt es im Spiel nicht.', 'This place does not exist in the game.'));
   switch (z.typ) {
     case 'multiple_choice':
       if (a.length < 2) m.push(T('Es braucht mindestens zwei Antworten.', 'At least two answers are needed.'));
@@ -24,11 +24,12 @@ export function maengel(z: Zeile, dialoge?: { has: (n: string) => boolean }): st
     case 'wahr_falsch': if (!['wahr', 'falsch'].includes(r[0]?.toLowerCase())) m.push(T('Leg fest, ob die Aussage stimmt.', 'Say whether the statement is true.')); break;
     case 'lueckentext':
       if (!n) m.push(T('Im Text fehlt eine Lücke (drei Unterstriche ___).', 'The text has no gap (three underscores ___).'));
+      else if (!r.length) m.push(T('Die Lösung fehlt noch.', 'The solution is still missing.'));
       else if (r.length !== n || alleR.length !== n) m.push(T(`${n === 1 ? 'Es gibt eine Lücke' : `Es gibt ${n} Lücken`}, aber ${r.length === 1 ? 'eine Lösung' : `${r.length} Lösungen`}.`, `There ${n === 1 ? 'is one gap' : `are ${n} gaps`} but ${r.length === 1 ? 'one solution' : `${r.length} solutions`}.`));
       if (a.length && r.some((x) => !a.includes(x.split('/')[0].trim()))) m.push(T('Eine Lösung fehlt in der Auswahlliste.', 'A solution is missing from the word list.'));
       break;
     case 'zuordnen': if (a.length < 2 || a.some((x) => !/\S\s*=\s*\S/.test(x))) m.push(T('Es braucht mindestens zwei vollständige Paare.', 'At least two complete pairs are needed.')); break;
-    case 'reihenfolge': if (a.length < 2) m.push(T('Es braucht mindestens zwei Einträge.', 'At least two items are needed.')); break;
+    case 'reihenfolge': if (r[0] === '?') m.push(T('Prüf die Reihenfolge.', 'Check the order.')); if (a.length < 2) m.push(T('Es braucht mindestens zwei Einträge.', 'At least two items are needed.')); break;
     case 'zahl': if (!/^\s*-?\d+([.,]\d+)?\s*((±|\+-)\s*\d+([.,]\d+)?)?\s*$/.test(r[0] ?? '')) m.push(T('Die richtige Zahl fehlt.', 'The correct number is missing.')); break;
     case 'bild_klick': {
       if (!z.medien) m.push(T('Das Bild fehlt.', 'The picture is missing.'));
@@ -46,6 +47,15 @@ export function maengel(z: Zeile, dialoge?: { has: (n: string) => boolean }): st
       break;
   }
   return m;
+}
+/** Die Aufgabe steht, nur die Lösung fehlt: Sie lässt sich gleich in der Liste nachtragen. */
+export function brauchtLoesung(z: Zeile): boolean {
+  if (!maengel(z).length || !z.frage) return false;
+  const a = teile(z.antworten), r = teile(z.richtig);
+  if (z.typ === 'zuordnen') return a.length > 1 && r.length === a.length;
+  if (z.typ === 'reihenfolge') return a.length > 1 && r[0] === '?';
+  if (z.typ === 'multiple_choice') return !r.filter(Boolean).length && a.length > 1 && new Set(a).size === a.length;
+  return z.typ === 'wahr_falsch' ? !r[0] : z.typ === 'zahl' ? !r[0] : z.typ === 'lueckentext' && luecken(z.frage) > 0 && r.filter(Boolean).length < luecken(z.frage);
 }
 /** Alle Antwortzeilen eines Gesprächs, die rund um i zusammengehören. */
 function gruppe(a: string[], i: number): string[] {

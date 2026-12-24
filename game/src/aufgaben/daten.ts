@@ -77,6 +77,8 @@ export function leseCsv(text: string): Zeile[] {
     header: true,
     skipEmptyLines: 'greedy',
     transformHeader: (h) => h.trim().toLowerCase(),
+    // Das Hochkomma setzt der Export vor Formelzeichen, damit Excel sie nicht ausführt
+    transform: (w) => w.replace(/^'(?=[=+\-@])/, ''),
   });
   return erg.data;
 }

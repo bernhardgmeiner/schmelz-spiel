@@ -4,7 +4,7 @@ import { zeigeAufgabe } from '../aufgaben/ansicht';
 import { verkleinere } from '../aufgaben/bild';
 import { leseAufgaben, medienUrl, SPALTEN, type AufgabenTyp, type Zeile } from '../aufgaben/daten';
 import { maengel, teile, luecken, TYPNAMEN } from '../aufgaben/pruefen';
-import { ohneStrich } from '../aufgaben/lesen';
+import { mitBruch, ohneStrich } from '../aufgaben/lesen';
 import { erlaubtesMedium, GRENZEN, neueKennung } from '../aufgaben/quest';
 import { l } from '../i18n';
 import { BEREICHE, PLAETZE } from '../spiel/orte';
@@ -90,7 +90,7 @@ export function bearbeite(alt: Zeile, neu: boolean, bilderFrei: number, fertig: 
       case 'lueckentext': {
         const e = Array.from({ length: luecken(z.frage) }, (_, i) => r[i] ?? '');
         let liste = a.join('; ');
-        const s = () => setze(liste.split(';').map((x) => x.trim()).filter(Boolean).join('|'), e.map((x) => x.trim()).join('|'));
+        const s = () => setze(liste.split(';').map((x) => mitBruch(x.trim())).filter(Boolean).join('|'), e.map((x) => mitBruch(x.trim())).join('|'));
         inhalt.push(...e.map((x, i) => textfeld(T(`Lücke ${i + 1}`, `Gap ${i + 1}`), x, (v) => { e[i] = ohneStrich(v); s(); })),
           textfeld(T('Auswahlliste (freiwillig)', 'Word list (optional)'), liste, (v) => { liste = ohneStrich(v); s(); }, { platzhalter: 'goes; go; going', hilfe: T('Mit Liste wählt man aus, ohne Liste tippt man. Trenn die Wörter mit Strichpunkt, die Lösungen gehören dazu.', 'With a list you choose, without a list you type. Separate the words with semicolons and include the solutions.') }));
         break;
@@ -195,6 +195,6 @@ export function bearbeite(alt: Zeile, neu: boolean, bilderFrei: number, fertig: 
   }
   male(); geaendert();
   w.inhalt.append(form, pruef);
-  const nehmen = () => { z.punkte = String(Math.min(100, Math.max(1, +z.punkte || 10))); w.schliessen(); fertig(z); };
+  const nehmen = () => { if (z.typ === 'reihenfolge') z.richtig = ''; z.punkte = String(Math.min(100, Math.max(1, +z.punkte || 10))); w.schliessen(); fertig(z); };
   w.fuss.append(zeigen, knopf(T('Abbrechen', 'Cancel'), '', w.schliessen), knopf(T('Übernehmen', 'Save task'), 'haupt', nehmen));
 }

@@ -15,7 +15,7 @@ import { bereinige, bereinigeZeilen, GRENZEN, leereQuest, neueKennung, type Ques
 import { alle, entferne, hole, lege } from './aufgaben/speicher';
 import { beiSprachwechsel, l, setzeSprache, sprache, t } from './i18n';
 import { el, frage, knopf, meldung, oeffneFenster } from './ui/dom';
-import { schrittMaterial, uebernimmOffenes } from './werkstatt/material';
+import { gemerkterText, meldeUebernommen, schrittMaterial, uebernimmOffenes, vergissText, ziehTextUm } from './werkstatt/material';
 import { schrittQuest, schrittWeitergeben } from './werkstatt/weitergeben';
 
 const T = (de: string, en: string) => l({ de, en });
@@ -24,6 +24,8 @@ const seite = document.getElementById('werkstatt')!;
 // ---------- Zustand ----------
 let quest: Quest | null = null, schritt = 1, speicherGeht = true, uhr = 0;
 const anzeige = el('span', 'gespeichert');
+/** Fassung, die dieser Tab zuletzt gelesen oder geschrieben hat: Steht im Speicher eine andere, war ein zweiter Tab am Werk */
+let gesehen = 0, reihe: Promise<unknown> = Promise.resolve();
 
 function merke() {
   clearTimeout(uhr);
@@ -32,23 +34,56 @@ function merke() {
   anzeige.textContent = '';
   uhr = window.setTimeout(() => void sichere(), 250);
 }
-async function sichere() {
-  clearTimeout(uhr); uhr = 0;
-  if (!quest) return;
-  try { await lege('bibliothek', quest); speicherGeht = true; anzeige.textContent = T('In diesem Browser gespeichert', 'Saved in this browser'); }
-  catch {
+const sichere = () => { clearTimeout(uhr); uhr = 0; return (reihe = reihe.then(schreibe)); };
+async function schreibe() {
+  const q = quest;
+  if (!q) return;
+  try {
+    const da = await hole('bibliothek', q.id);
+    if (da && da.geaendert !== gesehen) {
+      const alt = q.id; q.id = neueKennung(); ziehTextUm(alt, q.id); q.titel = kopieName(q.titel); if (q === quest) zeige();
+      meldung(T('In zwei Fenstern geändert', 'Changed in two windows'), T('Diese Fassung ist jetzt eine eigene Kopie. Die andere bleibt, wie sie ist.', 'This version is now a separate copy. The other one stays as it is.'));
+    }
+    const fassung = structuredClone(q);
+    await lege('bibliothek', fassung); gesehen = fassung.geaendert;
+    speicherGeht = true; anzeige.textContent = T('In diesem Browser gespeichert', 'Saved in this browser');
+  } catch {
     if (speicherGeht) meldung(T('Speichern geht hier nicht', 'Saving does not work here'), T('Lade deine Quest in Schritt 3 als Datei herunter, bevor du die Seite schließt.', 'Download your quest as a file in step 3 before you close the page.'));
     speicherGeht = false; anzeige.textContent = T('Nicht gespeichert', 'Not saved');
   }
 }
-addEventListener('visibilitychange', () => { if (document.hidden && uhr) void sichere(); });
+addEventListener('visibilitychange', async () => {
+  if (document.hidden) { if (uhr) void sichere(); return; }
+  // Zurück aus einem anderen Tab: Hat der weitergeschrieben und dieser nicht, gilt die neue Fassung
+  const q = quest;
+  if (!q || uhr) return;
+  await reihe;
+  const da = await hole('bibliothek', q.id).catch(() => null);
+  if (da && da.geaendert > gesehen && quest === q && !uhr && !document.querySelector('.fenster')) { quest = da; gesehen = da.geaendert; zeige(); }
+});
 
-function adresse() {
-  const p = quest ? `?quest=${quest.id}${schritt > 1 ? `&schritt=${schritt}` : ''}` : '';
-  history.replaceState(null, '', location.pathname + p);
+/** neu: eigener Eintrag im Verlauf, damit die Zurück-Taste einen Schritt zurückgeht und nicht aus der Werkstatt hinaus */
+function adresse(neu = false) {
+  const p = location.pathname + (quest ? `?quest=${quest.id}${schritt > 1 ? `&schritt=${schritt}` : ''}` : '');
+  if (neu && p !== location.pathname + location.search) history.pushState(null, '', p); else history.replaceState(null, '', p);
 }
-function oeffne(q: Quest, s = 1) { quest = q; schritt = s; zeige(true); }
-async function schliesse() { if (quest) { uebernimmOffenes(quest); if (quest.zeilen.length || quest.titel || quest.tabelle) await sichere(); else if (speicherGeht) await entferne('bibliothek', quest.id).catch(() => {}); } quest = null; zeige(true); }
+function oeffne(q: Quest, s = 1, neu = true) { quest = q; gesehen = q.geaendert; schritt = s; if (neu) adresse(true); zeige(true); }
+async function schliesse(neu = true) {
+  const q = quest;
+  if (q) {
+    if (q.zeilen.length || q.titel || q.tabelle || gemerkterText(q.id).trim()) { if (uhr) await sichere(); else await reihe; }
+    else if (speicherGeht) { clearTimeout(uhr); uhr = 0; await reihe; await entferne('bibliothek', q.id).catch(() => {}); }
+  }
+  quest = null; if (neu) adresse(true); zeige(true);
+}
+const ausAdresse = () => { const p = new URLSearchParams(location.search); return { id: p.get('quest'), s: Math.min(3, Math.max(1, Math.floor(Number(p.get('schritt'))) || 1)) }; };
+addEventListener('popstate', async () => {
+  const { id, s } = ausAdresse();
+  if (quest && id === quest.id) { schritt = s; zeige(true); return; }
+  await schliesse(false);
+  const q = id ? await hole('bibliothek', id).catch(() => null) : null;
+  if (q) oeffne(q, s, false);
+});
 
 // ---------- Gerüst ----------
 function kopf(): HTMLElement {
@@ -65,8 +100,14 @@ function zeige(nachOben = false) {
 const SCHRITTE = (): string[] => [T('Material', 'Material'), T('Quest', 'Quest'), T('Weitergeben', 'Share')];
 function geheZu(n: number) {
   if (!quest) return;
-  if (schritt === 1) uebernimmOffenes(quest);
-  merke(); schritt = n; zeige(true);
+  if (schritt === 1) {
+    const r = uebernimmOffenes(quest);
+    if (r?.erkannt) { merke(); meldeUebernommen(r); }
+    // Hier fehlt noch etwas: stehen bleiben und zeigen, was. Der nächste Klick geht weiter.
+    if (r && !r.erkannt && !quest.zeilen.length) { meldung(T('Noch keine Aufgabe erkannt', 'No task recognised yet'), T('Dein Text steht noch im Feld. Rechts siehst du, was fehlt.', 'Your text is still in the field. The preview shows what is missing.')); return; }
+    if (r?.erkannt && r.ohneLoesung) { zeige(); seite.querySelector('.aufgaben')?.scrollIntoView({ block: 'start' }); seite.querySelector<HTMLElement>('.nachtrag :is(button, input, select)')?.focus({ preventScroll: true }); return; }
+  }
+  schritt = n; adresse(true); zeige(true);
   (seite.querySelector('h1') as HTMLElement | null)?.focus({ preventScroll: true });
 }
 function zeigeSchritte(q: Quest) {
@@ -77,10 +118,12 @@ function zeigeSchritte(q: Quest) {
     return el('li', '', b);
   }));
   const h1 = el('h1', '', q.titel || T('Neue Quest', 'New quest')); h1.tabIndex = -1;
-  const umgebung = { merke, neuZeichnen: () => zeige(), titel: () => { h1.textContent = q.titel || T('Neue Quest', 'New quest'); } };
-  const inhalt = schritt === 1 ? schrittMaterial(q, umgebung) : schritt === 2 ? schrittQuest(q, umgebung) : schrittWeitergeben(q);
   const zurueck = schritt > 1 ? knopf(T('Zurück', 'Back'), '', () => geheZu(schritt - 1)) : null;
-  const weiter = schritt < 3 ? knopf(schritt === 1 ? T('Weiter: Quest benennen', 'Next: name the quest') : T('Weiter: an die Klasse geben', 'Next: share with your class'), 'haupt gross', () => geheZu(schritt + 1)) : null;
+  const name = () => (schritt === 1 ? T('Weiter: Quest benennen', 'Next: name the quest') : T('Weiter: an die Klasse geben', 'Next: share with your class'));
+  const weiter = schritt < 3 ? knopf(name(), 'haupt gross weiter', () => geheZu(schritt + 1)) : null;
+  const umgebung = { merke, neuZeichnen: () => zeige(), titel: () => { h1.textContent = q.titel || T('Neue Quest', 'New quest'); },
+    weiter: (haupt: boolean, uebernimmt: boolean) => { weiter?.classList.toggle('haupt', haupt); if (weiter) weiter.lastElementChild!.textContent = uebernimmt ? T('Übernehmen und weiter', 'Add and continue') : name(); } };
+  const inhalt = schritt === 1 ? schrittMaterial(q, umgebung) : schritt === 2 ? schrittQuest(q, umgebung) : schrittWeitergeben(q, speicherGeht);
   seite.replaceChildren(kopf(), el('div', 'quest-kopf', h1, anzeige, knopf(T('Alle Quests', 'All quests'), 'klein', () => void schliesse())), el('div', 'schritt-leiste', leiste), inhalt,
     el('div', 'schritt-fuss', zurueck, weiter));
 }
@@ -113,11 +156,11 @@ async function zeigeStart() {
     const titel = knopf(q.titel || t().ohneTitel, 'quest-titel', () => oeffne(q));
     const spiel = el('a', 'knopf-klein', T('Spielen', 'Play')); spiel.href = `./index.html?probe=${q.id}`; spiel.target = '_blank';
     const n = q.zeilen.length;
-    return el('div', 'quest-karte', el('div', '', titel, el('small', '', `${n === 1 ? T('1 Aufgabe', '1 task') : T(`${n} Aufgaben`, `${n} tasks`)} · ${new Intl.DateTimeFormat(sprache() === 'de' ? 'de-AT' : 'en-GB', { dateStyle: 'medium' }).format(q.geaendert)}`)),
+    return el('div', 'quest-karte', el('div', '', titel, el('small', '', `${n === 1 ? T('1 Aufgabe', '1 task') : T(`${n} Aufgaben`, `${n} tasks`)} · ${new Intl.DateTimeFormat(sprache() === 'de' ? 'de-AT' : 'en-GB', { dateStyle: 'medium' }).format(q.geaendert)}${gemerkterText(q.id).trim() ? ` · ${T('Text noch nicht übernommen', 'text not added yet')}` : ''}`)),
       el('div', 'reihe', n ? spiel : null, knopf(T('Bearbeiten', 'Edit'), 'klein', () => oeffne(q)),
         knopf(T('Weitergeben', 'Share'), 'klein', () => oeffne(q, 3)),
         knopf(T('Kopie', 'Copy'), 'klein', async () => { await lege('bibliothek', { ...structuredClone(q), id: neueKennung(), titel: kopieName(q.titel), geaendert: Date.now() }); zeige(); }),
-        knopf(T('Löschen', 'Delete'), 'klein warn', () => frage(T('Quest löschen?', 'Delete quest?'), T(`„${q.titel || t().ohneTitel}“ verschwindet aus diesem Browser und lässt sich nicht zurückholen. Links und Dateien, die du schon verteilt hast, funktionieren weiter.`, `“${q.titel || t().ohneTitel}” disappears from this browser and cannot be restored. Links and files you have already shared keep working.`), T('Löschen', 'Delete'), async () => { await entferne('bibliothek', q.id); zeige(); }))));
+        knopf(T('Löschen', 'Delete'), 'klein warn', () => frage(T('Quest löschen?', 'Delete quest?'), T(`„${q.titel || t().ohneTitel}“ verschwindet aus diesem Browser und lässt sich nicht zurückholen. Links und Dateien, die du schon verteilt hast, funktionieren weiter.`, `“${q.titel || t().ohneTitel}” disappears from this browser and cannot be restored. Links and files you have already shared keep working.`), T('Löschen', 'Delete'), async () => { await entferne('bibliothek', q.id); vergissText(q.id); zeige(); }))));
   }));
 }
 const kopieName = (s: string) => `${(s || t().ohneTitel).slice(0, GRENZEN.titel - 9)} (${T('Kopie', 'copy')})`;
@@ -162,12 +205,8 @@ async function altenEntwurfHolen() {
 
 async function start() {
   await altenEntwurfHolen();
-  const p = new URLSearchParams(location.search), id = p.get('quest');
-  if (id) {
-    const q = await hole('bibliothek', id).catch(() => null);
-    if (q) { oeffne(q, Math.min(3, Math.max(1, Number(p.get('schritt')) || 1))); return; }
-  }
-  zeige();
+  const { id, s } = ausAdresse(), q = id ? await hole('bibliothek', id).catch(() => null) : null;
+  if (q) oeffne(q, s, false); else zeige();
 }
-beiSprachwechsel(() => { if (quest && schritt === 1) uebernimmOffenes(quest); zeige(); });
+beiSprachwechsel(() => zeige());
 void start();

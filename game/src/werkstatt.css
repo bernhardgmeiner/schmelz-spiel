@@ -39,8 +39,8 @@
 .schritte button.an b { background: var(--orange); color: var(--tinte); }
 .schritt { display: grid; gap: 1.2rem; margin-top: 1rem; }
 .schritt > * { min-width: 0; }
-.schritt-fuss { display: flex; flex-wrap: wrap; gap: .7rem; margin-top: 1.6rem; }
-.schritt-fuss .haupt { margin-left: auto; }
+.schritt-fuss { position: sticky; bottom: 0; z-index: 4; display: flex; flex-wrap: wrap; gap: .7rem; margin: 1.6rem -1.2rem 0; padding: .6rem 1.2rem; background: var(--papier2); }
+.schritt-fuss .weiter { margin-left: auto; }
 
 /* Material */
 .wege { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: -.5rem; }
@@ -75,6 +75,16 @@
 .loesung span { overflow-wrap: anywhere; }
 .loesung .ok { color: var(--gut); font-weight: 700; }
 .loesung .ok::before { content: "✓ "; }
+.nachtrag { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .35rem; }
+.seite main .nachtrag :is(input, select) { width: 11rem; max-width: 100%; min-height: 2.4rem; padding: .3em .6em; }
+.seite main .nachtrag button { text-align: left; }
+.seite main .nachtrag button[aria-pressed="true"] { background: var(--gut); border-color: var(--gut); color: #fff; }
+.nachtrag-paar { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .8rem; }
+.nachtrag-paar span { flex: 0 1 12rem; }
+.nachtrag-folge { flex: 1 1 100%; margin: 0; padding-left: 1.4rem; }
+.nachtrag-folge button { margin-right: .6rem; }
+.aufgabe.offen { box-shadow: inset 4px 0 0 var(--orange); }
+.vorschau .warnkasten p { margin: 0 0 .5rem; }
 .anleitung { margin: 0 0 .8rem; padding-left: 1.3rem; }
 .anleitung li, .achtung li { padding: .12rem 0; }
 .achtung { margin: .6rem 0 0; padding-left: 1.2rem; font-size: .97rem; }
@@ -107,6 +117,8 @@ summary { cursor: pointer; font: 600 1rem var(--titel); padding: .35rem 0; }
 .probe { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
 .probe > div { flex: 1 1 18rem; }
 .probe p { margin: 0; }
+.seite .probe a.knopf-link { background: #fff; }
+.seite .probe a.knopf-link:hover { background: var(--papier); }
 canvas.qr { display: block; width: min(17rem, 100%); height: auto; image-rendering: pixelated; border-radius: 8px; margin: .8rem 0; }
 .qr-fenster canvas.qr { width: min(78vh, 100%); margin: 0 auto; }
 

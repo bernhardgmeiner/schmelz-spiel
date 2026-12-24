@@ -52,12 +52,16 @@ async function pruefe() {
   let gueltig = 0, fremd = false;
   for (const c of codes) {
     const r = leseCode(c);
-    if (!r || typeof r.inhalt.paket !== 'string' || typeof r.inhalt.datum !== 'string' || !Array.isArray(r.inhalt.loesungen)) {
+    // Ein gebastelter Code darf nicht die Tabelle der ganzen Klasse verhindern
+    if (!r || typeof r.inhalt.paket !== 'string' || typeof r.inhalt.datum !== 'string' || typeof r.inhalt.kuerzel !== 'string' || !Array.isArray(r.inhalt.loesungen)
+      || !r.inhalt.loesungen.every((x) => Array.isArray(x) && typeof x[0] === 'string' && Number.isFinite(x[1]) && Number.isFinite(x[2]))) {
       const td = el('td', '', T(`Beginnt mit ${c.slice(0, 22)}…`, `Starts with ${c.slice(0, 22)}…`)); td.colSpan = 5;
       body.append(el('tr', '', td, el('td', 'nein', T('nicht lesbar', 'not readable')), el('td', '', T('Unvollständig kopiert?', 'Copied incompletely?'))));
       continue;
     }
-    const { inhalt: i, echt } = r, quest = quests.get(i.paket);
+    const { inhalt: i, echt } = r;
+    i.kuerzel = i.kuerzel.slice(0, 40); i.datum = i.datum.slice(0, 10); i.paket = i.paket.slice(0, 80); i.loesungen = i.loesungen.slice(0, 500).map(([id, p, v]) => [id.slice(0, 40), p, v]);
+    const quest = quests.get(i.paket);
     if (echt) gueltig++;
     if (istQuestPaket(i.paket) && !quest) fremd = true;
     const imPaket = quest?.aufgaben ?? aufgaben.filter((a) => a.pakete.includes(i.paket)), punkte = i.loesungen.reduce((s, x) => s + x[1], 0);

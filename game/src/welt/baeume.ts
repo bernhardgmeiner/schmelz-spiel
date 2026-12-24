@@ -112,12 +112,14 @@ function krone(art: number, saat: number, kahl = false): THREE.BufferGeometry {
 }
 
 function stamm(art: number): THREE.BufferGeometry {
-  const t: THREE.BufferGeometry[] = [], ast = (a: THREE.Vector3, e: THREE.Vector3, r0: number, r1: number, s: number) => { const d = e.clone().sub(a), l = d.length(); t.push(new THREE.CylinderGeometry(r1, r0, l, s, 1, true).translate(0, l / 2, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())).translate(a.x, a.y, a.z)); };
+  const t: THREE.BufferGeometry[] = [], ast = (a: THREE.Vector3, e: THREE.Vector3, r0: number, r1: number, s: number) => { const d = e.clone().sub(a), l = d.length(), z = new THREE.CylinderGeometry(r1, r0, l, s, 1, true), uv = z.getAttribute('uv') as THREE.BufferAttribute, um = Math.max(1, Math.round(r0 * 82));
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * um, uv.getY(i) * l * 13); // Rinde läuft rund um den Stamm (in Metern bei mittlerer Baumhöhe), ohne Naht
+    t.push(z.translate(0, l / 2, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())).translate(a.x, a.y, a.z)); };
   const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   if (art === 3) { ast(v(0, 0, 0), v(0.004, 0.6, -0.003), 0.021, 0.013, 10); ast(v(0.004, 0.6, -0.003), v(0, 0.96, 0), 0.013, 0.004, 7); for (const { a, e } of kiefernAeste()) ast(a, e, 0.0035 + e.distanceTo(a) * 0.016, 0.0015, 5); }
   else if (art === 1) ast(v(0, 0, 0), v(0, 0.95, 0), 0.022, 0.004, 7);
   else { const d = art === 2 ? 0.013 : 0.019; ast(v(0, 0, 0), v(0.008, 0.34, 0.004), d * 1.25, d * 0.82, 12); ast(v(0.008, 0.34, 0.004), v(-0.01, 0.75, 0), d * 0.8, d * 0.28, 7); for (let i = 0; i < 6; i++) { const w = i * 2.4, y = 0.31 + i * 0.05, l = 0.2 - i * 0.012; ast(v(0, y, 0), v(Math.cos(w) * l, y + 0.2, Math.sin(w) * l), d * 0.42, d * 0.12, 5); } }
-  const g = mergeGeometries(t); g.deleteAttribute('uv'); return g;
+  return mergeGeometries(t);
 }
 
 /** Blätter wiegen sich leicht im Wind. */
@@ -148,7 +150,7 @@ export class Baeume {
       const mein = liste.map((b, i) => [b, i] as const).filter(([b]) => b[3] === art).map(([, i]) => i), n = Math.max(1, mein.length), max = Math.min(n, 260);
       const map = tex[art === 3 ? 2 : art === 1 ? 1 : 0], kg = krone(art, 7 + art, winter), sg = stamm(art);
       const km = new THREE.MeshLambertMaterial({ map, vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.5 }); wind(km, 0.006);
-      const rinde = belege(new THREE.MeshLambertMaterial({ color: art === 2 ? 0xd8d4ca : art === 3 ? 0x6b6058 : winter ? 0x6a5f55 : 0x7b7064 }), { art: 'aussen', stoff: 'rinde' });
+      const rinde = belege(new THREE.MeshLambertMaterial({ color: art === 2 ? 0xd8d4ca : art === 3 ? 0x6b6058 : winter ? 0x6a5f55 : 0x7b7064 }), { art: 'aussen', stoff: 'rinde', rund: true });
       const S = new THREE.InstancedMesh(sg, rinde, max), K = new THREE.InstancedMesh(kg, km, max);
       K.setColorAt(0, this.farben[0]); // legt den Farbpuffer an
       const F = this.fernNetz(this.aufnahme(renderer, kg, sg, map), n, art === 2);

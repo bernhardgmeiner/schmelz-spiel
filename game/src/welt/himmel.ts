@@ -18,8 +18,8 @@ const TABELLE: Stimmung[] = [
   { h: 0, oben: 0x050b20, horizont: 0x141f3e, sonne: 0x9db7ff, staerke: 0.34, hemiOben: 0x55689c, hemiUnten: 0x23283c, hemi: 0.5, nacht: 1 },
   { h: 5.2, oben: 0x101d42, horizont: 0x4c527c, sonne: 0xa9b8f0, staerke: 0.34, hemiOben: 0x6176b2, hemiUnten: 0x2c3149, hemi: 0.55, nacht: 0.9 },
   { h: 7, oben: 0x3b76ba, horizont: 0xf6cfa6, sonne: 0xffbd7c, staerke: 4.0, hemiOben: 0xb4cdf6, hemiUnten: 0x8f7a68, hemi: 1.25, nacht: 0.15 },
-  { h: 9.5, oben: 0x2c70be, horizont: 0xc3dcec, sonne: 0xfff1da, staerke: 5.6, hemiOben: 0xc9dcfa, hemiUnten: 0x9a9384, hemi: 1.55, nacht: 0 },
-  { h: 16, oben: 0x2b6cba, horizont: 0xc8deea, sonne: 0xffedcf, staerke: 5.5, hemiOben: 0xc9dcfa, hemiUnten: 0x9a9384, hemi: 1.55, nacht: 0 },
+  { h: 9.5, oben: 0x2c70be, horizont: 0xc3dcec, sonne: 0xfff1da, staerke: 5.6, hemiOben: 0xd2def2, hemiUnten: 0xa39a88, hemi: 1.55, nacht: 0 },
+  { h: 16, oben: 0x2b6cba, horizont: 0xc8deea, sonne: 0xffedcf, staerke: 5.5, hemiOben: 0xd2def2, hemiUnten: 0xa39a88, hemi: 1.55, nacht: 0 },
   { h: 18.8, oben: 0x3a5f98, horizont: 0xf2bd8c, sonne: 0xffa662, staerke: 3.6, hemiOben: 0xa9b6d8, hemiUnten: 0x7e6c5e, hemi: 1.0, nacht: 0.45 },
   { h: 20.5, oben: 0x121e44, horizont: 0x5f4a72, sonne: 0xa8a8e8, staerke: 0.4, hemiOben: 0x5f6cae, hemiUnten: 0x2c2a40, hemi: 0.52, nacht: 0.95 },
   { h: 24, oben: 0x050b20, horizont: 0x141f3e, sonne: 0x9db7ff, staerke: 0.34, hemiOben: 0x55689c, hemiUnten: 0x23283c, hemi: 0.5, nacht: 1 },
@@ -157,7 +157,10 @@ export class Himmel {
     (this.szene.fog as THREE.Fog).color.copy(hor).lerp(oben, 0.2);
     // Sonnenbahn: Osten (+x) über Süden (+z) nach Westen (-x); nachts steht der Mond im Süden
     const tag = h > 6 && h < 20, w = tag ? ((h - 6) / 14) * Math.PI : 1.15;
-    this.richtung.set(Math.cos(w), Math.max(0.26, Math.sin(w) * 0.95), 0.62 * Math.sin(w) - 0.12).normalize(); this.schattenNeu = true;
+    // Im Herbst und Winter steht die Sonne tiefer: lange Schatten, wärmeres Licht
+    const jz = jahreszeit(), tief = tag ? (jz === 'herbst' ? 0.7 : jz === 'winter' ? 0.6 : jz === 'fruehling' ? 0.88 : 1) : 1;
+    if (tag && tief < 0.8) sf.lerp(new THREE.Color(jz === 'herbst' ? 0xffcf96 : 0xffe2c0), 0.4 * (1 - this.nacht));
+    this.richtung.set(Math.cos(w), Math.max(0.26, Math.sin(w) * 0.95 * tief), 0.62 * Math.sin(w) - 0.12).normalize(); this.schattenNeu = true;
     this.sonne.color.copy(sf); this.sonne.intensity = zahl(a.staerke, b.staerke); this.sonne2.shadow.intensity = this.sonne.shadow.intensity = 1 - 0.45 * this.nacht;
     this.hemi.color.copy(mix(a.hemiOben, b.hemiOben)); this.hemi.groundColor.copy(mix(a.hemiUnten, b.hemiUnten)); this.hemi.intensity = zahl(a.hemi, b.hemi);
     if (jahreszeit() === 'winter') this.hemi.groundColor.lerp(new THREE.Color(0xdfe8f2), 0.45 * (1 - this.nacht));

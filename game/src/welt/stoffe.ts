@@ -159,9 +159,11 @@ export function schattenFilter() {
   const C = THREE.ShaderChunk as unknown as Record<string, string>;
   const neu = /* glsl */ `
 			vec2 texelSize = vec2( 1.0 ) / shadowMapSize; vec2 uv = shadowCoord.xy; vec2 e = texelSize * floor( shadowRadius );
-			float ecken = texture2DCompare( shadowMap, uv - e, shadowCoord.z ) + texture2DCompare( shadowMap, uv + vec2( e.x, -e.y ), shadowCoord.z ) + texture2DCompare( shadowMap, uv + vec2( -e.x, e.y ), shadowCoord.z ) + texture2DCompare( shadowMap, uv + e, shadowCoord.z ) + texture2DCompare( shadowMap, uv, shadowCoord.z );
+			float w = fract( 52.9829189 * fract( dot( gl_FragCoord.xy + fract( shadowRadius ) * 16.0 * vec2( 5.588, 3.167 ), vec2( 0.06711056, 0.00583715 ) ) ) ) * 6.2832;
+			vec2 e1 = vec2( cos( w ), sin( w ) ) * e * 1.2, e2 = vec2( -e1.y, e1.x ); // auch die Vorprobe dreht sich mit, sonst entstehen Klötzchen im Raster des Schattenbilds
+			float ecken = texture2DCompare( shadowMap, uv - e1, shadowCoord.z ) + texture2DCompare( shadowMap, uv + e1, shadowCoord.z ) + texture2DCompare( shadowMap, uv - e2, shadowCoord.z ) + texture2DCompare( shadowMap, uv + e2, shadowCoord.z ) + texture2DCompare( shadowMap, uv, shadowCoord.z );
 			if ( ecken < 0.01 || ecken > 4.99 ) shadow = ecken * 0.2; else {
-				float w = fract( 52.9829189 * fract( dot( gl_FragCoord.xy + fract( shadowRadius ) * 16.0 * vec2( 5.588, 3.167 ), vec2( 0.06711056, 0.00583715 ) ) ) ) * 6.2832; shadow = 0.0;
+				shadow = 0.0; w += 0.6;
 				for ( int i = 0; i < 6; i ++ ) { float a = w + float( i ) * 2.39996; shadow += texture2DCompare( shadowMap, uv + vec2( cos( a ), sin( a ) ) * sqrt( ( float( i ) + 0.5 ) / 6.0 ) * e * 1.25, shadowCoord.z ); }
 				shadow = ( shadow + ecken * 0.4 ) / 8.0; }
 `;
@@ -218,6 +220,7 @@ void stoffLesen(){
   gTex=texture(uStapel,vec3(u,float(i)));
   gFarbe=texture(uFarbe,vec3(u,float(i))).rgb; gFarbe*=gFarbe*4.;
   float gross=texture(uFarbe,vec3(u*.137+.31,float(i)),3.).g; gFarbe*=mix(1.,gross*gross*4.,.5); // große, weiche Flecken gegen sichtbare Wiederholung
+  if(i==2){ float f=texture(uFarbe,vec3(vWP.xz*.035,1.),2.).g, f2=texture(uFarbe,vec3(vWP.xz*.011+.4,1.),1.).g; gFarbe*=.72+f*.36+f2*.2; } // Linoleum: große, weiche Helligkeitsunterschiede wie bei begangenem Boden
   #ifdef RAND
   { // Wege aus Kies und Erde fransen zum Rasen hin aus, Asphalt nur leicht: keine messerscharfen Kanten
     float st=i==17||i==13?1.:i==16?.4:0.;
@@ -225,7 +228,7 @@ void stoffLesen(){
   #endif
   #ifdef TRAMPEL
   { // am Wegrand und an Hauswänden ist der Rasen abgetreten und erdig
-    float gm=texture(uMaske,(vWP.xz+330.)/660.).r; if(gm<.97){ float n=texture(uFarbe,vec3(vWP.xz*.21,8.)).g; float e=smoothstep(.95,.35,gm+(n-.5)*.5); vec3 erde=texture(uFarbe,vec3(vWP.xz*.5,13.)).rgb; erde*=erde*4.; gFarbe=mix(gFarbe,erde*vec3(.62,.50,.36),e*.75); } }
+    float gm=texture(uMaske,(vWP.xz+330.)/660.).r; if(gm<.97){ float n=texture(uFarbe,vec3(vWP.xz*.21,8.)).g; float e=smoothstep(.72,.25,gm+(n-.5)*.5); vec3 erde=texture(uFarbe,vec3(vWP.xz*.5,13.)).rgb; erde*=erde*4.; gFarbe=mix(gFarbe,erde*vec3(.50,.44,.30),e*.5); } }
   #endif
   vec3 dx=dFdx(vWP), dy=dFdy(vWP); vec2 ux=dFdx(vS), uy=dFdy(vS);
   float det=ux.x*uy.y-ux.y*uy.x;
@@ -240,7 +243,7 @@ float drin(vec3 p){ float a=abs(p.x); if(p.y>12.1||p.z<.2||p.z>82.9) return 0.; 
 const KOPF_V = DRIN + /* glsl */ `
 attribute float stoff; varying vec3 vWP; varying vec3 vWN; varying vec2 vS; flat varying float vStoff; varying float vDrin; uniform vec3 uGMin, uGGr;`;
 
-export interface StoffOpt { art: 'innen' | 'aussen' | 'beide'; stoff?: Stoff | null; spiegel?: Spiegel; welt?: boolean; /** Bodenlage: franst zum Rasen hin aus */ rand?: boolean; /** Rasen: am Wegrand abgetreten */ trampel?: boolean }
+export interface StoffOpt { art: 'innen' | 'aussen' | 'beide'; stoff?: Stoff | null; spiegel?: Spiegel; welt?: boolean; /** Bodenlage: franst zum Rasen hin aus */ rand?: boolean; /** Rasen: am Wegrand abgetreten */ trampel?: boolean; /** Stämme: Stoff läuft nach den eigenen Koordinaten rundherum */ rund?: boolean }
 
 /** Erweitert ein Basic- (innen) oder Lambert-Material (aussen, beide) um Oberflächen und Raumlicht. */
 export function belege<T extends THREE.MeshBasicMaterial | THREE.MeshLambertMaterial>(m: T, o: StoffOpt): T {
@@ -255,7 +258,7 @@ export function belege<T extends THREE.MeshBasicMaterial | THREE.MeshLambertMate
         mm=modelMatrix*instanceMatrix;
       #endif
       vWP=(mm*vec4(transformed,1.)).xyz; vWN=normalize(mat3(mm)*${nrm});
-      ${fest === null ? 'vStoff=stoff; vS=uv;' : `vStoff=float(${fest}); { vec3 a=abs(vWN); vS=a.y>a.x&&a.y>a.z?vWP.xz:a.x>a.z?vWP.zy:vWP.xy; }`}
+      ${fest === null ? 'vStoff=stoff; vS=uv;' : o.rund ? `vStoff=float(${fest}); vS=uv;` : `vStoff=float(${fest}); { vec3 a=abs(vWN); vS=a.y>a.x&&a.y>a.z?vWP.xz:a.x>a.z?vWP.zy:vWP.xy; }`}
       vec3 mi=mm[3].xyz; ${o.welt ? 'mi=vWP;' : ''} vDrin=drin(mi); }`);
     s.fragmentShader = KOPF_F + '\n' + s.fragmentShader
       .replace('#include <color_fragment>', '#include <color_fragment>\n stoffLesen(); diffuseColor.rgb*=gFarbe; diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.6,.1))),diffuseColor.rgb,.86);')
@@ -278,7 +281,7 @@ export function belege<T extends THREE.MeshBasicMaterial | THREE.MeshLambertMate
   if (o.spiegel) m.defines = { ...(m.defines ?? {}), SPIEGEL: '' };
   if (o.rand) m.defines = { ...(m.defines ?? {}), RAND: '' };
   if (o.trampel) m.defines = { ...(m.defines ?? {}), TRAMPEL: '' };
-  m.customProgramCacheKey = () => `st-${o.art}-${fest}-${o.spiegel ? 1 : 0}-${o.welt ? 1 : 0}`;
+  m.customProgramCacheKey = () => `st-${o.art}-${fest}-${o.spiegel ? 1 : 0}-${o.welt ? 1 : 0}-${o.rand ? 1 : 0}${o.trampel ? 1 : 0}${o.rund ? 1 : 0}`;
   return m;
 }
 

@@ -92,7 +92,7 @@ const vec3 L=vec3(.2126,.7152,.0722);
 vec3 stauch(vec3 c){ c*=vBel; return c/(1.+dot(c,L)); }
 void main(){ vec2 u=vUv+uJit; vec3 m0=texture2D(tBild,u).rgb; vec3 f=vec3(1.);
   #ifdef MIT_AO
-  { float ao=mix(1.,texture2D(tAo,u).r,uAo); ao=mix(ao,1.,smoothstep(.9,2.6,dot(m0,L)*vBel)*.7); f=ao*mix(vec3(.93,.96,1.02),vec3(1.),ao); } // direkt besonnte Flächen und Lampen bleiben hell
+  { float ao=mix(1.,texture2D(tAo,u).r,uAo); ao=mix(ao,1.,smoothstep(.9,2.6,dot(m0,L)*vBel)*.7); f=ao*mix(vec3(.98,.96,.94),vec3(1.),ao); } // direkt besonnte Flächen und Lampen bleiben hell
   #endif
   vec3 m=stauch(m0*f), a=stauch(texture2D(tBild,u+vec2(uPx.x,0.)).rgb*f), b=stauch(texture2D(tBild,u-vec2(uPx.x,0.)).rgb*f), c=stauch(texture2D(tBild,u+vec2(0.,uPx.y)).rgb*f), d=stauch(texture2D(tBild,u-vec2(0.,uPx.y)).rgb*f);
   // Farbbereich der Nachbarschaft (Kreuz)

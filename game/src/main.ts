@@ -679,7 +679,7 @@ function messe(dt: number) {
   if (messung < 0.8) return;
   const fps = bilder / messung, dauer = messung;
   bilder = messung = 0;
-  const kleinste = [0.6, 0.78, 0.88][stufe];
+  const kleinste = [0.6, 0.72, 0.8][stufe]; // mit zeitlicher Glättung fällt kleineres Rechnen kaum auf
   if (fps < 29 && dichte > kleinste) {
     if (ruhigeZeit < 6) dichteMax = Math.max(kleinste, dichte - 0.05); // Diese Auflösung war zu viel
     ruhigeZeit = 0; setzeDichte(Math.max(kleinste, dichte * THREE.MathUtils.clamp(Math.sqrt(fps / 34), 0.8, 0.95)));

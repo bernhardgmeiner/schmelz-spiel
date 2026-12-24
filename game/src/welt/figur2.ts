@@ -64,6 +64,13 @@ let spielerFigur: Figur | null = null;
 
 /** Stufe 0 = niedrig: Baukastenfiguren behalten. Darf jederzeit gerufen werden. */
 export function setzeFigurenStufe(n: number) { aus = n <= 0; if (!aus && wartend.size) lade(); }
+/** Dateien schon holen, während die Welt gebaut wird */
+export function figurenVorladen() { if (!aus && stand.einst.qualitaet !== 'niedrig') void lade(); }
+/** Wartet, bis alle Figuren eingesetzt sind, höchstens ms. So werden ihre Grafikprogramme mit den übrigen gebündelt übersetzt. */
+export async function figurenEingesetzt(ms: number) {
+  const ende = performance.now() + ms;
+  while (!aus && wartend.size && performance.now() < ende) await new Promise((r) => setTimeout(r, 30));
+}
 export const figurenBereit = () => !!verzeichnis && !!bewegung;
 
 /** Grundkörper, die sich die Spieler:in aussuchen kann */

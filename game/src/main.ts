@@ -24,7 +24,7 @@ import { paketName, zeigeCode, zeigeEinstellungen, zeigeFigur, zeigeHilfe, zeige
 import { baueWelt, type Welt } from './welt';
 import { DACH_Y, stockwerk } from './welt/masse';
 import { bildketteMoeglich, bildtonEinrichten, Nach } from './welt/nach';
-import { setzeFigurenStufe } from './welt/figur2';
+import { figurenEingesetzt, figurenVorladen, setzeFigurenStufe } from './welt/figur2';
 import { programmeFertig, schattenFilter } from './welt/stoffe';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -40,6 +40,8 @@ try {
   throw e;
 }
 schattenFilter();
+// Die Fehlerprüfung der Grafikprogramme hält beim Laden sekundenlang auf und nützt nur beim Entwickeln
+renderer.debug.checkShaderErrors = import.meta.env.DEV;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.needsUpdate = true;
@@ -121,6 +123,7 @@ function balken(a: number) {
 }
 
 async function laden() {
+  figurenVorladen();
   await Promise.all([RAPIER.init(), document.fonts.load('700 20px "Bricolage Grotesque Variable"').catch(() => {})]);
   balken(0.1);
   physik = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
@@ -162,6 +165,7 @@ async function laden() {
   foto = new Fotomodus(renderer, szene, kamera, spieler, eingabe, () => { document.body.classList.remove('foto-an'); eingabeRegeln(); });
   buehne(true);
   setzeStufe(wunschStufe());
+  await figurenEingesetzt(6000);
   physik.step();
   welt.sichtbarkeit(kamera.position);
   // Alle Grafikprogramme auf einmal anmelden, die Grafikkarte übersetzt sie gleichzeitig

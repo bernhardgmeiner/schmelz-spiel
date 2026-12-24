@@ -12,6 +12,7 @@ import type { Himmel } from './himmel';
 import { ladeBild, ladeKarte, Maske, type Karte, type P2 } from './karte';
 import { LAMPEN } from './stoffe';
 import { HARTPLATZ, STADION } from './masse';
+import { korb, sportplatz, sportplatzBaeume } from './sportplatz';
 import { christbaum, blumen } from './schmuck';
 import { jahreszeit } from '../kern/stand';
 
@@ -47,12 +48,12 @@ export async function baueUmgebung(b: Bauer, physik: RAPIER.World, himmel: Himme
   gruppe.add(wiese(luft, zeit), baueHaeuser(karte, physik, winter));
   wegeUndPlaetze(lagen, maske, karte, winter);
   b.in('aussen', 'matt', () => {
-    LAMPEN.length = 0; vorplatz(b, winter); universitaet(b, lagen, gruppe, winter); hartplatz(b, lagen, winter); sportplaetze(b, karte);
+    LAMPEN.length = 0; vorplatz(b, winter); universitaet(b, lagen, gruppe, winter); sportplatz(b, lagen, gruppe, zeit); sportplaetze(b, karte);
     schulgarten(b, winter); kleingaerten(b, karte, zufall, winter); haltestelle(b); laternen(b, himmel);
     if (winter) christbaum(b, 11.5, 0, -14.5, 1.15);
   });
   gruppe.add(lagen.fertig());
-  const liste = baumliste(karte), baeume = new Baeume(renderer, physik, liste, zeit), gras = new Gras(maske, zeit, liste);
+  const liste = sportplatzBaeume(baumliste(karte), zeit), baeume = new Baeume(renderer, physik, liste, zeit), gras = new Gras(maske, zeit, liste);
   gruppe.add(baeume.gruppe, gras.gruppe); huegel(gruppe, winter);
   return { gruppe, update: (p) => { baeume.update(p); gras.update(p); } };
 }
@@ -64,7 +65,7 @@ function baumliste(k: Karte): Baum[] {
     if (Math.abs(x) < 17.5 && z > 55 && z < 114) return false; // Turnsaal und Garten
     if (Math.abs(x) < 15.5 && z > -23 && z < 0) return false; // Vorplatz
     if (Math.abs(x - sx) < 45 && z < -34 && z > -216) return Math.hypot(Math.max(0, Math.abs(x - sx) - 0), Math.max(0, -80 - z > 0 && z > -170 ? 0 : z > -80 ? z + 80 : -170 - z)) > 47;
-    if (x > HARTPLATZ.x - 19 && x < HARTPLATZ.x + 19 && z > 0 && z < 66) return false;
+    if (Math.abs(x - HARTPLATZ.x) < HARTPLATZ.b / 2 + 0.2 && Math.abs(z - HARTPLATZ.z) < HARTPLATZ.l / 2 + 0.5) return false;
     return !(x > 47 && x < 54 && z > -30 && z < 120 && Math.abs(x - 51) < 1.6);
   };
   return k.baeume.filter(([x, z]) => frei(x, z)).map(([x, z, h, a]) => [x, z, Math.max(3.2, Math.min(h, 21)), a]);
@@ -75,7 +76,7 @@ const ASPHALT = 0x77736c, WEG = 0xb9b2a4, TARTAN = 0xb5533f;
 function wegeUndPlaetze(l: Lagen, m: Maske, k: Karte, winter: boolean) {
   const s = (f: number) => (winter ? new THREE.Color(f).lerp(new THREE.Color(0xe6ebef), 0.45).getHex() : f);
   for (const h of k.haeuser) m.flaeche(h.g); for (const [x, z, b, t, w] of k.huetten) { const c = Math.cos(w), q = Math.sin(w); m.flaeche(([[-b, -t], [b, -t], [b, t], [-b, t]] as P2[]).map(([p, r]) => [x + (p * c - r * q) / 1.9, z + (p * q + r * c) / 1.9])); }
-  m.rechteck(-34, -2, 34, 60); m.rechteck(-12, 55, 12, 84.5);
+  m.rechteck(-34, -2, 34, 60); m.rechteck(HARTPLATZ.x - HARTPLATZ.b / 2, HARTPLATZ.z - HARTPLATZ.l / 2, HARTPLATZ.x + HARTPLATZ.b / 2, HARTPLATZ.z + HARTPLATZ.l / 2); m.rechteck(-12, 55, 12, 84.5);
   for (const p of k.plaetze) {
     if (/track|swimming/.test(p.art) || (p.art === 'soccer' && p.g.some(([x, z]) => x > -52 && x < 24 && z > -178 && z < -68)) || (p.art === 'multi' && p.g.some(([x, z]) => x < -62 && x > -102 && z > 0 && z < 67))) continue;
     if (p.art === 'athletics' && p.g.some(([x, z]) => x > -60 && x < 40 && z > -205 && z < -44)) continue;
@@ -189,51 +190,6 @@ function tor(b: Bauer, x: number, z: number, s: number, w: number, h: number, f:
   const O: BauOpt = { ...deko, schatten: false }, m = Math.round(w / 0.22);
   for (let i = 0; i <= m; i++) b.stab([x - w / 2 + (i * w) / m, h, z], [x - w / 2 + (i * w) / m, 0.02, z + s * tiefe], 0.012, netz, { ...O, seiten: 3 });
   for (let i = 0; i <= 11; i++) { const t = i / 11, y = h * (1 - t), zz = z + s * tiefe * t; b.stab([x - w / 2, y, zz], [x + w / 2, y, zz], 0.012, netz, { ...O, seiten: 3 }); for (const e of [-1, 1]) b.stab([x + (e * w) / 2, y, zz], [x + (e * w) / 2, y, z], 0.012, netz, { ...O, seiten: 3 }); }
-}
-
-// ---------- Hartplatz nach Foto: roter Tartan, orange und weiße Linien, grüne Netze ----------
-function hartplatz(b: Bauer, l: Lagen, winter: boolean) {
-  const { x: hx, z: hz, b: hb, l: hl } = HARTPLATZ, WL = 0xf2efe6, OL = 0xe8862e;
-  l.rechteck(hx, hz, hb, hl, TARTAN, 'tartan', 8);
-  const li = (x: number, z: number, w: number, t: number, f = WL) => l.rechteck(hx + x, hz + z, w, t, f, 'putz', 11);
-  const [ib, il] = [20, 40]; li(0, il / 2, ib, 0.08); li(0, -il / 2, ib, 0.08); li(ib / 2, 0, 0.08, il); li(-ib / 2, 0, 0.08, il); li(0, 0, ib, 0.08);
-  for (const s of [1, -1]) {
-    l.band(Array.from({ length: 25 }, (_, i): P2 => { const w = (i / 24) * Math.PI; return [hx + Math.cos(w) * 6 * 1.25, hz + s * (il / 2 - Math.sin(w) * 6)]; }), 0.08, WL, 'putz', 11);
-    li(0, s * 13.5, 14, 0.06, OL); li(0, s * 4, 14, 0.06, OL); li(7, s * 8.75, 0.06, 9.5, OL); li(-7, s * 8.75, 0.06, 9.5, OL); li(0, s * 8.75, 14, 0.06, OL);
-    tor(b, hx, hz + (s * il) / 2, s, 3, 2, [0xd23a2c, 0xf6f3ec], 0x3f9a5a, 1.1);
-    for (const e of [-1, 1]) korb(b, hx + e * (hb / 2 - 1.3), hz + s * 10, -e);
-  }
-  // Hohe Ballfangzäune mit schrägen Streben
-  const hoehe = 5, G = 0x8d9598, seite = (a: P2, e: P2, luecke?: [number, number]) => {
-    const d = Math.hypot(e[0] - a[0], e[1] - a[1]), n = Math.round(d / 3.2), p = (t: number): P2 => [a[0] + (e[0] - a[0]) * t, a[1] + (e[1] - a[1]) * t], quer = Math.abs(e[0] - a[0]) > Math.abs(e[1] - a[1]);
-    for (let i = 0; i <= n; i++) { const [x, z] = p(i / n); b.stab([x, 0, z], [x, hoehe, z], 0.075, G, { ...deko, stoff: 'metall' }); if (i % 3 === 0) { const s = quer ? Math.sign(z - hz) : Math.sign(x - hx); b.stab([x, hoehe * 0.72, z], quer ? [x, 0, z + s * 1.5] : [x + s * 1.5, 0, z], 0.06, G, { ...deko, stoff: 'metall' }); } }
-    for (let i = 0; i < n; i++) {
-      const [x, z] = p((i + 0.5) / n), [q0, q1] = [p(i / n), p((i + 1) / n)], t = (i + 0.5) / n; const offen = luecke && t > luecke[0] && t < luecke[1];
-      for (const y of offen ? [2.5, hoehe] : [0.08, 2.5, hoehe]) b.stab([q0[0], y, q0[1]], [q1[0], y, q1[1]], 0.05, G, { ...deko, stoff: 'metall' });
-      if (!offen) { b.kollision(x, hoehe / 2, z, quer ? d / n : 0.1, hoehe, quer ? 0.1 : d / n, undefined, true); }
-      gitter(b, q0, q1, offen ? 2.5 : 0.08, hoehe);
-    }
-  };
-  const [x0, x1, z0, z1] = [hx - hb / 2 - 0.6, hx + hb / 2 + 0.6, hz - hl / 2 - 0.6, hz + hl / 2 + 0.6];
-  seite([x0, z0], [x1, z0]); seite([x0, z1], [x1, z1]); seite([x0, z0], [x0, z1]); seite([x1, z0], [x1, z1], [0.58, 0.67]);
-  void winter;
-  // Oranges Klettergerüst neben dem Platz
-  const kx = hx + 27, kz = hz + 22, OR = 0xe2701e; for (const [i, k] of [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1]]) { b.stab([kx + i * 1.5, 0, kz + k * 1.5], [kx + i * 1.5, 2.4, kz + k * 1.5], 0.07, OR, deko); b.kollision(kx + i * 1.5, 1.2, kz + k * 1.5, 0.1, 2.4, 0.1, undefined, true); }
-  for (const y of [1.2, 2.4]) { for (const k of [0, 1]) b.stab([kx, y, kz + k * 1.5], [kx + 3, y, kz + k * 1.5], 0.06, OR, deko); for (const i of [0, 1, 2]) b.stab([kx + i * 1.5, y, kz], [kx + i * 1.5, y, kz + 1.5], 0.06, OR, deko); } for (let i = 1; i < 8; i++) b.stab([kx + i * 0.375, 2.4, kz], [kx + i * 0.375, 2.4, kz + 1.5], 0.04, 0x3b4147, deko);
-}
-
-/** Maschendraht: dünnes Glas mit Draht aus dem Shader wäre teuer, daher feine Stäbe in großem Raster */
-function gitter(b: Bauer, a: P2, e: P2, y0: number, y1: number) {
-  const O: BauOpt & { seiten: number } = { ...deko, schatten: false, seiten: 3 }, f = 0x9aa2a4, h = y1 - y0, n = 6;
-  for (let i = -n; i < n; i++) { const t0 = Math.max(0, i / n), t1 = Math.min(1, (i + n) / n); if (t1 <= t0) continue; const y = (t: number) => y0 + (t - i / n) * h, P = (t: number, yy: number) => [a[0] + (e[0] - a[0]) * t, yy, a[1] + (e[1] - a[1]) * t]; b.stab(P(t0, y(t0)), P(t1, y(t1)), 0.013, f, O); b.stab(P(1 - t0, y(t0)), P(1 - t1, y(t1)), 0.013, f, O); }
-}
-
-/** Basketballkorb auf grauem Mast; s = Richtung ins Feld (x) */
-function korb(b: Bauer, x: number, z: number, s: number) {
-  b.stab([x, 0, z], [x, 3.6, z], 0.15, 0x8d9598, { ...deko, stoff: 'metall' }); b.kollision(x, 1.8, z, 0.2, 3.6, 0.2, undefined, true); b.stab([x, 3.45, z], [x + s * 1.1, 3.45, z], 0.1, 0x8d9598, { ...deko, stoff: 'metall' });
-  b.box(x + s * 1.15, 2.95, z, 0.04, 1.05, 1.8, 0xf6f6f2, { ...deko, rund: 0.01 }); for (const [y, h, w] of [[3.1, 0.04, 0.6], [3.5, 0.04, 0.6]]) b.box(x + s * 1.175, y, z, 0.01, h, w, 0xd8482c, deko); for (const e of [-0.28, 0.28]) b.box(x + s * 1.175, 3.1, z + e, 0.01, 0.44, 0.04, 0xd8482c, deko);
-  b.form(new THREE.TorusGeometry(0.23, 0.018, 8, 24).rotateX(Math.PI / 2), new THREE.Matrix4().makeTranslation(x + s * 1.45, 3.05, z), 0xe0522c, deko);
-  for (let i = 0; i < 12; i++) { const w = i * 0.5236; b.stab([x + s * 1.45 + Math.cos(w) * 0.23, 3.05, z + Math.sin(w) * 0.23], [x + s * 1.45 + Math.cos(w + 0.5) * 0.13, 2.65, z + Math.sin(w + 0.5) * 0.13], 0.01, 0xf2f2ee, { ...deko, seiten: 3, schatten: false }); }
 }
 
 // ---------- Beachvolleyball, Basketball, Spielplatz im Westen ----------
@@ -359,6 +315,7 @@ function laternen(b: Bauer, himmel: Himmel) {
   for (let x = -120; x <= 130; x += 25) if (Math.abs(x) > 10) l(x, -21.2);
   for (let z = 0; z < 120; z += 24) { l(44, z); if (z < 80) l(-45.6, z); }
   for (const x of [-15, 15]) { l(x, 88.4); l(x, 111); }
+  for (const z of [13, 49.4]) { l(-61.8, z); l(-99.9, z); } // Sportplatz
   const mat = new THREE.MeshLambertMaterial({ color: 0xfff6e0, emissive: 0xffd98a, emissiveIntensity: 0 });
   himmel.leuchtend.push({ mat, staerke: 1.6 });
   const inst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.19, 10, 8), mat, kugeln.length);

@@ -10,8 +10,8 @@ import type { Maske } from './karte';
 import type { Jahreszeit } from './jahr';
 import { belege, gemeinsam } from './stoffe';
 
-/** x, z, Höhe in Metern, Art (0 Laub, 1 Nadel, 2 Birke) */
-export type Baum = [number, number, number, number];
+/** x, z, Höhe in Metern, Art (0 Laub, 1 Nadel, 2 Birke), eigene Farbe, Versatz nach unten (Sträucher) */
+export type Baum = [number, number, number, number, number?, number?];
 const NAH = 46, LAUB: Record<Jahreszeit, number[]> = {
   fruehling: [0x8db24e, 0xa3c05a, 0x7da648, 0xb5c766, 0xe8c4d0, 0x94b858], sommer: [0x5f8a3a, 0x6d9640, 0x557f38, 0x7a9c48, 0x648c3e, 0x4f7636],
   herbst: [0xd98a2e, 0xc9682a, 0xdfae38, 0xa8542a, 0xa9a044, 0xe0b94a], winter: [0x8a7a6a, 0x7d6e60, 0x958676, 0x84766a, 0x8a7a6a, 0x7d6e60],
@@ -104,7 +104,7 @@ export class Baeume {
 
   constructor(renderer: THREE.WebGLRenderer, physik: RAPIER.World, private liste: Baum[], zeit: Jahreszeit) {
     const winter = zeit === 'winter', r = pseudoZufall(5);
-    this.farben = liste.map(([, , , a]) => new THREE.Color(a === 1 ? NADEL[Math.floor(r() * 3)] : a === 2 && zeit === 'herbst' ? 0xe3c04a : LAUB[zeit][Math.floor(r() * (zeit === 'fruehling' ? 6 : 6))]).multiplyScalar(0.92 + r() * 0.2));
+    this.farben = liste.map(([, , , a, f]) => new THREE.Color(f ? f : a === 1 ? NADEL[Math.floor(r() * 3)] : a === 2 && zeit === 'herbst' ? 0xe3c04a : LAUB[zeit][Math.floor(r() * (zeit === 'fruehling' ? 6 : 6))]).multiplyScalar(0.92 + r() * 0.2));
     const tex = [winter ? kahlerAst() : bueschel('laub'), bueschel('nadel')];
     for (let art = 0; art < 3; art++) {
       const mein = liste.map((b, i) => [b, i] as const).filter(([b]) => b[3] === art).map(([, i]) => i), n = Math.max(1, mein.length), max = Math.min(n, 260);
@@ -153,8 +153,8 @@ export class Baeume {
     for (const a of this.nah) {
       let i0 = 0, i1 = 0;
       for (const i of a.liste) {
-        const [x, z, h, art] = this.liste[i], b = h * (art === 1 ? 1 : 0.92 + ((i * 7) % 10) * 0.025), d = Math.hypot(x - p.x, z - p.z);
-        m.compose(o.set(x, -0.03, z), q.setFromAxisAngle(Y, i * 1.7), g.set(b, h, b));
+        const [x, z, h, art, , tief = 0] = this.liste[i], b = h * (art === 1 ? 1 : 0.92 + ((i * 7) % 10) * 0.025), d = Math.hypot(x - p.x, z - p.z);
+        m.compose(o.set(x, -0.03 - tief, z), q.setFromAxisAngle(Y, i * 1.7), g.set(b, h, b));
         if (d < NAH && i0 < a.krone.instanceMatrix.count) { a.stamm.setMatrixAt(i0, m); a.krone.setMatrixAt(i0, m); a.krone.setColorAt(i0++, this.farben[i]); }
         else { a.fern.setMatrixAt(i1, m); a.fern.setColorAt(i1++, this.farben[i]); }
       }

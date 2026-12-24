@@ -41,7 +41,7 @@ export const BEREICHE: Bereich[] = [
   { id: 'stock2', name: { de: '2. Stock', en: '2nd floor' }, kurz: { de: '2. Stock', en: '2nd floor' }, farbe: '#5a7a9a', flaeche: [ATRIUM.x0, ATRIUM.z0, ATRIUM.x1, ATRIUM.z1], stock: 2, reise: [0, OG2, 33.4], blick: S, innen: true },
   { id: 'stadion', name: { de: 'Universität Schmelz', en: 'Schmelz University' }, kurz: { de: 'Uni Schmelz', en: 'Uni Schmelz' }, farbe: '#c9573c', flaeche: [STADION.x - 45, -215, STADION.x + 45, -36], stock: 0, reise: [STADION.x + 37, 0.1, STADION.zN + 2], blick: N, innen: false },
   { id: 'kleingaerten', name: { de: 'Kleingärten', en: 'Allotments' }, kurz: { de: 'Kleingärten', en: 'Allotments' }, farbe: '#6a9a4a', flaeche: [57, -8, 200, 150], stock: 0, reise: [51, 0.1, 40], blick: O, innen: false },
-  { id: 'hartplatz', name: { de: 'Hartplatz', en: 'Hard court' }, kurz: { de: 'Hartplatz', en: 'Court' }, farbe: '#b5553f', flaeche: [-100, 2, -65, 64], stock: 0, reise: [-68, 0.1, 40], blick: W, innen: false },
+  { id: 'hartplatz', name: { de: 'Hartplatz', en: 'Hard court' }, kurz: { de: 'Hartplatz', en: 'Court' }, farbe: '#b5553f', flaeche: [-98.5, 1, -63.3, 66], stock: 0, reise: [-68, 0.1, 40], blick: W, innen: false },
 ];
 export const bereich = (id: string) => BEREICHE.find((b) => b.id === id)!;
 

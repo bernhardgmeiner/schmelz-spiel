@@ -1,0 +1,34 @@
+{
+ "id": "aw",
+ "ziele": {
+  "expression/units/caucasian/mouth-corner-puller": 0.4,
+  "expression/units/caucasian/eyebrows-left-up": 0.3,
+  "expression/units/caucasian/eyebrows-right-up": 0.3
+ },
+ "schuhe": "shoes02",
+ "augen": "brown",
+ "brauen": "eyebrow001",
+ "wimpern": "eyelashes01",
+ "art": "w",
+ "alter": 62,
+ "groesse": 1.63,
+ "makro": {
+  "gender": 0.1,
+  "age": 0.8,
+  "muscle": 0.38,
+  "weight": 0.56,
+  "height": 0.5,
+  "proportions": 0.45,
+  "cupsize": 0.35,
+  "firmness": 0.4,
+  "race": {
+   "asian": 0.15,
+   "caucasian": 0.7,
+   "african": 0.15
+  }
+ },
+ "haut": "old_caucasian_female/old_caucasian_female.mhmat",
+ "kleid": [
+  "male_casualsuit03"
+ ]
+}

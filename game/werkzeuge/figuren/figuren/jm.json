@@ -1,0 +1,34 @@
+{
+ "id": "jm",
+ "ziele": {
+  "expression/units/caucasian/mouth-corner-puller": 0.4,
+  "expression/units/caucasian/eyebrows-left-up": 0.3,
+  "expression/units/caucasian/eyebrows-right-up": 0.3
+ },
+ "schuhe": "shoes04",
+ "augen": "brown",
+ "brauen": "eyebrow003",
+ "wimpern": "eyelashes01",
+ "art": "m",
+ "alter": 15,
+ "groesse": 1.74,
+ "makro": {
+  "gender": 0.88,
+  "age": 0.36,
+  "muscle": 0.42,
+  "weight": 0.4,
+  "height": 0.5,
+  "proportions": 0.5,
+  "cupsize": 0.1,
+  "firmness": 0.5,
+  "race": {
+   "asian": 0.33,
+   "caucasian": 0.34,
+   "african": 0.33
+  }
+ },
+ "haut": "young_caucasian_male/young_caucasian_male.mhmat",
+ "kleid": [
+  "male_casualsuit04"
+ ]
+}

@@ -1,0 +1,34 @@
+{
+ "id": "am",
+ "ziele": {
+  "expression/units/caucasian/mouth-corner-puller": 0.4,
+  "expression/units/caucasian/eyebrows-left-up": 0.3,
+  "expression/units/caucasian/eyebrows-right-up": 0.3
+ },
+ "schuhe": "shoes01",
+ "augen": "brown",
+ "brauen": "eyebrow003",
+ "wimpern": "eyelashes01",
+ "art": "m",
+ "alter": 68,
+ "groesse": 1.74,
+ "makro": {
+  "gender": 0.9,
+  "age": 0.84,
+  "muscle": 0.38,
+  "weight": 0.56,
+  "height": 0.5,
+  "proportions": 0.45,
+  "cupsize": 0.1,
+  "firmness": 0.4,
+  "race": {
+   "asian": 0.15,
+   "caucasian": 0.7,
+   "african": 0.15
+  }
+ },
+ "haut": "old_caucasian_male/old_caucasian_male.mhmat",
+ "kleid": [
+  "male_casualsuit03"
+ ]
+}

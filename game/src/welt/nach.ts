@@ -1,7 +1,10 @@
 // Bildkette nach dem Zeichnen der Szene: Die Welt wird mit vollem Helligkeitsumfang in ein
 // Zwischenbild gezeichnet. Danach kommen Kontaktschatten (halbe Auflösung), Lichthöfe um
 // Lampen und Fenster, eine sanft nachgeführte Belichtung, die Tonwertkurve, Kantenglättung
-// und leichte Schärfung. Ohne Zwischenbild (ältere Tablets und Handys, niedrige Stufe)
+// und leichte Schärfung. Ab der mittleren Stufe glättet die Kette über die Zeit: Die Kamera
+// zittert von Bild zu Bild um Bruchteile eines Bildpunkts, das letzte Ergebnis wird über die
+// Tiefe an seinen neuen Platz gerückt und mit dem neuen Bild gemischt. So entsteht aus einem
+// kleiner gerechneten Bild ein ruhiges in voller Auflösung. Ohne Zwischenbild (ältere Tablets und Handys, niedrige Stufe)
 // zeichnet die Szene direkt auf den Bildschirm, mit derselben Tonwertkurve im Material.
 
 import * as THREE from 'three';
@@ -51,12 +54,12 @@ const KOPF = 'precision highp float; varying vec2 vUv;\n';
 const TIEF_FS = KOPF + /* glsl */ `uniform sampler2D tTiefe; uniform float uNah, uFern;
 void main(){ float d=texture2D(tTiefe,vUv).x; float z=d*2.-1.; gl_FragColor=vec4(d>=.99999?1e4:2.*uNah*uFern/(uFern+uNah-z*(uFern-uNah)),0.,0.,1.); }`;
 /** Kontaktschatten: Wie viel der Halbkugel über dem Punkt ist von naher Geometrie verdeckt? Zweiter Wert: Tiefe fürs Glätten */
-const AO_FS = KOPF + /* glsl */ `uniform sampler2D tZ; uniform vec2 uPx, uPr; uniform float uRadius;
+const AO_FS = KOPF + /* glsl */ `uniform sampler2D tZ; uniform vec2 uPx, uPr; uniform float uRadius, uPhase;
 vec3 ort(vec2 uv){ float z=textureLod(tZ,uv,0.).x; return vec3((uv*2.-1.)*z/uPr,-z); }
 void main(){ float z0=textureLod(tZ,vUv,0.).x; if(z0>300.){ gl_FragColor=vec4(1.,z0,0.,1.); return; }
   vec3 p=ort(vUv); vec3 px=ort(vUv+vec2(uPx.x,0.))-p, mx=p-ort(vUv-vec2(uPx.x,0.)), py=ort(vUv+vec2(0.,uPx.y))-p, my=p-ort(vUv-vec2(0.,uPx.y));
   vec3 dx=abs(px.z)<abs(mx.z)?px:mx, dy=abs(py.z)<abs(my.z)?py:my; vec3 n=normalize(cross(dx,dy));
-  float w=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.2832; float rad=uRadius*min(1.,z0*.3+.2);
+  float w=fract(52.9829189*fract(dot(gl_FragCoord.xy+uPhase*vec2(5.588,3.167),vec2(.06711056,.00583715))))*6.2832; float rad=uRadius*min(1.,z0*.3+.2);
   vec3 t=normalize(cross(n,vec3(.31,.72,.62))); vec3 b=cross(n,t); float s=0.;
   for(int i=0;i<PROBEN;i++){ float fi=(float(i)+.5)/float(PROBEN); float a=w+fi*6.2832*2.618; float r=sqrt(fi);
     vec3 q=p+(t*cos(a)*r+b*sin(a)*r+n*(sqrt(1.-fi*.85)*(1.-r)*.9+.06))*rad; vec2 uv=(q.xy*uPr/-q.z)*.5+.5;
@@ -79,6 +82,32 @@ void main(){ float s=0., g=0.; for(int y=0;y<8;y++) for(int x=0;x<16;x++){ vec2 
   float mittel=exp2(s/g)*uBel; float ziel=clamp(pow(.25/max(mittel,1e-4),.62),.62,uMax); float alt=texture2D(tAlt,vec2(.5)).r;
   float r=uRate*(abs(log2(ziel/max(alt,1e-3)))>.8?4.:1.); gl_FragColor=vec4(uNeu>.5?ziel:mix(alt,ziel,clamp(r,0.,1.)),0.,0.,1.); }`;
 /**
+ * Zeitliche Glättung und Hochrechnung in einem Schritt, in voller Auflösung. Das neue Bild ist um uJit verschoben
+ * gerechnet; das alte wird über die Tiefe (nächster Punkt der Nachbarschaft, damit Kanten mitwandern) zurückgerückt
+ * und auf den Farbbereich der Nachbarn begrenzt: Was sich bewegt oder neu auftaucht, zieht keine Schlieren.
+ * Gerechnet wird auf gestauchten Helligkeiten, gespeichert ohne Belichtung.
+ */
+const ZEIT_FS = 'precision highp float; varying vec2 vUv; varying float vBel;\n' + /* glsl */ `uniform sampler2D tBild, tTiefe, tAlt, tAo; uniform vec2 uPx, uJit, uAus; uniform mat4 uRueck; uniform float uNeu, uAo;
+const vec3 L=vec3(.2126,.7152,.0722);
+vec3 stauch(vec3 c){ c*=vBel; return c/(1.+dot(c,L)); }
+void main(){ vec2 u=vUv+uJit; vec3 m0=texture2D(tBild,u).rgb; vec3 f=vec3(1.);
+  #ifdef MIT_AO
+  { float ao=mix(1.,texture2D(tAo,u).r,uAo); ao=mix(ao,1.,smoothstep(.9,2.6,dot(m0,L)*vBel)*.7); f=ao*mix(vec3(.93,.96,1.02),vec3(1.),ao); } // direkt besonnte Flächen und Lampen bleiben hell
+  #endif
+  vec3 m=stauch(m0*f), a=stauch(texture2D(tBild,u+vec2(uPx.x,0.)).rgb*f), b=stauch(texture2D(tBild,u-vec2(uPx.x,0.)).rgb*f), c=stauch(texture2D(tBild,u+vec2(0.,uPx.y)).rgb*f), d=stauch(texture2D(tBild,u-vec2(0.,uPx.y)).rgb*f);
+  vec3 e=stauch(texture2D(tBild,u+uPx).rgb*f), g=stauch(texture2D(tBild,u-uPx).rgb*f), h=stauch(texture2D(tBild,u+vec2(uPx.x,-uPx.y)).rgb*f), i=stauch(texture2D(tBild,u+vec2(-uPx.x,uPx.y)).rgb*f);
+  // Farbbereich der Nachbarschaft: Mittel aus Kreuz und vollem Quadrat (runde Form, weniger Flimmern an feinen Linien)
+  vec3 mi=min(m,min(min(a,b),min(c,d))), ma=max(m,max(max(a,b),max(c,d))); vec3 mi2=min(mi,min(min(e,g),min(h,i))), ma2=max(ma,max(max(e,g),max(h,i))); mi=(mi+mi2)*.5; ma=(ma+ma2)*.5;
+  float z=texture2D(tTiefe,u).x; z=min(z,min(min(texture2D(tTiefe,u+uPx).x,texture2D(tTiefe,u-uPx).x),min(texture2D(tTiefe,u+vec2(uPx.x,-uPx.y)).x,texture2D(tTiefe,u+vec2(-uPx.x,uPx.y)).x)));
+  vec4 p=uRueck*vec4(vUv*2.-1.,z*2.-1.,1.); vec2 v=p.xy/p.w*.5+.5;
+  // Wie nah liegt der nächste gerechnete Punkt an diesem Bildpunkt? Nahe zählen mehr: So wird beim Hochrechnen aus vielen versetzten Bildern ein scharfes
+  vec2 q=abs(fract(u/uPx)-.5); float nah=(1.-q.x*2.)*(1.-q.y*2.);
+  float weg=length((v-vUv)/uAus); float al=mix(.045,.16,nah)*(1.+min(weg*.25,1.5));
+  if(uNeu>.5||v.x<0.||v.y<0.||v.x>1.||v.y>1.||p.w<=0.) al=1.;
+  vec3 alt=stauch(texture2D(tAlt,v).rgb);
+  vec3 mit=(mi+ma)*.5, halb=(ma-mi)*.5+.002; vec3 r=alt-mit; vec3 k=abs(r)/halb; float km=max(k.x,max(k.y,k.z)); if(km>1.){ alt=mit+r/km; al=min(1.,al*(1.+min(km-1.,2.)*.5)); }
+  vec3 o=mix(alt,m,al); o/=max(1.-dot(o,L),.02); gl_FragColor=vec4(o/vBel,1.); }`;
+/**
  * Letzter Schritt, alles in einem Durchgang über das volle Bild: Kantenglättung (FXAA, gerechnet auf
  * gestauchten Helligkeiten, damit auch Kanten gegen Lampen und Himmel glatt werden), Schärfung der
  * Flächen, Kontaktschatten, Lichthöfe, Tonwert, Randabdunklung, feines Rauschen gegen Farbstufen.
@@ -89,6 +118,11 @@ const vec3 L=vec3(.2126,.7152,.0722);
 vec3 lies(vec2 u){ vec3 c=texture2D(tBild,u).rgb*vBel; return c/(1.+dot(c,L)); }
 float lu(vec3 c){ return sqrt(dot(c,L)); }
 void main(){ vec3 m=lies(vUv); float lm=lu(m);
+  #ifdef MIT_ZEIT
+  // Das Bild ist schon geglättet: nur noch schärfen, begrenzt auf den Bereich der Nachbarn (keine hellen Säume)
+  vec3 n=lies(vUv+vec2(0.,uPx.y)), s=lies(vUv-vec2(0.,uPx.y)), o=lies(vUv+vec2(uPx.x,0.)), w=lies(vUv-vec2(uPx.x,0.));
+  vec3 c=clamp(m+(m-(n+s+o+w)*.25)*uScharf,min(m,min(min(n,s),min(o,w))),max(m,max(max(n,s),max(o,w)))); lm=0.;
+  #else
   vec3 nw=lies(vUv+uPx*vec2(-1.,1.)), ne=lies(vUv+uPx*vec2(1.,1.)), sw=lies(vUv+uPx*vec2(-1.,-1.)), se=lies(vUv+uPx*vec2(1.,-1.));
   float lnw=lu(nw), lne=lu(ne), lsw=lu(sw), lse=lu(se);
   float lmin=min(lm,min(min(lnw,lne),min(lsw,lse))), lmax=max(lm,max(max(lnw,lne),max(lsw,lse))); vec3 c;
@@ -96,8 +130,9 @@ void main(){ vec3 m=lies(vUv); float lm=lu(m);
   else { vec2 dir=vec2(-((lnw+lne)-(lsw+lse)),(lnw+lsw)-(lne+lse)); float red=max((lnw+lne+lsw+lse)*.03125,.0078125); float rc=1./(min(abs(dir.x),abs(dir.y))+red);
     dir=clamp(dir*rc,-8.,8.)*uPx; vec3 a=.5*(lies(vUv+dir*(1./3.-.5))+lies(vUv+dir*(2./3.-.5))); vec3 b2=a*.5+.25*(lies(vUv-dir*.5)+lies(vUv+dir*.5));
     float lb=lu(b2); c=(lb<lmin||lb>lmax)?a:b2; }
+  #endif
   c/=max(1.-dot(c,L),.02); // Stauchung zurücknehmen
-  #ifdef MIT_AO
+  #if defined(MIT_AO) && !defined(MIT_ZEIT)
   float ao=mix(1.,texture2D(tAo,vUv).r,uAo); ao=mix(ao,1.,smoothstep(.9,2.6,dot(c,L))*.7); // direkt besonnte Flächen und Lampen bleiben hell
   c*=ao*mix(vec3(.90,.95,1.04),vec3(1.),ao); // Schatten in den Fugen leicht kühl
   #endif
@@ -108,6 +143,9 @@ void main(){ vec3 m=lies(vUv); float lm=lu(m);
   vec2 v=vUv-.5; c*=1.-uVig*smoothstep(.3,1.,dot(v,v)*2.);
   c+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.;
   gl_FragColor=vec4(c,1.); }`;
+
+/** Halton-Folge: gleichmäßig verteilte Punkte in 0..1 */
+function halton(i: number, basis: number): number { let f = 1, r = 0; while (i > 0) { f /= basis; r += f * (i % basis); i = Math.floor(i / basis); } return r; }
 
 type Ziel = THREE.WebGLRenderTarget;
 type Zeichne = (szene: THREE.Object3D, kamera: THREE.Camera) => void;
@@ -125,12 +163,17 @@ export class Nach {
   schaerfe = 0.3;
   /** Die Szene wird um diesen Faktor kleiner gerechnet und im letzten Schritt auf volle Größe gebracht: Das bezahlt die Kette. */
   massstab = 1;
+  /** Zeitliche Glättung an? (aus: einfache Kantenglättung wie in der niedrigen Stufe, zum Vergleichen) */
+  zeitlich = true;
   private glatt: boolean;
   private ziel!: Ziel; private z!: Ziel; private ao!: Ziel; private ao2!: Ziel; private b: Ziel[] = []; private mess!: Ziel; private bel: Ziel[] = [];
   private k = new THREE.Camera(); private s = new THREE.Scene(); private netz!: THREE.Mesh;
   private mTief!: THREE.ShaderMaterial; private mAo!: THREE.ShaderMaterial; private mWeich!: THREE.ShaderMaterial; private mHell!: THREE.ShaderMaterial; private mKlein!: THREE.ShaderMaterial; private mMess!: THREE.ShaderMaterial; private mBel!: THREE.ShaderMaterial;
   private mEnde: THREE.ShaderMaterial[] = [];
   private gr = new THREE.Vector2(); private uhr = 0; private neu = true;
+  // zeitliche Glättung: zwei Bilder in voller Auflösung (altes und neues Ergebnis), Blick des letzten Bildes
+  private alt: Ziel[] = []; private mZeit: THREE.ShaderMaterial[] = []; private mEndeZ!: THREE.ShaderMaterial;
+  private vp = new THREE.Matrix4(); private vpAlt = new THREE.Matrix4(); private ort = new THREE.Vector3(); private ortAlt = new THREE.Vector3(); private nr = 0; private frisch = true;
 
   /** zeichne = das ursprüngliche renderer.render */
   constructor(private r: THREE.WebGLRenderer, private zeichne: Zeichne) {
@@ -164,14 +207,17 @@ export class Nach {
     this.b = [0, 1, 2].map(() => new THREE.WebGLRenderTarget(4, 4, { ...ohne, ...hdr }));
     this.mess = new THREE.WebGLRenderTarget(16, 8, eins); this.bel = [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, eins));
     this.mTief = m(TIEF_FS, { tTiefe: null, uNah: 0.1, uFern: 1000 });
-    this.mAo = m(AO_FS, { tZ: null, uPx: new THREE.Vector2(), uPr: new THREE.Vector2(), uRadius: 0.5 }, { PROBEN: 8 });
+    this.mAo = m(AO_FS, { tZ: null, uPx: new THREE.Vector2(), uPr: new THREE.Vector2(), uRadius: 0.5, uPhase: 0 }, { PROBEN: 8 });
+    this.alt = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, { ...ohne, ...hdr }));
+    this.mZeit = [{}, { MIT_AO: '' }].map((d) => m(ZEIT_FS, { tBild: null, tTiefe: null, tAlt: null, tAo: null, tBel: null, uBel: 1, uPx: new THREE.Vector2(), uJit: new THREE.Vector2(), uAus: new THREE.Vector2(), uRueck: new THREE.Matrix4(), uNeu: 1, uAo: 1 }, d, VS_BEL));
     this.mWeich = m(WEICH_FS, { tAo: null, uPx: new THREE.Vector2() });
     this.mHell = m(HELL_FS, { tBild: null, tBel: null, uPx: new THREE.Vector2(), uBel: 1 }, {}, VS_BEL);
     this.mKlein = m(KLEIN_FS, { tBild: null, uPx: new THREE.Vector2() });
     this.mMess = m(MESS_FS, { tBild: null, uPx: new THREE.Vector2() });
     this.mBel = m(BEL_FS, { tMess: null, tAlt: null, uBel: 1, uRate: 0, uNeu: 1, uMax: 2.1 });
-    // drei Fassungen: nur Tonwert · mit Lichthöfen · mit Lichthöfen und Kontaktschatten
-    this.mEnde = [{}, { MIT_BLOOM: '' }, { MIT_BLOOM: '', MIT_AO: '' }].map((d) => m(ENDE_FS, { tBild: null, tAo: null, tB1: null, tB2: null, tB3: null, tBel: null, uPx: new THREE.Vector2(), uAo: 1, uBloom: 0.16, uBel: 1, uVig: 0.1, uScharf: 0.3 }, d, VS_BEL));
+    // zwei Fassungen: niedrige Stufe (nur Tonwert und einfache Kantenglättung) · zeitlich geglättet mit Lichthöfen
+    const ende = (d: Record<string, unknown>) => m(ENDE_FS, { tBild: null, tAo: null, tB1: null, tB2: null, tB3: null, tBel: null, uPx: new THREE.Vector2(), uAo: 1, uBloom: 0.16, uBel: 1, uVig: 0.1, uScharf: 0.3 }, d, VS_BEL);
+    this.mEnde = [ende({})]; this.mEndeZ = ende({ MIT_BLOOM: '', MIT_ZEIT: '' });
     this.netz = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mAo); this.netz.frustumCulled = false; this.s.add(this.netz);
     return true;
   }
@@ -183,22 +229,28 @@ export class Nach {
     const r = this.r;
     if (!this.an) { r.compile(szene, kamera); return; }
     r.setRenderTarget(this.ziel); r.compile(szene, kamera); r.setRenderTarget(null);
-    for (const m of [this.mTief, this.mAo, this.mWeich, this.mHell, this.mKlein, this.mMess, this.mBel, ...this.mEnde]) { this.netz.material = m; r.compile(this.s, this.k); }
+    for (const m of [this.mTief, this.mAo, this.mWeich, this.mHell, this.mKlein, this.mMess, this.mBel, ...this.mZeit, ...this.mEnde, this.mEndeZ]) { this.netz.material = m; r.compile(this.s, this.k); }
   }
 
   render(szene: THREE.Object3D, kamera: THREE.Camera) {
     const r = this.r;
     if (!this.an) { r.toneMappingExposure = this.belichtung; this.zeichne(szene, kamera); return; }
     const jetzt = performance.now(), dt = Math.min(0.1, (jetzt - this.uhr) / 1000); this.uhr = jetzt;
-    const st = this.stufe, k = kamera as THREE.PerspectiveCamera;
-    r.getDrawingBufferSize(this.gr); const w = Math.max(2, Math.round(this.gr.x * this.massstab)), h = Math.max(2, Math.round(this.gr.y * this.massstab)), w2 = Math.ceil(w / 2), h2 = Math.ceil(h / 2);
+    const st = this.stufe, k = kamera as THREE.PerspectiveCamera, zeitlich = st > 0 && this.zeitlich && k.isPerspectiveCamera;
+    r.getDrawingBufferSize(this.gr); const W = this.gr.x, H = this.gr.y, ms = zeitlich ? this.massstab : Math.max(this.massstab, 0.8);
+    const w = Math.max(2, Math.round(W * ms)), h = Math.max(2, Math.round(H * ms)), w2 = Math.ceil(w / 2), h2 = Math.ceil(h / 2);
     if (this.ziel.width !== w || this.ziel.height !== h) {
       this.ziel.setSize(w, h); this.z.setSize(w2, h2); this.ao.setSize(w2, h2); this.ao2.setSize(w2, h2);
       this.b.forEach((b, i) => b.setSize(Math.max(1, w2 >> (i + 1)), Math.max(1, h2 >> (i + 1))));
     }
+    if (zeitlich && (this.alt[0].width !== W || this.alt[0].height !== H)) { this.alt.forEach((a) => a.setSize(W, H)); this.frisch = true; }
     const zaehlen = r.info.autoReset; r.info.autoReset = false; r.info.reset(); // die Zählung soll die Szene zeigen, nicht den letzten Schritt
+    // Kamerazittern: 16 Lagen innerhalb eines Bildpunkts (Halton 2, 3), nur für dieses eine Bild in die Projektion eingetragen
+    let jx = 0, jy = 0; const pe = k.projectionMatrix.elements, p8 = pe[8], p9 = pe[9];
+    if (zeitlich) { const i = (this.nr = (this.nr + 1) % 16) + 1; jx = halton(i, 2) - 0.5; jy = halton(i, 3) - 0.5; pe[8] += (jx * 2) / w; pe[9] += (jy * 2) / h; }
     r.setRenderTarget(this.ziel); this.zeichne(szene, kamera);
-    const bild = this.ziel.texture;
+    pe[8] = p8; pe[9] = p9;
+    let bild = this.ziel.texture, bw = w, bh = h;
     // Belichtung messen und nachführen
     this.mMess.uniforms.tBild.value = bild; this.mMess.uniforms.uPx.value.set(1 / 64, 1 / 32); this.lauf(this.mMess, this.mess);
     const u = this.mBel.uniforms; u.tMess.value = this.mess.texture; u.tAlt.value = this.bel[0].texture; u.uBel.value = this.belichtung; u.uMax.value = this.hoechstens; u.uRate.value = 1 - Math.exp(-dt / 0.55); u.uNeu.value = this.neu ? 1 : 0; this.neu = false;
@@ -206,17 +258,27 @@ export class Nach {
     const bel = this.bel[0].texture;
     if (st > 1 && k.isPerspectiveCamera) {
       const t = this.mTief.uniforms; t.tTiefe.value = this.ziel.depthTexture; t.uNah.value = k.near; t.uFern.value = k.far; this.lauf(this.mTief, this.z);
-      const a = this.mAo.uniforms; a.tZ.value = this.z.texture; a.uPr.value.set(k.projectionMatrix.elements[0], k.projectionMatrix.elements[5]); a.uPx.value.set(1 / w2, 1 / h2);
+      const a = this.mAo.uniforms; a.tZ.value = this.z.texture; a.uPr.value.set(k.projectionMatrix.elements[0], k.projectionMatrix.elements[5]); a.uPx.value.set(1 / w2, 1 / h2); a.uPhase.value = this.nr;
       this.lauf(this.mAo, this.ao);
       const v = this.mWeich.uniforms; v.tAo.value = this.ao.texture; v.uPx.value.set(1 / w2, 0); this.lauf(this.mWeich, this.ao2);
       v.tAo.value = this.ao2.texture; v.uPx.value.set(0, 1 / h2); this.lauf(this.mWeich, this.ao);
     }
+    if (zeitlich) {
+      // Wohin gehört jeder Punkt des alten Bildes? Aus dem Blick von eben und dem von jetzt (beide ohne Zittern)
+      this.vp.multiplyMatrices(k.projectionMatrix, k.matrixWorldInverse); this.ort.setFromMatrixPosition(k.matrixWorld);
+      if (this.ort.distanceToSquared(this.ortAlt) > 9) this.frisch = true; // Ortswechsel: neu anfangen
+      const m = this.mZeit[st > 1 ? 1 : 0], u = m.uniforms;
+      u.uRueck.value.copy(this.vp).invert().premultiply(this.vpAlt); this.vpAlt.copy(this.vp); this.ortAlt.copy(this.ort);
+      u.tBild.value = bild; u.tTiefe.value = this.ziel.depthTexture; u.tAlt.value = this.alt[0].texture; u.tAo.value = this.ao.texture; u.tBel.value = bel; u.uBel.value = this.belichtung;
+      u.uPx.value.set(1 / w, 1 / h); u.uJit.value.set(-jx / w, -jy / h); u.uAus.value.set(1 / W, 1 / H); u.uNeu.value = this.frisch ? 1 : 0; this.frisch = false;
+      this.lauf(m, this.alt[1]); this.alt.reverse(); bild = this.alt[0].texture; bw = W; bh = H;
+    } else this.frisch = true;
     if (st > 0) {
-      const hl = this.mHell.uniforms; hl.tBild.value = bild; hl.tBel.value = bel; hl.uBel.value = this.belichtung; hl.uPx.value.set(1 / w, 1 / h); this.lauf(this.mHell, this.b[0]);
+      const hl = this.mHell.uniforms; hl.tBild.value = bild; hl.tBel.value = bel; hl.uBel.value = this.belichtung; hl.uPx.value.set(1 / bw, 1 / bh); this.lauf(this.mHell, this.b[0]);
       for (let i = 1; i < 3; i++) { this.mKlein.uniforms.tBild.value = this.b[i - 1].texture; this.mKlein.uniforms.uPx.value.set(1 / this.b[i - 1].width, 1 / this.b[i - 1].height); this.lauf(this.mKlein, this.b[i]); }
     }
-    const ende = this.mEnde[st > 1 && k.isPerspectiveCamera ? 2 : st > 0 ? 1 : 0], e = ende.uniforms;
-    e.tBild.value = bild; e.tAo.value = this.ao.texture; e.tB1.value = this.b[0].texture; e.tB2.value = this.b[1].texture; e.tB3.value = this.b[2].texture; e.tBel.value = bel; e.uBel.value = this.belichtung; e.uPx.value.set(1 / w, 1 / h); e.uScharf.value = this.schaerfe;
+    const ende = zeitlich ? this.mEndeZ : this.mEnde[0], e = ende.uniforms;
+    e.tBild.value = bild; e.tAo.value = this.ao.texture; e.tB1.value = this.b[0].texture; e.tB2.value = this.b[1].texture; e.tB3.value = this.b[2].texture; e.tBel.value = bel; e.uBel.value = this.belichtung; e.uPx.value.set(1 / bw, 1 / bh); e.uScharf.value = this.schaerfe;
     this.lauf(ende, null);
     r.info.autoReset = zaehlen;
   }

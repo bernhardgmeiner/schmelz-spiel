@@ -1,0 +1,38 @@
+{
+ "id": "kd",
+ "ziele": {
+  "expression/units/caucasian/mouth-corner-puller": 0.5,
+  "expression/units/caucasian/eyebrows-left-up": 0.3,
+  "expression/units/caucasian/eyebrows-right-up": 0.3,
+  "expression/units/caucasian/eyebrows-left-extern-up": 0.25,
+  "expression/units/caucasian/eyebrows-right-extern-up": 0.25,
+  "expression/units/caucasian/eyebrows-left-inner-up": 0.3,
+  "expression/units/caucasian/eyebrows-right-inner-up": 0.3
+ },
+ "schuhe": "shoes04",
+ "augen": "brownlight",
+ "brauen": "eyebrow001",
+ "wimpern": "eyelashes01",
+ "art": "d",
+ "alter": 11,
+ "groesse": 1.47,
+ "makro": {
+  "gender": 0.5,
+  "age": 0.2,
+  "muscle": 0.35,
+  "weight": 0.43,
+  "height": 0.5,
+  "proportions": 0.5,
+  "cupsize": 0.1,
+  "firmness": 0.5,
+  "race": {
+   "asian": 0.3,
+   "caucasian": 0.4,
+   "african": 0.3
+  }
+ },
+ "haut": "young_caucasian_female/young_caucasian_female.mhmat",
+ "kleid": [
+  "male_casualsuit01"
+ ]
+}

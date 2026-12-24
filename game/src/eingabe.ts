@@ -6,7 +6,11 @@ export class Eingabe {
   vor = 0;
   seite = 0;
   laufen = false;
+  /** langsames Gehen (Taste C oder Strg rechts) */
+  langsam = false;
   springen = false;
+  /** Sprungtaste wird gehalten: der Sprung geht auf volle Höhe */
+  sprungHalten = false;
   /** gedrückte Aktion (für Minispiele): wahr, solange gehalten */
   halten = false;
   /** wie halten, aber ohne Maustaste: Die dreht in der Uni-Runde den Blick */
@@ -21,12 +25,16 @@ export class Eingabe {
 
   private tasten = new Set<string>();
   private ziehen: { id: number; x: number; y: number } | null = null;
-  private stick: { id: number; x: number; y: number; dx: number; dy: number } | null = null;
+  private stick: { id: number; x: number; y: number; dx: number; dy: number; weit: boolean } | null = null;
   private sX = 0;
+  private blickZeit = 0;
   private sY = 0;
   private sZoom = 0;
   private sprungWunsch = false;
   private knopfHalten = false;
+  private sprungKnopf = false;
+  private padLaufFest = false;
+  private padZeit = 0;
   private zeiger = false;
   private pad: boolean[] = [];
   private stickEl = document.getElementById('stick')!;
@@ -46,7 +54,7 @@ export class Eingabe {
         if (e.code === 'Space') this.sprungWunsch = true;
       }
       this.tasten.add(e.code);
-      if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
+      if (e.code.startsWith('Arrow') || e.code.startsWith('Page') || e.code === 'Space') e.preventDefault();
     });
     addEventListener('keyup', (e) => this.tasten.delete(e.code));
     addEventListener('blur', () => this.loslassen());
@@ -65,6 +73,7 @@ export class Eingabe {
     // mit der Tastatur ausgelöst (Enter oder Leertaste auf dem Knopf)
     document.getElementById('aktion')!.addEventListener('click', (e) => { if (e.detail === 0 && this.aktiv) this.beiAktion(); });
     knopf('sprung', (an) => { if (an) this.sprungWunsch = true; });
+    knopf('sprung', (an) => { this.sprungKnopf = an; if (an) this.sprungWunsch = true; });
   }
 
   private runter(e: PointerEvent) {
@@ -75,7 +84,7 @@ export class Eingabe {
     if (e.pointerType === 'mouse' && stand.einst.mausFangen && !document.pointerLockElement) { this.flaeche.requestPointerLock?.(); return; }
     const mitte = e.pointerType !== 'mouse' && !this.stick ? this.stickMitte(e) : null;
     if (mitte) {
-      this.stick = { id: e.pointerId, x: mitte.x, y: mitte.y, dx: 0, dy: 0 };
+      this.stick = { id: e.pointerId, x: mitte.x, y: mitte.y, dx: 0, dy: 0, weit: false };
       this.stickEl.classList.add('an');
       this.lenke(e);
     } else if (!this.ziehen) this.ziehen = { id: e.pointerId, x: e.clientX, y: e.clientY };
@@ -96,6 +105,7 @@ export class Eingabe {
     const l = Math.hypot(dx, dy);
     if (l > max) { dx *= max / l; dy *= max / l; }
     (this.stickEl.firstElementChild as HTMLElement).style.transform = `translate(${dx}px, ${dy}px)`;
+    s.weit = l > (s.weit ? 62 : 70); // über den Rand hinausgezogen: laufen
     const ruhe = l < 7; // genau in der Mitte bleibt die Figur stehen
     s.dx = ruhe ? 0 : dx / max; s.dy = ruhe ? 0 : dy / max;
   }
@@ -125,25 +135,35 @@ export class Eingabe {
   loslassen() {
     this.tasten.clear();
     this.stickWeg();
-    this.ziehen = null; this.zeiger = this.knopfHalten = this.sprungWunsch = false;
+    this.ziehen = null; this.zeiger = this.knopfHalten = this.sprungWunsch = this.sprungKnopf = this.padLaufFest = false;
     if (document.pointerLockElement) document.exitPointerLock();
   }
 
-  private gamepad(): { x: number; y: number; lauf: boolean; hold: boolean } {
-    const g = navigator.getGamepads?.().find((p) => p && p.connected && p.mapping === 'standard');
-    if (!g) return { x: 0, y: 0, lauf: false, hold: false };
-    const tot = (v: number) => (Math.abs(v) < 0.18 ? 0 : v);
+  /** Gamepad: linker Stick geht (halber Ausschlag = langsam), rechter schaut, A springt, X handelt, B oder RT läuft,
+   *  Druck auf den linken Stick läuft bis zum Loslassen, Y öffnet das Kapselbuch, Start das Menü, Back die Karte. */
+  private gamepad(): { x: number; y: number; lauf: boolean; hold: boolean; sprung: boolean } {
+    const jetzt = performance.now(), dt = Math.min(0.1, (jetzt - (this.padZeit || jetzt)) / 1000); this.padZeit = jetzt;
+    const alle = navigator.getGamepads?.() ?? [], g = alle.find((p) => p && p.connected && p.mapping === 'standard') ?? alle.find((p) => p && p.connected && p.axes.length >= 4 && p.buttons.length >= 10);
+    if (!g) { this.padLaufFest = false; return { x: 0, y: 0, lauf: false, hold: false, sprung: false }; }
+    // runde Totzone: schräge Richtungen bleiben gleich schnell, kleine Ausschläge sind fein dosierbar
+    const stick = (x: number, y: number, tot: number): [number, number] => { const l = Math.hypot(x, y); if (l < tot) return [0, 0]; const m = Math.min(1, (l - tot) / (0.96 - tot)) / l; return [x * m, y * m]; };
     const knopf = (i: number) => g.buttons[i]?.pressed ?? false;
     const neu = (i: number) => knopf(i) && !this.pad[i];
+    const [x, y] = stick(g.axes[0] ?? 0, g.axes[1] ?? 0, 0.16), [bx, by] = stick(g.axes[2] ?? 0, g.axes[3] ?? 0, 0.14);
     if (this.aktiv) {
-      this.sX += tot(g.axes[2]) * 0.045; this.sY += tot(g.axes[3]) * 0.03;
+      // Blick: je Sekunde, nicht je Bild; kleine Ausschläge langsam, volle schnell
+      const kurve = (v: number) => v * (0.35 + 0.65 * Math.abs(v));
+      this.sX += kurve(bx) * 2.9 * dt; this.sY += kurve(by) * 1.9 * dt;
       if (neu(0)) this.sprungWunsch = true;
       if (neu(2)) this.beiAktion();
+      if (neu(3)) this.beiTaste('KeyJ');
       if (neu(8)) this.beiTaste('KeyM');
       if (neu(9)) this.beiTaste('Escape');
+      if (neu(10)) this.padLaufFest = !this.padLaufFest;
     }
+    if (!x && !y) this.padLaufFest = false;
     this.pad = g.buttons.map((b) => b.pressed);
-    return { x: tot(g.axes[0]), y: tot(g.axes[1]), lauf: knopf(7) || knopf(10), hold: knopf(2) };
+    return { x, y, lauf: knopf(1) || (g.buttons[7]?.value ?? 0) > 0.35 || this.padLaufFest, hold: knopf(2), sprung: knopf(0) };
   }
 
   /** Einmal pro Bild aufrufen. */
@@ -153,14 +173,20 @@ export class Eingabe {
     let vor = (k('KeyW', 'ArrowUp') ? 1 : 0) - (k('KeyS', 'ArrowDown') ? 1 : 0) - pad.y;
     let seite = (k('KeyD', 'ArrowRight') ? 1 : 0) - (k('KeyA', 'ArrowLeft') ? 1 : 0) + pad.x;
     let laufen = k('ShiftLeft', 'ShiftRight') || pad.lauf;
-    if (this.stick) { vor = -this.stick.dy; seite = this.stick.dx; laufen = Math.hypot(vor, seite) > 0.92; }
+    if (this.stick) { vor = -this.stick.dy; seite = this.stick.dx; laufen = this.stick.weit; }
     const an = this.aktiv;
     this.vor = an ? begrenzt(vor) : 0;
     this.seite = an ? begrenzt(seite) : 0;
     this.laufen = laufen;
+    this.langsam = k('KeyC', 'ControlRight');
     this.springen = an && this.sprungWunsch;
     this.haltenOhneMaus = an && (k('KeyE', 'Space', 'Enter') || this.knopfHalten || pad.hold);
     this.halten = this.haltenOhneMaus || (an && this.zeiger);
+    this.sprungHalten = an && (k('Space') || this.sprungKnopf || pad.sprung);
+    this.halten = an && (k('KeyE', 'Space', 'Enter') || this.knopfHalten || pad.hold || this.zeiger);
+    // Umsehen nur mit Tastatur: Q und R drehen, Bild auf und Bild ab neigen
+    const jetzt = performance.now(), dt = Math.min(0.05, (jetzt - (this.blickZeit || jetzt)) / 1000); this.blickZeit = jetzt;
+    this.sX += ((k('KeyR') ? 1 : 0) - (k('KeyQ') ? 1 : 0)) * 2.2 * dt; this.sY += ((k('PageDown') ? 1 : 0) - (k('PageUp') ? 1 : 0)) * 1.3 * dt;
     this.blickX = an ? this.sX : 0; this.blickY = an ? this.sY : 0; this.zoom = an ? this.sZoom : 0;
     this.sX = this.sY = this.sZoom = 0;
     this.sprungWunsch = false;

@@ -11,7 +11,7 @@ const qmisch = (a, b, t) => { // kürzester Weg von a nach b
 };
 // Die Bibliothek steht breitbeinig mit Fäusten da (Actionfigur). Für die Schule: aufrechter und Hände locker.
 const messung = {};
-const VERSTAERKT = { gehen: {}, gehenFlott: { '^thigh': 1.65, '^calf': 1.08, '^upperarm': 1.7, '^lowerarm': 1.3, '^spine': 1.3, '^clavicle': 1.3 } };
+const VERSTAERKT = { gehen: {}, gehenFlott: { '^thigh': 1.22, '^calf': 1.04, '^upperarm': 1.3, '^lowerarm': 1.15, '^spine': 1.1, '^clavicle': 1.1 } }; // zügiges Gehen: Schritt nur etwa ein Fünftel länger
 const AUFRECHT = { stehen: 0.7, reden: 0.7, arme: 0.6, handy: 0.6, zeigen: 0.55, nehmen: 0.3, ja: 0.7, nein: 0.7 }, LOCKER = 0.62, FAUST_BLEIBT = ['handy'];
 
 // Name im Spiel: [Datei, Name in der Bibliothek, Schleife]

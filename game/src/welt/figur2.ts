@@ -19,8 +19,8 @@ export interface FigurOpt extends alt.FigurOpt {
   koerper?: string;
   /** Alter in Jahren, grob: bestimmt den Grundkörper, wenn keiner genannt ist */
   alter?: number;
-  /** 'w' oder 'm' für die Wahl des Grundkörpers */
-  art?: 'w' | 'm';
+  /** 'w', 'm' oder 'd' (androgyn) für die Wahl des Grundkörpers */
+  art?: 'w' | 'm' | 'd';
 }
 export type Haltung = 'stehen' | 'arme' | 'handy' | 'lehnen';
 
@@ -29,20 +29,35 @@ export interface Figur extends alt.Figur {
   fein: number;
   neu?: Neu;
   /** Zustand, den beide Arten von Figur kennen */
-  sitzt?: boolean; sitzhoehe?: number; redet?: boolean; winkt?: number; zeigt?: number; ruhe?: Haltung;
+  sitzt?: boolean; sitzhoehe?: number; redet?: boolean; mundZu?: boolean; winkt?: number; zeigt?: number; ruhe?: Haltung;
   blick?: THREE.Vector3 | null; spieler?: boolean; weg?: boolean;
+  /** Sekunden seit dem Absprung, solange die Figur springt */
+  sprung?: number;
+  /** Landung: t läuft seit dem Aufsetzen, w = Wucht 0 bis 1 */
+  landung?: { t: number; w: number };
+  /** Bodenhöhe und Bodenneigung unter einem Punkt (nur die Spielfigur): damit stehen die Füße auf Stufen und Schrägen */
+  boden?: Bodenfrage;
 }
+export interface Bodentreffer { y: number; nx: number; ny: number; nz: number }
+export type Bodenfrage = (x: number, y: number, z: number, aus: Bodentreffer) => boolean;
+interface Fuss { fest: boolean; w: number; hebt: number; ort: THREE.Vector3; gier: number; tritt: number; von: THREE.Vector3; hoch: number; kipp: THREE.Quaternion; neu: boolean }
 
 interface Koerper {
   id: string; info: KoerperInfo; nah: THREE.BufferGeometry; fern: THREE.BufferGeometry; mitSack: THREE.BufferGeometry; mitSackFern: THREE.BufferGeometry;
   haare: Record<string, [THREE.BufferGeometry, THREE.BufferGeometry]>; kittel: [THREE.BufferGeometry, THREE.BufferGeometry] | null; kittelTuch: [THREE.BufferGeometry, THREE.BufferGeometry] | null; wurzel: THREE.Bone; namen: string[]; invers: THREE.Matrix4[]; bind: Record<string, THREE.Quaternion>;
   mat: THREE.Material; clips: Record<string, THREE.AnimationClip>; sitzY: number;
+  /** Höhe des Knöchels über dem Boden im Stand */
+  knoechel: number; mund: [number, number] | null; kieferAb: THREE.Vector3 | null;
 }
 interface KoerperInfo { augen?: [number, number, number][]; augenradius?: number; groesse: number; bein: number; becken: [number, number, number]; kopf: number; auge: number; bereiche: { name: string; rahmen: [number, number, number, number] }[]; art: string | null; alter?: number }
 interface Neu {
   k: Koerper; modell: THREE.Group; nah: THREE.SkinnedMesh[]; fern: THREE.SkinnedMesh[]; mixer: THREE.AnimationMixer; akt: Record<string, THREE.AnimationAction>; gew: Record<string, number>; zeiten: Record<string, number>;
   b: Record<string, THREE.Bone>; zeit: number; ort: THREE.Vector3; tempo: number; takt: number; abstand: number; gesehen: number; istFern: boolean; gier: number; nick: number; winkMass: number; bild: number;
-  blinzel: number; takt0: number; lider: THREE.Mesh[]; sitzQ: Record<string, { basis: THREE.Quaternion; zuletzt: THREE.Quaternion }>;
+  blinzel: number; takt0: number; lider: THREE.Mesh[]; mund: THREE.Mesh | null; sitzQ: Record<string, { basis: THREE.Quaternion; zuletzt: THREE.Quaternion }>;
+  /** Sitzhöhe des Modells (weich nachgeführt) und Absenkung des Beckens durch die Fußstellung */
+  sitzAkt: number; ikY: number; wechsel: number; fuss: [Fuss, Fuss] | null;
+  /** Tempo, zu dem die gerade gemischte Bewegung passt: läuft der Mischung nach, nicht dem Körper */
+  gangV: number;
 }
 
 const BASIS = `${import.meta.env.BASE_URL}figuren/`;
@@ -73,8 +88,23 @@ export async function figurenEingesetzt(ms: number) {
 }
 export const figurenBereit = () => !!verzeichnis && !!bewegung;
 
-/** Grundkörper, die sich die Spieler:in aussuchen kann */
-export const KOERPER: [string, { de: string; en: string }][] = [['ja', { de: 'A', en: 'A' }], ['jm', { de: 'B', en: 'B' }], ['kw', { de: 'C', en: 'C' }], ['km', { de: 'D', en: 'D' }]];
+/** Was die Spieler:in über den Körper ihrer Figur festlegt. Liegt in stand.figur, also nur im Browser; der Abschlusscode kennt es nicht. */
+export type Geschlecht = 'w' | 'm' | 'd';
+export type Altersstufe = 'k' | 'j';
+export type Wahl = typeof stand.figur & { koerper?: string; /** Körper steht fest, aber kein Geschlecht gewählt */ ohne?: boolean; /** Die Frage vor dem ersten Start ist erledigt */ gefragt?: boolean; /** Frisur selbst gewählt */ selbst?: boolean };
+/** Frisur, mit der eine Figur beginnt, solange noch keine selbst gewählt wurde. Alle Frisuren bleiben für alle wählbar. */
+export const STARTFRISUR: Record<Geschlecht, Record<Altersstufe, string>> = { w: { k: 'zopf', j: 'lang' }, m: { k: 'kurz', j: 'kurz' }, d: { k: 'locken', j: 'undercut' } };
+export const GESCHLECHTER: [Geschlecht, { de: string; en: string }][] = [['w', { de: 'Weiblich', en: 'Female' }], ['m', { de: 'Männlich', en: 'Male' }], ['d', { de: 'Divers', en: 'Non-binary' }]];
+export const ALTERSSTUFEN: [Altersstufe, { de: string; en: string }][] = [['k', { de: 'Jünger', en: 'Younger' }], ['j', { de: 'Älter', en: 'Older' }]];
+const KOERPER: Record<Altersstufe, Record<Geschlecht, string>> = { k: { w: 'kw', m: 'km', d: 'kd' }, j: { w: 'ja', m: 'jm', d: 'jd' } };
+/** Ohne eigene Wahl steht eine Figur da, die niemandem ein Geschlecht zuschreibt. */
+const OHNE_WAHL = 'jd';
+export const koerperFuer = (g: Geschlecht, a: Altersstufe) => KOERPER[a][g];
+/** Geschlecht und Altersstufe eines gespeicherten Körpers; g ist null, solange nichts gewählt wurde. Alte Spielstände (ja, jm, kw, km) gelten weiter. */
+export function koerperWahl(w: Wahl): { g: Geschlecht | null; a: Altersstufe } {
+  for (const a of ['k', 'j'] as const) for (const g of ['w', 'm', 'd'] as const) if (KOERPER[a][g] === w.koerper) return { g: w.ohne ? null : g, a };
+  return { g: null, a: 'j' };
+}
 /** Alter und Gestalt der benannten (erfundenen) Personen aus orte.ts */
 export const PERSONEN: Record<string, Partial<FigurOpt>> = {
   brandl: { alter: 60, art: 'w' }, novak: { alter: 36, art: 'w' }, yildiz: { alter: 41, art: 'w' }, okafor: { alter: 38, art: 'w' },
@@ -82,13 +112,13 @@ export const PERSONEN: Record<string, Partial<FigurOpt>> = {
 };
 export function ausWahl(w: Parameters<typeof alt.ausWahl>[0]): FigurOpt {
   const k = (w as { koerper?: string }).koerper;
-  return { ...alt.ausWahl(w), hut: 'keiner', koerper: k ?? KOERPER[0][0] };
+  return { ...alt.ausWahl(w), hut: 'keiner', koerper: k ?? OHNE_WAHL };
 }
 
 // ---------------------------------------------------------------- Laden
 function material(karte: THREE.Texture, haar: boolean) {
   karte.colorSpace = THREE.SRGBColorSpace; karte.flipY = false; karte.anisotropy = 4;
-  const m = belege(new THREE.MeshLambertMaterial({ map: karte, vertexColors: true, alphaTest: haar ? 0.08 : 0.5, alphaHash: haar, side: haar ? THREE.DoubleSide : THREE.FrontSide }), { art: 'beide', stoff: null });
+  const m = belege(new THREE.MeshLambertMaterial({ map: karte, vertexColors: true, alphaTest: haar ? 0.06 : 0.5, transparent: haar, side: haar ? THREE.DoubleSide : THREE.FrontSide }), { art: 'beide', stoff: null });
   m.color.setScalar(1 / GRUND);
   return m;
 }
@@ -120,6 +150,8 @@ function baueKoerper(id: string, info: KoerperInfo, szene: THREE.Group, karte: T
   // Manche Netze kommen verschränkt gespeichert aus der Datei: entflechten, sonst lassen sie sich nicht zusammenfügen
   for (const m of Object.values(netze)) if (Object.values(m.geometry.attributes).some((a) => (a as unknown as { isInterleavedBufferAttribute?: boolean }).isInterleavedBufferAttribute)) deinterleaveGeometry(m.geometry);
   const G = (n: string) => netze[n].geometry, eins = (g: THREE.BufferGeometry[]) => mergeGeometries(g, false)!;
+  // Mund: vor allem anderen, weil das Skelett ein Gelenk dazubekommt
+  const mund = findeMund(G('koerper'), info, wurzel, skelett), kieferAb = mund ? baueKiefer(G('koerper'), mund, wurzel, skelett) : null;
   const haare: Koerper['haare'] = {};
   for (const n of Object.keys(netze)) if (n.startsWith('haar_') && !n.endsWith('_fern')) haare[n.slice(5)] = [G(n), G(n + '_fern')];
   // Bindehaltung: Drehung jedes Gelenks im Raum der Figur
@@ -136,7 +168,9 @@ function baueKoerper(id: string, info: KoerperInfo, szene: THREE.Group, karte: T
   }
   const sitz = clips.sitzen?.tracks.find((t) => t.name === 'pelvis.position');
   const sitzY = sitz ? new THREE.Vector3(sitz.values[0], sitz.values[1], sitz.values[2]).applyQuaternion(wurzel.quaternion).y : 0.5;
-  return { id, info, nah: G('koerper'), fern: G('koerper_fern'), mitSack: eins([G('koerper'), G('rucksack')]), mitSackFern: eins([G('koerper_fern'), G('rucksack_fern')]), haare, kittel: netze.kittel ? [G('kittel'), G('kittel_fern')] : null, kittelTuch: netze.kittel_tuch ? [G('kittel_tuch'), G('kittel_tuch_fern')] : null, wurzel, namen: skelett.bones.map((x) => x.name), invers: skelett.boneInverses, bind, mat: material(karte, false), clips, sitzY };
+  wurzel.updateMatrixWorld(true);
+  const knoechel = wurzel.getObjectByName('foot_l')?.matrixWorld.elements[13] ?? 0.08;
+  return { id, info, nah: G('koerper'), fern: G('koerper_fern'), mitSack: eins([G('koerper'), G('rucksack')]), mitSackFern: eins([G('koerper_fern'), G('rucksack_fern')]), haare, kittel: netze.kittel ? [G('kittel'), G('kittel_fern')] : null, kittelTuch: netze.kittel_tuch ? [G('kittel_tuch'), G('kittel_tuch_fern')] : null, wurzel, namen: skelett.bones.map((x) => x.name), invers: skelett.boneInverses, bind, mat: material(karte, false), clips, sitzY, knoechel, mund, kieferAb };
 }
 
 /** Sucht den Grundkörper für eine Figur aus. */
@@ -145,7 +179,7 @@ function waehle(o: FigurOpt): string {
   if (o.koerper && v[o.koerper]) return o.koerper;
   // ohne Altersangabe: Schüler:innen, die kleineren sind Unterstufe
   const samen = (o.haar * 7 + o.jacke * 13 + o.hose * 3 + o.haut) >>> 0, alter = o.alter ?? ((o.groesse ?? 1) < 0.94 ? 11 : 15);
-  const art = o.art ?? (['lang', 'dutt', 'zopf', 'tuch', 'bob'].includes(o.frisur) ? 'w' : ['undercut', 'glatze'].includes(o.frisur) ? 'm' : samen % 2 ? 'w' : 'm');
+  const art = o.art ?? (samen % 9 === 4 ? 'd' : ['lang', 'dutt', 'zopf', 'tuch', 'bob'].includes(o.frisur) ? 'w' : ['undercut', 'glatze'].includes(o.frisur) ? 'm' : samen % 2 ? 'w' : 'm');
   const fern = (id: string) => Math.abs((v[id].alter ?? alter) - alter) + (v[id].art && v[id].art !== art ? 100 : 0);
   return ids.reduce((a, b) => (fern(b) < fern(a) ? b : a));
 }
@@ -206,7 +240,7 @@ function mache(f: Figur, k: Koerper) {
   };
   const sack = o.rucksack !== undefined, frisur = f.opt.frisur in FRISUR ? FRISUR[f.opt.frisur] : 'short02', h = frisur ? (k.haare[frisur] ?? k.haare.short02) : null;
   const n: Neu = {
-    k, modell, nah: [], fern: [], mixer: new THREE.AnimationMixer(modell), akt: {}, gew: {}, zeiten: {}, b, zeit: -1, ort: new THREE.Vector3(), tempo: 0, takt: (f.takt * 0.37) % 1, abstand: 0, gesehen: performance.now(), istFern: false, gier: 0, nick: 0, winkMass: 0, bild: 0, blinzel: -(f.takt * 1.7) % 4, takt0: f.takt % 6.28, lider: [], sitzQ: {},
+    k, modell, nah: [], fern: [], mixer: new THREE.AnimationMixer(modell), akt: {}, gew: {}, zeiten: {}, b, zeit: -1, ort: new THREE.Vector3(), tempo: 0, gangV: 0, takt: (f.takt * 0.37) % 1, abstand: 0, gesehen: performance.now(), istFern: false, gier: 0, nick: 0, winkMass: 0, bild: 0, blinzel: -(f.takt * 1.7) % 4, takt0: f.takt % 6.28, lider: [], mund: null, sitzQ: {}, sitzAkt: 0, ikY: 0, wechsel: 0, fuss: null,
   };
   const mitKittel = !!o.kittel && !!k.kittel, mantel = o.frisur === 'tuch' && k.kittelTuch ? k.kittelTuch : k.kittel; // unter dem Kopftuch die Fassung ohne verdeckte Flächen
   const dazu = (g: THREE.BufferGeometry, i: 0 | 1) => (mitKittel ? mergeGeometries([g, mantel![i]], false)! : g);
@@ -223,9 +257,101 @@ function mache(f: Figur, k: Koerper) {
   const leer = () => new THREE.Object3D();
   f.arme = [leer(), leer()]; f.ellbogen = [leer(), leer()]; f.beine = [leer(), leer()]; f.knie = [leer(), leer()]; f.fuesse = [leer(), leer()]; f.kopf = leer(); f.huefte = leer(); f.brust = leer(); f.lider = leer();
   f.neu = n;
-  if (!f.weg) baueLider(f, n);
+  if (!f.weg) { baueLider(f, n); baueMund(n); }
   f.gruppe.getWorldPosition(n.ort);
   schritt(f, 0, 0.0001);
+}
+
+// ---------------------------------------------------------------- Mund: beim Reden öffnet sich ein kleiner dunkler Spalt
+/** Sucht die Lippenspalte auf der Mittellinie des Gesichts: die erste Kerbe unter der Nase. Gibt Höhe und Tiefe im Raum der Figur. */
+function findeMund(g: THREE.BufferGeometry, info: KoerperInfo, wurzel: THREE.Object3D, skelett: THREE.Skeleton): [number, number] | null {
+  const i = skelett.bones.findIndex((x) => x.name === 'Head'), a = info.augen;
+  if (i < 0 || a?.length !== 2) return null;
+  wurzel.updateMatrixWorld(true);
+  const M = new THREE.Matrix4().multiplyMatrices(skelett.bones[i].matrixWorld, skelett.boneInverses[i]), pos = g.getAttribute('position'), v = new THREE.Vector3();
+  const ey = a[0][1], ez = a[0][2], P: [number, number][] = [];
+  for (let j = 0; j < pos.count; j++) {
+    v.fromBufferAttribute(pos, j).applyMatrix4(M);
+    if (Math.abs(v.x) < 0.003 && v.y < ey - 0.055 && v.y > ey - 0.082 && v.z > ez - 0.02) P.push([v.y, v.z]);
+  }
+  P.sort((p, q) => q[0] - p[0]);
+  let vorn = -1;
+  for (const p of P) { if (p[1] <= vorn - 0.004) return [p[0], p[1]]; vorn = Math.max(vorn, p[1]); }
+  return null;
+}
+/** Unterlippe und Kinn hängen an einem eigenen Gelenk „Kiefer“ am Kopf: so kann jede Figur für sich den Mund bewegen.
+ *  Gibt die Richtung „nach unten“ im Raum des Kopfgelenks zurück (Länge = 1 Meter). */
+function baueKiefer(g: THREE.BufferGeometry, mund: [number, number], wurzel: THREE.Object3D, skelett: THREE.Skeleton): THREE.Vector3 | null {
+  const hi = skelett.bones.findIndex((x) => x.name === 'Head'), pos = g.getAttribute('position'), nor = g.getAttribute('normal'), si = g.getAttribute('skinIndex'), sw = g.getAttribute('skinWeight');
+  if (hi < 0 || !nor || !si || !sw || skelett.bones.length > 250) return null;
+  wurzel.updateMatrixWorld(true);
+  const kopf = skelett.bones[hi], M = new THREE.Matrix4().multiplyMatrices(kopf.matrixWorld, skelett.boneInverses[hi]), v = new THREE.Vector3();
+  const kiefer = new THREE.Bone(); kiefer.name = 'Kiefer'; kopf.add(kiefer);
+  const ki = skelett.bones.length; skelett.bones.push(kiefer); skelett.boneInverses.push(skelett.boneInverses[hi].clone());
+  let my = mund[0]; const mz = mund[1], stufe = THREE.MathUtils.smoothstep;
+  // Die Lippenlinie fällt in der Mitte zur Spitze der Oberlippe ab: offen hing sie als Zacken in den Mund. Die Mitte auf die Höhe daneben heben.
+  let rand = Infinity;
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i).applyMatrix4(M);
+    const ax = Math.abs(v.x);
+    if (ax > 0.009 && ax < 0.0135 && v.z > mz - 0.014 && Math.abs(v.y - my) < 0.006 && nor.getY(i) < -0.25) rand = Math.min(rand, v.y);
+  }
+  const heben = THREE.MathUtils.clamp(rand - my, 0, 0.004);
+  if (heben > 0.0002) {
+    const Mi = M.clone().invert();
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(M);
+      const ax = Math.abs(v.x), dy = Math.abs(v.y - my);
+      if (ax >= 0.011 || dy >= 0.0045 || v.z < mz - 0.016) continue;
+      v.y += heben * (1 - (ax / 0.011) ** 2) * (1 - dy / 0.0045); v.applyMatrix4(Mi); pos.setXYZ(i, v.x, v.y, v.z);
+    }
+    pos.needsUpdate = true; my += heben; mund[0] = my;
+  }
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i).applyMatrix4(M);
+    const ax = Math.abs(v.x);
+    if (ax > 0.028 || v.y > my + 0.0015 || v.y < my - 0.05 || v.z < mz - 0.04) continue;
+    if (v.y > my - 0.0012 && nor.getY(i) <= 0.05) continue; // an der Spalte: nur die Oberseite der Unterlippe
+    const w = (1 - stufe(ax, 0.011, 0.027)) * stufe(v.y, my - 0.05, my - 0.018);
+    if (w < 0.01) continue;
+    const idx = [si.getX(i), si.getY(i), si.getZ(i), si.getW(i)], gew = [sw.getX(i), sw.getY(i), sw.getZ(i), sw.getW(i)];
+    const h = idx.findIndex((x, j) => x === hi && gew[j] > 0); if (h < 0) continue;
+    let frei = gew.findIndex((x, j) => j !== h && x <= 0);
+    if (frei < 0) { frei = gew.reduce((m, x, j) => (j !== h && (m < 0 || x < gew[m]) ? j : m), -1); gew[h] += gew[frei]; }
+    const teil = gew[h] * w; gew[h] -= teil; gew[frei] = teil; idx[frei] = ki;
+    si.setXYZW(i, idx[0], idx[1], idx[2], idx[3]); sw.setXYZW(i, gew[0], gew[1], gew[2], gew[3]);
+  }
+  si.needsUpdate = true; sw.needsUpdate = true;
+  const q = new THREE.Quaternion(), s = new THREE.Vector3(); kopf.matrixWorld.decompose(v, q, s);
+  return new THREE.Vector3(0, -1, -0.25).applyQuaternion(q.invert()).divideScalar(s.x || 1);
+}
+let mundGeo: THREE.BufferGeometry | null = null, mundMat: THREE.Material | null = null, zahnGeo: THREE.BufferGeometry | null = null, zahnMat: THREE.Material | null = null;
+function baueMund(n: Neu) {
+  const k = n.k; if (!k.mund || !k.kieferAb || !n.b.Kiefer) return;
+  // gewölbte Fläche wie die Lippen: in der Mitte vorn, zu den Mundwinkeln hin zurück
+  mundGeo ??= new THREE.SphereGeometry(1, 10, 3, Math.PI / 2 - 0.76, 1.52, Math.PI / 2 - 0.24, 0.5);
+  mundMat ??= new THREE.MeshBasicMaterial({ color: 0x1c0b0c });
+  k.wurzel.updateMatrixWorld(true);
+  const kopf = k.wurzel.getObjectByName('Head')!, halter = new THREE.Group(), s = new THREE.Vector3().setFromMatrixScale(kopf.matrixWorld).x || 1;
+  // dunkle Mundhöhle knapp hinter den Lippen: sie wird sichtbar, sobald die Unterlippe sinkt
+  const R = 0.036;
+  halter.position.set(0, k.mund[0] - 0.002, k.mund[1] - 0.0035 - R); halter.applyMatrix4(kopf.matrixWorld.clone().invert());
+  const m = new THREE.Mesh(mundGeo, mundMat); m.visible = false; m.castShadow = false; m.scale.setScalar(R / s);
+  // obere Zahnreihe als heller Streifen: Die Unterkante der Oberlippe steht dann vor den Zähnen und nicht als Zacken vor dem Dunkel
+  zahnGeo ??= new THREE.SphereGeometry(1.012, 10, 1, Math.PI / 2 - 0.6, 1.2, Math.PI / 2 - 0.17, 0.2);
+  zahnMat ??= new THREE.MeshBasicMaterial({ color: 0x8e887e });
+  const zahn = new THREE.Mesh(zahnGeo, zahnMat); zahn.castShadow = false; m.add(zahn);
+  halter.add(m); n.b.Head.add(halter); n.mund = m;
+}
+/** Silben: rasches Auf und Zu mit kurzen Pausen, bei jeder Figur anders. */
+function sprich(f: Figur, n: Neu, zeit: number) {
+  const m = n.mund; if (!m) return;
+  const kiefer = n.b.Kiefer;
+  if (!f.redet || f.mundZu || n.abstand > 7 || n.istFern) { if (m.visible) { m.visible = false; kiefer.position.set(0, 0, 0); } return; }
+  const s = n.takt0, satz = THREE.MathUtils.smoothstep(Math.sin(zeit * 1.1 + s) + Math.sin(zeit * 0.37 + s * 2), -0.9, -0.3);
+  const auf = satz * (0.5 - 0.5 * Math.cos(zeit * 15.5 + s)) * (0.6 + 0.4 * Math.sin(zeit * 3.1 + s * 3));
+  m.visible = true; kiefer.position.copy(n.k.kieferAb!).multiplyScalar(0.0058 * auf);
+  if (m.children[0]) m.children[0].visible = auf > 0.22; // Zähne erst, wenn der Mund wirklich offen ist: im Spalt der geschlossenen Lippen bleibt es dunkel
 }
 
 // ---------------------------------------------------------------- Blinzeln: zwei kleine Lidflächen am Kopfknochen
@@ -312,6 +438,35 @@ export function dreheZu(f: Figur, zu: THREE.Vector3, k = 0.08) {
   const p = f.gruppe.position, d = Math.atan2(zu.x - p.x, zu.z - p.z) + Math.PI - f.gruppe.rotation.y;
   f.gruppe.rotation.y += Math.atan2(Math.sin(d), Math.cos(d)) * k;
 }
+/** Absprung: die Figur stößt sich ab und zieht die Beine an. */
+export function springe(f: Figur) { f.sprung = 0; f.landung = undefined; }
+/** Landung mit Wucht 0 (sanft) bis 1 (tiefer Fall): die Knie federn nach. */
+export function lande(f: Figur, wucht: number) { f.sprung = undefined; f.landung = { t: 0, w: THREE.MathUtils.clamp(wucht, 0, 1) }; }
+/** Andere sichtbare Figuren im Umkreis r um p: ruft f(dx, dz, abstand) je Figur (dx, dz zeigen von ihr weg). */
+export function figurenNahe(p: THREE.Vector3, r: number, selbst: Figur, f: (dx: number, dz: number, d: number) => void) {
+  for (const a of alle) {
+    if (a === selbst || a.weg || !a.gruppe.visible || !a.gruppe.parent) continue;
+    const e = a.gruppe.matrixWorld.elements, dx = p.x - e[12], dz = p.z - e[14];
+    if (Math.abs(dx) > r || Math.abs(dz) > r || Math.abs(p.y - e[13] - (a.sitzt ? alt.SITZ : 0)) > 1.3) continue;
+    const d = Math.hypot(dx, dz); if (d < r) f(dx, dz, d);
+  }
+}
+/** Augenhöhe über dem Standpunkt der Figur */
+export function augenhoehe(f: Figur) { return f.neu ? f.neu.k.info.auge * f.gruppe.scale.y : 1.5 * f.gruppe.scale.y; }
+/** Figuren ausblenden, die der Kamera im Weg stehen: näher als nah an der Kamera oder, mit Ziel, dicht an der Sichtlinie dorthin.
+ *  Nach den Updates der Figuren aufrufen; die setzen die Sichtbarkeit in jedem Bild neu. */
+export function raeumeSicht(kamera: THREE.Vector3, bleibt: (Figur | null | undefined)[], nah: number, ziel?: THREE.Vector3) {
+  const zx = ziel ? ziel.x - kamera.x : 0, zz = ziel ? ziel.z - kamera.z : 0, zl = zx * zx + zz * zz;
+  for (const a of alle) {
+    if (!a.gruppe.visible || bleibt.includes(a)) continue;
+    const e = a.gruppe.matrixWorld.elements, dx = e[12] - kamera.x, dz = e[14] - kamera.z;
+    if (ziel && Math.hypot(e[12] - ziel.x, e[14] - ziel.z) < 0.8) continue; // die Figur, um die es geht
+    if (Math.abs(dx) > 8 || Math.abs(dz) > 8 || kamera.y < e[13] - 0.5 || kamera.y > e[13] + 2.6) continue;
+    let weg = dx * dx + dz * dz < nah * nah;
+    if (!weg && zl > 0.01) { const t = THREE.MathUtils.clamp((dx * zx + dz * zz) / zl, 0, 0.92); weg = Math.hypot(dx - zx * t, dz - zz * t) < 0.55; }
+    if (weg) a.gruppe.visible = false;
+  }
+}
 /** Wie oft ein Fuß seit Beginn aufgesetzt hat (für Schrittgeräusche); -1 bei der Baukastenfigur */
 export function schritte(f: Figur) { return f.neu ? Math.floor(f.neu.takt * 2 + 0.92) : -1; }
 
@@ -353,29 +508,67 @@ function setzeImModell(bn: THREE.Bone, modell: THREE.Object3D, w: THREE.Quaterni
 
 /** Gewichte der Laufbewegungen für ein Tempo (m/s, auf die Bibliotheksfigur bezogen); gibt die Dauer eines Doppelschritts zurück. */
 function gangart(v: number, g: Record<string, number>): number {
-  const c = bewegung!.clips, G = c.gehen, F = c.gehenFlott ?? c.gehen, J = c.joggen, S = c.sprinten, rMax = 1.85;
+  // Das Tempo richtet sich nach den Aufnahmen: Gehen bis etwa 1,4 m/s (Schritt höchstens ein Fünftel gestreckt, etwas rascher),
+  // dann ein lockerer Trab (die Laufaufnahme mit kleinerem Ausschlag und rascherem Schritt), ab 5,4 m/s der volle Lauf.
+  const c = bewegung!.clips, G = c.gehen, F = c.gehenFlott ?? c.gehen, J = c.joggen, S = c.sprinten, rGeh = 1.2, rTrab = 0.62;
   const geh = (t: number) => {
     if (t <= G.tempo) { const a = t / G.tempo; g.gehen = a; g.stehen = 1 - a; return G.dauer; }
-    // schneller: die Schritte werden länger (flotter Schritt) und etwas rascher
-    const u = Math.min(1, (t - G.tempo) / Math.max(0.01, F.tempo * rMax - G.tempo)), r = 1 + (rMax - 1) * u;
+    const u = Math.min(1, (t - G.tempo) / Math.max(0.01, F.tempo * rGeh - G.tempo)), r = 1 + (rGeh - 1) * u;
     const w = F === G ? 0 : THREE.MathUtils.clamp((t / r - G.tempo) / (F.tempo - G.tempo), 0, 1);
     g.gehenFlott = w; g.gehen = 1 - w; return G.dauer / r;
   };
-  const jog = (t: number) => { const r = THREE.MathUtils.clamp(t / J.tempo, 0.86, 1), a = Math.min(1, t / (J.tempo * r)); g.joggen = a; g.stehen = 1 - a; return J.dauer / r; };
+  // Trab: die Laufaufnahme mit etwa 70 % Ausschlag und kaum langsamer abgespielt; so bleiben Abdruck und Flugphase erhalten
+  const trab = (t: number) => { const a = THREE.MathUtils.lerp(rTrab, 1, THREE.MathUtils.clamp((t - 2.9) / (J.tempo - 2.9), 0, 1)), r = t / (J.tempo * a); g.joggen = a; g.stehen = 1 - a; return J.dauer / r; };
   g.stehen = g.gehen = g.gehenFlott = g.joggen = g.sprinten = 0;
-  const gehMax = F.tempo * rMax, jogMin = Math.max(J.tempo * 0.42, gehMax * 1.12);
+  const gehMax = F.tempo * rGeh, trabMin = 2.9;
   if (v < 0.04) { g.stehen = 1; return G.dauer; }
   if (v <= gehMax) return geh(v);
-  if (v < jogMin) { // Übergang: beide Gangarten überblenden
-    const t = (v - gehMax) / (jogMin - gehMax), d1 = geh(gehMax), g1 = g.gehen, f1 = g.gehenFlott, d2 = jog(jogMin);
+  if (v < trabMin) { // Übergang in gleicher Schrittphase
+    const x = (v - gehMax) / (trabMin - gehMax), t = x * x * (3 - 2 * x), d1 = geh(gehMax), g1 = g.gehen, f1 = g.gehenFlott, d2 = trab(trabMin);
     g.gehen = g1 * (1 - t); g.gehenFlott = f1 * (1 - t); g.joggen *= t; g.stehen *= t; return d1 * (1 - t) + d2 * t;
   }
-  if (v <= J.tempo) return jog(v);
+  if (v <= J.tempo) return trab(v);
   if (v < S.tempo) { // Schrittlänge mischen, damit die Füße nicht rutschen
     const sj = J.tempo * J.dauer - v * J.dauer, ss = S.tempo * S.dauer - v * S.dauer, w = ss / (ss - sj);
     g.joggen = w; g.sprinten = 1 - w; return w * J.dauer + (1 - w) * S.dauer;
   }
   g.sprinten = 1; return S.dauer * S.tempo / v;
+}
+
+/** Weg je Doppelschritt (in Metern der Bibliotheksfigur) für jedes Tempo, gemessen am Standfuß der gemischten Bewegung.
+ *  Damit läuft der Schritt genau so schnell ab, wie der Boden unter dem Fuß vorbeizieht: Die Füße rutschen nicht. */
+const GANG_DV = 0.2, GANG_N = 48;
+let gangTafel: Float32Array | null = null;
+function eicheGang(k: Koerper) {
+  const wurzel = k.wurzel.clone(true) as THREE.Bone, halter = new THREE.Group(); halter.add(wurzel);
+  const mixer = new THREE.AnimationMixer(halter), c = bewegung!.clips, namen = ['stehen', 'gehen', 'gehenFlott', 'joggen', 'sprinten'].filter((n) => k.clips[n]);
+  const akt = namen.map((n) => { const a = mixer.clipAction(k.clips[n]); a.play(); return a; });
+  const fl = wurzel.getObjectByName('ball_l')!, fr = wurzel.getObjectByName('ball_r')!, g: Record<string, number> = {}, tafel = new Float32Array(GANG_N), P = 40;
+  const l = new Float32Array((P + 1) * 3), r = new Float32Array((P + 1) * 3);
+  for (let i = 1; i < GANG_N; i++) {
+    const v = i * GANG_DV, dauer = gangart(v, g);
+    namen.forEach((n, j) => akt[j].setEffectiveWeight(g[n] ?? 0));
+    let tief = 1e9;
+    for (let j = 0; j <= P; j++) {
+      namen.forEach((n, m) => { akt[m].time = n === 'stehen' ? 0 : Math.min((j / P) * c[n].dauer, c[n].dauer - 1e-3); });
+      mixer.update(0); halter.updateMatrixWorld(true);
+      l.set(fl.matrixWorld.elements.slice(12, 15), j * 3); r.set(fr.matrixWorld.elements.slice(12, 15), j * 3);
+      tief = Math.min(tief, l[j * 3 + 1], r[j * 3 + 1]);
+    }
+    let weg = 0, anteil = 0;
+    for (let j = 0; j < P; j++) {
+      const a = j * 3, b = a + 3, f = l[a + 1] <= r[a + 1] ? l : r;
+      if ((l[b + 1] <= r[b + 1] ? l : r) !== f || f[a + 1] > tief + 0.035 || f[b + 1] > tief + 0.035) continue;
+      weg += Math.hypot(f[b] - f[a], f[b + 2] - f[a + 2]); anteil += 1 / P;
+    }
+    tafel[i] = anteil > 0.08 ? weg / anteil / k.info.bein : v * dauer;
+  }
+  tafel[0] = tafel[1]; mixer.stopAllAction(); mixer.uncacheRoot(halter);
+  gangTafel = tafel;
+}
+function gangweite(v: number): number {
+  const t = gangTafel!, x = Math.min(GANG_N - 1.001, v / GANG_DV), i = Math.floor(x);
+  return Math.max(0.12, t[i] + (t[i + 1] - t[i]) * (x - i));
 }
 
 const ziel: Record<string, number> = {};
@@ -386,7 +579,10 @@ function schritt(f: Figur, zeit: number, modus: number) {
   const ort = f.gruppe.getWorldPosition(tmpV), mass = f.gruppe.scale.y;
   const weg = Math.hypot(ort.x - n.ort.x, ort.z - n.ort.z); n.ort.copy(ort);
   const v = dt > 1e-4 && weg < 1.5 ? weg / dt : 0;
-  n.tempo += (v - n.tempo) * (1 - Math.exp(-dt * 12));
+  const tempoVor = n.tempo;
+  n.tempo += (v - n.tempo) * (1 - Math.exp(-dt * (v > n.tempo ? 16 : 10)));
+  // Gangwechsel (Antritt, Bremsen): die Mischung der Bewegungen verschiebt die Füße, der Stand darf dann weiter halten
+  if (dt > 0) n.wechsel += (Math.min(1, Math.abs(n.tempo - tempoVor) / dt / 5) - n.wechsel) * Math.min(1, dt * 8);
   // Ferne oder verdeckte Figuren: seltener rechnen
   const ungesehen = performance.now() - n.gesehen > 300, fern = n.abstand > FERN_AB * (f.spieler ? 3 : 1) + (n.istFern ? -1 : 1);
   if (fern !== n.istFern) { n.istFern = fern; n.nah.forEach((s) => (s.visible = !fern)); n.fern.forEach((s) => (s.visible = fern)); }
@@ -395,17 +591,31 @@ function schritt(f: Figur, zeit: number, modus: number) {
   // Ziele der Überblendung
   for (const name in ziel) ziel[name] = 0;
   let dauer = 1;
+  let jeTakt = 0;
   if (modus === 0) ziel[f.redet ? 'sitzenReden' : 'sitzen'] = 1;
-  else if (modus === 2) ziel.luft = 1;
-  else {
-    dauer = gangart(n.tempo / (mass * k.info.bein), ziel);
+  else if (modus === 2) {
+    // Absprung: abstoßen und Beine anziehen, danach die Flughaltung
+    if (f.sprung !== undefined) { f.sprung += dt; if (f.sprung < 0.42 && c.absprung) { ziel.absprung = 0.55; ziel.luft = 0.45; } else ziel.luft = 1; } // nur halb angehockt: es ist ein Hüpfer, kein Weitsprung else ziel.luft = 1;
+  } else {
+    const vB = n.tempo / (mass * k.info.bein);
+    dauer = gangart(vB, ziel);
+    if (!gangTafel) eicheGang(k);
     const ruhe = f.zeigt !== undefined ? 'zeigen' : f.redet ? 'reden' : f.ruhe ?? 'stehen';
     if (ruhe !== 'stehen') { ziel[ruhe] = ziel.stehen; ziel.stehen = 0; }
+    if (f.landung && c.landen) { // Knie federn nach, je nach Wucht; im Lauf kürzer
+      const l = f.landung, T = n.tempo > 1 ? 0.3 : 0.5; l.t += dt;
+      const h = l.w * (1 - THREE.MathUtils.smoothstep(l.t, T * 0.3, T));
+      if (l.t >= T) f.landung = undefined; else { for (const name in ziel) ziel[name] *= 1 - h; ziel.landen = h; }
+    }
   }
-  n.takt += dt / dauer;
   if (f.zeigt !== undefined) { f.zeigt += dt; if (f.zeigt > c.zeigen.dauer - 0.25) f.zeigt = undefined; }
   let summe = 0;
-  const rate = 1 - Math.exp(-dt * (modus === 2 || ziel.luft === 0 && n.gew.luft > 0.05 ? 14 : 7.5));
+  const ausLuft = modus !== 2 && ((n.gew.luft ?? 0) > 0.05 || (n.gew.absprung ?? 0) > 0.05);
+  const rate = 1 - Math.exp(-dt * (modus === 2 ? (f.sprung !== undefined && f.sprung < 0.2 ? 30 : 14) : ausLuft || f.landung ? 18 : modus === 1 && n.tempo > 0.5 ? (Math.abs(n.tempo - n.gangV) > 1 ? 15 : 11) : 7.5));
+  // Der Schritt folgt dem zurückgelegten Weg, nicht der Uhr. Die Schrittlänge gehört zur Mischung, die gerade zu sehen ist:
+  // Sie läuft dem Tempo nach, also beginnt der Antritt mit kurzen Schritten und die Füße bleiben am Boden stehen.
+  if (modus === 1) { n.gangV += (n.tempo - n.gangV) * rate; jeTakt = gangweite(n.gangV / (mass * k.info.bein)) * mass * k.info.bein; } else n.gangV = n.tempo;
+  n.takt += modus === 1 && n.tempo > 0.04 && weg < 1.5 ? weg / jeTakt : dt / dauer;
   for (const name in c) {
     const z = ziel[name] ?? 0; let g = n.gew[name] ?? 0;
     if (z === 0 && g === 0) continue;
@@ -420,12 +630,13 @@ function schritt(f: Figur, zeit: number, modus: number) {
     if (!a.isRunning()) { a.play(); n.zeiten[name] = name === 'zeigen' ? 0 : n.takt * c[name].dauer; }
     a.setEffectiveWeight(g / summe);
     const lauf = name === 'gehen' || name === 'gehenFlott' || name === 'joggen' || name === 'sprinten';
-    n.zeiten[name] = lauf ? (n.takt % 1) * c[name].dauer : name === 'zeigen' ? (f.zeigt ?? c.zeigen.dauer) : (n.zeiten[name] + dt * selten) % c[name].dauer;
+    n.zeiten[name] = lauf ? (n.takt % 1) * c[name].dauer : name === 'zeigen' ? (f.zeigt ?? c.zeigen.dauer) : name === 'absprung' ? 0.08 + (f.sprung ?? 1) : name === 'landen' ? 0.02 + (f.landung?.t ?? 1) * 1.5 : (n.zeiten[name] + dt * selten) % c[name].dauer;
     a.time = Math.min(n.zeiten[name], c[name].dauer - 1e-3);
   }
   n.mixer.update(0);
   // Sitzhöhe: die Gruppe steht 0,81 m unter der Sitzfläche (wie bei der Baukastenfigur)
-  n.modell.position.y += ((modus === 0 ? (alt.SITZ + 0.085) / mass - k.sitzY : 0) - n.modell.position.y) * (n.zeit < 0.05 ? 1 : Math.min(1, dt * 8 * selten));
+  n.sitzAkt += ((modus === 0 ? (alt.SITZ + 0.085) / mass - k.sitzY : 0) - n.sitzAkt) * (n.zeit < 0.05 ? 1 : Math.min(1, dt * 8 * selten));
+  n.modell.position.y = n.sitzAkt + n.ikY / mass;
   // sitzt an der Kante: die Plätze im Spiel liegen etwas hinter der Stufenkante
   if (n.istFern && n.abstand > 22) return;
   if (modus === 0) { // niedriger Sitz: Unterschenkel nach vorn strecken, bis die Füße auf dem Boden stehen statt darin
@@ -437,7 +648,7 @@ function schritt(f: Figur, zeit: number, modus: number) {
       dreheImModell(bn, n.modell, q1.setFromAxisAngle(X, name[0] === 'c' ? -a : a * 0.8)); m.zuletzt.copy(bn.quaternion);
     }
   }
-  blinzle(f, n, dt * selten, zeit);
+  blinzle(f, n, dt * selten, zeit); sprich(f, n, zeit);
 
   // Winken: rechter Arm hoch, Unterarm pendelt. Alte Aufrufer setzen dafür den Arm der Baukastenfigur.
   if (f.arme[1].rotation.z > 1) { f.winkt = Math.max(f.winkt ?? 0, 0.12); f.arme[1].rotation.set(0, 0, 0); }
@@ -483,6 +694,100 @@ function schritt(f: Figur, zeit: number, modus: number) {
     q1.setFromAxisAngle(Y, n.gier * 0.2).multiply(q2.setFromAxisAngle(X, -n.nick * 0.15)); dreheImModell(n.b.spine_03, n.modell, q1);
     q1.setFromAxisAngle(Y, n.gier * 0.3).multiply(q2.setFromAxisAngle(X, -n.nick * 0.35)); dreheImModell(n.b.neck_01, n.modell, q1);
     q1.setFromAxisAngle(Y, n.gier * 0.5).multiply(q2.setFromAxisAngle(X, -n.nick * 0.5)); dreheImModell(n.b.Head, n.modell, q1);
+  }
+  if (f.boden) fuesse(f, n, dt, modus);
+}
+
+// ---------------------------------------------------------------- Füße: Stand auf dem Boden, kein Rutschen
+// Nur für die Spielfigur. Jeder Fuß, der in der Bewegung aufsetzt, wird an seinem Ort in der Welt festgehalten,
+// bis er wieder abhebt; das Bein stellt sich danach ein (Zwei-Gelenk-Lösung für Hüfte und Knie). Die Höhe kommt
+// vom Boden unter dem Fuß, also stehen die Füße auf Stufen und Schrägen. Weicht der feste Ort im Stand zu weit
+// von der Bewegung ab (Drehen am Platz, Anhalten mitten im Schritt), setzt der Fuß mit einem kleinen Schritt nach.
+const H = new THREE.Vector3(), K = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), T = new THREE.Vector3(), U = new THREE.Vector3(), V = new THREE.Vector3(), N = new THREE.Vector3(), A1 = new THREE.Vector3();
+const QP = new THREE.Quaternion(), QT = new THREE.Quaternion(), QC = new THREE.Quaternion(), QF = new THREE.Quaternion(), R1 = new THREE.Quaternion(), R2 = new THREE.Quaternion(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
+const treffer: Bodentreffer = { y: 0, nx: 0, ny: 1, nz: 0 }, ab2 = [0, 0, 0, 0];
+const wickel = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+const neuerFuss = (): Fuss => ({ fest: false, w: 0, hebt: 0, ort: new THREE.Vector3(), gier: 0, tritt: -1, von: new THREE.Vector3(), hoch: 0, kipp: new THREE.Quaternion(), neu: true });
+/** Dreht den Knochen um d im Raum der Welt; elternQ ist die Weltdrehung seines Elternknochens. */
+function dreheWelt(bn: THREE.Object3D, elternQ: THREE.Quaternion, d: THREE.Quaternion) { bn.quaternion.premultiply(qa.copy(elternQ).invert().multiply(d).multiply(elternQ)); }
+
+function fuesse(f: Figur, n: Neu, dt: number, modus: number) {
+  const g = f.gruppe, mass = g.scale.y, fuss = (n.fuss ??= [neuerFuss(), neuerFuss()]);
+  if (modus !== 1) { // in der Luft und im Sitzen gilt die Bewegung allein
+    for (const u of fuss) { u.fest = false; u.w = 0; u.tritt = -1; u.neu = true; }
+    n.ikY += (0 - n.ikY) * Math.min(1, dt * 14); n.modell.position.y = n.sitzAkt + n.ikY / mass;
+    return;
+  }
+  g.updateMatrixWorld(true);
+  const y0 = g.matrixWorld.elements[13], gier = g.rotation.y, kn = n.k.knoechel * mass, langsam = n.tempo < 0.6;
+  const auf = kn + 0.022 * mass, ab = kn + 0.05 * mass;
+  let tiefer = 0, hoeher = 1;
+  // 1. Durchgang: Boden unter jedem Fuß, Aufsetzen und Abheben
+  for (let s = 0; s < 2; s++) {
+    const u = fuss[s], fb = n.b[s ? 'foot_r' : 'foot_l'], bb = n.b[s ? 'ball_r' : 'ball_l'];
+    A.setFromMatrixPosition(fb.matrixWorld); B.setFromMatrixPosition(bb.matrixWorld);
+    const hA = A.y - (y0 + n.ikY), hB = B.y - (y0 + n.ikY);
+    u.hebt = Math.max(0, 0.012 * mass - hB); // die Bewegung drückt den Ballen manchmal unter den Boden
+    // Boden: unter der Fußmitte; auf steilen Schrägen (Treppen sind als Rampe gebaut) etwas talwärts, dort liegt die Trittfläche
+    let hoch = 0, steil = false; treffer.ny = 1; treffer.nx = treffer.nz = 0;
+    const mx = (A.x + B.x) / 2, mz = (A.z + B.z) / 2;
+    if (f.boden!(mx, y0, mz, treffer)) {
+      steil = treffer.ny < 0.9;
+      if (steil) { const h = Math.hypot(treffer.nx, treffer.nz) || 1, nx = treffer.nx / h, nz = treffer.nz / h; if (!f.boden!(mx + nx * 0.12, y0, mz + nz * 0.12, treffer)) f.boden!(mx, y0, mz, treffer); }
+      hoch = THREE.MathUtils.clamp(treffer.y - y0, -0.45, 0.38);
+    }
+    u.hoch = u.neu ? hoch : u.hoch + (hoch - u.hoch) * Math.min(1, dt * 16);
+    // Neigung des Fußes: sanfte Schrägen mitnehmen, auf Treppen flach bleiben
+    qa.identity(); if (!steil && treffer.ny < 0.9995) qa.setFromUnitVectors(Y, N.set(treffer.nx, treffer.ny, treffer.nz).normalize());
+    if (u.neu) u.kipp.copy(qa); else u.kipp.slerp(qa, Math.min(1, dt * 10));
+    const tragend = 1 - THREE.MathUtils.smoothstep(hA, kn + 0.03 * mass, kn + 0.14 * mass);
+    tiefer = Math.min(tiefer, u.hoch * tragend); hoeher = Math.min(hoeher, u.hoch);
+    // Aufsetzen und Abheben nach der Höhe des Knöchels in der Bewegung
+    if (!u.fest && (hA < auf || hB < 0.02 * mass)) { u.fest = true; if (u.w < 0.02) u.ort.set(B.x, 0, B.z); else u.ort.set(B.x + (u.ort.x - B.x) * u.w, 0, B.z + (u.ort.z - B.z) * u.w); u.gier = gier; u.tritt = -1; }
+    else if (u.fest && hA > ab && hB > 0.04 * mass) { u.fest = false; u.tritt = -1; }
+    u.w += ((u.fest ? 1 : 0) - u.w) * Math.min(1, dt * (u.fest ? 30 : 14));
+    if (u.fest) {
+      const d = Math.hypot(u.ort.x - B.x, u.ort.z - B.z), dg = Math.abs(wickel(u.gier - gier));
+      if (u.tritt >= 0) { // Nachsetzschritt läuft
+        u.tritt += dt / 0.2; const t = Math.min(1, u.tritt), e = t * t * (3 - 2 * t);
+        u.ort.set(u.von.x + (B.x - u.von.x) * e, 0, u.von.z + (B.z - u.von.z) * e); u.gier = gier + wickel(u.gier - gier) * (1 - e);
+        if (t >= 1) { u.tritt = -1; u.gier = gier; }
+      } else if (d > 0.4 * mass) { u.ort.set(B.x, 0, B.z); u.gier = gier; } // versetzt
+      else if (!langsam) { // im Gehen: höchstens ein kleines Stück neben der Bewegung
+        const grenze = (0.11 + 0.2 * n.wechsel) * mass; if (d > grenze) { u.ort.x = B.x + (u.ort.x - B.x) * (grenze / d); u.ort.z = B.z + (u.ort.z - B.z) * (grenze / d); }
+        if (dg > 0.5) u.gier = gier + Math.sign(wickel(u.gier - gier)) * 0.5;
+      } else if ((d > 0.085 * mass || dg > 0.42) && fuss[1 - s].tritt < 0 && fuss[1 - s].fest) { u.tritt = 0; u.von.copy(u.ort); }
+    }
+    u.von.y = 0; u.ort.y = 0; ab2[s * 2] = (u.ort.x - B.x) * u.w; ab2[s * 2 + 1] = (u.ort.z - B.z) * u.w; // Versatz des Ballens gegenüber der Bewegung
+    u.neu = false;
+  }
+  // Becken so weit senken, dass der tiefere tragende Fuß den Boden erreicht
+  // liegen beide Tritte höher als der Körper steht (Stufen über der Rampe), kommt er ein Stück mit hinauf
+  n.ikY += ((tiefer < -0.001 ? Math.max(tiefer, -0.4) : THREE.MathUtils.clamp(hoeher, 0, 0.1)) - n.ikY) * Math.min(1, dt * 9);
+  const neuY = n.sitzAkt + n.ikY / mass, dy = (neuY - n.modell.position.y) * mass; n.modell.position.y = neuY;
+  // 2. Durchgang: Beine einstellen
+  for (let s = 0; s < 2; s++) {
+    const u = fuss[s], th = n.b[s ? 'thigh_r' : 'thigh_l'], ca = n.b[s ? 'calf_r' : 'calf_l'], fb = n.b[s ? 'foot_r' : 'foot_l'];
+    H.setFromMatrixPosition(th.matrixWorld); K.setFromMatrixPosition(ca.matrixWorld); A.setFromMatrixPosition(fb.matrixWorld);
+    H.y += dy; K.y += dy; A.y += dy; // das Becken ist seit der Matrix um dy gewandert
+    const hA = A.y - (y0 + n.ikY), tritt = u.tritt >= 0 ? Math.sin(Math.min(1, u.tritt) * Math.PI) * 0.05 * mass : 0;
+    T.set(A.x + ab2[s * 2], y0 + u.hoch + hA + u.hebt + tritt, A.z + ab2[s * 2 + 1]);
+    const dreh = u.w * THREE.MathUtils.clamp(wickel(u.gier - gier), -0.7, 0.7);
+    if (T.distanceToSquared(A) < 1e-8 && Math.abs(dreh) < 1e-4 && u.kipp.w > 0.99999) continue;
+    th.parent!.matrixWorld.decompose(V, QP, U); th.matrixWorld.decompose(V, QT, U); ca.matrixWorld.decompose(V, QC, U); fb.matrixWorld.decompose(V, QF, U);
+    U.subVectors(H, K); V.subVectors(A, K);
+    const a = U.length(), b = V.length(), c0 = H.distanceTo(A), c = THREE.MathUtils.clamp(H.distanceTo(T), Math.abs(a - b) + 0.01, (a + b) * 0.999);
+    const w0 = Math.acos(THREE.MathUtils.clamp((a * a + b * b - c0 * c0) / (2 * a * b), -1, 1)), w1 = Math.acos(THREE.MathUtils.clamp((a * a + b * b - c * c) / (2 * a * b), -1, 1));
+    N.crossVectors(V, U);
+    if (N.lengthSq() < 1e-8) N.set(Math.cos(gier), 0, -Math.sin(gier)).multiplyScalar(-1); // gestrecktes Bein: Knie nach vorn
+    R1.setFromAxisAngle(N.normalize(), w0 - w1);
+    dreheWelt(ca, QT, R1);
+    A1.copy(V).applyQuaternion(R1).add(K).sub(H).normalize();
+    R2.setFromUnitVectors(A1, V.subVectors(T, H).normalize());
+    dreheWelt(th, QP, R2);
+    // Fuß: Lage aus der Bewegung behalten, dazu Bodenneigung und die festgehaltene Richtung
+    qb.copy(u.kipp).multiply(qa.setFromAxisAngle(Y, dreh)).multiply(QF);
+    fb.quaternion.copy(qa.copy(R2).multiply(R1).multiply(QC).invert().multiply(qb));
   }
 }
 let naechster: Figur | null = null;

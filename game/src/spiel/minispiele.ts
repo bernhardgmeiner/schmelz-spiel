@@ -238,13 +238,14 @@ function stadion({ szene, spieler, eingabe }: Umfeld): Lauf {
       eingabe.laufen = true; eingabe.springen = false; // die Leertaste ist hier der Sprint
       spieler.tempoFaktor = sprint ? 1.62 : 1.18;
       const p = spieler.position, ziel = tore[n].position;
+      spieler.kameraZiel = ziel;
       if (Math.hypot(p.x - ziel.x, p.z - ziel.z) < 3.4) { n++; klang.tor(); if (n >= TORE) return Math.round(zeitlauf * 10) / 10; }
       zahl().textContent = wertText('lauf', zeitlauf);
       unten().textContent = l({ de: `Tor ${n + 1} von ${TORE}`, en: `Gate ${n + 1} of ${TORE}` });
       zeigeBalken(ausdauer);
       return null;
     },
-    ende() { entferne(tore); },
+    ende() { spieler.kameraZiel = null; entferne(tore); },
   };
 }
 

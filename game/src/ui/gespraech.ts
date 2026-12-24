@@ -24,6 +24,10 @@ export type Gespraechsart = 'schulter' | 'kapsel';
 let beiGespraech: (c: Charakter | null, art: Gespraechsart) => void = () => {};
 export const setzeGespraechKamera = (f: (c: Charakter | null, art: Gespraechsart) => void) => { beiGespraech = f; };
 
+/** Der Mund bewegt sich ungefähr so lang, wie der Satz gesprochen dauern würde; beim Vorlesen eines fremden Texts gar nicht. */
+let redetBis = 0;
+export const mundOffen = () => performance.now() < redetBis;
+
 const sagt = (text: Zweisprachig, wer?: Zweisprachig): Schritt => ({ text, wer });
 export { sagt };
 
@@ -53,6 +57,7 @@ export function sprich(c: Charakter, schritte: Schritt[], ende: () => void = () 
     name.textContent = s.wer ? l(s.wer) : c.name;
     name.classList.toggle('fremd', !!s.wer);
     ganz = l(s.text); zeichen = 0;
+    redetBis = s.wer ? 0 : performance.now() + 400 + ganz.length * 48;
     ton.textContent = `${name.textContent}: ${ganz}`;
     clearInterval(timer);
     if (stand.einst.ruhig) { zeichen = ganz.length; text.textContent = ganz; return; }
@@ -66,7 +71,7 @@ export function sprich(c: Charakter, schritte: Schritt[], ende: () => void = () 
   };
   const zeigeWahl = (antworten: Antwort[]) => {
     const seit = performance.now();
-    waehlt = true; weiter.hidden = true;
+    waehlt = true; weiter.hidden = true; redetBis = 0;
     w.wurzel.classList.add('waehlt');
     wahl.replaceChildren(...antworten.map((a, i) => {
       const b = el('button', 'gespraech-antwort', el('kbd', '', String(i + 1)), el('span', '', l(a.text)));

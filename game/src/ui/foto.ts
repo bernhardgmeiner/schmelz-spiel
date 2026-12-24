@@ -27,8 +27,16 @@ export class Fotomodus {
   starte() {
     this.an = true;
     this.spieler.steuerbar = false; this.spieler.kameraFrei = true;
-    this.winkel = this.spieler.figur.gruppe.rotation.y + Math.PI + 0.35;
     this.hoehe = 0.12; this.abstand = 3.2;
+    // Die Kamera steht vor der Figur. Ist dort eine Wand, dreht sie in Achtelschritten weiter, bis Platz ist
+    const vorn = this.spieler.figur.gruppe.rotation.y + Math.PI + 0.35; let bester = 0;
+    this.winkel = vorn;
+    for (const d of [0, 1, -1, 2, -2, 3, -3, 4]) {
+      const frei = this.frei(vorn + (d * Math.PI) / 4);
+      if (frei > bester + 0.01) { bester = frei; this.winkel = vorn + (d * Math.PI) / 4; }
+      if (frei >= 1.5) break;
+    }
+    this.nah = Math.min(this.abstand, bester);
     this.leiste();
   }
 
@@ -42,16 +50,23 @@ export class Fotomodus {
     this.renderer.domElement.style.filter = FILTER[this.filter][1];
   }
 
-  update(_dt: number, zeit: number) {
+  private nah = 3.2;
+  private mitte() { return this.spieler.figur.gruppe.position.clone().add(new THREE.Vector3(0, 1.25, 0)); }
+  private blick(winkel: number) { return new THREE.Vector3(Math.sin(winkel) * Math.cos(this.hoehe), Math.sin(this.hoehe), Math.cos(winkel) * Math.cos(this.hoehe)); }
+  /** Freier Weg vom Körper zur Kamera: Wände und Decken halten sie auf */
+  private frei(winkel: number) { return this.spieler.freiBis(this.mitte(), this.blick(winkel), this.abstand); }
+
+  update(dt: number, zeit: number) {
     const e = this.eingabe;
     this.winkel -= e.blickX + e.seite * 0.02;
     this.hoehe = THREE.MathUtils.clamp(this.hoehe + e.blickY + e.vor * -0.012, -0.25, 1.2);
     this.abstand = THREE.MathUtils.clamp(this.abstand + e.zoom, 1.4, 12);
     const g = this.spieler.figur.gruppe;
     g.visible = true;
-    const m = g.position.clone().add(new THREE.Vector3(0, 1.25, 0));
+    const m = this.mitte(), r = this.blick(this.winkel), frei = Math.max(0.6, this.frei(this.winkel));
+    this.nah = frei < this.nah ? frei : this.nah + (frei - this.nah) * Math.min(1, dt * 6);
     // Kamera steht auf der Seite, in die die Figur schaut (winkel = Blickrichtung + 180 Grad)
-    this.kamera.position.set(m.x + Math.sin(this.winkel) * Math.cos(this.hoehe) * this.abstand, Math.max(g.position.y + 0.15, m.y + Math.sin(this.hoehe) * this.abstand), m.z + Math.cos(this.winkel) * Math.cos(this.hoehe) * this.abstand);
+    this.kamera.position.set(m.x + r.x * this.nah, Math.max(g.position.y + 0.15, m.y + r.y * this.nah), m.z + r.z * this.nah);
     this.kamera.lookAt(m);
     // Im Fotomodus steht das Spiel: die Figur hier weiterbewegen, sonst friert sie ein und winkt nicht
     const f = this.spieler.figur;

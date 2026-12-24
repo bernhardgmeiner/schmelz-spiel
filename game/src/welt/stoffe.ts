@@ -373,7 +373,7 @@ export function fensterMaterial(): THREE.MeshBasicMaterial {
         if(d.y<0.){ float t=-vWP.y/d.y; vec2 p=(vWP+d*t).xz; if(t*vn<75.){ vec3 b=vec3(${boden})*(.75+.5*rz(p*.35))*licht*mix(2.,.8,uNacht); c=mix(b,him,clamp(t*.004,0.,${jz === 'winter' ? '.15' : '.3'})); } }
         // Baumreihe, 38 m
         { float t=38./vn, U=u0+vt*t+sa*3., Y=vWP.y+d.y*t, kr=3.5+7.*rz(vec2(U*.13,1.))+2.2*rz(vec2(U*.55,4.))+.9*rz(vec2(U*1.9,7.)); float rand=smoothstep(kr+.5,kr-.5,Y+(rz(vec2(U,Y)*1.6)-.5)*1.6)*step(0.,Y);
-          c=mix(c,mix(laubF(vec2(U,Y))*licht*2.*(.65+.35*clamp(Y/kr,0.,1.)),him,.16),rand*${jz === 'winter' ? '(.52+.36*rz(vec2(U*2.1,Y*1.1)))*mix(1.,.55,smoothstep(.55,1.,Y/kr))' : '1.'}); }
+          c=mix(c,mix(laubF(vec2(U,Y))*licht*2.*(.65+.35*clamp(Y/kr,0.,1.)),him,.16),rand*${jz === 'winter' ? '(.40+.34*rz(vec2(U*2.1,Y*1.1)))*mix(1.,.55,smoothstep(.55,1.,Y/kr))' : '1.'}); }
         // einzelne Bäume, 13 m
         { float t=13./vn, U=u0+vt*t+sa*5., Y=vWP.y+d.y*t, k=floor(U/8.5), da=step(.45,hz(vec2(k,17.))), x=(fract(U/8.5)-.5)*8.5-(hz(vec2(k,5.))-.5)*2.5, h=5.6+2.4*hz(vec2(k,9.));
           ${jz === 'winter' ? KAHL : `float st=smoothstep(.20,.15,abs(x+.12*sin(Y*.9+k)))*step(0.,Y)*step(Y,h); c=mix(c,vec3(.20,.16,.12)*licht*1.6,st*da);

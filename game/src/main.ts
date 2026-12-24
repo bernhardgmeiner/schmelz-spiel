@@ -54,7 +54,7 @@ renderer.render = (s, k) => (s === szene && renderer.getRenderTarget() === null 
 
 const STUFEN = [{ px: 0.75, schatten: 0 }, { px: 1, schatten: 1024 }, { px: 1.6, schatten: 2048 }];
 /** Anteil der Auflösung, mit dem die Bildkette die Szene rechnet (je Kante). Sie glättet und schärft beim Vergrößern, das hält die Bildzeit auf dem alten Stand. */
-const MASSSTAB = [1, 0.9, 0.86];
+const MASSSTAB = [1, 0.85, 0.8];
 let stufe = 1;
 /** Automatik: Anteil der Auflösung, passt sich laufend der Bildrate an */
 let dichte = 1;

@@ -10,6 +10,9 @@ export const SICHT = {
   uSichtPh: { value: 0 },
 };
 
+/** Figuren, die sich bewegen, mit ihrem Ort im letzten Bild: für die zeitliche Glättung */
+export const gehende = new Map<THREE.Object3D, THREE.Vector3>();
+
 /** saeule: Stämme und Masten verschwinden in ganzer Höhe, sonst hinge das obere Stück in der Luft */
 const glsl = (saeule: boolean) => /* glsl */ `{ vec3 sz=vWP-cameraPosition; ${saeule ? 'sz.y=0.;' : ''} float sd=length(sz), sw=1.-smoothstep(.8,1.7,sd);
   if(uSicht.w>0.&&sd<12.){ vec3 sf=uSicht.xyz-cameraPosition; ${saeule ? 'sf.y=0.;' : ''} float sl=max(length(sf),.01), st=dot(sz,sf)/sl; vec3 sq=sz-sf*(st/sl); if(sq.y<0.) sq.y=min(sq.y+1.2*st/sl,0.); sw=max(sw,(1.-smoothstep(${saeule ? '.6,1.' : '.4,.85'},length(sq)))*(1.-smoothstep(sl-.8,sl-.35,st))); }

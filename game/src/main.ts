@@ -709,7 +709,7 @@ setzeGespraechKamera((c) => {
 });
 let gSeite = 0;
 /** Gesprächskamera: Abstand hinter der Figur, seitlich, Höhe */
-const G_QUER = [[1.0, 0.86, 1.66], [0.62, 0.66, 1.76], [0.28, 0.5, 1.88]], G_HOCH = [[1.25, 0.42, 1.72], [0.7, 0.36, 1.8], [0.3, 0.3, 1.9]];
+const G_QUER = [[0.6, 1.05, 1.62], [0.55, 0.7, 1.72], [0.28, 0.5, 1.88]], G_HOCH = [[1.25, 0.42, 1.72], [0.7, 0.36, 1.8], [0.3, 0.3, 1.9]];
 addEventListener('resize', () => { gSeite = 0; }); // nach dem Drehen des Geräts neu einrichten
 const frei = (von: THREE.Vector3, nach: THREE.Vector3) => { const r = nach.clone().sub(von), l = r.length(); return !physik.castRay(new RAPIER.Ray(von, r.normalize()), l + 0.25, true, undefined, FILTER_KAMERA); };
 const kZiel = new THREE.Vector3(), kBlick = new THREE.Vector3(), kBlickAkt = new THREE.Vector3(); let ersterBlick = true;
@@ -771,7 +771,7 @@ function freieKamera(dt: number, zeit: number) {
     const ort = (i: number, seite: number) => p.clone().addScaledVector(hin, -ORTE[i][0]).addScaledVector(quer, ORTE[i][1] * seite).add(new THREE.Vector3(0, ORTE[i][2], 0));
     if (!gSeite) { gSeite = 9; for (let i = 0; i < ORTE.length && gSeite === 9; i++) for (const s of [1, -1]) if (frei(kopf, ort(i, s))) { gSeite = s * (i + 1); break; } }
     const abstand = Math.max(0.8, Math.hypot(c.x - p.x, c.z - p.z));
-    let fov = hochkant ? 50 : 36;
+    let fov = 50;
     if (gSeite === 9) {
       // Letzter Ausweg: aus den eigenen Augen. Das Sichtfeld richtet sich nach dem Abstand, damit Kopf und Schultern ganz im Bild sind
       kZiel.copy(kopf).addScaledVector(hin, 0.25);
@@ -779,10 +779,12 @@ function freieKamera(dt: number, zeit: number) {
       fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(2 * Math.atan((hochkant ? 0.75 : 0.5) / Math.max(0.5, abstand - 0.25))), 36, 78);
     } else {
       kZiel.copy(ort(Math.abs(gSeite) - 1, Math.sign(gSeite)));
-      kBlick.copy(c).add(new THREE.Vector3(0, augen - 0.08, 0)).addScaledVector(quer, -(hochkant ? 0.12 : 0.38) * Math.sign(gSeite));
+      kBlick.copy(c).add(new THREE.Vector3(0, augen - 0.08, 0)).addScaledVector(quer, -(hochkant ? 0.12 : 0.3) * Math.sign(gSeite));
+      // Querformat: Vom Gegenüber ist immer gleich viel zu sehen (rund ein Meter Höhe), egal wie weit weg die beiden stehen. Das Gesicht liegt im oberen Drittel.
+      if (!hochkant) { fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(2 * Math.atan(0.5 / kZiel.distanceTo(kBlick))), 20, 44); if (!niedrig) kBlick.y -= 0.09; }
     }
     // Der Text liegt unten über dem Bild: das Gesicht gehört in den freien Teil darüber
-    if (hochkant) kBlick.y -= 0.36 * (abstand / 1.8); else if (niedrig) kBlick.y -= 0.3;
+    if (hochkant) kBlick.y -= 0.36 * (abstand / 1.8); else if (niedrig) kBlick.y -= gSeite === 9 ? 0.3 : 0.16;
     spieler.figur.gruppe.visible = gSeite !== 9;
     if (Math.abs(kamera.fov - fov) > 0.01) { kamera.fov = fov; kamera.updateProjectionMatrix(); }
     schnell = 4;

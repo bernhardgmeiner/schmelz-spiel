@@ -203,7 +203,7 @@ def rucksack(G, koerper, H):
         xs = s * schulter * 0.62
         mitte = Vector((xs, (G['spine_03'].y + G['neck_01'].y) / 2, G['spine_03'].z + 0.06 * k))
         pfad = []
-        z_vorn = G['spine_03'].z - 0.02 * k
+        z_vorn = z_unten + 0.07 * k + (z_oben - z_unten - 0.07 * k) * 0.5  # Brusthöhe: ab hier läuft der Riemen schräg nach außen
         for i in range(15):  # senkrechter Bogen: hinten oben -> Schulter -> vorn
             w = math.radians(-35 + i * (225 / 14))  # 0 = nach hinten, 90 = nach oben, 180 = nach vorn
             d = Vector((0, math.cos(w), math.sin(w)))
@@ -211,19 +211,35 @@ def rucksack(G, koerper, H):
             if p and p.z > z_vorn - 0.03 * k:
                 pfad.append((p + n * 0.006, n))
         unten = Vector((0, G['spine_02'].y, z_unten + 0.07 * k))
-        for i in range(1, 9):  # waagrechter Bogen: vorn -> Seite -> hinten
-            w = math.radians(i * 180 / 9)  # 0 = vorn, 90 = Seite, 180 = hinten
+        # waagrechter Bogen: vorn -> Seite -> hinten, dabei gleichmäßig abwärts, damit der Riemen von vorn sichtbar unter dem Arm verschwindet
+        ab_bogen = len(pfad)
+        hz = lambda i: z_vorn + (unten.z - z_vorn) * i / 12
+        bogen = [None] * 13
+        for i in range(1, 12):
+            w = math.radians(i * 180 / 12)  # 0 = vorn, 90 = Seite, 180 = hinten
             d = Vector((s * math.sin(w) * 0.9 + s * 0.25 * math.cos(w), -math.cos(w), 0)).normalized()
-            hz = z_vorn + (unten.z - z_vorn) * min(1, i / 5)
+            mitte_b = Vector((0, unten.y, hz(i)))
             # von außen nach innen; der Arm liegt davor, also weiter bis zur Außenseite des Rumpfs (sonst endete der Riemen auf der Brust)
-            von = Vector((0, unten.y, hz)) + d * 0.7
-            for _ in range(6):
+            von = mitte_b + d * 0.7
+            for _ in range(10):
                 p, n = treffer(von, -d)
                 if not p or (abs(p.x) < schulter * 0.98 and n.dot(d) > 0.2):
                     break
                 von = p - d * 0.002
             if p and abs(p.x) < schulter * 0.98 and n.dot(d) > 0.2:
-                pfad.append((p + n * 0.006, n))
+                bogen[i] = ((p - mitte_b).length, d, mitte_b)
+        gut = [i for i in range(13) if bogen[i]]
+        print('[bau] Riemen', 'links' if s > 0 else 'rechts', 'Treffer', gut, [round(bogen[i][0], 3) for i in gut])
+        for i in range(1, 12):  # Lücken (Arm, Ärmel) aus den Nachbarn füllen: Der Riemen darf nirgends abreißen
+            w = math.radians(i * 180 / 12)
+            d = Vector((s * math.sin(w) * 0.9 + s * 0.25 * math.cos(w), -math.cos(w), 0)).normalized()
+            vor = max([g for g in gut if g <= i], default=gut[0]); nach = min([g for g in gut if g >= i], default=gut[-1])
+            o = 0 if vor == nach else (i - vor) / (nach - vor)
+            r_ = bogen[vor][0] * (1 - o) + bogen[nach][0] * o
+            q = Vector((0, unten.y, hz(i))) + d * (r_ + 0.012 * k)
+            if i > 6 and abs(q.x) < b * 0.46:
+                break  # ab hier liegt der Sack davor
+            pfad.append((q, d))
         pfad.append((Vector((s * b * 0.42, yr + 0.01, z_unten + 0.05 * k)), Vector((s * 0.5, 0.5, 0)).normalized()))
         pfad.insert(0, (Vector((s * b * 0.2, yr + 0.012, z_oben - 0.03 * k)), Vector((0, -0.3, 1)).normalized()))
         # glätten
@@ -236,7 +252,7 @@ def rucksack(G, koerper, H):
             if p2 and (p2 - q).length < 0.05:
                 if n2.dot(n) < 0:
                     n2 = -n2
-                pfad[i] = (p2 + n2 * 0.011 * k, n2)
+                pfad[i] = (p2 + n2 * (0.011 if i <= ab_bogen else 0.015) * k, n2)
         _streifen(bm, pfad, 0.027 * k, 0.007 * k, 1)
     bm.normal_update()
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)

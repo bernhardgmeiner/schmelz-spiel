@@ -8,6 +8,7 @@
 // zeichnet die Szene direkt auf den Bildschirm, mit derselben Tonwertkurve im Material.
 
 import * as THREE from 'three';
+import { gehende } from './sicht';
 
 /**
  * Tonwertkurve wie bei einer Kamera: AgX (Troy Sobotka, Näherung nach Benjamin Wrensch) mit
@@ -92,13 +93,23 @@ const BEL_FS = KOPF + /* glsl */ `uniform sampler2D tMess, tAlt; uniform float u
 void main(){ float s=0., g=0.; for(int y=0;y<8;y++) for(int x=0;x<16;x++){ vec2 u=(vec2(x,y)+.5)/vec2(16.,8.); vec2 d=(u-vec2(.5,.45))*vec2(1.,.8); float w=1.-.75*smoothstep(.1,.5,length(d)); s+=texture2D(tMess,u).r*w; g+=w; }
   float mittel=exp2(s/g)*uBel; float ziel=clamp(pow(.25/max(mittel,1e-4),.62),.62,uMax); float alt=texture2D(tAlt,vec2(.5)).r;
   float r=uRate*(abs(log2(ziel/max(alt,1e-3)))>.8?4.:1.); gl_FragColor=vec4(uNeu>.5?ziel:mix(alt,ziel,clamp(r,0.,1.)),0.,0.,1.); }`;
+// Bausteine für beide Fassungen der zeitlichen Glättung
+const FIGUREN = 4;
+const FIGUR = `uniform vec4 uFig[${FIGUREN}], uVers[${FIGUREN}], uFigO[${FIGUREN}]; uniform mat4 uInv; uniform int uAnz;`;
+/** Gehende Figuren bewegen sich anders als die Welt hinter ihnen. Punkte im Umkreis ihres Körpers werden mit ihrer eigenen Bewegung zurückgerechnet. */
+const MITLAUF = (umkreis = '') => `float figur=0.; for(int i=0;i<${FIGUREN};i++){ if(i>=uAnz) break; if(all(lessThan(abs(vUv-uFig[i].xy),uFig[i].zw))){ ${umkreis} vec4 X=uInv*vec4(vUv*2.-1.,z*2.-1.,1.); vec3 O=X.xyz/X.w-uFigO[i].xyz;
+    if(dot(O.xz,O.xz)<uFigO[i].w&&O.y>.1&&O.y<2.1){ vec4 pf=p-X.w*uVers[i]; if(pf.w>0.){ v=pf.xy/pf.w*.5+.5; figur=1.; } break; } } }`;
+const ANTEIL = 'float weg=length((v-vUv)/uAus); float al=mix(.045,.16,nah)*(1.+min(weg*.25,1.5)); if(uNeu>.5||v.x<0.||v.y<0.||v.x>1.||v.y>1.||p.w<=0.) al=1.;';
+/** Wo das alte Bild gar nicht passt (Arme, Beine, andere Gehende), wird entlang der Kante geglättet statt nur rundherum weichgezeichnet. Das neue Bild muss dort überwiegen: Das alte ist auf den Farbbereich der Nachbarn gestutzt, also hart hell oder dunkel, und machte die Treppen. */
+const KANTE = `fremd=max(fremd,figur*.5); if(fremd>.05){ vec2 g=vec2(dot(a-b,L),dot(c-d,L)); float gl=length(g); if(gl>.03){ vec2 t=vec2(-g.y,g.x)/gl*uPx;
+    vec3 e=(stauch(texture2D(tBild,u+t*.9).rgb*f)+stauch(texture2D(tBild,u-t*.9).rgb*f))*.28+(stauch(texture2D(tBild,u+t*2.3).rgb*f)+stauch(texture2D(tBild,u-t*2.3).rgb*f))*.14+m*.16; gl=smoothstep(.03,.1,gl); we=mix(we,e,gl); al=max(al,.75*fremd*gl); } }`;
 /**
  * Zeitliche Glättung und Hochrechnung in einem Schritt, in voller Auflösung. Das neue Bild ist um uJit verschoben
  * gerechnet; das alte wird über die Tiefe (nächster Punkt der Nachbarschaft, damit Kanten mitwandern) zurückgerückt
  * und auf den Farbbereich der Nachbarn begrenzt: Was sich bewegt oder neu auftaucht, zieht keine Schlieren.
  * Gerechnet wird auf gestauchten Helligkeiten, gespeichert ohne Belichtung.
  */
-const ZEIT_FS = 'precision highp float; varying vec2 vUv; varying float vBel;\n' + /* glsl */ `uniform sampler2D tBild, tTiefe, tAlt, tAo; uniform vec2 uPx, uJit, uAus; uniform mat4 uRueck; uniform float uNeu, uAo, uScharf;
+const ZEIT_FS = 'precision highp float; varying vec2 vUv; varying float vBel;\n' + /* glsl */ `uniform sampler2D tBild, tTiefe, tAlt, tAo; uniform vec2 uPx, uJit, uAus; uniform mat4 uRueck; uniform float uNeu, uAo, uScharf; ${FIGUR}
 const vec3 L=vec3(.2126,.7152,.0722);
 vec3 stauch(vec3 c){ c*=vBel; return c/(1.+dot(c,L)); }
 void main(){ vec2 u=vUv+uJit; vec3 m0=texture2D(tBild,u).rgb; vec3 f=vec3(1.);
@@ -110,16 +121,18 @@ void main(){ vec2 u=vUv+uJit; vec3 m0=texture2D(tBild,u).rgb; vec3 f=vec3(1.);
   vec3 mi=min(m,min(min(a,b),min(c,d))), ma=max(m,max(max(a,b),max(c,d)));
   float z=min(min(texture2D(tTiefe,u+uPx*.75).x,texture2D(tTiefe,u-uPx*.75).x),min(texture2D(tTiefe,u+vec2(uPx.x,-uPx.y)*.75).x,texture2D(tTiefe,u+vec2(-uPx.x,uPx.y)*.75).x));
   vec4 p=uRueck*vec4(vUv*2.-1.,z*2.-1.,1.); vec2 v=p.xy/p.w*.5+.5;
+  ${MITLAUF()}
   // Wie nah liegt der nächste gerechnete Punkt an diesem Bildpunkt? Nahe zählen mehr: So wird beim Hochrechnen aus vielen versetzten Bildern ein scharfes
   vec2 q=abs(fract(u/uPx)-.5); float nah=(1.-q.x*2.)*(1.-q.y*2.);
-  float weg=length((v-vUv)/uAus); float al=mix(.045,.16,nah)*(1.+min(weg*.25,1.5));
-  if(uNeu>.5||v.x<0.||v.y<0.||v.x>1.||v.y>1.||p.w<=0.) al=1.;
   vec3 alt=stauch(texture2D(tAlt,v).rgb);
-  vec3 mit=(mi+ma)*.5, halb=(ma-mi)*.5+.002; vec3 r=alt-mit; vec3 k=abs(r)/halb; float km=max(k.x,max(k.y,k.z)); if(km>1.){ alt=mit+r/km; al=min(1.,al*(1.+min(km-1.,2.)*.5)); }
+  vec3 mit=(mi+ma)*.5, halb=(ma-mi)*.5+.002; vec3 r=alt-mit; vec3 k=abs(r)/halb; float km=max(k.x,max(k.y,k.z));
+  ${ANTEIL}
+  if(km>1.){ alt=mit+r/km; al=min(1.,al*(1.+min(km-1.,2.)*.5)); }
   // Das neue Bild geht leicht geschärft ein (begrenzt auf den Bereich der Nachbarn, also ohne helle Säume): Das gleicht die Weichheit des Mischens aus.
   // Wo das alte Bild nicht passt (Bewegtes, frisch Aufgedecktes), geht es stattdessen weichgezeichnet ein: lieber kurz weich als Treppen.
   vec3 mw=(a+b+c+d)*.25; float fremd=clamp(km-1.,0.,1.);
-  vec3 o=mix(alt,mix(clamp(m+(m-mw)*uScharf,mi,ma),m*.6+mw*.4,max(fremd,uNeu)),al); o/=max(1.-dot(o,L),.02); gl_FragColor=vec4(o/vBel,1.); }`;
+  vec3 we=m*.6+mw*.4; ${KANTE}
+  vec3 o=mix(alt,mix(clamp(m+(m-mw)*uScharf,mi,ma),we,max(fremd,uNeu)),al); o/=max(1.-dot(o,L),.02); gl_FragColor=vec4(o/vBel,1.); }`;
 /**
  * Letzter Schritt, alles in einem Durchgang über das volle Bild: Kantenglättung (FXAA, gerechnet auf
  * gestauchten Helligkeiten, damit auch Kanten gegen Lampen und Himmel glatt werden), Schärfung der
@@ -162,7 +175,7 @@ void main(){ vec3 m=lies(vUv); float lm=lu(m);
  * kostet jeder davon mehrere Millisekunden. Der Farbbereich der Nachbarn wird gestaucht bestimmt und nur an seinen Grenzen
  * in Schirmwerte übersetzt. Feines, je Bild wechselndes Rauschen gleicht die grobe Stufung des 8-Bit-Verlaufs aus.
  */
-const VEREINT_FS = 'precision highp float; varying vec2 vUv; varying float vBel;\n' + /* glsl */ `uniform sampler2D tBild, tTiefe, tAlt, tAo, tB1; uniform vec2 uPx, uJit, uAus, uSchraeg; uniform mat4 uRueck; uniform float uNeu, uAo, uScharf, uBloom, uVig, uPhase;
+const VEREINT_FS = 'precision highp float; varying vec2 vUv; varying float vBel;\n' + /* glsl */ `uniform sampler2D tBild, tTiefe, tAlt, tAo, tB1; uniform vec2 uPx, uJit, uAus, uSchraeg; uniform mat4 uRueck; uniform float uNeu, uAo, uScharf, uBloom, uVig, uPhase; ${FIGUR}
 ${TON}
 const vec3 L=vec3(.2126,.7152,.0722);
 vec3 stauch(vec3 c){ c*=vBel; return c/(1.+dot(c,L)); }
@@ -177,16 +190,18 @@ void main(){ vec2 u=vUv+uJit; vec3 m0=texture2D(tBild,u).rgb; vec3 f=vec3(1.);
   vec3 mi=min(m,min(min(a,b),min(c,d))), ma=max(m,max(max(a,b),max(c,d)));
   float z=min(texture2D(tTiefe,u+uSchraeg).x,texture2D(tTiefe,u-uSchraeg).x);
   vec4 p=uRueck*vec4(vUv*2.-1.,z*2.-1.,1.); vec2 v=p.xy/p.w*.5+.5;
+  ${MITLAUF('vec2 sq=uSchraeg*vec2(1.3,-1.3); z=min(z,min(texture2D(tTiefe,u+sq).x,texture2D(tTiefe,u-sq).x)); p=uRueck*vec4(vUv*2.-1.,z*2.-1.,1.); v=p.xy/p.w*.5+.5;')}
   vec2 q=abs(fract(u/uPx)-.5); float nah=(1.-q.x*2.)*(1.-q.y*2.);
-  float weg=length((v-vUv)/uAus); float al=mix(.045,.16,nah)*(1.+min(weg*.25,1.5));
-  if(uNeu>.5||v.x<0.||v.y<0.||v.x>1.||v.y>1.||p.w<=0.) al=1.;
   vec3 hof=texture2D(tB1,vUv).rgb*uBloom;
   vec2 vv=vUv-.5; float vig=1.-uVig*smoothstep(.3,1.,dot(vv,vv)*2.);
   vec3 g0=schirm(mi,hof,vig), g1=schirm(ma,hof,vig); vec3 lo=min(g0,g1), hi=max(g0,g1);
   vec3 alt=texture2D(tAlt,v).rgb;
-  vec3 mit=(lo+hi)*.5, halb=(hi-lo)*.5+.006; vec3 r=alt-mit; vec3 k=abs(r)/halb; float km=max(k.x,max(k.y,k.z)); if(km>1.){ alt=mit+r/km; al=min(1.,al*(1.+min(km-1.,2.)*.5)); }
+  vec3 mit=(lo+hi)*.5, halb=(hi-lo)*.5+.006; vec3 r=alt-mit; vec3 k=abs(r)/halb; float km=max(k.x,max(k.y,k.z));
+  ${ANTEIL}
+  if(km>1.){ alt=mit+r/km; al=min(1.,al*(1.+min(km-1.,2.)*.5)); }
   vec3 mw=(a+b+c+d)*.25; float fremd=clamp(km-1.,0.,1.);
-  vec3 ns=mix(clamp(m+(m-mw)*uScharf,mi,ma),m*.6+mw*.4,max(fremd,uNeu)); vec3 neu=mix(g0,g1,clamp((ns-mi)/max(ma-mi,vec3(1e-4)),0.,1.));
+  vec3 we=m*.6+mw*.4; ${KANTE}
+  vec3 ns=mix(clamp(m+(m-mw)*uScharf,mi,ma),we,max(fremd,uNeu)); vec3 neu=mix(g0,g1,clamp((ns-mi)/max(ma-mi,vec3(1e-4)),0.,1.));
   vec3 o=mix(alt,neu,al)+(fract(52.9829189*fract(dot(gl_FragCoord.xy+uPhase*vec2(5.588,3.167),vec2(.06711056,.00583715))))-.5)/255.;
   gl_FragColor=vec4(o,1.); }`;
 
@@ -194,6 +209,7 @@ void main(){ vec2 u=vUv+uJit; vec3 m0=texture2D(tBild,u).rgb; vec3 f=vec3(1.);
 function halton(i: number, basis: number): number { let f = 1, r = 0; while (i > 0) { f /= basis; r += f * (i % basis); i = Math.floor(i / basis); } return r; }
 
 type Ziel = THREE.WebGLRenderTarget;
+const V4 = () => Array.from({ length: FIGUREN }, () => new THREE.Vector4());
 type Zeichne = (szene: THREE.Object3D, kamera: THREE.Camera) => void;
 
 export class Nach {
@@ -260,7 +276,7 @@ export class Nach {
     this.alt = [0, 1].map(() => {
       return new THREE.WebGLRenderTarget(4, 4, this.vereint ? { ...ohne } : { ...ohne, ...hdr });
     });
-    this.mZeit = [{}, { MIT_AO: '' }].map((d) => { const z = m(this.vereint ? VEREINT_FS : ZEIT_FS, { tBild: null, tTiefe: null, tAlt: null, tAo: null, tBel: null, tB1: null, uSchraeg: new THREE.Vector2(), uBloom: 0.16, uVig: 0.1, uPhase: 0, uBel: 1, uPx: new THREE.Vector2(), uJit: new THREE.Vector2(), uAus: new THREE.Vector2(), uRueck: new THREE.Matrix4(), uNeu: 1, uAo: 1, uScharf: 0.5 }, d, VS_BEL); return z; });
+    this.mZeit = [{}, { MIT_AO: '' }].map((d) => { const z = m(this.vereint ? VEREINT_FS : ZEIT_FS, { tBild: null, tTiefe: null, tAlt: null, tAo: null, tBel: null, tB1: null, uSchraeg: new THREE.Vector2(), uBloom: 0.16, uVig: 0.1, uPhase: 0, uBel: 1, uPx: new THREE.Vector2(), uJit: new THREE.Vector2(), uAus: new THREE.Vector2(), uRueck: new THREE.Matrix4(), uNeu: 1, uAo: 1, uScharf: 0.5, uFig: V4(), uVers: V4(), uFigO: V4(), uInv: new THREE.Matrix4(), uAnz: 0 }, d, VS_BEL); return z; });
     this.mWeich = m(WEICH_FS, { tAo: null, uPx: new THREE.Vector2() });
     this.mHell = m(HELL_FS, { tBild: null, tBel: null, uPx: new THREE.Vector2(), uBel: 1 }, {}, VS_BEL);
     this.mKlein = m(KLEIN_FS, { tBild: null, uPx: new THREE.Vector2() });
@@ -299,6 +315,23 @@ export class Nach {
     for (const m of [this.mTief, this.mAo, this.mWeich, this.mHell, this.mKlein, this.mMess, this.mBel, this.mSumme, ...this.mZeit]) { this.netz.material = m; r.compile(this.s, this.k); }
     r.setRenderTarget(null);
     for (const m of this.vereint ? this.mEnde : [...this.mEnde, this.mEndeZ]) { this.netz.material = m; r.compile(this.s, this.k); }
+  }
+
+  /** Welche Figuren gehen gerade, wo sind sie im Bild und wie weit sind sie seit dem letzten Bild gekommen? Aufzurufen, solange vpAlt noch der alte Blick ist. */
+  private figuren(u: Record<string, THREE.IUniform>, k: THREE.PerspectiveCamera) {
+    const e = this.vp.elements, pe = k.projectionMatrix.elements, wahl: { w: number; o: THREE.Vector3; a: THREE.Vector3 }[] = [];
+    for (const [g, a] of gehende) {
+      const o = g.position, x = o.x, y = o.y + 1, z = o.z, w = e[3] * x + e[7] * y + e[11] * z + e[15], d = o.distanceToSquared(a);
+      if (w > 0.8 && w < 22 && d > 1e-7 && d < 1) wahl.push({ w, o, a });
+    }
+    wahl.sort((a, b) => a.w - b.w); u.uAnz.value = Math.min(FIGUREN, wahl.length);
+    for (let i = 0; i < u.uAnz.value; i++) {
+      const { w, o, a } = wahl[i], x = o.x, y = o.y + 1, z = o.z;
+      u.uFig.value[i].set(((e[0] * x + e[4] * y + e[8] * z + e[12]) / w) * 0.5 + 0.5, ((e[1] * x + e[5] * y + e[9] * z + e[13]) / w) * 0.5 + 0.5, (0.8 * pe[0] * 0.5) / Math.max(0.5, w - 0.4), (1.2 * pe[5] * 0.5) / Math.max(0.5, w - 0.4));
+      u.uFigO.value[i].set(x, o.y, z, 0.42); u.uVers.value[i].set(x - a.x, o.y - a.y, z - a.z, 0).applyMatrix4(this.vpAlt);
+    }
+    for (const [g, a] of gehende) if (g.parent) a.copy(g.position); else gehende.delete(g);
+    u.uInv.value.copy(this.vp).invert();
   }
 
   render(szene: THREE.Object3D, kamera: THREE.Camera) {
@@ -342,6 +375,7 @@ export class Nach {
       this.vp.multiplyMatrices(k.projectionMatrix, k.matrixWorldInverse); this.ort.setFromMatrixPosition(k.matrixWorld);
       if (this.ort.distanceToSquared(this.ortAlt) > 9) this.frisch = true;
       const m = this.mZeit[st > 1 ? 1 : 0], u = m.uniforms;
+      this.figuren(u, k);
       u.uRueck.value.copy(this.vp).invert().premultiply(this.vpAlt); this.vpAlt.copy(this.vp); this.ortAlt.copy(this.ort);
       u.tBild.value = bild; u.tTiefe.value = this.ziel.depthTexture; u.tAlt.value = this.alt[0].texture; u.tAo.value = this.ao.texture; u.tBel.value = bel; u.uBel.value = this.belichtung;
       u.tB1.value = this.bSumme.texture; u.uPhase.value = this.nr; u.uSchraeg.value.set(0.75 / w, (this.nr & 1 ? 0.75 : -0.75) / h);
@@ -354,6 +388,7 @@ export class Nach {
       this.vp.multiplyMatrices(k.projectionMatrix, k.matrixWorldInverse); this.ort.setFromMatrixPosition(k.matrixWorld);
       if (this.ort.distanceToSquared(this.ortAlt) > 9) this.frisch = true; // Ortswechsel: neu anfangen
       const m = this.mZeit[st > 1 ? 1 : 0], u = m.uniforms;
+      this.figuren(u, k);
       u.uRueck.value.copy(this.vp).invert().premultiply(this.vpAlt); this.vpAlt.copy(this.vp); this.ortAlt.copy(this.ort);
       u.tBild.value = bild; u.tTiefe.value = this.ziel.depthTexture; u.tAlt.value = this.alt[0].texture; u.tAo.value = this.ao.texture; u.tBel.value = bel; u.uBel.value = this.belichtung;
       u.uPx.value.set(1 / w, 1 / h); u.uJit.value.set(-jx / w, -jy / h); u.uAus.value.set(1 / W, 1 / H); u.uNeu.value = this.frisch ? 1 : 0; u.uScharf.value = this.schaerfe; this.frisch = false;

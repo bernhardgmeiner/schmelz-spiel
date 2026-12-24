@@ -10,7 +10,10 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { deinterleaveGeometry, mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import * as alt from './figur';
 import { belege } from './stoffe';
-import { stand } from '../kern/stand';
+import { gehende } from './sicht';
+import { imHaus } from './masse';
+import { alsTon, haareUnterHaube, haube, haubenfarbe, leib, schal, dazu as anfuegen, winterjacke, type Leib } from './winterkleid';
+import { jahreszeit, stand } from '../kern/stand';
 
 export { HAUT, HAAR, JACKE, HOSE, RUCKSACK, FRISUREN, HUETE, SITZ } from './figur';
 
@@ -35,9 +38,14 @@ export interface Figur extends alt.Figur {
   sprung?: number;
   /** Landung: t läuft seit dem Aufsetzen, w = Wucht 0 bis 1 */
   landung?: { t: number; w: number };
+  /** Wurf mit beiden Händen am Ball (Freiwürfe) */
+  wurf?: Wurf;
   /** Bodenhöhe und Bodenneigung unter einem Punkt (nur die Spielfigur): damit stehen die Füße auf Stufen und Schrägen */
   boden?: Bodenfrage;
 }
+/** ball = Ballmitte in der Welt, hoch = 0 vor der Brust bis 1 über der Stirn, frei = 0 Ball in den Händen bis 1 losgelassen, knie = wie tief sie einsinkt (m).
+ *  masse führt die Figur selbst: so weich kommen die Arme in die Haltung und mit aus wieder heraus. */
+export interface Wurf { ball: THREE.Vector3; hoch: number; frei: number; knie: number; aus?: boolean; masse?: number }
 export interface Bodentreffer { y: number; nx: number; ny: number; nz: number }
 export type Bodenfrage = (x: number, y: number, z: number, aus: Bodentreffer) => boolean;
 interface Fuss { fest: boolean; w: number; hebt: number; ort: THREE.Vector3; gier: number; tritt: number; von: THREE.Vector3; hoch: number; kipp: THREE.Quaternion; neu: boolean }
@@ -47,6 +55,7 @@ interface Koerper {
   haare: Record<string, [THREE.BufferGeometry, THREE.BufferGeometry]>; kittel: [THREE.BufferGeometry, THREE.BufferGeometry] | null; kittelTuch: [THREE.BufferGeometry, THREE.BufferGeometry] | null; wurzel: THREE.Bone; namen: string[]; invers: THREE.Matrix4[]; bind: Record<string, THREE.Quaternion>;
   mat: THREE.Material; clips: Record<string, THREE.AnimationClip>; sitzY: number;
   /** Höhe des Knöchels über dem Boden im Stand */
+  leib: Leib; /** je Frisur: wie stark die Kopfhaut unter den Haaren deren Farbe annimmt */ schopf: Map<string, Float32Array>;
   knoechel: number; mund: [number, number] | null; kieferAb: THREE.Vector3 | null;
 }
 interface KoerperInfo { augen?: [number, number, number][]; augenradius?: number; groesse: number; bein: number; becken: [number, number, number]; kopf: number; auge: number; bereiche: { name: string; rahmen: [number, number, number, number] }[]; art: string | null; alter?: number }
@@ -58,6 +67,8 @@ interface Neu {
   sitzAkt: number; ikY: number; wechsel: number; fuss: [Fuss, Fuss] | null;
   /** Tempo, zu dem die gerade gemischte Bewegung passt: läuft der Mischung nach, nicht dem Körper */
   gangV: number;
+  /** Kleidung: [Körper nah, Körper fern, Haare nah, Haare fern] für drinnen und für den Winter draußen */
+  kleid: (THREE.BufferGeometry | null)[]; warmesKleid: (THREE.BufferGeometry | null)[] | null; warm: boolean;
 }
 
 const BASIS = `${import.meta.env.BASE_URL}figuren/`;
@@ -170,7 +181,8 @@ function baueKoerper(id: string, info: KoerperInfo, szene: THREE.Group, karte: T
   const sitzY = sitz ? new THREE.Vector3(sitz.values[0], sitz.values[1], sitz.values[2]).applyQuaternion(wurzel.quaternion).y : 0.5;
   wurzel.updateMatrixWorld(true);
   const knoechel = wurzel.getObjectByName('foot_l')?.matrixWorld.elements[13] ?? 0.08;
-  return { id, info, nah: G('koerper'), fern: G('koerper_fern'), mitSack: eins([G('koerper'), G('rucksack')]), mitSackFern: eins([G('koerper_fern'), G('rucksack_fern')]), haare, kittel: netze.kittel ? [G('kittel'), G('kittel_fern')] : null, kittelTuch: netze.kittel_tuch ? [G('kittel_tuch'), G('kittel_tuch_fern')] : null, wurzel, namen: skelett.bones.map((x) => x.name), invers: skelett.boneInverses, bind, mat: material(karte, false), clips, sitzY, knoechel, mund, kieferAb };
+  const ki = skelett.bones.findIndex((x) => x.name === 'Head'), raum = new THREE.Matrix4().multiplyMatrices(skelett.bones[ki].matrixWorld, skelett.boneInverses[ki]);
+  return { id, info, leib: leib(G('koerper'), raum, skelett.bones.map((x) => x.name), info.auge), schopf: new Map(), nah: G('koerper'), fern: G('koerper_fern'), mitSack: eins([G('koerper'), G('rucksack')]), mitSackFern: eins([G('koerper_fern'), G('rucksack_fern')]), haare, kittel: netze.kittel ? [G('kittel'), G('kittel_fern')] : null, kittelTuch: netze.kittel_tuch ? [G('kittel_tuch'), G('kittel_tuch_fern')] : null, wurzel, namen: skelett.bones.map((x) => x.name), invers: skelett.boneInverses, bind, mat: material(karte, false), clips, sitzY, knoechel, mund, kieferAb };
 }
 
 /** Sucht den Grundkörper für eine Figur aus. */
@@ -186,20 +198,38 @@ function waehle(o: FigurOpt): string {
 
 // ---------------------------------------------------------------- Aufrüsten: Baukastenfigur -> Mensch
 const farbe = new THREE.Color();
-function faerbe(basis: THREE.BufferGeometry, k: Koerper | null, o: FigurOpt): THREE.BufferGeometry {
-  const g = new THREE.BufferGeometry(), uv = basis.getAttribute('uv'), n = uv.count, c = new Uint8Array(n * 3);
+/** Kopfhaut unter dem Haar: Zwischen den Haarflächen schaut der Schädel durch. Wo Haare knapp darüber liegen, bekommt er ihre Farbe. */
+function schopf(k: Koerper, basis: THREE.BufferGeometry, haar: THREE.BufferGeometry, name: string): Float32Array {
+  let w = k.schopf.get(name); if (w) return w;
+  const p = basis.getAttribute('position'), h = haar.getAttribute('position'), si = basis.getAttribute('skinIndex'), sw = basis.getAttribute('skinWeight'), kopf = k.namen.indexOf('Head'), v = new THREE.Vector3(), H: number[] = [];
+  w = new Float32Array(p.count); k.schopf.set(name, w);
+  for (let i = 0; i < h.count; i++) { v.fromBufferAttribute(h, i).applyMatrix4(k.leib.raum); if (v.y > k.info.auge - 0.02) H.push(v.x, v.y, v.z); }
+  const s = k.leib.schaedel, mz = (s.vorn + s.hinten) / 2;
+  for (let i = 0; i < p.count; i++) {
+    if (si.getX(i) !== kopf || sw.getX(i) < 0.6) continue;
+    v.fromBufferAttribute(p, i).applyMatrix4(k.leib.raum);
+    const vorn = THREE.MathUtils.smoothstep(v.z, mz, s.vorn), tief = k.info.auge + THREE.MathUtils.lerp(-0.03, 0.05, vorn); // Gesicht und Schläfen bleiben Haut
+    if (v.y < tief) continue;
+    let d = 1; for (let j = 0; j < H.length; j += 3) { const x = H[j] - v.x, y = H[j + 1] - v.y, z = H[j + 2] - v.z, q = x * x + y * y + z * z; if (q < d) d = q; }
+    w[i] = (1 - THREE.MathUtils.smoothstep(Math.sqrt(d), 0.014, 0.03)) * THREE.MathUtils.smoothstep(v.y, tief, tief + 0.02);
+  }
+  return w;
+}
+/** haar = Haarnetz über diesem Körper (färbt die Kopfhaut), warm = Winterkleidung */
+function faerbe(basis: THREE.BufferGeometry, k: Koerper | null, o: FigurOpt, haar?: [THREE.BufferGeometry, string], warm = false): THREE.BufferGeometry {
+  let g = new THREE.BufferGeometry(); const uv = basis.getAttribute('uv'), n = uv.count, c = new Uint8Array(n * 3);
   for (const name of Object.keys(basis.attributes)) g.setAttribute(name, basis.attributes[name]);
   g.setIndex(basis.index);
   const ohne = k?.kittel && o.kittel ? k.info.bereiche.filter((b) => b.name === 'jacke').map((b) => b.rahmen) : null;
   const ton = (name: string): [number, number, number] => {
     const f = name === 'haut' ? o.haut : name === 'haar' ? o.haar : name === 'jacke' ? (o.kittel && !k?.kittel ? 0xe9e7e0 : o.jacke) : name === 'hose' ? o.hose : name === 'rucksack' ? (o.rucksack ?? 0x555555) : name === 'riemen' ? -1 : name === 'auge' ? -2 : name === 'kittel' ? -3 : null;
     if (f === null) return [GRUND * 255, GRUND * 255, GRUND * 255];
-    if (f === -2) return [235, 235, 235];
+    if (f === -2) return [196, 193, 190]; // Augenweiß: nie heller als das Gesicht rundherum
     if (name === 'kittel') return [238, 238, 234]; // Augen liegen im Schatten der Höhle: aufhellen
     if (name === 'haar' && k && o.frisur === 'tuch') { farbe.set(0x2a1d18); return [farbe.r * 255, farbe.g * 255, farbe.b * 255]; } // Brauen unter dem Tuch
     if (f === -1) { farbe.set(o.rucksack ?? 0x555555).multiplyScalar(0.5); } else farbe.set(f);
     // sehr satte oder helle Töne etwas zurücknehmen: Stoff ist nie reinweiß oder grell
-    const hsl = { h: 0, s: 0, l: 0 }; farbe.getHSL(hsl); if (name !== 'haut') { const erw = (k?.info.alter ?? 0) > 20; farbe.setHSL(hsl.h, Math.min(hsl.s, erw ? 0.42 : 0.62), Math.min(hsl.l, erw ? 0.62 : 0.78)); }
+    const hsl = { h: 0, s: 0, l: 0 }; farbe.getHSL(hsl); if (name !== 'haut') { const erw = (k?.info.alter ?? 0) > 20; farbe.setHSL(hsl.h, Math.min(hsl.s, name === 'haar' ? 0.72 : erw ? 0.42 : 0.62), Math.min(hsl.l, erw ? 0.62 : 0.78)); if (name === 'haar' && hsl.h < 0.07 && hsl.s > 0.6) farbe.setHSL(Math.max(hsl.h, 0.05), 0.75, hsl.l * 0.62); } // rotes Haar: ins Kupfer und dunkler, sonst bleicht das Licht es rosa aus
     return [Math.min(255, farbe.r * 255), Math.min(255, farbe.g * 255), Math.min(255, farbe.b * 255)];
   };
   if (!k) {
@@ -214,6 +244,13 @@ function faerbe(basis: THREE.BufferGeometry, k: Koerper | null, o: FigurOpt): TH
       if (!(u >= zuletzt.r[0] && u <= zuletzt.r[2] && w >= zuletzt.r[1] && w <= zuletzt.r[3])) zuletzt = ber.find((b) => u >= b.r[0] && u <= b.r[2] && w >= b.r[1] && w <= b.r[3]) ?? { r: [2, 2, 2, 2], t: weiss };
       c.set(zuletzt.t, i * 3);
     }
+    const p = basis.getAttribute('position'), v = new THREE.Vector3(), augen = k.info.augen, ra = k.info.augenradius;
+    if (haar) { const w = schopf(k, basis, haar[0], haar[1]), t = ton('haar'); for (let i = 0; i < n; i++) if (w[i] > 0) for (let a = 0; a < 3; a++) c[i * 3 + a] += (t[a] * 0.8 - c[i * 3 + a]) * w[i]; }
+    const auge = k.info.bereiche.filter((b) => b.name === 'auge').map((b) => b.rahmen);
+    if (augen?.length === 2 && ra) for (let i = 0; i < n; i++) { // das obere Lid wirft Schatten auf den Augapfel
+      const u = uv.getX(i), w = 1 - uv.getY(i); if (!auge.some((r) => u >= r[0] && u <= r[2] && w >= r[1] && w <= r[3])) continue;
+      v.fromBufferAttribute(p, i).applyMatrix4(k.leib.raum); const f = 1 - 0.4 * THREE.MathUtils.smoothstep(v.y - augen[0][1], 0, ra * 0.55); for (let a = 0; a < 3; a++) c[i * 3 + a] *= f;
+    }
   }
   if (ohne?.length && basis.index) { // unter dem Kittel kein Hemd: es stäche sonst durch
     const drin = new Uint8Array(n), ix = basis.index, neu: number[] = [];
@@ -222,6 +259,14 @@ function faerbe(basis: THREE.BufferGeometry, k: Koerper | null, o: FigurOpt): TH
     g.setIndex(neu);
   }
   g.setAttribute('color', new THREE.BufferAttribute(c, 3, true));
+  if (warm && k) {
+    const ber = k.info.bereiche, wo = (i: number) => { const u = uv.getX(i), w = 1 - uv.getY(i); return ber.find((b) => u >= b.rahmen[0] && u <= b.rahmen[2] && w >= b.rahmen[1] && w <= b.rahmen[3])?.name ?? ''; };
+    const samen = o.haut + o.jacke * 3 + o.haar * 7 + o.hose, r = (ber.find((b) => b.name === 'riemen') ?? ber.find((b) => b.name === 'rucksack') ?? ber[0]).rahmen;
+    const fleck: [number, number] = [(r[0] + r[2]) / 2, 1 - (r[1] + r[3]) / 2], teile: THREE.BufferGeometry[] = [];
+    winterjacke(g, k.leib, wo, ton('jacke'));
+    if (o.frisur !== 'tuch') { teile.push(schal(k.leib, alsTon(o.schal ?? haubenfarbe(samen + 3)), fleck, n < 4000, o.frisur === 'lang')); if (o.hut === 'haube') teile.push(haube(k.leib, alsTon(haubenfarbe(samen)), fleck, n < 4000)); }
+    if (teile.length) { const roh = g; g = anfuegen(g, teile); for (const x of [roh, ...teile]) if (x !== g) x.dispose(); }
+  }
   g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.3); g.boundingBox = new THREE.Box3(new THREE.Vector3(-0.9, -0.1, -0.9), new THREE.Vector3(0.9, 2, 0.9));
   return g;
 }
@@ -240,14 +285,21 @@ function mache(f: Figur, k: Koerper) {
   };
   const sack = o.rucksack !== undefined, frisur = f.opt.frisur in FRISUR ? FRISUR[f.opt.frisur] : 'short02', h = frisur ? (k.haare[frisur] ?? k.haare.short02) : null;
   const n: Neu = {
-    k, modell, nah: [], fern: [], mixer: new THREE.AnimationMixer(modell), akt: {}, gew: {}, zeiten: {}, b, zeit: -1, ort: new THREE.Vector3(), tempo: 0, gangV: 0, takt: (f.takt * 0.37) % 1, abstand: 0, gesehen: performance.now(), istFern: false, gier: 0, nick: 0, winkMass: 0, bild: 0, blinzel: -(f.takt * 1.7) % 4, takt0: f.takt % 6.28, lider: [], mund: null, sitzQ: {}, sitzAkt: 0, ikY: 0, wechsel: 0, fuss: null,
+    k, modell, nah: [], fern: [], mixer: new THREE.AnimationMixer(modell), akt: {}, gew: {}, zeiten: {}, b, zeit: -1, ort: new THREE.Vector3(), tempo: 0, gangV: 0, takt: (f.takt * 0.37) % 1, abstand: 0, gesehen: performance.now(), istFern: false, gier: 0, nick: 0, winkMass: 0, bild: 0, blinzel: -(f.takt * 1.7) % 4, takt0: f.takt % 6.28, lider: [], mund: null, sitzQ: {}, sitzAkt: 0, ikY: 0, wechsel: 0, fuss: null, kleid: [], warmesKleid: null, warm: false,
   };
   const mitKittel = !!o.kittel && !!k.kittel, mantel = o.frisur === 'tuch' && k.kittelTuch ? k.kittelTuch : k.kittel; // unter dem Kopftuch die Fassung ohne verdeckte Flächen
   const dazu = (g: THREE.BufferGeometry, i: 0 | 1) => (mitKittel ? mergeGeometries([g, mantel![i]], false)! : g);
-  n.nah.push(netz(faerbe(dazu(sack ? k.mitSack : k.nah, 0), k, o), k.mat, true)); n.fern.push(netz(faerbe(dazu(sack ? k.mitSackFern : k.fern, 1), k, o), k.mat, false));
+  const nahG = dazu(sack ? k.mitSack : k.nah, 0), fernG = dazu(sack ? k.mitSackFern : k.fern, 1), art = `${frisur}${sack}${mitKittel}`;
+  const naehe = (warm: boolean) => {
+    const g: (THREE.BufferGeometry | null)[] = [faerbe(nahG, k, o, h && o.frisur !== 'tuch' ? [h[0], art + 'n'] : undefined, warm), faerbe(fernG, k, o, h && o.frisur !== 'tuch' ? [h[1], art + 'f'] : undefined, warm), h && faerbe(h[0], null, o), h && faerbe(h[1], null, o)];
+    if (warm && o.hut === 'haube' && o.frisur !== 'tuch') for (const x of g.slice(2)) if (x) haareUnterHaube(x, k.leib);
+    return g;
+  };
+  n.kleid = naehe(false); if (WINTER && !mitKittel) n.warmesKleid = naehe(true);
+  n.nah.push(netz(n.kleid[0]!, k.mat, true)); n.fern.push(netz(n.kleid[1]!, k.mat, false));
   if (h) { // aus der Nähe erst die Innenseite der Haare, dann die Außenseite; in der Ferne genügt ein Durchgang
-    const g = faerbe(h[0], null, o), innen = netz(g, haarInnen!, true), aussen = netz(g, haarAussen!, true); innen.castShadow = false;
-    n.nah.push(innen, aussen); n.fern.push(netz(faerbe(h[1], null, o), haarMat!, false));
+    const g = n.kleid[2]!, innen = netz(g, haarInnen!, true), aussen = netz(g, haarAussen!, true); innen.castShadow = false;
+    n.nah.push(innen, aussen); n.fern.push(netz(n.kleid[3]!, haarMat!, false));
   }
   // Baukastenfigur abbauen, Gruppe und Schatten bleiben
   const leib = f.gruppe.getObjectByName('leib') as THREE.SkinnedMesh | undefined;
@@ -263,6 +315,14 @@ function mache(f: Figur, k: Koerper) {
   if (!f.weg) { baueLider(f, n); baueMund(n); }
   f.gruppe.getWorldPosition(n.ort);
   schritt(f, 0, 0.0001);
+}
+
+const WINTER = jahreszeit() === 'winter';
+/** Im Winter tragen draußen alle Jacke, Schal und manche eine Haube; an der Haustür kommt das weg. */
+function kleide(n: Neu, warm: boolean) {
+  if (!n.warmesKleid || n.warm === warm) return;
+  n.warm = warm; const k = warm ? n.warmesKleid : n.kleid;
+  n.nah[0].geometry = k[0]!; n.fern[0].geometry = k[1]!; if (k[2]) { n.nah[1].geometry = n.nah[2].geometry = k[2]; n.fern[1].geometry = k[3]!; }
 }
 
 // ---------------------------------------------------------------- Mund: beim Reden öffnet sich ein kleiner dunkler Spalt
@@ -423,7 +483,7 @@ export function entsorge(f: Figur) {
   f.weg = true; alle.delete(f); wartend.delete(f); if (spielerFigur === f) spielerFigur = null;
   if (!f.neu) { alt.entsorge(f); return; }
   f.gruppe.removeFromParent(); f.neu.mixer.stopAllAction();
-  for (const s of [...f.neu.nah, ...f.neu.fern]) s.geometry.dispose();
+  for (const g of [...f.neu.kleid, ...(f.neu.warmesKleid ?? [])]) g?.dispose();
   (f.neu.modell.userData.brille as THREE.Mesh | undefined)?.geometry.dispose();
   f.neu.nah[0].skeleton.dispose();
 }
@@ -596,7 +656,8 @@ function schritt(f: Figur, zeit: number, modus: number) {
   // Ferne oder verdeckte Figuren: seltener rechnen
   const ungesehen = performance.now() - n.gesehen > 300, fern = n.abstand > FERN_AB * (f.spieler ? 3 : 1) + (n.istFern ? -1 : 1);
   if (fern !== n.istFern) { n.istFern = fern; n.nah.forEach((s) => (s.visible = !fern)); n.fern.forEach((s) => (s.visible = fern)); }
-  n.bild++;
+  if (!gehende.has(f.gruppe)) gehende.set(f.gruppe, f.gruppe.position.clone());
+  if (n.bild++ % 10 === 0) kleide(n, !imHaus(ort.x, ort.y + 0.5, ort.z));
   const selten = ungesehen ? 6 : n.abstand > 30 ? 3 : n.abstand > FERN_AB ? 2 : 1;
   // Ziele der Überblendung
   for (const name in ziel) ziel[name] = 0;
@@ -706,6 +767,45 @@ function schritt(f: Figur, zeit: number, modus: number) {
     q1.setFromAxisAngle(Y, n.gier * 0.5).multiply(q2.setFromAxisAngle(X, -n.nick * 0.5)); dreheImModell(n.b.Head, n.modell, q1);
   }
   if (f.boden) fuesse(f, n, dt, modus);
+  if (f.wurf) wurfArme(f, n, f.wurf, dt * selten);
+}
+
+// ---------------------------------------------------------------- Wurf: beide Hände am Ball, beim Loslassen gestreckt
+/** Setzt Ober- und Unterarm so, dass die Hände am Ball liegen (Zwei-Gelenk-Lösung wie bei den Beinen), und dreht die Handflächen dorthin. */
+function wurfArme(f: Figur, n: Neu, w: Wurf, dt: number) {
+  w.masse = (w.masse ?? 0) + ((w.aus ? 0 : 1) - (w.masse ?? 0)) * Math.min(1, dt * 9);
+  if (w.aus && w.masse < 0.01) { f.wurf = undefined; return; }
+  const r = f.gruppe.rotation.y, F = new THREE.Vector3(-Math.sin(r), 0, -Math.cos(r)), R = new THREE.Vector3(Math.cos(r), 0, -Math.sin(r));
+  const lage = (a: number, b: number, c: number) => new THREE.Vector3().addScaledVector(R, a).addScaledVector(Y, b).addScaledVector(F, c).normalize();
+  f.gruppe.updateMatrixWorld(true);
+  const m = w.masse * w.masse * (3 - 2 * w.masse), RAD = 0.12 + 0.015;
+  for (let s = 0; s < 2; s++) {
+    const e = s ? '_r' : '_l', re = s ? 1 : -1, ob = n.b['upperarm' + e], un = n.b['lowerarm' + e], ha = n.b['hand' + e], mi = n.b['middle_01' + e], ze = n.b['index_01' + e], kl = n.b['pinky_01' + e];
+    if (!ob || !un || !ha || !mi || !ze || !kl) return;
+    // p = wohin die Handfläche schaut, d = Richtung der Finger. Brust: Hände seitlich am Ball. Oben: rechte Hand dahinter und darunter, die linke stützt. Losgelassen: Handgelenk klappt nach.
+    const p = lage(-re, 0, 0.15).lerp(s ? lage(-0.1, 0.62, 0.78) : lage(1, 0.1, 0.1), w.hoch), d = lage(0, 0.45, 0.9).lerp(s ? lage(0, 0.78, -0.62) : lage(-0.1, 1, 0.1), w.hoch);
+    if (w.frei > 0) { p.lerp(s ? lage(0, -0.75, 0.66) : lage(1, -0.1, 0.3), w.frei); d.lerp(s ? lage(0, 0.45, 0.9) : lage(-0.2, 1, 0.3), w.frei); }
+    p.normalize(); d.addScaledVector(p, -d.dot(p)).normalize();
+    H.setFromMatrixPosition(ob.matrixWorld); K.setFromMatrixPosition(un.matrixWorld); A.setFromMatrixPosition(ha.matrixWorld); B.setFromMatrixPosition(mi.matrixWorld);
+    T.copy(w.ball).addScaledVector(p, -RAD * (1 - w.frei * 0.7)).addScaledVector(d, -A.distanceTo(B) * 0.95);
+    if (!s && w.frei > 0) T.addScaledVector(R, -0.09 * w.frei).addScaledVector(Y, -0.07 * w.frei);
+    const a = H.distanceTo(K), b = K.distanceTo(A), c = THREE.MathUtils.clamp(H.distanceTo(T), Math.abs(a - b) + 0.02, (a + b) * 0.995), zu = T.clone().sub(H).normalize();
+    // Ellbogen: nach unten und etwas nach vorn und außen
+    const pol = lage(re * 0.45, -1, 0.35); pol.addScaledVector(zu, -pol.dot(zu)).normalize();
+    const x = (a * a + c * c - b * b) / (2 * c), h = Math.sqrt(Math.max(0, a * a - x * x)), ell = H.clone().addScaledVector(zu, x).addScaledVector(pol, h), hand = H.clone().addScaledVector(zu, c);
+    ob.parent!.matrixWorld.decompose(V, QP, U); ob.matrixWorld.decompose(V, QT, U); un.matrixWorld.decompose(V, QC, U); ha.matrixWorld.decompose(V, QF, U);
+    const alt3 = [ob, un, ha].map((bn) => bn.quaternion.clone());
+    R1.setFromUnitVectors(U.subVectors(K, H).normalize(), V.subVectors(ell, H).normalize()); dreheWelt(ob, QP, R1);
+    QT.premultiply(R1); QC.premultiply(R1); QF.premultiply(R1);
+    R2.setFromUnitVectors(U.subVectors(A, K).applyQuaternion(R1).normalize(), V.subVectors(hand, ell).normalize()); dreheWelt(un, QT, R2);
+    QC.premultiply(R2); QF.premultiply(R2);
+    // Hand: Fingerrichtung und Handfläche aus den Knöcheln
+    const R12 = R2.clone().multiply(R1), dA = B.sub(A).applyQuaternion(R12).normalize(), z1 = new THREE.Vector3().setFromMatrixPosition(ze.matrixWorld).sub(A).applyQuaternion(R12), k1 = new THREE.Vector3().setFromMatrixPosition(kl.matrixWorld).sub(A).applyQuaternion(R12);
+    const pA = z1.cross(k1).multiplyScalar(re); pA.addScaledVector(dA, -pA.dot(dA)).normalize();
+    const von = new THREE.Matrix4().makeBasis(dA, pA, new THREE.Vector3().crossVectors(dA, pA)), nach = new THREE.Matrix4().makeBasis(d, p, new THREE.Vector3().crossVectors(d, p));
+    dreheWelt(ha, QC, q1.setFromRotationMatrix(nach.multiply(von.transpose())));
+    [ob, un, ha].forEach((bn, i) => { const ziel = bn.quaternion.clone(); bn.quaternion.copy(alt3[i]).slerp(ziel, m); });
+  }
 }
 
 // ---------------------------------------------------------------- Füße: Stand auf dem Boden, kein Rutschen
@@ -771,6 +871,7 @@ function fuesse(f: Figur, n: Neu, dt: number, modus: number) {
     u.von.y = 0; u.ort.y = 0; ab2[s * 2] = (u.ort.x - B.x) * u.w; ab2[s * 2 + 1] = (u.ort.z - B.z) * u.w; // Versatz des Ballens gegenüber der Bewegung
     u.neu = false;
   }
+  if (f.wurf) tiefer = Math.min(tiefer, -f.wurf.knie * mass * (f.wurf.masse ?? 0)); // in die Knie vor dem Wurf
   // Becken so weit senken, dass der tiefere tragende Fuß den Boden erreicht
   // liegen beide Tritte höher als der Körper steht (Stufen über der Rampe), kommt er ein Stück mit hinauf
   n.ikY += ((tiefer < -0.001 ? Math.max(tiefer, -0.4) : THREE.MathUtils.clamp(hoeher, 0, 0.1)) - n.ikY) * Math.min(1, dt * 9);

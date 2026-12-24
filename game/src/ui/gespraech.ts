@@ -42,11 +42,14 @@ export function sprich(c: Charakter, schritte: Schritt[], ende: () => void = () 
   const text = el('p', 'gespraech-text'), wahl = el('div', 'gespraech-wahl');
   // Der Satz erscheint buchstabenweise. Vorleseprogramme bekommen ihn einmal ganz.
   const ton = el('div', 'nur-ton');
+  // Der noch nicht gezeigte Rest steht unsichtbar dahinter: So ist das Feld von Anfang an so hoch wie der Satz und wächst nicht beim Schreiben
+  const da = document.createTextNode(''), rest = el('span', 'gespraech-rest'); text.append(da, rest);
+  const zeige = (n: number) => { da.data = ganz.slice(0, n); rest.textContent = ganz.slice(n); };
   text.setAttribute('aria-hidden', 'true'); ton.setAttribute('aria-live', 'polite');
   const hoehe = 0.8 + ([...c.id].reduce((s, z) => s + z.charCodeAt(0), 0) % 7) * 0.09;
   const weiter = knopf(t().weiter, 'haupt', () => {
     if (waehlt) return;
-    if (zeichen < ganz.length) { zeichen = ganz.length; clearInterval(timer); text.textContent = ganz; return; }
+    if (zeichen < ganz.length) { zeichen = ganz.length; clearInterval(timer); zeige(zeichen); return; }
     naechster();
   });
   const naechster = () => {
@@ -60,11 +63,11 @@ export function sprich(c: Charakter, schritte: Schritt[], ende: () => void = () 
     redetBis = s.wer ? 0 : performance.now() + 400 + ganz.length * 48;
     ton.textContent = `${name.textContent}: ${ganz}`;
     clearInterval(timer);
-    if (stand.einst.ruhig) { zeichen = ganz.length; text.textContent = ganz; return; }
-    text.textContent = '';
+    if (stand.einst.ruhig) { zeichen = ganz.length; zeige(zeichen); return; }
+    zeige(0);
     let n = 0;
     timer = window.setInterval(() => {
-      zeichen = Math.min(ganz.length, zeichen + 2); text.textContent = ganz.slice(0, zeichen);
+      zeichen = Math.min(ganz.length, zeichen + 2); zeige(zeichen);
       if (++n % 3 === 1 && !s.wer) klang.wort(hoehe);
       if (zeichen >= ganz.length) clearInterval(timer);
     }, 28);

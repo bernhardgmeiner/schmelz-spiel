@@ -194,7 +194,8 @@ audio.medium { width: 100%; }
 /* ---------- Gespräch ---------- */
 .gespraech { place-items: end center; background: none; }
 .gespraech .fenster { width: min(46rem, 100%); }
-.gespraech-text { font-size: 1.18rem; line-height: 1.5; min-height: 4.6em; }
+.gespraech-text { font-size: 1.18rem; line-height: 1.5; }
+.gespraech-rest { visibility: hidden; }
 
 /* ---------- Siegel ---------- */
 .siegelstein { display: inline-grid; place-items: center; width: 2.6rem; height: 2.6rem; margin: .55rem; padding: 0 !important; min-height: 0 !important; background: var(--farbe, var(--tinte)) !important; color: #fff !important; border: 0 !important; border-radius: 7px; transform: rotate(45deg) !important; }
@@ -383,8 +384,13 @@ body.im-gespraech::before { top: 0; } body.im-gespraech::after { bottom: 0; }
 .im-gespraech .gespraech .fenster-kopf { padding: 1.4rem 1.6rem 0; }
 .im-gespraech .gespraech .fenster-titel { font-size: 1rem; letter-spacing: .08em; text-transform: uppercase; color: var(--orange); }
 .im-gespraech .gespraech .fenster-unter, .im-gespraech .gespraech .zu { display: none; }
-.im-gespraech .gespraech-text { font-size: 1.32rem; line-height: 1.45; min-height: 3.9em; text-shadow: 0 1px 2px #000; }
+.im-gespraech .gespraech-text { font-size: 1.32rem; line-height: 1.45; text-shadow: 0 1px 2px #000; }
 .im-gespraech .gespraech .fenster-fuss { border: 0; padding-top: 0; }
+@media (min-width: 700px) { /* Weiter steht neben der letzten Zeile: Bei kurzen Sätzen bleibt das Feld flach und die Hände bleiben zu sehen */
+  .im-gespraech .gespraech .fenster { position: relative; }
+  .im-gespraech .gespraech:not(.waehlt) .fenster-inhalt { padding-right: 9rem; padding-bottom: 1.1rem; }
+  .im-gespraech .gespraech .fenster-fuss { position: absolute; right: 0; bottom: 0; }
+}
 .im-gespraech .gespraech .fenster-fuss button.haupt { background: none; border: 0; color: #fff; opacity: .8; padding: 0; min-height: 0; font-size: .9rem; }
 .im-gespraech .gespraech .fenster-fuss button.haupt::before { content: "E"; display: inline-grid; place-items: center; width: 1.6em; height: 1.6em; margin-right: .5em; border-radius: 50%; background: #fff; color: #0f1a26; font-weight: 700; }
 
@@ -604,7 +610,7 @@ body.an-der-kapsel #hud { opacity: 0; visibility: hidden; }
   body.im-gespraech::before, body.im-gespraech::after { height: 14px; }
   .im-gespraech .gespraech .fenster { background: linear-gradient(rgba(10, 18, 28, .0), rgba(10, 18, 28, .86) 16%); }
   .im-gespraech .gespraech .fenster-kopf { padding: 1rem 1.2rem 0; }
-  .im-gespraech .gespraech-text { font-size: 1.15rem; line-height: 1.38; min-height: 2.8em; }
+  .im-gespraech .gespraech-text { font-size: 1.15rem; line-height: 1.38; }
   .waehlt .gespraech-wahl { grid-template-columns: 1fr 1fr; }
   .fenster button.gespraech-antwort { font-size: 1rem; line-height: 1.25; padding: .4rem .8rem; }
   .waehlt .gespraech-text { font-size: 1rem !important; margin-bottom: .4rem; }

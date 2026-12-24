@@ -79,7 +79,7 @@ export interface Charakter {
 
 export const CHARAKTERE: Charakter[] = [
   { id: 'brandl', name: 'Frau Brandl', rolle: { de: 'Schulwartin', en: 'Caretaker' }, bereich: 'vorplatz', ort: [2.7, 0, -6.2], blick: N, aussehen: { haut: 0xf0c4a0, haar: 0xb8bcc2, frisur: 'dutt', jacke: 0x3f6f9f, hose: 0x2d3444, groesse: 0.98, schal: 0xe0633c } },
-  { id: 'novak', name: 'Ms Novak', rolle: { de: 'Englisch und Deutsch', en: 'English and German' }, bereich: 'bibliothek', ort: [20.4, BODEN, 18.4], blick: W, aussehen: { haut: 0xf6d3b8, haar: 0xb4452c, frisur: 'lang', jacke: 0x2f9c95, hose: 0x4a3f5a, brille: true } },
+  { id: 'novak', name: 'Ms Novak', rolle: { de: 'Englisch und Deutsch', en: 'English and German' }, bereich: 'bibliothek', ort: [20.4, BODEN, 18.4], blick: W, aussehen: { haut: 0xf6d3b8, haar: 0x7a3218, frisur: 'lang', jacke: 0x2f9c95, hose: 0x4a3f5a, brille: true } },
   { id: 'yildiz', name: 'Dr. Yıldız', rolle: { de: 'Biologie, Chemie, Physik', en: 'Biology, chemistry, physics' }, bereich: 'labor', ort: [-16.18, BODEN, 11.5], blick: S, aussehen: { haut: 0xd9a278, haar: 0x8a5bb0, frisur: 'tuch', jacke: 0x8a5bb0, hose: 0x2d3444, kittel: true } },
   { id: 'okafor', name: 'Frau Okafor', rolle: { de: 'Musik und Kunst', en: 'Music and art' }, bereich: 'musik', ort: [-18.15, BODEN + 0.15, 33.6], blick: N, aussehen: { haut: 0x6d4329, haar: 0x2a1d18, frisur: 'locken', jacke: 0xd94f70, hose: 0x3a2f4a } },
   { id: 'winkler', name: 'Herr Winkler', rolle: { de: 'Mathe, GWB, Informatik', en: 'Maths, geography, computing' }, bereich: 'klasse', ort: [17.16, BODEN, 34.6], blick: N, aussehen: { haut: 0xf0c4a0, haar: 0x5a3823, frisur: 'undercut', jacke: 0x3f77b5, hose: 0x7a6248, brille: true, groesse: 1.04 } },

@@ -26,7 +26,7 @@ export const WEGE: Weg[] = [
 export const RUHEND: [number, number, number, number, boolean][] = [
   // Sitzplätze auf den Atriumstufen: nahe der Stufenkante (die Stufe ist 0,9 m tief), direkt auf dem Holz
   [-6.62, GRUBE + 0.71, 17.6, -Math.PI / 2, true], [-6.62, GRUBE + 0.71, 18.4, -Math.PI / 2 - 0.25, true], [6.62, GRUBE + 0.71, 20.4, Math.PI / 2, true], [1.8, GRUBE + 0.71, 29.12, 0, true], [2.53, GRUBE + 0.71, 29.13, 0.3, true], [-9.6, BODEN, 21, -Math.PI / 2, false],
-  [-10.4, 0.5, -12.1, 0, true], [17.4, BODEN, 20.2, 0, false], [-6.2, BODEN, 66, 0.5, false], [17, 0.02, -100, -Math.PI / 2, false], [-9.4, GALERIE, 20, -Math.PI / 2, false], [-9.4, GALERIE, 21, -Math.PI / 2 - 0.6, false],
+  [-10.4, 0.5, -12.1, 0, true], [18.75, BODEN, 20.9, Math.PI / 2, false], [-6.2, BODEN, 66, 0.5, false], [17, 0.02, -100, -Math.PI / 2, false], [-9.4, GALERIE, 20, -Math.PI / 2, false], [-9.4, GALERIE, 21, -Math.PI / 2 - 0.6, false],
 ];
 
 export class Leben {
@@ -45,7 +45,7 @@ export class Leben {
     const szene = this.gruppe; eltern.add(szene);
     const r = pseudoZufall(88);
     const wahl = <T>(a: T[]) => a[Math.floor(r() * a.length)];
-    const person = () => baueFigur({ haut: wahl(HAUT), haar: wahl(HAAR.slice(0, 6)), frisur: wahl(FRISUREN.slice(0, 7)), jacke: wahl(JACKE), hose: wahl(HOSE), rucksack: r() < 0.6 ? wahl(RUCKSACK) : undefined, groesse: 0.88 + r() * 0.14, hut: jahreszeit() === 'winter' && r() < 0.4 ? 'haube' : 'keiner' }, 0.36);
+    const person = () => baueFigur({ haut: wahl(HAUT), haar: wahl(HAAR.slice(0, 6)), frisur: wahl(FRISUREN.slice(0, 7)), jacke: wahl(JACKE), hose: wahl(HOSE), rucksack: r() < 0.6 ? wahl(RUCKSACK) : undefined, groesse: 0.88 + r() * 0.14, hut: jahreszeit() === 'winter' && r() < 0.7 ? 'haube' : 'keiner' }, 0.36);
     WEGE.forEach((weg, k) => {
       const n = k === 1 || k === 3 ? 3 : k === 0 || k === 4 ? 2 : 1;
       for (let j = 0; j < n; j++) {

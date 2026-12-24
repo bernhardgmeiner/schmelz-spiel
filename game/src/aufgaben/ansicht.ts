@@ -2,6 +2,7 @@
 // Wird auch von der Aufgaben-Werkstatt als Vorschau benutzt.
 
 import { fachName, sprache, t } from '../i18n';
+import { punkteFuer } from '../fortschritt';
 import { stand } from '../kern/stand';
 import { klang, spieleNoten } from '../kern/ton';
 import { beiStimmen, kannVorlesen, liesVor, stopp } from '../kern/vorlesen';
@@ -13,6 +14,8 @@ import { leseLoesung, zeigeZahl } from './zahl';
 export interface Ergebnis {
   geloest: boolean;
   versuche: number;
+  /** „Lösung zeigen“ statt selbst gelöst */
+  gezeigt?: boolean;
 }
 /** Was das Spiel über frühere Besuche an dieser Station weiß */
 export interface Lage {
@@ -20,7 +23,7 @@ export interface Lage {
   fehler?: number;
   beiFehler?: (n: number) => void;
   /** Ergebnis der gelösten Aufgabe */
-  loesung?: { punkte: number; versuche: number };
+  loesung?: { punkte: number; versuche: number; gezeigt?: boolean };
 }
 
 interface Urteil {
@@ -408,7 +411,7 @@ function vorleser(w: Fenster, a: Aufgabe, saetze: () => string[]): () => void {
 
 /** Knöpfe unter einer gelösten Aufgabe */
 function fussGeloest(w: Fenster, a: Aufgabe, lage: Lage, ueben: () => void) {
-  const text = el('div', 'rueckmeldung gut', lage.loesung ? t().deinErgebnis(lage.loesung.punkte, lage.loesung.versuche) : t().soGehtEs);
+  const text = el('div', 'rueckmeldung gut', lage.loesung?.gezeigt ? t().ergebnisGezeigt(lage.loesung.punkte) : lage.loesung ? t().deinErgebnis(lage.loesung.punkte, lage.loesung.versuche) : t().soGehtEs);
   const zu = knopf(t().weiter, 'haupt', w.schliessen);
   w.fuss.replaceChildren(text, knopf(t().nochmalUeben, '', ueben, 'neu'), zu);
   if (a.wissen) w.inhalt.querySelector('.aufgabe-antwort')!.append(wissenKasten(a.wissen));
@@ -421,9 +424,9 @@ export function zeigeAufgabe(a: Aufgabe, dialoge: Map<string, DialogSchritt[]>, 
 
   return new Promise((fertig) => {
     let versuche = lage.fehler ?? 0;
-    let geloest = false;
+    let geloest = false, gezeigt = false;
     let lies: () => string[] = () => [], ruhe = () => {};
-    const w = oeffneFenster({ titel: a.titel || t().station, unter: unterzeile(a), klasse: 'akte', beiZu: () => { ruhe(); fertig({ geloest, versuche }); } });
+    const w = oeffneFenster({ titel: a.titel || t().station, unter: unterzeile(a), klasse: 'akte', beiZu: () => { ruhe(); fertig({ geloest, versuche, gezeigt }); } });
     const { inhalt, fuss, schliessen } = w;
     if (a.sprache) inhalt.lang = a.sprache;
     let pruefe = () => {};
@@ -468,7 +471,7 @@ export function zeigeAufgabe(a: Aufgabe, dialoge: Map<string, DialogSchritt[]>, 
       const abschliessen = (nachricht: string) => {
         zuEnde = true;
         if (!uebung) { geloest = true; versuche = n; }
-        melde(text, 'gut', nachricht);
+        melde(text, 'gut', nachricht, uebung ? '' : t().punkteErhalten(punkteFuer(a.punkte, n)));
         weiter.textContent = t().weiter;
         loesung.hidden = true;
         sperre();
@@ -501,7 +504,7 @@ export function zeigeAufgabe(a: Aufgabe, dialoge: Map<string, DialogSchritt[]>, 
       };
       weiter.onclick = () => pruefe();
       // Aufgelöste Aufgaben zählen wie viele Fehlversuche und geben nur ein Viertel der Punkte
-      loesung.onclick = () => { n = Math.max(n, 4); p.loese(); abschliessen(t().aufgeloest); };
+      loesung.onclick = () => { n = Math.max(n, 4); gezeigt = !uebung; p.loese(); abschliessen(t().aufgeloest); };
       if (uebung || matchMedia('(pointer: fine)').matches) (inhalt.querySelector(uebung ? 'input, select, .reihenfolge button:not(:disabled), .bildrahmen' : 'input[type="text"]') as HTMLElement | null)?.focus({ preventScroll: true });
     };
     inhalt.addEventListener('keydown', (e) => {
@@ -557,7 +560,7 @@ function zeigeDialog(a: Aufgabe, schritte: DialogSchritt[], schonGeloest: boolea
       const ende = () => {
         if (!uebung) geloest = true;
         klang.richtig();
-        melde(text, 'gut', t().richtig);
+        melde(text, 'gut', t().richtig, uebung ? '' : t().punkteErhalten(punkteFuer(a.punkte, versuche)));
         if (a.wissen) wahl.append(wissenKasten(a.wissen));
         const b = el('button', 'haupt', t().weiter);
         b.type = 'button'; b.onclick = schliessen;

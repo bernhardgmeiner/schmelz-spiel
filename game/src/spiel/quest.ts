@@ -9,7 +9,7 @@ import { ladeSheet, spielbar } from '../aufgaben/sheet';
 import { hole, lege } from '../aufgaben/speicher';
 import { t } from '../i18n';
 import { el, knopf, oeffneFenster } from '../ui/dom';
-import { merkeTitel } from '../ui/seiten';
+import { merkeTitel } from '../paketname';
 
 export interface GeladeneQuest { quest: Quest; paket: string; aufgaben: Aufgabe[] }
 

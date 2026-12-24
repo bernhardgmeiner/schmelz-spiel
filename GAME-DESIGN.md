@@ -13,7 +13,7 @@ Das Spiel ist damit weniger ein fertiges Abenteuer als eine **Lernlandschaft mit
 
 | | |
 |---|---|
-| Spieler:innen | Oberstufe, 15 bis 18 Jahre |
+| Spieler:innen | Unterstufe (10 bis 14 Jahre) und Oberstufe (14 bis 18 Jahre); das Abenteuer hat für beide eigene Aufgaben |
 | Fächer | alle; zuerst Englisch und GWB als Beispielinhalte |
 | Spielsprache (Oberfläche) | Deutsch und Englisch, umschaltbar |
 | Sprache der Aufgaben | jede Unterrichtssprache, so wie die Lehrkraft sie in die Tabelle schreibt |

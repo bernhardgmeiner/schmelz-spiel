@@ -9,6 +9,8 @@ import type { Symbolname } from './ui/dom';
 export interface Loesung {
   punkte: number;
   versuche: number;
+  /** Mit „Lösung zeigen“ abgeschlossen, steht erst ab dem 4. Versuch dabei. Fehlt es dort, stammt die Lösung von früher: Da wurde es nicht gemerkt. */
+  gezeigt?: boolean;
 }
 
 interface Stand {
@@ -24,6 +26,9 @@ export interface Abzeichen {
   symbol: Symbolname;
   da: boolean;
 }
+
+/** Ab hier gibt es die Abzeichen der Minispiele (Lauf: darunter) */
+export const ABZEICHEN_AB: Record<string, number> = { freiwurf: 15, lauf: 45, klavier: 8 };
 
 export function punkteFuer(max: number, versuche: number): number {
   if (versuche <= 1) return max;
@@ -45,6 +50,9 @@ export class Fortschritt {
       }
     } catch { /* ohne Speicher: Fortschritt gilt nur bis zum Neuladen */ }
   }
+
+  /** Andere Auswahl desselben Pakets, wenn die Schulstufe wechselt */
+  setzeAufgaben(aufgaben: Aufgabe[]) { this.aufgaben = aufgaben; }
 
   private speichern() {
     schreibe(this.schluessel, JSON.stringify(this.stand));
@@ -81,17 +89,18 @@ export class Fortschritt {
   }
 
   /** Trägt eine Lösung ein. Gibt die Punkte zurück (0, wenn schon gelöst). */
-  loese(a: Aufgabe, versuche: number): number {
+  loese(a: Aufgabe, versuche: number, gezeigt = false): number {
     if (this.istGeloest(a.id)) return 0;
     const punkte = punkteFuer(a.punkte, versuche);
-    this.stand.geloest[a.id] = { punkte, versuche };
+    this.stand.geloest[a.id] = versuche < 4 ? { punkte, versuche } : { punkte, versuche, gezeigt };
     delete this.stand.fehler[a.id];
     this.speichern();
     return punkte;
   }
 
+  /** Auch das Kürzel fällt weg: Auf Schulgeräten beginnt oft jemand anderer neu. */
   zuruecksetzen() {
-    this.stand = { geloest: {}, kuerzel: this.stand.kuerzel, fehler: {} };
+    this.stand = { geloest: {}, kuerzel: '', fehler: {} };
     this.speichern();
   }
 
@@ -107,9 +116,9 @@ export class Fortschritt {
       { id: 'kapsel', name: { de: 'Zeitkapsel geöffnet', en: 'Time capsule opened' }, symbol: 'schloss', da: stand.kapsel },
       { id: 'funde', name: { de: 'Alle Fundstücke von 1973', en: 'All finds from 1973' }, symbol: 'buch', da: stand.fund.length >= FUNDE.length },
       { id: 'tafeln', name: { de: 'Alle Tafeln gelesen', en: 'All signs read' }, symbol: 'buch', da: stand.tafeln.length >= TAFELN.length },
-      { id: 'korb', name: { de: 'Freiwurf: 15 Punkte', en: 'Free throws: 15 points' }, symbol: 'pokal', da: (b.freiwurf ?? 0) >= 15 },
-      { id: 'lauf', name: { de: 'Uni-Runde unter 45 Sekunden', en: 'Campus lap under 45 seconds' }, symbol: 'pokal', da: (b.lauf ?? 999) < 45 },
-      { id: 'klavier', name: { de: 'Klavier-Echo: 8 Töne', en: 'Piano echo: 8 notes' }, symbol: 'ton', da: (b.klavier ?? 0) >= 8 },
+      { id: 'korb', name: { de: 'Freiwurf: 15 Punkte', en: 'Free throws: 15 points' }, symbol: 'pokal', da: (b.freiwurf ?? 0) >= ABZEICHEN_AB.freiwurf },
+      { id: 'lauf', name: { de: 'Uni-Runde unter 45 Sekunden', en: 'Campus lap under 45 seconds' }, symbol: 'pokal', da: (b.lauf ?? 999) < ABZEICHEN_AB.lauf },
+      { id: 'klavier', name: { de: 'Klavier-Echo: 8 Töne', en: 'Piano echo: 8 notes' }, symbol: 'ton', da: (b.klavier ?? 0) >= ABZEICHEN_AB.klavier },
     ];
     // ein Abzeichen pro Fach, wenn alle Aufgaben des Fachs gelöst sind
     const faecher = new Map<string, Aufgabe[]>();

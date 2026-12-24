@@ -1,6 +1,8 @@
 // Spielstand außerhalb der Aufgaben: Geschichte, Fundstücke, Bestwerte, Figur,
 // Einstellungen. Liegt nur im Browser (localStorage), nichts wird gesendet.
 
+import type { Stufe } from '../aufgaben/stufe';
+
 export type Zeit = 'tag' | 'morgen' | 'abend' | 'nacht' | 'echt';
 export type Jahreszeit = 'auto' | 'fruehling' | 'sommer' | 'herbst' | 'winter';
 
@@ -66,6 +68,8 @@ export interface SpielStand {
   figur: FigurWahl;
   einst: Einstellungen;
   einfuehrung: boolean;
+  /** Schulstufe im Abenteuer. Leer in Spielständen von früher: Dort bleiben die Aufgaben, wie sie waren. */
+  stufe: Stufe;
   /** Letzter Aufenthaltsort: x, y, z, Blickrichtung */
   ort: [number, number, number, number] | null;
 }
@@ -86,7 +90,7 @@ function neu(): SpielStand {
   return {
     siegel: [], gesprochen: [], kapsel: false, kipferl: [], tafeln: [], fund: [], fundFertig: false, wende: false, entscheidung: '', spuren: [], beitrag: '', finale: 0, v: 3, besucht: [], best: {}, gespielt: [],
     figur: { haut: 1, haar: 1, frisur: 'kurz', jacke: 0, hose: 0, rucksack: 0, hut: 'keiner' },
-    einst: { ...STANDARD_EINST }, einfuehrung: false, ort: null,
+    einst: { ...STANDARD_EINST }, einfuehrung: false, stufe: '', ort: null,
   };
 }
 

@@ -11,8 +11,10 @@ import { findeCodes, leseCode } from './code';
 import { ladeEinstellungen, ladeAufgaben, type Aufgabe } from './aufgaben/daten';
 import { istQuestPaket, questPaket } from './aufgaben/quest';
 import { spielbar } from './aufgaben/sheet';
+import { fuerStufe, hatStufen, type Stufe } from './aufgaben/stufe';
 import { alle } from './aufgaben/speicher';
 import { beiSprachwechsel, l, setzeSprache, sprache, t } from './i18n';
+import { paketName } from './paketname';
 import { el, knopf } from './ui/dom';
 import { speichereDatei } from './ui/datei';
 
@@ -62,22 +64,36 @@ async function pruefe() {
     const quest = quests.get(i.paket);
     if (echt) gueltig++;
     if (istQuestPaket(i.paket) && !quest) fremd = true;
-    const imPaket = quest?.aufgaben ?? aufgaben.filter((a) => a.pakete.includes(i.paket)), punkte = i.loesungen.reduce((s, x) => s + x[1], 0);
-    const paket = quest?.titel ?? (istQuestPaket(i.paket) ? T(`Eigene Quest (${i.paket.slice(2)})`, `Own quest (${i.paket.slice(2)})`) : i.paket);
-    const name = (id: string) => { const a = imPaket.find((x) => x.id === id); return a?.titel || (quest && a?.frage.split('\n')[0].slice(0, 70)) || id; };
-    if (echt) for (const [id, , v] of i.loesungen) if (v > 1 && imPaket.some((x) => x.id === id)) fehl.set(name(id), (fehl.get(name(id)) ?? 0) + 1);
+    i.offen = i.offen.slice(0, 500).map(([id, n]) => [id.slice(0, 40), Math.max(1, Math.round(n))]);
+    const alleImPaket = quest?.aufgaben ?? aufgaben.filter((a) => a.pakete.includes(i.paket)), punkte = i.loesungen.reduce((s, x) => s + x[1], 0);
+    const paket = quest?.titel ?? (istQuestPaket(i.paket) ? T(`Eigene Quest (${i.paket.slice(2)})`, `Own quest (${i.paket.slice(2)})`) : paketName(i.paket));
+    // Im Abenteuer gehört zu jedem Ort nur eine Fassung. Codes von früher haben keine Stufe, dort gelten die Aufgaben von damals.
+    const mitStufe = !quest && i.paket === 'abenteuer' && hatStufen(alleImPaket), geloest = new Set(i.loesungen.map((x) => x[0]));
+    const imPaket = mitStufe ? fuerStufe(alleImPaket, i.stufe, (id) => geloest.has(id)) : alleImPaket;
+    const stufenName = (s: Stufe) => (s === 'unter' ? t().unterstufe : t().oberstufe), stufe = mitStufe ? stufenName(i.stufe) : '';
+    const name = (id: string) => { const a = alleImPaket.find((x) => x.id === id); return a?.titel || (quest && a?.frage.split('\n')[0].slice(0, 70)) || id; };
+    // Wer die Stufe gewechselt hat, behält gelöste Aufgaben der anderen. Bei Codes von früher gab es nichts zu wechseln.
+    const fremdeStufe = (id: string) => { const s = mitStufe && i.stufe && alleImPaket.find((x) => x.id === id)?.stufe; return s && s !== i.stufe ? ` (${stufenName(s)})` : ''; };
+    const angesehen = i.loesungen.filter((x) => x[2] === 0).length, unklar = i.loesungen.filter((x) => x[2] < 0).length, selbst = i.loesungen.length - angesehen - unklar, offen = Math.max(0, imPaket.length - i.loesungen.length);
+    const wie = (v: number) => (v === 0 ? T('Lösung angesehen', 'looked at the solution') : v < 0 ? T(`${-v}. Versuch oder Lösung angesehen`, `try ${-v} or looked at the solution`) : T(`${v}. Versuch`, `try ${v}`));
+    if (echt) for (const [id, v] of [...i.loesungen.map(([id, , v]): [string, number] => [id, v]), ...i.offen.map(([id]): [string, number] => [id, 0])]) if (v !== 1 && alleImPaket.some((x) => x.id === id)) fehl.set(name(id), (fehl.get(name(id)) ?? 0) + 1);
     body.append(el('tr', '',
-      el('td', '', i.kuerzel || T('ohne', 'none')), el('td', '', paket), el('td', '', i.datum.split('-').reverse().join('.')),
+      el('td', '', i.kuerzel || T('ohne', 'none')), el('td', '', stufe ? `${paket} (${stufe})` : paket), el('td', '', i.datum.split('-').reverse().join('.')),
       el('td', '', imPaket.length ? `${i.loesungen.length}/${imPaket.length}` : String(i.loesungen.length)), el('td', '', String(punkte)),
       el('td', echt ? 'ok' : 'nein', echt ? stimmt : nicht),
-      el('td', '', el('details', '', el('summary', '', T(`${i.loesungen.filter((x) => x[2] === 1).length} im ersten Versuch`, `${i.loesungen.filter((x) => x[2] === 1).length} at the first try`)), el('ul', '', ...i.loesungen.map(([id, p, v]) => el('li', '', T(`${name(id)}: ${p} Punkte, ${v}. Versuch`, `${name(id)}: ${p} points, try ${v}`))))))));
-    export_.push({ [T('Kürzel', 'Initials')]: i.kuerzel, [T('Quest oder Paket', 'Quest or pack')]: paket, [T('Datum', 'Date')]: i.datum, [T('Gelöst', 'Solved')]: i.loesungen.length, [T('Aufgaben', 'Tasks')]: imPaket.length || '', [t().punkte]: punkte, [T('Prüfsumme', 'Checksum')]: echt ? stimmt : nicht });
+      el('td', '', el('details', '', el('summary', '', [
+        T(`${selbst} selbst gelöst`, `${selbst} solved without help`), ...(angesehen ? [T(`${angesehen} Lösung angesehen`, `${angesehen} looked at the solution`)] : []),
+        ...(unklar ? [T(`${unklar} unklar`, `${unklar} unclear`)] : []), ...(imPaket.length ? [T(`${offen} offen`, `${offen} open`)] : [])].join(', ')),
+      el('p', '', T(`${i.loesungen.filter((x) => x[2] === 1).length} im ersten Versuch`, `${i.loesungen.filter((x) => x[2] === 1).length} at the first try`)),
+      el('ul', '', ...i.loesungen.map(([id, p, v]) => el('li', '', `${name(id)}${fremdeStufe(id)}: ${T(`${p} ${p === 1 ? 'Punkt' : 'Punkte'}`, `${p} ${p === 1 ? 'point' : 'points'}`)}, ${wie(v)}`)),
+        ...i.offen.map(([id, n]) => el('li', '', T(`${name(id)}: noch offen, ${n} ${n === 1 ? 'Fehlversuch' : 'Fehlversuche'}`, `${name(id)}: still open, ${n} wrong ${n === 1 ? 'try' : 'tries'}`))))))));
+    export_.push({ [T('Kürzel', 'Initials')]: i.kuerzel, [T('Quest oder Paket', 'Quest or pack')]: paket, [t().stufe]: stufe, [T('Datum', 'Date')]: i.datum, [T('Gelöst', 'Solved')]: i.loesungen.length, [T('Aufgaben', 'Tasks')]: imPaket.length || '', [T('Selbst gelöst', 'Solved without help')]: selbst, [T('Lösung angesehen', 'Looked at the solution')]: angesehen, [T('Unklar (alter Code)', 'Unclear (old code)')]: unklar, [T('Offen mit Fehlversuchen', 'Open with wrong tries')]: i.offen.length, [t().punkte]: punkte, [T('Prüfsumme', 'Checksum')]: echt ? stimmt : nicht });
   }
   const z = (wert: string | number, name: string) => el('div', '', el('b', '', String(wert)), el('span', '', name));
   const schwer = [...fehl].sort((a, b) => b[1] - a[1])[0];
   $('uebersicht').replaceChildren(...(codes.length ? [
     z(codes.length, codes.length === 1 ? T('Code gefunden', 'code found') : T('Codes gefunden', 'codes found')), z(gueltig, T('mit gültiger Prüfsumme', 'with a valid checksum')),
-    ...(schwer ? [z(schwer[0], T(`brauchte am öftesten mehrere Versuche (${schwer[1]}×)`, `most often needed several tries (${schwer[1]}×)`))] : []),
+    ...(schwer ? [z(schwer[0], T(`machte am öftesten Schwierigkeiten (${schwer[1]}×)`, `caused trouble most often (${schwer[1]}×)`))] : []),
     ...(fremd ? [el('p', 'hinweis-klein', T('Titel und Aufgaben eigener Quests erscheinen nur in dem Browser, in dem die Quest gespeichert ist. Öffne sie zuerst in der Quest-Werkstatt, über den Link oder die Datei.', 'Titles and tasks of your own quests only appear in the browser where the quest is stored. Open it in the quest workshop first, using the link or the file.'))] : []),
   ] : [el('p', '', T('In diesem Text steckt kein Abschlusscode. Er beginnt mit SCHMELZ-.', 'There is no completion code in this text. It starts with SCHMELZ-.'))]));
   $('tabelle-wrap').hidden = !codes.length;

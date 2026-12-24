@@ -6,6 +6,8 @@ import type { Fortschritt } from '../fortschritt';
 import { l, setzeSprache, sprache, t } from '../i18n';
 import { erzeugeCode } from '../code';
 import type { Aufgabe } from '../aufgaben/daten';
+import { paketName } from '../paketname';
+import { stufenFrage, stufenZeile } from './stufe';
 import { istQuestPaket } from '../aufgaben/quest';
 import { alle } from '../aufgaben/speicher';
 import { liesSpielCode, liesSpielDatei, spielCode, spielDatei, type Mitgebracht, type Mitnahmefehler } from '../mitnehmen';
@@ -25,6 +27,11 @@ export interface Spielsicht {
   paket: string;
   pakete: string[];
   aufgaben: Aufgabe[];
+  /** auch die Fassungen der anderen Schulstufe */
+  alleAufgaben: Aufgabe[];
+  /** Gibt es für dieses Paket eine Wahl der Schulstufe? */
+  stufen: boolean;
+  neueStufe: () => void;
   fortschritt: Fortschritt;
   geschichte: Geschichte;
   stationen: Station[];
@@ -39,11 +46,6 @@ export interface Spielsicht {
   uebernimm: (m: Mitgebracht) => void;
   foto: () => void;
 }
-
-/** Titel eigener Quests: Das Paket heißt q-<Kennung>, gezeigt wird der Titel der Lehrperson. */
-const questTitel = new Map<string, string>();
-export const merkeTitel = (p: string, titel: string) => questTitel.set(p, titel);
-export const paketName = (p: string) => questTitel.get(p) ?? (p === 'abenteuer' ? t().abenteuer : p === 'demo' ? t().demo : p === 'probe' ? 'Probe' : p);
 
 // ---------- Karte ----------
 type Sicht = 'eg' | 'og1' | 'og2' | 'umgebung';
@@ -235,6 +237,7 @@ export function zeigeEinstellungen(sp: Spielsicht) {
   const zeigeVorlesen = () => vorlesen.replaceChildren(kannVorlesen('de') || kannVorlesen('en') ? schalter(x.vorlesenEin, 'vorlesen') : el('p', 'hilfe', x.vorlesenKeine));
   stimmenWeg = beiStimmen(zeigeVorlesen); zeigeVorlesen();
   w.inhalt.append(
+    ...(sp.stufen ? stufenZeile(sp.neueStufe) : []),
     el('h3', '', x.barrierefrei), regler(x.schriftgroesse, 'schrift', 0.85, 1.6, 0.05), schalter(x.kontrast, 'kontrast'), schalter(x.ruhig, 'ruhig'), vorlesen, schalter(x.hoertextEin, 'hoertext'),
     el('h3', '', l({ de: 'Ton', en: 'Sound' })), regler(x.musik, 'musik', 0, 1, 0.05), regler(x.effekte, 'effekte', 0, 1, 0.05),
     el('h3', '', l({ de: 'Bild', en: 'Picture' })),
@@ -259,18 +262,22 @@ const FRISURNAMEN: Record<string, { de: string; en: string }> = {
 /** Muss beim ersten Spielstart noch nach der Figur gefragt werden? */
 export const figurOffen = () => !(stand.figur as Wahl).gefragt && !(stand.figur as Wahl).koerper; // wer schon einen Körper gewählt hat (alte Spielstände), wird nicht mehr gefragt
 
+/** Muss vor dem ersten Start noch nach der Schulstufe gefragt werden? Begonnene Spielstände bleiben bei ihren Aufgaben. */
+export const stufeOffen = (sp: Spielsicht) => sp.stufen && !stand.stufe && !stand.einfuehrung;
+
 /** Figureneditor. Mit erst öffnet er sich als kurze Frage vor dem ersten Start: nur Geschlecht und Alter,
  *  der Rest lässt sich aufklappen; „Überspringen“ und Schließen starten das Spiel mit einer neutralen Figur. */
 export function zeigeFigur(sp: Spielsicht, erst?: () => void) {
   sp.figurKamera(true);
   const f = stand.figur as Wahl;
   let weiter = erst;
+  const mitStufe = !!erst && stufeOffen(sp);
   // Vom Startbild aus: Die Startkarte läge über der Figur
   const startKarte = document.getElementById('start'), startVorher = startKarte?.style.visibility ?? '';
   if (startKarte) startKarte.style.visibility = 'hidden';
   const w = oeffneFenster({
-    titel: erst ? l({ de: 'Deine Figur', en: 'Your character' }) : t().figur, klasse: erst ? 'seitlich figur-erst' : 'seitlich',
-    beiZu: () => { sp.figurKamera(false); if (startKarte) startKarte.style.visibility = startVorher; if (weiter) { const los = weiter; weiter = undefined; f.gefragt = true; speichere(); los(); } },
+    titel: mitStufe ? t().vorStart : erst ? l({ de: 'Deine Figur', en: 'Your character' }) : t().figur, klasse: erst ? 'seitlich figur-erst' : 'seitlich',
+    beiZu: () => { sp.figurKamera(false); if (startKarte) startKarte.style.visibility = startVorher; if (weiter) { const los = weiter; weiter = undefined; f.gefragt = true; if (mitStufe) stand.stufe ||= 'unter'; speichere(); if (mitStufe) sp.neueStufe(); los(); } },
   });
   const geaendert = () => { speichere(); sp.neueFigur(); };
   const farben = (name: string, k: 'haut' | 'haar' | 'jacke' | 'hose' | 'rucksack', werte: number[]) => {
@@ -328,6 +335,7 @@ export function zeigeFigur(sp: Spielsicht, erst?: () => void) {
     const auf = knopf(l({ de: 'Aussehen anpassen', en: 'Change the look' }), 'still', () => { mehr.hidden = !mehr.hidden; auf.setAttribute('aria-expanded', String(!mehr.hidden)); if (!mehr.hidden) (mehr.querySelector('button') as HTMLElement | null)?.focus(); }, 'figur');
     auf.setAttribute('aria-expanded', 'false');
     w.inhalt.append(
+      ...(mitStufe ? [stufenFrage(), el('p', 'hilfe', t().stufenOhne)] : []),
       el('p', 'figur-vorspann', l({ de: 'Wie soll deine Figur aussehen? Alle Frisuren und alle Kleider passen zu jeder Figur.', en: 'What should your character look like? Every hairstyle and all clothes go with every character.' })),
       ...koerper,
       el('p', 'hilfe', l({ de: 'Ohne Auswahl bekommst du eine neutrale Figur. Ändern kannst du alles später im Menü unter „Figur“. Die Wahl bleibt auf diesem Gerät.', en: 'If you do not choose, you get a neutral character. You can change everything later in the menu under “Character”. Your choice stays on this device.' })),
@@ -335,7 +343,7 @@ export function zeigeFigur(sp: Spielsicht, erst?: () => void) {
     w.fuss.append(
       knopf(l({ de: 'Überspringen', en: 'Skip' }), '', w.schliessen),
       knopf(l({ de: 'Los geht’s', en: 'Let’s go' }), 'haupt', w.schliessen));
-    requestAnimationFrame(() => (koerper[0].querySelector('button[aria-pressed="true"], button') as HTMLElement | null)?.focus({ preventScroll: true }));
+    requestAnimationFrame(() => ((mitStufe ? w.inhalt : koerper[0]).querySelector('button[aria-pressed="true"], button') as HTMLElement | null)?.focus({ preventScroll: true }));
     return;
   }
   w.inhalt.append(...koerper, ...aussehen);
@@ -374,7 +382,9 @@ export function zeigeCode(sp: Spielsicht) {
     f.kuerzel = feld.value.trim();
     code.textContent = erzeugeCode({
       paket: sp.paket, kuerzel: f.kuerzel, datum: new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Vienna' }).format(new Date()),
-      loesungen: sp.aufgaben.filter((a) => f.istGeloest(a.id)).map((a) => [a.id, f.geloest[a.id].punkte, f.geloest[a.id].versuche]),
+      loesungen: sp.aufgaben.filter((a) => f.istGeloest(a.id)).map((a) => { const { punkte, versuche: v, gezeigt } = f.geloest[a.id]; return [a.id, punkte, gezeigt ? 0 : gezeigt === undefined && v >= 4 ? -v : v]; }),
+      stufe: sp.stufen ? stand.stufe || 'ober' : '',
+      offen: sp.aufgaben.filter((a) => f.fehlversuche(a.id)).map((a) => [a.id, f.fehlversuche(a.id)]),
     });
   };
   feld.oninput = neu;
@@ -384,7 +394,7 @@ export function zeigeCode(sp: Spielsicht) {
     catch { const r = document.createRange(); r.selectNodeContents(code); getSelection()?.removeAllRanges(); getSelection()?.addRange(r); }
   });
   w.inhalt.append(
-    el('div', 'zahlen', ...(sp.geschichte.eigenes ? [] : [zahl(paketName(sp.paket), t().paket)]), zahl(`${f.anzahlGeloest}/${sp.aufgaben.length}`, t().stationen), zahl(f.punkte, t().punkte)),
+    el('div', 'zahlen', ...(sp.geschichte.eigenes ? [] : [zahl(paketName(sp.paket), t().paket), ...(sp.stufen ? [zahl(stand.stufe === 'unter' ? t().unterstufe : t().oberstufe, t().stufe)] : [])]), zahl(`${f.anzahlGeloest}/${sp.aufgaben.length}`, t().stationen), zahl(f.punkte, t().punkte)),
     ...(sp.geschichte.eigenes ? [el('p', 'quest-name', paketName(sp.paket))] : []), el('p', '', t().abschlussText), el('label', 'feld', el('span', '', t().kuerzel), feld), code);
   w.fuss.append(kopieren);
 }
@@ -393,7 +403,7 @@ export function zeigeCode(sp: Spielsicht) {
 export function zeigeMitnehmen(sp: Spielsicht) {
   const x = t(), w = oeffneFenster({ titel: stand.einfuehrung ? x.mitnehmen : x.mitnehmenKurz });
   if (stand.einfuehrung) {
-    const code = el('div', 'code-feld gross', spielCode(sp.paket, sp.aufgaben, sp.fortschritt));
+    const code = el('div', 'code-feld gross', spielCode(sp.paket, sp.alleAufgaben, sp.fortschritt));
     code.tabIndex = 0; code.setAttribute('role', 'group'); code.setAttribute('aria-label', x.mitnehmenCode);
     const kopieren = knopf(x.kopieren, '', async () => {
       try { await navigator.clipboard.writeText(code.textContent ?? ''); kopieren.lastElementChild!.textContent = x.kopiert; }
@@ -412,10 +422,10 @@ export function zeigeMitnehmen(sp: Spielsicht) {
     const hier = sp.fortschritt.anzahlGeloest, neu = Object.keys(m.geloest).length;
     if (hier || stand.siegel.length) frage(x.ladenFrage, x.ladenFrageText(hier, neu, sp.aufgaben.length), x.ersetzen, () => sp.uebernimm(m)); else sp.uebernimm(m);
   };
-  const lade = () => nimm(liesSpielCode(feld.value, sp.paket, sp.aufgaben));
+  const lade = () => nimm(liesSpielCode(feld.value, sp.paket, sp.alleAufgaben));
   feld.onkeydown = (e) => { if (e.key === 'Enter') lade(); };
   const datei = el('input'); datei.type = 'file'; datei.accept = '.json,application/json'; datei.hidden = true;
-  datei.onchange = async () => { const f = datei.files?.[0]; datei.value = ''; if (f) nimm(f.size > 300000 ? 'kaputt' : liesSpielDatei(await f.text(), sp.paket, sp.aufgaben)); };
+  datei.onchange = async () => { const f = datei.files?.[0]; datei.value = ''; if (f) nimm(f.size > 300000 ? 'kaputt' : liesSpielDatei(await f.text(), sp.paket, sp.alleAufgaben)); };
   w.inhalt.append(el('p', '', x.ladenText), el('label', 'feld', el('span', '', x.ladenFeld), feld), datei,
     el('div', 'knopf-reihe', knopf(x.ladenKnopf, stand.einfuehrung ? '' : 'haupt', lade), knopf(x.ladenDatei, '', () => datei.click(), 'buch')), fehler);
   w.fuss.append(knopf(x.fertig, stand.einfuehrung ? 'haupt' : '', w.schliessen));

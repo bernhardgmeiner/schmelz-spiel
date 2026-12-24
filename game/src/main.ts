@@ -9,24 +9,26 @@ import { zeigeAufgabe } from './aufgaben/ansicht';
 import { mitStand, standAus } from './aufgaben/adresse';
 import { aufgabenFuerPaket, ladeAufgaben, ladeDialoge, ladeEinstellungen, ladeEntwurf, PROBE, type Aufgabe, type DialogSchritt } from './aufgaben/daten';
 import { spielbar } from './aufgaben/sheet';
+import { fuerStufe, hatStufen } from './aufgaben/stufe';
 import { Eingabe } from './eingabe';
-import { Fortschritt } from './fortschritt';
+import { Fortschritt, type Abzeichen } from './fortschritt';
 import { liesSpielCode, spielCode, uebernimmStand } from './mitnehmen';
 import { beiSprachwechsel, l, setzeSprache, sprache, t } from './i18n';
 import { neuesAbenteuer, setzeSpeicherFehler, speichere, speicherGeht, stand, standFuerQuest, uebernimmTab } from './kern/stand';
 import { klang, setzeInnen, setzeRaum, tonStart } from './kern/ton';
 import { Geschichte, SEITEN, type Kapselsicht } from './spiel/geschichte';
 import type { Ding } from './spiel/kapsel';
+import { paketName } from './paketname';
 import { questFertig, questStart, questLaden, type GeladeneQuest } from './spiel/quest';
 import { Minispiele, SPIELNAMEN } from './spiel/minispiele';
 import { BEREICHE, bereichBei, BRANDL_ORTE, istInnen, PUNKTE, type Charakter, type P3 } from './spiel/orte';
-import { animiere, animiereCharaktere, baueCharaktere, bauePunkte, baueStationen, baueTafeln, DACHRUNDE, Funde, Kapsel, setzeStatus, stelleFigur, verteile, type Bewohner, type Punkt, type Station } from './spiel/stationen';
+import { animiere, animiereCharaktere, baueCharaktere, bauePunkte, baueStationen, baueTafeln, DACHRUNDE, Funde, Kapsel, setzeStatus, stelleFigur, tauscheAufgaben, verteile, type Bewohner, type Punkt, type Station } from './spiel/stationen';
 import { verteileQuest } from './spiel/verteilen';
 import { Spieler } from './spieler';
 import { el, fensterOffen, knopf, meldung, oeffneFenster, setzeFensterWechsel, symbol } from './ui/dom';
 import { Fotomodus } from './ui/foto';
 import { setzeGespraechKamera } from './ui/gespraech';
-import { figurOffen, paketName, zeigeCode, zeigeEinstellungen, zeigeFigur, zeigeHilfe, zeigeJournal, zeigeKarte, zeigeLehrkraefte, zeigeMenue, zeigeMitnehmen, zeigeTafel, type Spielsicht } from './ui/seiten';
+import { figurOffen, stufeOffen, zeigeCode, zeigeEinstellungen, zeigeFigur, zeigeHilfe, zeigeJournal, zeigeKarte, zeigeLehrkraefte, zeigeMenue, zeigeMitnehmen, zeigeTafel, type Spielsicht } from './ui/seiten';
 import { FILTER_KAMERA } from './welt/bauer';
 import { baueWelt, type Welt } from './welt';
 import { DACH_Y, stockwerk } from './welt/masse';
@@ -135,6 +137,8 @@ let bewohner: Bewohner[] = [];
 let tafeln: ReturnType<typeof baueTafeln> = [];
 let punkte: Punkt[] = [];
 let aufgaben: Aufgabe[] = [];
+/** Alle Aufgaben des Pakets, auch die Fassungen der anderen Schulstufe */
+let alleAufgaben: Aufgabe[] = [];
 let pakete: string[] = [];
 let dialoge = new Map<string, DialogSchritt[]>();
 /** eigenes Material einer Lehrperson, wenn die Seite damit geöffnet wurde */
@@ -198,15 +202,21 @@ async function laden() {
   }
   if (quest && daten) pakete = [...new Set(daten.aufgaben.flatMap((a) => a.pakete))];
   const mitGeschichte = quest ? quest.quest.art === 'geschichte' : paket === 'abenteuer';
-  const { zuteilung, warnungen } = quest && mitGeschichte ? verteileQuest(aufgaben) : verteile(aufgaben);
-  warnungen.forEach((x) => console.warn('[Stationen]', x));
-  aufgaben = zuteilung.map(([a]) => a);
-  fortschritt = new Fortschritt(paket, aufgaben);
+  const teileZu = (a: Aufgabe[]) => (quest && mitGeschichte ? verteileQuest(a) : verteile(a));
+  alleAufgaben = aufgaben;
+  if (!sicht.stufen) alleAufgaben = teileZu(aufgaben).zuteilung.map(([a]) => a);
+  fortschritt = new Fortschritt(paket, alleAufgaben);
   // Ohne Speicher reist ein mitgebrachter Spielstand in der Adresse mit
   const mit = standAus(location.href);
   // Ältere Adressen tragen ihn als ?stand=: hinter das # damit, sonst geht er bei jedem Neuladen an den Server
   if (new URLSearchParams(location.search).has('stand')) history.replaceState(null, '', mitStand(location.href, mit ?? ''));
-  if (mit && !speicherGeht()) { const m = liesSpielCode(mit, paket, aufgaben); if (typeof m === 'object') uebernimmStand(m, fortschritt); }
+  if (mit && !speicherGeht()) { const m = liesSpielCode(mit, paket, alleAufgaben); if (typeof m === 'object') uebernimmStand(m, fortschritt); }
+  if (sicht.stufen) aufgaben = fuerStufe(alleAufgaben, stand.stufe, fortschritt.istGeloest);
+  const { zuteilung, warnungen } = teileZu(aufgaben);
+  warnungen.forEach((x) => console.warn('[Stationen]', x));
+  aufgaben = zuteilung.map(([a]) => a);
+  fortschritt.setzeAufgaben(aufgaben);
+  neueAbzeichen();
   stationen = baueStationen(szene, zuteilung);
   stationen.forEach((s) => setzeStatus(s, fortschritt.istGeloest(s.aufgabe.id)));
   bewohner = baueCharaktere(szene);
@@ -217,7 +227,7 @@ async function laden() {
   spieler = new Spieler(szene, physik, kamera, BEREICHE[0].reise, BEREICHE[0].blick);
   spieler.sichtfeld = kamera.fov;
   geschichte = new Geschichte(mitGeschichte && stationen.length > 0, () => stationen, fortschritt.istGeloest, () => { buehne(); hud(); }, regie, quest?.quest ?? null);
-  mini = new Minispiele({ szene, kamera, spieler, eingabe, nachher: () => { geschichte.pruefeSeiten(); hud(); } });
+  mini = new Minispiele({ szene, kamera, spieler, eingabe, nachher: () => { const neu = neueAbzeichen(); geschichte.pruefeSeiten(); hud(); return neu; } });
   foto = new Fotomodus(renderer, szene, kamera, spieler, eingabe, () => { document.body.classList.remove('foto-an'); eingabeRegeln(); });
   buehne(true);
   setzeStufe(wunschStufe());
@@ -242,6 +252,8 @@ const sicht: Spielsicht = {
   get paket() { return paket; },
   get pakete() { return pakete; }, get aufgaben() { return aufgaben; }, get fortschritt() { return fortschritt; },
   get geschichte() { return geschichte; }, get stationen() { return stationen; },
+  get alleAufgaben() { return alleAufgaben; }, get stufen() { return !quest && paket === 'abenteuer' && hatStufen(alleAufgaben); },
+  neueStufe: () => wechsleStufe(),
   touch: () => eingabe.touch,
   ort: () => { const p = spieler.position; return { x: p.x, y: p.y, z: p.z, blick: spieler.figur.gruppe.rotation.y }; },
   reise,
@@ -257,12 +269,31 @@ const sicht: Spielsicht = {
   uebernimm: (m) => {
     uebernimmStand(m, fortschritt);
     // Hinter dem #: Dieser Teil der Adresse geht nicht an den Server
-    history.replaceState(null, '', mitStand(location.href, speicherGeht() ? '' : spielCode(paket, aufgaben, fortschritt)));
+    history.replaceState(null, '', mitStand(location.href, speicherGeht() ? '' : spielCode(paket, alleAufgaben, fortschritt)));
     location.reload();
   },
   foto: () => starteFoto(),
 };
 let figurAnsicht = false;
+
+/** Schulstufe gewählt oder gewechselt: Offene Stationen bekommen die passende Fassung, Gelöstes bleibt stehen. */
+function wechsleStufe() {
+  const { zuteilung } = verteile(fuerStufe(alleAufgaben, stand.stufe, fortschritt.istGeloest));
+  if (!tauscheAufgaben(stationen, zuteilung)) { location.reload(); return; }
+  aufgaben = zuteilung.map(([a]) => a);
+  fortschritt.setzeAufgaben(aufgaben);
+  stationen.forEach((s) => setzeStatus(s, fortschritt.istGeloest(s.aufgabe.id)));
+  neueAbzeichen(); // Ein Fach kann durch den Wechsel fertig sein, das ist keine Meldung wert
+  hud();
+}
+
+const abzeichenDa = new Set<string>();
+/** Abzeichen, die seit dem letzten Aufruf dazugekommen sind */
+function neueAbzeichen(): Abzeichen[] {
+  const neu = fortschritt.abzeichen().filter((a) => a.da && !abzeichenDa.has(a.id));
+  neu.forEach((a) => abzeichenDa.add(a.id));
+  return neu;
+}
 
 function lesbarkeit() {
   document.documentElement.style.fontSize = `${stand.einst.schrift * 100}%`;
@@ -315,7 +346,7 @@ function baueStart() {
   // Ohne Aufgaben gibt es im Abenteuer nichts zu spielen: neu laden statt starten
   const ohne = !aufgaben.length && !quest && paket === 'abenteuer';
   // Vor dem ersten Start einmal nach der Figur fragen (überspringbar); danach steht sie im Menü unter „Figur“
-  const los = ohne ? knopf(t().neuLaden, 'haupt gross', () => location.reload(), 'neu') : knopf(schon ? t().weiterspielen : t().start, 'haupt gross', () => (figurOffen() ? zeigeFigur(sicht, starte) : starte()));
+  const los = ohne ? knopf(t().neuLaden, 'haupt gross', () => location.reload(), 'neu') : knopf(schon ? t().weiterspielen : t().start, 'haupt gross', () => (figurOffen() || stufeOffen(sicht) ? zeigeFigur(sicht, starte) : starte()));
   $('start-knoepfe').replaceChildren(los, knopf(t().figur, '', () => zeigeFigur(sicht), 'figur'));
   $('start-neben').replaceChildren(
     knopf(t().sprache, 'still', () => setzeSprache(sprache() === 'de' ? 'en' : 'de'), 'sprache'),
@@ -389,6 +420,7 @@ new ResizeObserver(() => { const z = $('hud-ziel'); document.body.style.setPrope
 function hud() {
   if (!gestartet) return;
   zielNeu = 0;
+  for (const a of neueAbzeichen()) { klang.stufe(); meldung(t().abzeichenNeu(1), l(a.name), a.symbol); }
 }
 
 // ---------- Wegweiser: auf Wunsch (H oder Tipp aufs Ziel), von selbst erst, wenn man länger nicht weiterkommt ----------
@@ -641,7 +673,7 @@ async function oeffne(s: Station) {
   const erg = await zeigeAufgabe(s.aufgabe, dialoge, vorher, { fehler: fortschritt.fehlversuche(id), beiFehler: (n) => fortschritt.merkeFehler(id, n), loesung: vorher ? fortschritt.geloest[id] : undefined });
   inspekt = null; spieler.kameraFrei = false; spieler.figur.gruppe.visible = true;
   if (!erg.geloest || vorher) return;
-  fortschritt.loese(s.aufgabe, erg.versuche);
+  fortschritt.loese(s.aufgabe, erg.versuche, erg.gezeigt);
   setzeStatus(s, true);
   geschichte.pruefeSeiten();
   if (fortschritt.anzahlGeloest === aufgaben.length) {

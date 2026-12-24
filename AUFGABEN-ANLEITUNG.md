@@ -6,11 +6,24 @@ Zur Werkstatt: im Spiel am Startbildschirm unter „Für Lehrkräfte“ auf „E
 
 ## In drei Schritten
 
-1. **Material:** Kopier dein Arbeitsblatt aus Word, PDF, Teams oder Excel und füg es ein. Rechts siehst du sofort, welche Aufgaben das Spiel erkennt. Was fehlt, steht mit Zeilennummer da.
+1. **Material:** Kopier dein Arbeitsblatt aus Word, PDF, Teams oder Excel und füg es ein. Rechts siehst du sofort, welche Aufgaben das Spiel erkennt. Fehlt eine Lösung, übernimmst du die Aufgabe trotzdem und trägst die Lösung unten in der Liste ein.
 2. **Quest:** Gib einen Titel und eine kurze Begrüßung ein. Wähl „Mit Geschichte“ oder „Nur Stationen“.
 3. **Weitergeben:** Spiel die Quest zuerst selbst („Im Spiel ausprobieren“). Dann gibst du deiner Klasse den Link, den QR-Code oder die Datei.
 
 Zum Kennenlernen: „Beispiel ansehen“ öffnet eine fertige Quest zu Wetter und Klima mit fast allen Aufgabenarten.
+
+## Was die Werkstatt auf einem gewöhnlichen Arbeitsblatt erkennt
+
+Du musst nichts umschreiben. Die Werkstatt kommt mit vielem zurecht, was auf Arbeitsblättern steht:
+
+- **Lücken** aus Unterstrichen oder Punkten, auch mit einem Wortkasten darüber. Teilaufgaben a), b), c) werden einzelne Aufgaben.
+- **Lösungsschlüssel am Ende**, zum Beispiel `Lösungen: 1b, 2c, 3a` oder `1. a) 6,25  b) 4,55`. Die Lösungen kommen zu den richtigen Aufgaben.
+- **Tabellen** aus Word mit einer Überschrift über jeder Spalte: Jede Spalte wird mit der ersten zu einer Aufgabe zum Zuordnen.
+- **Vokabeln** in der Form `house – Haus`.
+- **Richtig oder falsch** mit Kästchen oder mit `R / F` hinter der Aussage.
+- Namensfelder, Seitenzahlen, Punkteangaben und Zeilenumbrüche aus PDF-Dateien stören nicht.
+
+Stehen Paare oder Schritte auf dem Blatt gemischt, bestätigst du sie in der Liste. **Offene Fragen** („Warum …?“, „Beschreibe …“) kann das Spiel nicht prüfen. Die Werkstatt zählt sie auf und schlägt die Umwandlung mit KI vor.
 
 ## So schreibst du Aufgaben auf
 
@@ -64,7 +77,7 @@ Die Werkstatt liest auch vieles andere:
 
 **Tabelle:** Zellen aus Excel oder Google Sheets kannst du genauso einfügen, eine CSV-Datei öffnen geht auch. Zwei Spalten werden zu Zuordnungen oder zu Fragen zum Eintippen, du entscheidest. Bei mehr Spalten gilt: Frage, richtige Antwort, falsche Antworten. Eine Kopfzeile wie „Frage, Antwort 1, Antwort 2, Richtig“ wird erkannt.
 
-**Mit KI umwandeln:** In der Werkstatt steht ein fertiger Text für ein KI-Werkzeug deiner Wahl. Er bringt dein Arbeitsblatt in diese Schreibweise. Gib dabei keine Daten von Schüler:innen ein, prüf jede Aufgabe und jede Lösung, und nimm nur Material, das du verwenden darfst.
+**Mit KI umwandeln:** In der Werkstatt steht ein fertiger Text für ein KI-Werkzeug deiner Wahl. Er bringt dein Arbeitsblatt in diese Schreibweise. Hast du dein Material schon eingefügt, hängt es am Ende des Textes. Gib dabei keine Daten von Schüler:innen ein, prüf jede Aufgabe und jede Lösung, und nimm nur Material, das du verwenden darfst.
 
 **Einzeln schreiben:** Für jede Aufgabenart gibt es ein Formular. Dort fügst du auch Bilder ein. Die Werkstatt verkleinert sie und entfernt dabei Zusatzdaten wie den Aufnahmeort.
 
@@ -84,6 +97,8 @@ Für eine Unterrichtsstunde nimm eher wenige Aufgaben und probier vorher aus, wi
 | **Google Sheet** | Aufgaben, die sich oft ändern | Der Link bleibt kurz und gleich. Das Sheet muss im Web veröffentlicht sein, das Spiel lädt es bei jedem Start von Google. |
 
 Wenn du eine Quest änderst, ändert sich auch der Link. Schick deiner Klasse dann den neuen. Gelöste Aufgaben bleiben gelöst, solange du sie nicht löschst.
+
+Öffnest du dieselbe Quest in zwei Fenstern und änderst beide, wird aus der zweiten Fassung eine Kopie. Überschrieben wird nichts.
 
 Deine Quests liegen nur in deinem Browser. Lade wichtige als Datei herunter. Link oder Datei kannst du in der Werkstatt jederzeit wieder öffnen und ändern.
 

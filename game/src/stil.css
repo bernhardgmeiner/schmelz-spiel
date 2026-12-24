@@ -156,7 +156,7 @@ audio.medium { width: 100%; }
 .geloest .option:has(input:checked) { border-color: var(--gut); background: #e2f4e9; }
 .fenster select, .fenster input[type="text"], .textfeld { font: 1rem var(--text); color: var(--tinte); min-height: 2.75rem; padding: .4em .7em; background: #fff; border: 2px solid var(--linie); border-radius: 9px; max-width: 100%; }
 .fenster select:disabled, .fenster input:disabled { opacity: 1; background: #e2f4e9; border-color: var(--gut); color: var(--tinte); -webkit-text-fill-color: var(--tinte); }
-.lueckentext { font-size: 1.15rem; line-height: 2.7; }
+.lueckentext { font-size: 1.15rem; line-height: 2.7; white-space: pre-line; }
 .lueckentext .luecke { margin: 0 .25em; vertical-align: middle; }
 .paar { display: grid; grid-template-columns: 1fr minmax(10rem, 46%); align-items: center; gap: .8rem; padding: .5rem 0; border-bottom: 1px solid var(--linie); }
 .paar select { width: 100%; }

@@ -51,7 +51,7 @@ export function schrittQuest(q: Quest, u: Umgebung): HTMLElement {
 const QR_GUT = 900, QR_GEHT = 1800, LINK_LANG = 8000;
 export const spielAdresse = () => new URL('./', location.href).href.split(/[?#]/)[0];
 
-export function schrittWeitergeben(q: Quest): HTMLElement {
+export function schrittWeitergeben(q: Quest, gespeichert: boolean): HTMLElement {
   const da = gute(q), offen = q.zeilen.length - da.length, box = el('div', 'schritt');
   if (!da.length) { box.append(el('section', 'kasten', el('h2', '', T('Noch keine fertige Aufgabe', 'No finished task yet')), el('p', '', T('Füg in Schritt 1 Material ein. Dann bekommst du hier Link, QR-Code und Datei.', 'Add material in step 1. Then you get the link, QR code and file here.')))); return box; }
   const spielen = el('a', 'knopf-link', T('Im Spiel ausprobieren', 'Try it in the game')); spielen.href = `./index.html?probe=${q.id}`; spielen.target = '_blank';
@@ -60,7 +60,7 @@ export function schrittWeitergeben(q: Quest): HTMLElement {
   const link = el('section', 'kasten'), dateiName = dateiname(q.titel, 'json');
   const datei = el('section', 'kasten', el('h2', '', T('Datei', 'File')),
     el('p', '', T('Deine Klasse öffnet das Spiel und wählt am Startbildschirm „Quest-Datei öffnen“. Bilder sind dabei. Heb die Datei auch als Sicherung auf.', 'Your class opens the game and chooses “Open quest file” on the start screen. Pictures are included. Keep the file as a backup, too.')),
-    el('div', 'reihe', knopf(T('Datei herunterladen', 'Download file'), 'haupt', () => speichereDatei(dateiName, alsDatei({ ...q, zeilen: da }), 'application/json'))),
+    el('div', 'reihe', knopf(T('Datei herunterladen', 'Download file'), !q.tabelle && da.some((z) => z.medien.startsWith('data:')) ? 'haupt' : '', () => speichereDatei(dateiName, alsDatei({ ...q, zeilen: da }), 'application/json'))),
     el('p', 'adresse-zeile', T('Adresse des Spiels: ', 'Address of the game: ') + spielAdresse()));
   const danach = el('section', 'kasten', el('h2', '', T('Nach dem Spielen', 'After the game')),
     el('p', '', T('Am Ende bekommt jede Person einen Abschlusscode. Lass dir die Codes schicken und füg alle auf einmal in die Prüfseite ein.', 'At the end everyone gets a completion code. Collect the codes and paste them all at once on the check page.')),
@@ -68,15 +68,16 @@ export function schrittWeitergeben(q: Quest): HTMLElement {
     el('details', '', el('summary', '', T('Für Fortgeschrittene', 'Advanced')), el('p', 'hinweis-klein', T('Die Aufgaben als Tabelle (CSV), zum Beispiel für ein Google Sheet. Eingebettete Bilder sind nicht dabei.', 'The tasks as a table (CSV), for example for a Google Sheet. Embedded pictures are not included.')),
       knopf(T('Tabelle herunterladen', 'Download table'), 'klein', () => speichereDatei(dateiname(q.titel, 'csv'), '\ufeff' + Papa.unparse(mitPaket(q.zeilen, dateiname(q.titel, '').replace(/\.$/, '')).map((z) => ({ ...z, medien: z.medien.startsWith('data:') ? '' : z.medien })), { columns: SPALTEN, escapeFormulae: true }), 'text/csv'))));
   box.append(el('div', 'zweispaltig gleich', link, el('div', 'stapel', datei, danach)));
-  void maleLink(link, { ...q, zeilen: da });
+  // Ohne Speicher findet das Spiel die Quest nicht. Dann nimmt auch die Probe den Link.
+  void maleLink(link, { ...q, zeilen: da }).then((url) => { if (!gespeichert) { if (url) spielen.href = url; else spielen.hidden = true; } });
   return box;
 }
 
-async function maleLink(box: HTMLElement, q: Quest) {
+async function maleLink(box: HTMLElement, q: Quest): Promise<string> {
   const titel = el('h2', '', T('Link und QR-Code', 'Link and QR code'));
   if (!q.tabelle && q.zeilen.some((z) => z.medien.startsWith('data:'))) {
     box.replaceChildren(titel, el('p', 'warnkasten', T('Deine Quest enthält eigene Bilder. Die sind für einen Link zu groß. Gib die Datei weiter.', 'Your quest contains your own pictures. They are too large for a link. Share the file instead.')));
-    return;
+    return '';
   }
   const url = spielAdresse() + (await packe(q)), n = url.length;
   const feld = el('input'); feld.type = 'text'; feld.readOnly = true; feld.value = url; feld.setAttribute('aria-label', T('Link zur Quest', 'Link to the quest')); feld.onfocus = () => feld.select();
@@ -97,4 +98,5 @@ async function maleLink(box: HTMLElement, q: Quest) {
       }), knopf(T('QR-Code speichern', 'Save QR code'), '', () => maleQr(bild, 1600).toBlob((b) => { if (b) speichereDatei(dateiname(q.titel, 'png'), b); }))));
   } else kinder.push(el('p', 'warnkasten', T('Für einen QR-Code ist der Link zu lang. Gib den Link oder die Datei weiter, zum Beispiel über Teams oder Classroom. Ein verbundenes Google Sheet hält den Link kurz.', 'The link is too long for a QR code. Share the link or the file, for example in Teams or Classroom. A connected Google Sheet keeps the link short.')));
   box.replaceChildren(...kinder.filter((k): k is HTMLElement => !!k));
+  return url;
 }

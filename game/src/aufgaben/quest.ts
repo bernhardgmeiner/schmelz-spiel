@@ -71,7 +71,7 @@ export function googleAdresse(roh: string): string {
 
 // Steuerzeichen und Zeichen, die die Schreibrichtung überschreiben, haben in Aufgaben nichts verloren
 const text = (x: unknown, max: number): string => (typeof x === 'string' || typeof x === 'number' ? String(x) : '').slice(0, max)
-  .replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f\u202a-\u202e]/g, '').trim();
+  .replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, '').trim();
 
 /** Prüft eine Zeile aus fremder Quelle. Gibt null zurück, wenn nichts Brauchbares darin steht. */
 export function bereinigeZeile(roh: unknown, vergeben: Set<string>): Zeile | null {

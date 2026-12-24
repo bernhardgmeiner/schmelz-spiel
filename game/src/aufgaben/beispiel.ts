@@ -85,81 +85,107 @@ Lena: Good idea. A single tree is dangerous in a thunderstorm.`,
 });
 
 export const KI_PROMPT = () => l({
-  de: `Wandle das Arbeitsblatt, das ich dir danach gebe, in Aufgaben für ein Lernspiel um. Halte dich genau an die Schreibweise unten.
+  de: `Wandle das Arbeitsblatt, das am Ende steht oder angehängt ist, in Aufgaben für ein Lernspiel um. Ein Programm liest deine Antwort. Halte dich deshalb genau an die Schreibweise im Muster.
 
-Regeln:
+Inhalt:
 - Verwende nur, was im Arbeitsblatt steht. Erfinde keine Fakten dazu. Falsche Antworten darfst du selbst formulieren, sie müssen eindeutig falsch sein.
-- Schreib höchstens 40 Aufgaben, jede kurz und ohne Verweis auf Seiten, Bilder oder andere Aufgaben.
-- Offene Fragen, die man nicht eindeutig prüfen kann, machst du zu Auswahl- oder Lückenaufgaben.
-- Bist du bei einer Lösung unsicher, schreib unter die Aufgabe eine Zeile: Prüfen: und den Grund.
-- Lass die Sprache der Aufgaben so, wie sie ist. Schreib zu jeder Aufgabe eine Zeile „Tipp:“, die hilft und die Lösung nicht verrät.
-- Antworte nur mit den Aufgaben, als reiner Text in einem Codeblock. Zwischen zwei Aufgaben steht eine leere Zeile.
+- Steht auf dem Arbeitsblatt ein Lösungsschlüssel, dann übernimm ihn. Sonst löse die Aufgaben selbst.
+- Bist du bei einer Lösung unsicher, schreib unter die Aufgabe eine Zeile „Prüfen:“ mit dem Grund.
+- Offene Fragen (warum, beschreibe, erkläre) kann das Spiel nicht prüfen. Mach daraus Auswahl- oder Lückenaufgaben.
+- Schreib höchstens 40 Aufgaben. Jede ist kurz und allein verständlich, ohne Verweis auf Seiten, Bilder oder andere Aufgaben.
+- Lass die Sprache der Aufgaben so, wie sie ist. Die Kennwörter vor dem Doppelpunkt bleiben immer deutsch.
 
-Schreibweise:
+Form:
+- Antworte nur mit einem einzigen Codeblock, ohne Einleitung und ohne Schlusssatz.
+- Keine Fettschrift, keine Nummern vor den Aufgaben, keine Tabellen, kein Lösungsteil am Ende.
+- Jede Aufgabe beginnt mit einem dieser Kennwörter: Auswahl, Wahr oder falsch, Lückentext, Zuordnen, Reihenfolge, Zahl.
+- Zwischen zwei Aufgaben steht eine leere Zeile, innerhalb einer Aufgabe keine.
+- Bei „Auswahl“ steht hinter jeder richtigen Antwort ein Stern. Die richtige Antwort steht nicht immer an derselben Stelle.
+- In jeder Aufgabe steht am Ende eine Zeile „Tipp:“. Sie hilft und verrät die Lösung nicht.
+
+Muster (nur für die Schreibweise, den Inhalt nicht übernehmen):
 
 # Titel des Arbeitsblatts
 
-Auswahl: Frage?
-- falsche Antwort
-- richtige Antwort *
-- falsche Antwort
-Tipp: …
+Auswahl: Welcher Planet ist der Sonne am nächsten?
+- Venus
+- Merkur *
+- Mars
+Tipp: Er ist auch der kleinste Planet.
 
-Wahr oder falsch: Eine Aussage. (wahr)
+Wahr oder falsch: Der Mond ist ein Planet. (falsch)
+Tipp: Er kreist um die Erde.
 
-Lückentext: Ein Satz mit einer {Lösung} in geschweiften Klammern. Zwei gültige Lösungen: {colour/color}
+Lückentext: She {goes} to school and her favourite {colour/color} is blue.
+Tipp: Achte auf he, she, it.
 
 Zuordnen: Was gehört zusammen?
-Begriff = Gegenstück
-Begriff = Gegenstück
-Begriff = Gegenstück
+Hund = dog
+Katze = cat
+Pferd = horse
+Tipp: Fang mit dem Tier an, das du kennst.
 
-Reihenfolge: Frage oder Anweisung
-1. kommt zuerst
-2. kommt danach
-3. kommt zuletzt
+Reihenfolge: Ordne vom kleinsten zum größten Tier.
+1. Maus
+2. Hund
+3. Pferd
+Tipp: Denk daran, was in eine Hand passt.
 
-Zahl: Frage, deren Antwort eine Zahl ist, mit der Einheit in der Frage?
-Lösung: 12,5
+Zahl: Wie viele Minuten sind 1,5 Stunden?
+Lösung: 90
+Tipp: Eine Stunde hat 60 Minuten.
 
 Hier ist das Arbeitsblatt:
 `,
-  en: `Turn the worksheet I give you below into tasks for a learning game. Follow the notation below exactly.
+  en: `Turn the worksheet at the end of this message or in the attachment into tasks for a learning game. A program reads your answer, so follow the notation in the sample exactly.
 
-Rules:
+Content:
 - Only use what is in the worksheet. Do not add facts. You may write wrong answers yourself, but they must be clearly wrong.
-- Write at most 40 tasks. Keep each one short, without references to pages, pictures or other tasks.
-- Turn open questions that cannot be checked clearly into multiple choice or gap tasks.
-- If you are not sure about a solution, add a line below the task: Check: and the reason.
-- Keep the language of the tasks as it is. Add a line “Hint:” to every task that helps without giving away the solution.
-- Answer with the tasks only, as plain text in a code block. Leave an empty line between two tasks.
+- If the worksheet has an answer key, use it. Otherwise solve the tasks yourself.
+- If you are not sure about a solution, add a line “Check:” with the reason below the task.
+- The game cannot check open questions (why, describe, explain). Turn them into multiple choice or gap tasks.
+- Write at most 40 tasks. Each one is short and makes sense on its own, without references to pages, pictures or other tasks.
+- Keep the language of the tasks as it is. The keywords before the colon always stay in English.
 
-Notation:
+Form:
+- Answer with one single code block only, without an introduction or closing sentence.
+- No bold type, no numbers in front of the tasks, no tables, no answer section at the end.
+- Every task starts with one of these keywords: Multiple choice, True or false, Gap text, Match, Order, Number.
+- Leave one empty line between two tasks and none inside a task.
+- In “Multiple choice”, put an asterisk after every correct answer. Do not always put the correct answer in the same position.
+- End every task with a line “Hint:”. It helps and does not give away the solution.
+
+Sample (for the notation only, do not copy its content):
 
 # Title of the worksheet
 
-Multiple choice: Question?
-- wrong answer
-- correct answer *
-- wrong answer
-Hint: …
+Multiple choice: Which planet is closest to the sun?
+- Venus
+- Mercury *
+- Mars
+Hint: It is also the smallest planet.
 
-True or false: A statement. (true)
+True or false: The moon is a planet. (false)
+Hint: It travels around the Earth.
 
-Gap text: A sentence with a {solution} in curly brackets. Two valid solutions: {colour/color}
+Gap text: She {goes} to school and her favourite {colour/color} is blue.
+Hint: Think about he, she, it.
 
 Match: What belongs together?
-term = counterpart
-term = counterpart
-term = counterpart
+Hund = dog
+Katze = cat
+Pferd = horse
+Hint: Start with the animal you know.
 
-Order: Question or instruction
-1. comes first
-2. comes next
-3. comes last
+Order: Put the animals in order from smallest to largest.
+1. mouse
+2. dog
+3. horse
+Hint: Think about what fits into your hand.
 
-Number: A question whose answer is a number, with the unit in the question?
-Solution: 12.5
+Number: How many minutes are 1.5 hours?
+Solution: 90
+Hint: One hour has 60 minutes.
 
 Here is the worksheet:
 `,

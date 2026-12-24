@@ -21,8 +21,10 @@ interface Pruefer {
 }
 
 function norm(s: string): string {
-  return s.trim().toLowerCase().replace(/\s+/g, ' ').replace(/[’‘`´]/g, "'").replace(/∣/g, '|');
+  return s.trim().toLowerCase().replace(/\s+/g, ' ').replace(/[’‘`´]/g, "'").replace(/∣/g, '|').replace(/[¼½¾⅓⅔⅛]/g, (c) => c.normalize('NFKC')).replace(/\s*[⁄/]\s*/g, '/');
 }
+/** „6,25“ und „6.25“ sind in einer Lücke dieselbe Zahl. */
+const gleichZahl = (a: string, b: string) => { const z = (s: string) => (/^[-−]?\d+([.,]\d+)?$/.test(s) ? +s.replace('−', '-').replace(',', '.') : NaN); return z(a) === z(b); };
 
 function mischen<T>(a: T[]): T[] {
   const b = [...a];
@@ -117,7 +119,7 @@ function auswahl(werte: string[], name: string): HTMLSelectElement {
 function lueckentext(a: Aufgabe): Pruefer {
   // Lücken im Fragetext: ___ (drei oder mehr Unterstriche)
   const box = el('div', 'lueckentext');
-  const teile = a.frage.split(/_{3,}/);
+  const teile = a.frage.replace(/\n\s*\n/g, '\n').split(/_{3,}/);
   const felder: (HTMLInputElement | HTMLSelectElement)[] = [];
   teile.forEach((teil, i) => {
     box.append(document.createTextNode(teil));
@@ -137,7 +139,7 @@ function lueckentext(a: Aufgabe): Pruefer {
   });
   return {
     el: box,
-    pruefe: () => felder.every((f, i) => [...(a.richtig[i] ?? '').split('/'), a.richtig[i] ?? ''].map(norm).includes(norm(f.value))),
+    pruefe: () => felder.every((f, i) => [...(a.richtig[i] ?? '').split('/'), a.richtig[i] ?? ''].map(norm).some((x) => x === norm(f.value) || gleichZahl(x, norm(f.value)))),
     loese: () => felder.forEach((f, i) => { f.value = (a.richtig[i] ?? '').split('/')[0].trim(); }),
     bereit: () => felder.every((f) => f.value.trim() !== ''),
   };

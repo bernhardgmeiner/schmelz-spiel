@@ -182,7 +182,7 @@ function freiwurf({ szene, kamera, spieler, eingabe }: Umfeld): Lauf {
       const flach = innerHeight < 520 && innerWidth > innerHeight, fov = flach ? 40 : spieler.sichtfeld;
       if (Math.abs(kamera.fov - fov) > 0.01) { kamera.fov = fov; kamera.updateProjectionMatrix(); }
       kamera.position.set(1.25, BODEN + 2.3, FREIWURF_Z - 3.3);
-      kamera.lookAt(-0.05, BODEN + (flach ? 2.4 : 2.1), KORB.z);
+      kamera.lookAt(-0.05, BODEN + (flach ? 2.2 : 1.9), KORB.z);
       const { arme: arm, ellbogen } = f;
       if (!neu) { arm[0].rotation.set(2.45, 0, 0.12); arm[1].rotation.set(2.55, 0, -0.05); ellbogen[0].rotation.set(0.5, 0, 0); ellbogen[1].rotation.set(0.35, 0, 0); }
       pause = Math.max(0, pause - dt);

@@ -474,8 +474,8 @@ body.an-der-kapsel #hud { opacity: 0; visibility: hidden; }
 [data-marke="richtig"] > .marke { background: var(--gut); }
 [data-marke="fast"] > .marke, [data-marke="leer"] > .marke { background: var(--orange-dunkel); }
 .option .marke { margin-left: auto; }
-.option[data-marke="falsch"], .reihenfolge li[data-marke="falsch"] { border: 2px dashed var(--schlecht); background: #fdf0ed; }
-.option[data-marke="richtig"], .reihenfolge li[data-marke="richtig"] { border-color: var(--gut); background: #e2f4e9; }
+.option[data-marke="falsch"]:has(input), .reihenfolge li[data-marke="falsch"] { border: 2px dashed var(--schlecht); background: #fdf0ed; }
+.option[data-marke="richtig"]:has(input), .reihenfolge li[data-marke="richtig"] { border-color: var(--gut); background: #e2f4e9; }
 .option[data-marke="leer"] { border-color: var(--linie); }
 .option[data-marke="leer"] > .marke { display: none; }
 .fenster [data-marke="falsch"] > :is(select, input[type="text"]) { border: 2px dashed var(--schlecht); background: #fdf0ed; }
@@ -501,7 +501,7 @@ body.an-der-kapsel #hud { opacity: 0; visibility: hidden; }
 .touch .antwort[data-nr]::before { display: none; }
 .antwort .marke { margin-left: auto; }
 .fenster button.antwort:disabled { opacity: 1; color: var(--leise); border: 2px dashed var(--schlecht); background: #fdf0ed; }
-.blase.eigen > .marke { position: absolute; right: -.4rem; bottom: -.5rem; } .blase { position: relative; }
+.blase.eigen > .marke { position: absolute; right: 0; bottom: -.7rem; } .blase { position: relative; }
 .code-feld.gross { font-size: 1.2rem; letter-spacing: .04em; max-height: none; -webkit-user-select: all; user-select: all; margin-bottom: .8rem; }
 .knopf-reihe { display: flex; flex-wrap: wrap; gap: .6rem; margin-bottom: .8rem; }
 #start-warnung { padding: .7rem .9rem; background: #f9e3df; color: #7d2118; border-radius: 10px; font-size: .95rem; }
@@ -581,6 +581,7 @@ body.an-der-kapsel #hud { opacity: 0; visibility: hidden; }
   .medium { max-height: 52vh; }
   .bildrahmen img { max-height: calc(100dvh - 8.6rem); }
   .aufgabe-antwort:has(> .dialog-verlauf) { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; align-items: start; }
+  .aufgabe-antwort:has(> .dialog-optionen:empty) { grid-template-columns: 1fr; }
   .aufgabe-antwort > .dialog-verlauf { max-height: calc(100dvh - 7rem); overflow-y: auto; margin: 0; }
   .aufgabe-antwort > .wissen, .aufgabe-antwort > .quelle { grid-column: 1 / -1; }
   .im-gespraech .gespraech { padding-bottom: 0; }

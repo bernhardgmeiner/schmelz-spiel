@@ -547,7 +547,7 @@ function zeigeDialog(a: Aufgabe, schritte: DialogSchritt[], schonGeloest: boolea
         }
         lies = () => [...verlauf.querySelectorAll('.blase > div:not(.sprecher)')].map((x) => x.textContent ?? '');
         fussGeloest(w, a, lage, () => baue('uebung'));
-        inhalt.scrollTo({ top: 0 });
+        inhalt.scrollTo({ top: 0 }); verlauf.scrollTop = 0;
         return;
       }
       const ende = () => {

@@ -3,7 +3,7 @@
 // vorberechnete Raumlicht (siehe licht.ts) und die Spiegelung in glatten Böden.
 
 import * as THREE from 'three';
-import { jahreszeit } from '../kern/stand';
+import { jahreszeit, stand } from '../kern/stand';
 import { KARTE } from './masse';
 
 /** Nummer = Ebene im Texturstapel. Zweiter Wert: Kachelgröße in Metern. */
@@ -11,11 +11,12 @@ export const STOFFE = {
   glatt: [0, 1.5], beton: [1, 2.4], lino: [2, 3], holz: [3, 1.2], akustik: [4, 1.6], raster: [5, 1.24], putz: [6, 2],
   gewebe: [7, 0.5], gras: [8, 3], tartan: [9, 1.6], pflaster: [10, 2], metall: [11, 0.8], rinde: [12, 1], erde: [13, 2], parkett: [14, 2], fliesen: [15, 1.2],
   asphalt: [16, 3], kies: [17, 1.5], ziegel: [18, 3],
+  /** Schnee hat keine eigene Ebene: Er liest das Korn vom Putz, Wellen und Mulden kommen aus dem Bild der Gebrauchsspuren */ schnee: [19, 2],
 } as const;
 export type Stoff = keyof typeof STOFFE;
 export const stoffNr = (s: Stoff) => STOFFE[s][0];
 const KACHEL = Object.values(STOFFE).map((s) => s[1]);
-const EBENEN = KACHEL.length;
+const EBENEN = KACHEL.length - 1; // ohne Schnee
 /** Für diese Stoffe gibt es Fotos (gebaut mit werkzeuge/material/packe.cjs). */
 const FOTOS: Stoff[] = ['beton', 'holz', 'putz', 'gewebe', 'gras', 'pflaster', 'metall', 'rinde', 'erde', 'parkett', 'asphalt', 'kies', 'ziegel'];
 
@@ -54,6 +55,31 @@ vec3 m(vec2 u){
   return vec3(h,c,g);
 }
 void main(){ gl_FragColor=vec4(m(vUv),1.); }`;
+/**
+ * Gebrauchsspuren: zwei kachelbare Bilder (512 px), die die Grafikkarte einmal beim Laden rechnet.
+ * art 0: weiche Wolken · Regenläufer (senkrecht) · Scheuerstreifen (waagrecht) · Flecken. art 1, Schnee: Neigung x, Neigung z, Höhe, Körnung.
+ */
+const SPUREN_PX = 512;
+const SPUREN = /* glsl */ `precision highp float; precision highp int; uniform int art; varying vec2 vUv;
+float z(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x*97.31); }
+float r(vec2 p, vec2 P){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); vec2 a=mod(i,P), b=mod(i+1.,P); return mix(mix(z(a),z(vec2(b.x,a.y)),f.x),mix(z(vec2(a.x,b.y)),z(b),f.x),f.y); }
+float fbm(vec2 u, float P, float o){ float s=0., a=.5; for(int i=0;i<5;i++){ s+=a*r(u*P+o+float(i)*17., vec2(P)); P*=2.; a*=.5; } return s; }
+float hoehe(vec2 u){ float w=fbm(u,4.,3.); return .62*w+.26*fbm(u+vec2(w*.12,0.),9.,31.)+.12*fbm(u,26.,7.); }
+void main(){ vec2 u=vUv;
+  if(art==0){
+    float wolke=(fbm(u,3.,0.)-.485)*1.7+.5;
+    float lauf=r(vec2(u.x*47.,u.y*3.),vec2(47.,3.))*.5+r(vec2(u.x*21.+5.,u.y*2.),vec2(21.,2.))*.35+r(vec2(u.x*120.,u.y*5.),vec2(120.,5.))*.15;
+    float strich=smoothstep(.70,.86,r(vec2(u.x*7.,u.y*96.),vec2(7.,96.)))*smoothstep(.45,.7,r(u*vec2(5.,11.)+9.,vec2(5.,11.)))+.6*smoothstep(.76,.9,r(vec2(u.x*17.+3.,u.y*170.),vec2(17.,170.)))*smoothstep(.5,.7,r(u*9.+2.,vec2(9.)));
+    float fleck=smoothstep(.56,.74,fbm(u,11.,5.))*smoothstep(.42,.6,fbm(u,4.,40.));
+    gl_FragColor=clamp(vec4(wolke,lauf,strich,fleck),0.,1.);
+  } else { float e=1./512., h=hoehe(u); vec2 d=vec2(hoehe(u+vec2(e,0.))-h,hoehe(u+vec2(0.,e))-h)/e;
+    gl_FragColor=clamp(vec4(.5+d*.12,(h-.485)*1.7+.5,r(u*256.,vec2(256.))),0.,1.); }
+}`;
+/** Gebrauchsspuren mit der Adresse …?ohnespuren abschaltbar, zum Vergleichen */
+const OHNE_SPUREN = new URLSearchParams(location.search).has('ohnespuren');
+/** Spuren und Schneerelief kosten zwei Texturzugriffe je Bildpunkt; in der niedrigen Stufe aus. */
+export const spurenAn = (an: boolean) => { gemeinsam.uSpuren.value.set(an && !OHNE_SPUREN ? 1 : 0, an ? 1 : 0); };
+
 /** Zweiter Schritt: aus Höhen werden Neigungen. Rechnet das Muster nicht dreimal und übersetzt sich darum viel schneller. */
 const NEIGUNG = /* glsl */ `varying vec2 vUv; uniform float px; uniform int art; uniform sampler2D roh;
 void main(){ vec3 a=texture2D(roh,vUv).xyz; float e=1./px; float s=art==8||art==12?1.6:1.; vec2 d=vec2(texture2D(roh,vUv+vec2(e,0.)).x-a.x, texture2D(roh,vUv+vec2(0.,e)).x-a.x)*3.2*s;
@@ -77,12 +103,12 @@ void main(){ vec4 a=texture2D(muster,vUv);
 
 /** Zwei Bildstapel im Grafikspeicher: Farbe (Verhältnis zum Mittel, v = sqrt(x / 4)) und Neigung mit Glanz. */
 async function baueStapel(renderer: THREE.WebGLRenderer): Promise<[THREE.Texture, THREE.Texture]> {
-  // Handys und Tablets bekommen die halbe Kantenlänge
-  const px = matchMedia('(pointer: coarse)').matches ? 512 : 1024;
+  // Handys, Tablets und die niedrige Stufe bekommen die halbe Kantenlänge und laden dafür eigene, kleinere Bilder (werkzeuge/material/klein.cjs)
+  const klein = matchMedia('(pointer: coarse)').matches || stand.einst.qualitaet === 'niedrig', px = klein ? 512 : 1024;
   // Bilder abseits des Hauptfadens auspacken (createImageBitmap), sonst hält jedes den Aufbau beim Hochladen auf
   const lader = new THREE.TextureLoader(), wickle = (t: THREE.Texture) => { t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 1; t.needsUpdate = true; return t; };
   const hol = async (n: string): Promise<THREE.Texture> => {
-    const adr = `${import.meta.env.BASE_URL}stoffe/${n}.webp`;
+    const adr = `${import.meta.env.BASE_URL}stoffe/${klein ? '512/' : ''}${n}.webp`;
     try {
       const a = await fetch(adr); if (!a.ok) throw new Error(String(a.status));
       return wickle(new THREE.Texture(await createImageBitmap(await a.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }) as unknown as HTMLImageElement));
@@ -100,9 +126,13 @@ async function baueStapel(renderer: THREE.WebGLRenderer): Promise<[THREE.Texture
   const fest = { uniforms, vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }', depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false };
   const flaeche = new THREE.PlaneGeometry(2, 2), k = new THREE.Camera();
   const szeneMit = (fragmentShader: string) => { const n = new THREE.Mesh(flaeche, new THREE.ShaderMaterial({ ...fest, fragmentShader })), s = new THREE.Scene(); n.frustumCulled = false; s.add(n); return { s, mat: n.material }; };
-  const eins = szeneMit(MUSTER), zwei = szeneMit(NEIGUNG), drei = szeneMit(LEGEN), vorher = renderer.getRenderTarget();
-  renderer.setRenderTarget(rohZiel); renderer.compile(eins.s, k); renderer.setRenderTarget(ziel); renderer.compile(zwei.s, k); renderer.compile(drei.s, k); renderer.setRenderTarget(vorher);
+  const eins = szeneMit(MUSTER), zwei = szeneMit(NEIGUNG), drei = szeneMit(LEGEN), vier = szeneMit(SPUREN), vorher = renderer.getRenderTarget();
+  renderer.setRenderTarget(rohZiel); renderer.compile(eins.s, k); renderer.setRenderTarget(ziel); renderer.compile(zwei.s, k); renderer.compile(drei.s, k); renderer.compile(vier.s, k); renderer.setRenderTarget(vorher);
   await programmeFertig(renderer);
+  const spuren = new THREE.WebGLArrayRenderTarget(SPUREN_PX, SPUREN_PX, 2, { depthBuffer: false });
+  { const t = spuren.texture, davor = renderer.getRenderTarget(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = false;
+    for (let i = 0; i < 2; i++) { uniforms.art.value = i; if (i) t.generateMipmaps = true; renderer.setRenderTarget(spuren, i); renderer.render(vier.s, k); }
+    renderer.setRenderTarget(davor); gemeinsam.uSpur.value = t; }
   for (let i = 0; i < EBENEN; i++) {
     const f = await fotos.get(i);
     uniforms.art.value = i; uniforms.foto.value = f ? 1 : 0; uniforms.misch.value = i === stoffNr('beton') ? 0.8 : i === stoffNr('pflaster') ? 1 : 0;
@@ -117,7 +147,7 @@ async function baueStapel(renderer: THREE.WebGLRenderer): Promise<[THREE.Texture
     renderer.setRenderTarget(davor);
     f?.forEach((t) => t.dispose());
   }
-  ziel.dispose(); rohZiel.dispose(); [eins, zwei, drei].forEach((x) => x.mat.dispose()); flaeche.dispose();
+  ziel.dispose(); rohZiel.dispose(); [eins, zwei, drei, vier].forEach((x) => x.mat.dispose()); flaeche.dispose();
   return [stapel[0].texture, stapel[1].texture];
 }
 
@@ -132,6 +162,10 @@ export const gemeinsam = {
   uL0: { value: leer3d() as THREE.Data3DTexture },
   uL1: { value: leer3d() as THREE.Data3DTexture },
   uBoden: { value: leer2d() as THREE.Texture },
+  /** Gebrauchsspuren und Schneerelief (siehe SPUREN) */
+  uSpur: { value: null as THREE.Texture | null },
+  /** x: Gebrauchsspuren an, y: Schneerelief an */
+  uSpuren: { value: new THREE.Vector2(+!OHNE_SPUREN, 1) },
   /** Wo wächst Gras? (weiß = Rasen, schwarz = Weg, Platz, Haus; siehe Maske in karte.ts) */
   uMaske: { value: leer2d() as THREE.Texture },
   uGMin: { value: GITTER.min },
@@ -209,16 +243,53 @@ vec3 laternen(vec3 p, vec3 n){ float s=0.; for(int i=0;i<8;i++){ vec4 l=uLampen[
 `;
 const KOPF_F = /* glsl */ `
 precision highp sampler3D; precision highp sampler2DArray;
-uniform sampler2DArray uFarbe, uStapel; const float uKachel[${EBENEN}]=float[](${KACHEL.map((k) => k.toFixed(3)).join(',')}); uniform sampler3D uL0, uL1; uniform sampler2D uBoden, uMaske; uniform vec3 uGMin, uGGr, uHimmelF, uSonneR, uSonneF; uniform float uSpiegelAn, uNacht;
+uniform sampler2DArray uFarbe, uStapel, uSpur; uniform vec2 uSpuren; const float uKachel[${EBENEN}]=float[](${KACHEL.slice(0, EBENEN).map((k) => k.toFixed(3)).join(',')}); uniform sampler3D uL0, uL1; uniform sampler2D uBoden, uMaske; uniform vec3 uGMin, uGGr, uHimmelF, uSonneR, uSonneF; uniform float uSpiegelAn, uNacht;
 ${LATERNEN_GLSL}#ifdef SPIEGEL
 uniform samplerCube uWuerfel; uniform vec3 uKMin, uKMax, uKPos; uniform float uKontrast;
 #endif
 varying vec3 vWP; varying vec3 vWN; varying vec2 vS; flat varying float vStoff; varying float vDrin;
+#ifdef TRAUFE
+varying vec2 vKante;
+#endif
 vec4 gTex; vec3 gN, gFarbe;
 vec3 raumlicht(vec3 p, vec3 n){ vec3 q=(p+n*.24-uGMin)/uGGr; vec3 a=texture(uL0,q).rgb; a*=a*3.; vec3 d=texture(uL1,q).rgb*2.-1.; a*=max(.12,1.+1.7*dot(d,n)); return pow(a+.003,vec3(.84))*1.08; } // leichte Kurve: Ecken unter den Galerien bleiben lesbar, das Licht behält sein Gefälle
 // Lesen ohne Ableitungen, wo eine Verzweigung davorsteht: Sonst liest Direct3D auch dann, wenn der Zweig gar nicht gilt. gStufe = Meter je Bildpunkt, logarithmisch.
 float gStufe;
 vec3 fern3(vec2 u,float ebene,float mass,float plus){ return textureLod(uFarbe,vec3(u,ebene),max(0.,gStufe+log2(float(textureSize(uFarbe,0).x)*mass)+plus)).rgb; }
+vec4 spur(vec2 p,float ebene,float meter){ return textureLod(uSpur,vec3(p/meter,ebene),max(0.,gStufe+log2(${SPUREN_PX.toFixed(1)}/meter))); }
+#ifdef SPUREN
+// Eine gepflegte Schule, aber keine sterile: Wolken im Putz, Regenläufer unter Fensterbänken, ein dunklerer Fuß, ungleiche Platten. Man soll es spüren, nicht als Schmutz sehen.
+void gebrauch(int i){
+  bool matt=i==0||i==1||i==6; vec4 a=spur(vS+vec2(0.,vWP.x*.13+vWP.z*.09),0.,8.7); float f=1.;
+  #ifdef SPIEGEL
+  if(abs(vWN.y)<.5){ float h=mod(vWP.y-.3,4.); f+=(a.r-.5)*(matt?.10:.05); if(matt&&h<.75){ float s=spur(vS,0.,1.9).b; f*=1.-.20*s*smoothstep(.09,.13,h)*smoothstep(.75,.2,h)-.06*smoothstep(.4,.08,h)*a.r; } }
+  else if(vWN.y>.5){ vec4 b=spur(vS.yx,0.,3.3); f+=(a.r-.5)*.09-.05*b.a; gTex.a*=clamp(1.08+(a.r-.5)*1.3-.35*b.b-.25*b.a,.5,1.4); }
+  #else
+  if(abs(vWN.y)<.5){
+    f+=(a.r-.5)*(matt?.17:.08);
+    if(matt){ float nass=smoothstep(1.25,-.1,vWP.y+(a.r-.5)*1.3); f*=1.-.17*nass*nass;
+      #ifdef TRAUFE
+      if(vKante.x<4.&&vKante.x>-.02){ float l=spur(vec2(vS.x,vS.y*.4),0.,3.1).g, m=smoothstep(1.12,.92,abs(vKante.y)); f*=1.-(.13*smoothstep(0.,.34,l-.40-vKante.x*mix(.30,.12,a.r))*smoothstep(3.2,.2,vKante.x)*(.35+a.r)+.05*exp(-vKante.x*5.))*m; }
+      #endif
+    }
+  } else if(vWN.y>.5){
+    vec4 b=spur(vS.yx,0.,3.7); f+=(a.r-.5)*.20-.13*b.a;
+    if(i==10){ vec2 q=vS*vec2(2.5,5.); q.x+=.5*mod(floor(q.y),2.); q=mod(floor(q),97.); float t=fract(sin(dot(q,vec2(12.9898,78.233)))*43758.5453); f*=1.+(t-.5)*.15*smoothstep(-3.2,-4.6,gStufe); gFarbe*=mix(vec3(1.),gFarbe,.2+.4*a.r); }
+  }
+  #endif
+  gFarbe*=f; gFarbe*=mix(vec3(1.),vec3(1.02,1.,.95),clamp((1.-f)*4.,0.,1.));
+}
+#endif
+#ifdef WINTER
+void schneeLesen(){
+  vec4 g=spur(vWP.xz,1.,9.3), k=spur(vWP.zx,1.,1.7); float h=g.b*.62+k.b*.38;
+  gFarbe*=mix(vec3(.84,.89,.97),vec3(1.05,1.045,1.03),smoothstep(.22,.72,h)); gFarbe*=.96+.08*k.a;
+  if(vWN.y>.7) gN=normalize(gN-vec3((g.r-.5)*.55+(k.g-.5)*.42,0.,(g.g-.5)*.55+(k.r-.5)*.42));
+  #ifdef TRAMPEL
+  float gm=textureLod(uMaske,(vWP.xz+330.)/660.,0.).r; if(gm<.97){ float e=smoothstep(.80,.30,gm+(h-.5)*.8); gFarbe=mix(gFarbe,vec3(.60,.565,.51)*(.72+.5*k.b),e*.62); } // zertretener, grauer Schnee am Wegrand
+  #endif
+}
+#endif
 float rk(float v,float a,float b,float w){ return smoothstep(a-w,a+w,v)*(1.-smoothstep(b-w,b+w,v)); }
 // Trifft die Sonne diesen Punkt durch ein Fenster? (Fensterlagen wie in innen.ts und moebel.ts)
 float sonnenfleck(vec3 p, vec3 n){
@@ -239,7 +310,7 @@ float sonnenfleck(vec3 p, vec3 n){
 void stoffLesen(){
   gN=normalize(vWN);
   if(vStoff<-.5){ gTex=vec4(.5,.5,.5,0.); gFarbe=vec3(1.); return; }
-  int i=int(vStoff+.5); vec2 u=vS/uKachel[i];
+  int i=int(vStoff+.5); bool schnee=i==19; if(schnee) i=6; vec2 u=vS/uKachel[i];
   gTex=texture(uStapel,vec3(u,float(i)));
   gFarbe=texture(uFarbe,vec3(u,float(i))).rgb; gFarbe*=gFarbe*4.;
   float gross=texture(uFarbe,vec3(u*.137+.31,float(i)),3.).g; gFarbe*=mix(1.,gross*gross*4.,.5); // große, weiche Flecken gegen sichtbare Wiederholung
@@ -248,15 +319,26 @@ void stoffLesen(){
   #ifdef RAND
   { // Wege aus Kies und Erde fransen zum Rasen hin aus, Asphalt nur leicht: keine messerscharfen Kanten
     float st=i==17||i==13?1.:i==16?.4:0.;
+    #ifdef WINTER
+    if(i==16&&!schnee) st=.8; // geräumter Asphalt: Der Schnee liegt unregelmäßig herein
+    #endif
     if(st>0.){ float gm=textureLod(uMaske,(vWP.xz+330.)/660.,0.).r; if(gm>.01){ float n=fern3(vWP.xz*.21,8.,.21,0.).g*.65+fern3(vWP.xz*.047,8.,.047,1.).g*.7; if(gm>mix(.34,.10,st)+(n-.5)*mix(.25,.5,st)) discard; } } }
   #endif
-  #ifdef TRAMPEL
+  #if defined(TRAMPEL) && !defined(WINTER)
   { // am Wegrand und an Hauswänden ist der Rasen abgetreten und erdig
     float gm=textureLod(uMaske,(vWP.xz+330.)/660.,0.).r; if(gm<.97){ float n=fern3(vWP.xz*.21,8.,.21,0.).g; float e=smoothstep(.72,.25,gm+(n-.5)*.5); vec3 erde=fern3(vWP.xz*.5,13.,.5,0.); erde*=erde*4.; gFarbe=mix(gFarbe,erde*vec3(.50,.44,.30),e*.5); } }
   #endif
   vec2 ux=dFdx(vS), uy=dFdy(vS);
   float det=ux.x*uy.y-ux.y*uy.x;
   if(abs(det)>1e-12){ vec3 T=normalize((dx*uy.y-dy*ux.y)*sign(det)), B=normalize((dy*ux.x-dx*uy.x)*sign(det)); vec2 nn=(gTex.gb-.5)*1.5; gN=normalize(gN+T*nn.x+B*nn.y); }
+  #ifdef WINTER
+  if(schnee&&uSpuren.y>.5) schneeLesen(); else
+  #endif
+  {
+  #ifdef SPUREN
+  if(uSpuren.x>.5&&!schnee) gebrauch(i);
+  #endif
+  }
 }`;
 
 /** Liegt der Punkt im Haus? Gleiche Regel wie imHaus in masse.ts */
@@ -272,9 +354,12 @@ float drin(vec3 p){ float a=abs(p.x), r=0.; bool f=false;
   return r; }`;
 
 const KOPF_V = DRIN + /* glsl */ `
-attribute float stoff; varying vec3 vWP; varying vec3 vWN; varying vec2 vS; flat varying float vStoff; varying float vDrin; uniform vec3 uGMin, uGGr;`;
+attribute float stoff; varying vec3 vWP; varying vec3 vWN; varying vec2 vS; flat varying float vStoff; varying float vDrin; uniform vec3 uGMin, uGGr;
+#ifdef TRAUFE
+attribute vec2 kante; varying vec2 vKante;
+#endif`;
 
-export interface StoffOpt { art: 'innen' | 'aussen' | 'beide'; stoff?: Stoff | null; spiegel?: Spiegel; welt?: boolean; /** Bodenlage: franst zum Rasen hin aus */ rand?: boolean; /** Rasen: am Wegrand abgetreten */ trampel?: boolean; /** Stämme: Stoff läuft nach den eigenen Koordinaten rundherum */ rund?: boolean }
+export interface StoffOpt { art: 'innen' | 'aussen' | 'beide'; stoff?: Stoff | null; spiegel?: Spiegel; welt?: boolean; /** Bodenlage: franst zum Rasen hin aus */ rand?: boolean; /** Rasen: am Wegrand abgetreten */ trampel?: boolean; /** Gebrauchsspuren zeigen (nur für Festes: Sie hängen am Ort in der Welt) */ spuren?: boolean; /** Netz führt mit, wie weit eine Tropfkante darüber liegt (nur Bauer) */ traufe?: boolean; /** Stämme: Stoff läuft nach den eigenen Koordinaten rundherum */ rund?: boolean }
 
 /** Erweitert ein Basic- (innen) oder Lambert-Material (aussen, beide) um Oberflächen und Raumlicht. */
 export function belege<T extends THREE.MeshBasicMaterial | THREE.MeshLambertMaterial>(m: T, o: StoffOpt): T {
@@ -284,6 +369,9 @@ export function belege<T extends THREE.MeshBasicMaterial | THREE.MeshLambertMate
     const lambert = (m as THREE.MeshLambertMaterial).isMeshLambertMaterial;
     const nrm = lambert ? 'objectNormal' : 'normal';
     s.vertexShader = KOPF_V + '\n' + s.vertexShader.replace('#include <project_vertex>', /* glsl */ `#include <project_vertex>
+      #ifdef TRAUFE
+        vKante=kante*vec2(.01,.001);
+      #endif
       { mat4 mm=modelMatrix;
       #ifdef USE_INSTANCING
         mm=modelMatrix*instanceMatrix;
@@ -307,15 +395,23 @@ export function belege<T extends THREE.MeshBasicMaterial | THREE.MeshLambertMate
           outgoingLight=diffuseColor.rgb*li*mix(1.,ao,.92) ${lambert ? '+totalEmissiveRadiance' : ''};
           #ifdef SPIEGEL
           { vec3 V=normalize(vWP-cameraPosition); vec3 nn=normalize(mix(normalize(vWN),nr,.35)); float nv=clamp(-dot(V,nn),0.,1.);
-            float gl=gTex.a; float F=(.035+.62*pow(1.-nv,4.))*gl;
+            float gl=gTex.a;
+            #ifdef SPUREN
+            if(vWN.y>.9) gl*=mix(1.,mix(1.12,.96,smoothstep(.62,.92,ao)),uSpuren.x); // wo man geht, ist der Boden matter als am Rand
+            #endif
+            float F=(.035+.62*pow(1.-nv,4.))*gl;
             if(F*uSpiegelAn>.004){ vec3 R=reflect(V,nn); vec3 a=(uKMax-vWP)/R, b=(uKMin-vWP)/R, f=max(a,b); float d=min(min(f.x,f.y),f.z); vec3 h=vWP+R*max(d,0.)-uKPos; vec3 e=textureLod(uWuerfel,h,(1.-gl)*5.+1.).rgb; outgoingLight+=min(e,vec3(6.))*F*uSpiegelAn*mix(.5,1.,ao); } }
           #endif
         }`}`);
   };
   if (o.spiegel) m.defines = { ...(m.defines ?? {}), SPIEGEL: '' };
   if (o.rand) m.defines = { ...(m.defines ?? {}), RAND: '' };
+  const winter = jahreszeit() === 'winter' && o.art === 'aussen';
+  if (winter) m.defines = { ...(m.defines ?? {}), WINTER: '' };
+  if (o.spuren) m.defines = { ...(m.defines ?? {}), SPUREN: '' };
+  if (o.traufe) m.defines = { ...(m.defines ?? {}), TRAUFE: '' };
   if (o.trampel) m.defines = { ...(m.defines ?? {}), TRAMPEL: '' };
-  m.customProgramCacheKey = () => `st-${o.art}-${fest}-${o.spiegel ? 1 : 0}-${o.welt ? 1 : 0}-${o.rand ? 1 : 0}${o.trampel ? 1 : 0}${o.rund ? 1 : 0}`;
+  m.customProgramCacheKey = () => `st-${o.art}-${fest}-${o.spiegel ? 1 : 0}-${o.welt ? 1 : 0}-${o.rand ? 1 : 0}${o.trampel ? 1 : 0}${o.rund ? 1 : 0}${winter ? 1 : 0}${o.spuren ? 1 : 0}${o.traufe ? 1 : 0}`;
   return m;
 }
 

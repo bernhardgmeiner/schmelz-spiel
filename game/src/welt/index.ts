@@ -15,7 +15,7 @@ import { stunde } from '../kern/stand';
 import { raumImErdgeschoss } from './erdgeschoss';
 import { imDachhof, imHaus, stockwerk } from './masse';
 import { festsetzen } from './matrizen';
-import { gemeinsam, ladeStoffe, programmeFertig } from './stoffe';
+import { gemeinsam, ladeStoffe, programmeFertig, spurenAn } from './stoffe';
 
 export interface Welt {
   himmel: Himmel;
@@ -194,6 +194,6 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
       renderer.setRenderTarget(probe); renderer.compile(szene, k); renderer.setRenderTarget(alt); probe.dispose();
       await programmeFertig(renderer); spiegelBereit = true;
     },
-    spiegelung: (an) => { spiegelAn = an; gemeinsam.uSpiegelAn.value = an ? 1 : 0; },
+    spiegelung: (an) => { spiegelAn = an; spurenAn(an); gemeinsam.uSpiegelAn.value = an ? 1 : 0; },
   };
 }

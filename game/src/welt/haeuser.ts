@@ -34,9 +34,9 @@ const N0 = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
 function material(): THREE.MeshLambertMaterial {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   m.onBeforeCompile = (s) => {
-    s.uniforms.uHimmelF = gemeinsam.uHimmelF; s.uniforms.uNacht = gemeinsam.uNacht;
+    s.uniforms.uHimmelF = gemeinsam.uHimmelF; s.uniforms.uNacht = gemeinsam.uNacht; s.uniforms.uSpur = gemeinsam.uSpur; s.uniforms.uSpuren = gemeinsam.uSpuren;
     s.vertexShader = 'attribute vec4 fas; attribute float hart; varying vec4 vF; varying float vA; varying vec3 vWP;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vF=fas; vA=hart; vWP=(modelMatrix*vec4(transformed,1.)).xyz;');
-    s.fragmentShader = /* glsl */ `varying vec4 vF; varying float vA; varying vec3 vWP; uniform vec3 uHimmelF; uniform float uNacht; float gluehen=0.;
+    s.fragmentShader = /* glsl */ `precision highp sampler2DArray; uniform sampler2DArray uSpur; uniform vec2 uSpuren; varying vec4 vF; varying float vA; varying vec3 vWP; uniform vec3 uHimmelF; uniform float uNacht; float gluehen=0.;
       float hs(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
       float in1(float x,float a,float w){ return smoothstep(a+w,a-w,abs(x)); }
       ` + s.fragmentShader.replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
@@ -67,7 +67,11 @@ function material(): THREE.MeshLambertMaterial {
           if(y<.5) wandf*=.75;
         }
         // Verwitterung: unten und unter der Traufe dunkler, große unregelmäßige Flecken
-        float fl=hs(floor(vec2(ax*.5,y*.35))+floor(vF.z*3.)); wandf*=(.88+.12*smoothstep(0.,2.5,y))*(1.-.10*smoothstep(H-2.2,H,y))*(.94+.10*fl);
+        float fl=.5;
+        if(uSpuren.x>.5){ vec2 wo=vec2(ax*br+vF.z*37.,y); float mp=log2(max(wx,wy)*1.43); vec4 wa=textureLod(uSpur,vec3(wo/13.,0.),max(0.,mp+5.3)), wb=textureLod(uSpur,vec3(wo.x/3.4,y/9.,0.),max(0.,mp+7.2)); fl=wa.r;
+          float ab=vA<.5?(y>H-3.?H-.9-y:st>.5?.85-yy:9.):H-.7-y, br2=vA<.5&&y<H-3.?in1(x,.62,.1):1.; // Regenläufer unter Fensterbänken und Traufe
+          if(ab>0.&&ab<3.) wandf*=1.-.20*smoothstep(0.,.3,wb.g-.36-ab*.14)*smoothstep(2.6,.2,ab)*br2; }
+        wandf*=(.88+.12*smoothstep(0.,2.5,y))*(1.-.10*smoothstep(H-2.2,H,y))*(.89+.20*fl);
         diffuseColor.rgb=wandf;
       } else diffuseColor.rgb*=.9+.2*step(.5,fract(vWP.y*3.))*(1.-smoothstep(.1,.4,fwidth(vWP.y*3.)));`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance+=vec3(1.,.72,.38)*gluehen*uNacht*.85;');

@@ -67,13 +67,13 @@ function wand(b: Bauer, w: Wand, art: Art, nr: number, seite: number) {
   // Kollision und Türöffnung
   const tor = art === 'tor' ? torMass(nr, seite as 1 | -1) : null, TOR_H = 2.9;
   if (tor) { w.sperre(0, tor.s0, 0, H); w.sperre(tor.s1, L, 0, H); w.sperre(tor.s0, tor.s1, TOR_H, H); } else if (ab) { w.sperre(ab, L, 0, H); w.sperre(0, ab, art === 'haupt' ? TUER_HOEHE : 4.8, H); } else w.sperre(0, L, 0, H);
-  const tafel = (s0: number, s1: number, y0: number, y1: number, f = CREME) => { if (s1 - s0 > 0.01 && y1 - y0 > 0.01) w.box((s0 + s1) / 2, y0, -0.09, s1 - s0, y1 - y0, 0.18, f, { stoff: P, verlauf: y0 < 0.6 }); };
+  const tafel = (s0: number, s1: number, y0: number, y1: number, f = CREME, traufe?: [number, number]) => { if (s1 - s0 > 0.01 && y1 - y0 > 0.01) w.box((s0 + s1) / 2, y0, -0.09, s1 - s0, y1 - y0, 0.18, f, { stoff: P, verlauf: y0 < 0.6, traufe }); };
   const fuge = (s: number, y0: number, y1: number) => w.box(s, y0, 0.0, 0.034, y1 - y0, 0.006, FUGE, { schatten: false, verlauf: false }), lage = (s0: number, s1: number, y: number) => w.box((s0 + s1) / 2, y - 0.017, 0, s1 - s0, 0.034, 0.006, FUGE, { schatten: false, verlauf: false });
   // Sockel und Dachkante
   if (tor) { sockel(w, 0, tor.s0); sockel(w, tor.s1, L); tafel(0, tor.s0, 0, TOR_H); tafel(tor.s1, L, 0, TOR_H); } else sockel(w, ab, L);
   attika(w, L, H);
   if (art === 'giebel') {
-    tafel(0, L, 0, H); const n = Math.max(1, Math.round(L / 2.4)); for (let i = 1; i < n; i++) fuge((i * L) / n, 0.34, H); for (const y of [4.2, 8.2, 12.2]) lage(0, L, y);
+    tafel(0, L, 0, H, CREME, [H - 0.1, 0]); const n = Math.max(1, Math.round(L / 2.4)); for (let i = 1; i < n; i++) fuge((i * L) / n, 0.34, H); for (const y of [4.2, 8.2, 12.2]) lage(0, L, y);
     return;
   }
   const feld = (s0: number, s1: number, klein: boolean, nurOben: boolean) => {
@@ -81,7 +81,7 @@ function wand(b: Bauer, w: Wand, art: Art, nr: number, seite: number) {
     let y = nurOben ? (tor ? TOR_H : art === 'haupt' ? TUER_HOEHE : 4.8) : 0;
     ETAGEN.forEach((f, e) => {
       if (nurOben && !e) return;
-      tafel(s0, s1, y, f + u); if (e) lage(s0, s1, f - 0.1); y = f + o;
+      for (let i = 0; i < n; i++) tafel(s0 + i * t, s0 + (i + 1) * t, y, f + u, CREME, art === 'haupt' && !e && i === 0 ? undefined : [f + u - 0.02, t / (t - 2 * rand)]); if (e) lage(s0, s1, f - 0.1); y = f + o;
       for (let i = 0; i < n; i++) {
         const a = s0 + i * t, zu = art === 'haupt' && !e && i === 0;
         if (zu) { tafel(a, a + t, f + u, f + o); continue; }
@@ -93,7 +93,7 @@ function wand(b: Bauer, w: Wand, art: Art, nr: number, seite: number) {
         }
       }
     });
-    tafel(s0, s1, y, H); lage(s0, s1, 12.2);
+    tafel(s0, s1, y, H, CREME, [H - 0.1, 0]); lage(s0, s1, 12.2);
   };
   if (ab) { feld(ab, L, false, false); feld(0, ab, false, true); } else if (tor) feld(0, L, false, true); else feld(0, L, art === 'schmal' || (art === 'eins' && nr % 3 === 0), false);
   // Regenrohr an einer Kante
@@ -118,6 +118,9 @@ function dach(b: Bauer, winter: boolean, r: () => number) {
   ganz.forEach(([x, z], i) => (i ? f.lineTo(x, -z) : f.moveTo(x, -z)));
   const X = LOCH.x + 0.12, h = new THREE.Path(); [[-X, LOCH.z0 - 0.12], [X, LOCH.z0 - 0.12], [X, LOCH.z1 + 0.12], [-X, LOCH.z1 + 0.12]].forEach(([x, z], i) => (i ? h.lineTo(x, -z) : h.moveTo(x, -z))); f.holes.push(h);
   b.form(new THREE.ShapeGeometry(f).rotateX(-Math.PI / 2), new THREE.Matrix4().makeTranslation(0, 12.5, 0), winter ? 0xeff3f6 : 0xb3ada0, { ...deko, stoff: 'erde', verlauf: false });
+  // Dieselbe Fläche von unten, nur für den Schatten: Das Schattenbild zeichnet Rückseiten, die Decke allein ließe die Sonne durchs Dach
+  const unten = new THREE.ShapeGeometry(f).rotateX(-Math.PI / 2).scale(1, -1, 1); unten.index!.array.reverse();
+  b.form(unten, new THREE.Matrix4().makeTranslation(0, 12.3, 0), 0xb3ada0, { ...deko, verlauf: false });
   // Aufbauten: Lüftung, Lichtkuppeln, Stiegenhauskopf, Photovoltaik
   for (const [x, z, br, t, ho] of [[-17, 3.5, 3.4, 2.6, 1.7], [17.5, 40.5, 4.2, 3, 1.5], [0, 40.6, 5, 3.2, 2.1], [17, -6, 2, 2, 1.1], [-28, 40, 2.4, 1.8, 1.2]] as number[][]) for (const zone of x ? ['aussen'] : ['aussen', 'dachhof']) b.in(zone, 'matt', () => { b.box(x, 12.5, z, br, ho, t, 0xc3c8ca, { ...deko, stoff: 'metall' }); b.box(x, 12.5 + ho, z, br + 0.2, 0.08, t + 0.2, 0x9ba2a5, { ...deko, stoff: 'metall' }); for (let i = 0; i < 6; i++) b.box(x, 12.8 + i * 0.13, z - t / 2 - 0.02, br * 0.6, 0.05, 0.05, 0x7e868a, { ...deko, schatten: false }); });
   for (let i = 0; i < 9; i++) { const x = [-29, 29, -18, 18, -18, 18, -8, 8, 28][i], z = [3.6, 3.6, 14, 14, 30, 30, 5, 5, 40][i]; b.box(x, 12.5, z, 1.3, 0.35, 1.3, 0xd6d9d8, deko); b.kugel(x, 12.82, z, 0.62, 0xcfe0e6, { ...deko, sy: 0.45, fein: 1 }); }
@@ -132,7 +135,7 @@ function turnsaaltrakt(b: Bauer, winter: boolean) {
     // Unterteil hell, darüber gelbe Tafeln, Lichtband
     const w = new Wand(b, [s * 26.7, 56.1], [s * 26.7, 83.5], s), n = 9, t = w.l / n;
     const zug = (W: Wand, l: number, band: boolean, k: number) => {
-      const q = (y0: number, y1: number, f: number, tief = 0.3) => W.box(l / 2, y0, -tief / 2, l, y1 - y0, tief, f, { ...M, verlauf: y0 < 0.6 });
+      const q = (y0: number, y1: number, f: number, tief = 0.3) => W.box(l / 2, y0, -tief / 2, l, y1 - y0, tief, f, { ...M, verlauf: y0 < 0.6, traufe: y1 > 8.9 ? [8.9, 0] : undefined });
       q(0, 2.6, CREME); q(2.6, band ? 5.2 : 9, GELB); if (band) q(7.3, 9, GELB); sockel(W, 0, l); attika(W, l, 9); W.box(l / 2, 2.58, 0.01, l + 0.014, 0.05, 0.05, 0xd0d4d3, { stoff: 'metall', verlauf: false });
       for (let i = 0; i <= k; i++) { const p = (i * l) / k; if (i && i < k) { W.box(p, 2.63, 0, 0.022, 2.57, 0.008, 0xb98a22, { schatten: false }); W.box(p, 7.3, 0, 0.022, 1.7, 0.008, 0xb98a22, { schatten: false }); W.box(p, 0.47, 0, 0.022, 2.11, 0.008, FUGE, { schatten: false }); } if (band && i < k) { W.fenster(p + l / k / 2, l / k - 0.16, 5.2, 7.3); W.box(p, 5.2, -0.1, 0.16, 2.1, 0.2, 0xdfe2e1, { stoff: 'metall', verlauf: false }); } }
     };

@@ -32,6 +32,11 @@ export class Lagen {
   private flecken: number[][] = [];
   /** Fleck Restschnee auf einer geräumten Fläche: ein Viereck mit einem von vier Bildern, das zum Rand hin körnig ausläuft */
   schnee(x: number, z: number, r: number, zufall: () => number, y = this.h(13)) { this.flecken.push([x, z, r * 1.6, zufall() * 6.283, 0.8 + zufall() * 0.7, Math.floor(zufall() * 4), 0.9 + zufall() * 0.1, y]); }
+  /** Fußspuren im Schnee entlang einer Linie: kleine schattige Abdrücke, abwechselnd links und rechts */
+  fussspur(g: P2[], zufall: () => number, y = this.h(13)) {
+    const k = new THREE.CatmullRomCurve3(g.map(([x, z]) => new THREE.Vector3(x, 0, z))), n = Math.round(k.getLength() / 0.62), p = new THREE.Vector3(), t = new THREE.Vector3();
+    for (let i = 0; i < n; i++) { const u = (i + (zufall() - 0.5) * 0.16) / n; if (u < 0) continue; k.getPointAt(u, p); k.getTangentAt(u, t); const s = (i % 2 ? 1 : -1) * (0.1 + zufall() * 0.03); this.flecken.push([p.x - t.z * s, p.z + t.x * s, 0.1, Math.atan2(-t.z, t.x) + (i % 2 ? -1 : 1) * 0.12 + (zufall() - 0.5) * 0.2, 1.9, Math.floor(zufall() * 4), 0.5 + zufall() * 0.12, y]); }
+  }
   private schneeNetz(): THREE.Mesh {
     const pos: number[] = [], uv: number[] = [], f: number[] = [], nor: number[] = [];
     for (const [x, z, r, w, lang, bild, hell, y] of this.flecken) {
@@ -64,7 +69,7 @@ export class Lagen {
   fertig(): THREE.Group {
     const gr = new THREE.Group();
     for (const [e, geos] of [...this.stapel].sort((a, b) => a[0] - b[0])) {
-      const m = new THREE.Mesh(mergeGeometries(geos), belege(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -e * 0.6, polygonOffsetUnits: -e * 6 }), { art: 'aussen', rand: true }));
+      const m = new THREE.Mesh(mergeGeometries(geos), belege(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -e * 0.6, polygonOffsetUnits: -e * 6 }), { art: 'aussen', rand: true, spuren: true }));
       geos.forEach((g) => g.dispose()); m.receiveShadow = true;  m.renderOrder = 0.6 - e * 0.02; /* zuletzt und von oben nach unten, damit Verdecktes nichts kostet */ m.matrixAutoUpdate = false; gr.add(m);
     }
     if (this.flecken.length) gr.add(this.schneeNetz());
@@ -104,7 +109,7 @@ export function wiese(bild: HTMLImageElement, zeit: Jahreszeit): THREE.Mesh {
   form.holes.push(new THREE.Path([[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([x, z]) => new THREE.Vector2(x, -z))));
   const geo = new THREE.ShapeGeometry(form).rotateX(-Math.PI / 2), p = geo.getAttribute('position'), uv = geo.getAttribute('uv') as THREE.BufferAttribute;
   for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + LUFT) / (2 * LUFT), 1 - (p.getZ(i) + LUFT) / (2 * LUFT));
-  const m = new THREE.Mesh(geo, belege(new THREE.MeshLambertMaterial({ map: t }), { art: 'aussen', stoff: zeit === 'winter' ? 'putz' : 'gras', trampel: zeit !== 'winter' }));
+  const m = new THREE.Mesh(geo, belege(new THREE.MeshLambertMaterial({ map: t }), { art: 'aussen', stoff: zeit === 'winter' ? 'schnee' : 'gras', trampel: true }));
   m.position.y = -0.02; m.receiveShadow = true; m.renderOrder = 0.8; m.updateMatrix(); m.matrixAutoUpdate = false;
   return m;
 }

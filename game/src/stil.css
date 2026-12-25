@@ -214,6 +214,8 @@ audio.medium { width: 100%; }
 .schloss-faecher { background: var(--papier2); border-radius: 12px; margin-bottom: 1rem; }
 .schloss-faecher .siegelstein { --farbe: var(--orange-dunkel); }
 .schloss-faecher .siegelstein.leer { background: #fff !important; }
+.schloss-steine div { display: grid; justify-items: center; }
+.schloss-steine small { font-size: .8rem; color: var(--leise); line-height: 1.2; }
 .schloss-faecher.offen .siegelstein { --farbe: var(--gut); transition: background .4s; }
 .briefpapier { white-space: pre-line; padding: 1.4rem 1.6rem; background: #fffdf6; border: 1px solid var(--linie); font-size: 1.08rem; line-height: 1.6; margin-bottom: 1rem; }
 
@@ -555,7 +557,8 @@ body.an-der-kapsel #hud { opacity: 0; visibility: hidden; }
 .touch #meldungen, .touch #tipp { left: calc(12px + var(--links)); right: auto; top: calc(var(--ziel-unten, 70px) + 6px + 2.1rem); bottom: auto; transform: none; }
 .touch #tipp { max-width: min(26rem, 100vw - 24px); text-align: left; padding: .5rem .9rem; }
 .touch.minispiel #tipp { top: calc(150px + var(--oben)); }
-.touch:has(.meldung-karte) #tipp { visibility: hidden; }
+body:has(.meldung-karte) #tipp { visibility: hidden; }
+body:is(.im-gespraech, .an-der-kapsel) #meldungen { visibility: hidden; }
 .touch.minispiel #aktion { visibility: visible; background: var(--orange); color: var(--tinte); border: 2px solid var(--tinte); border-radius: 50%; width: 104px; height: 104px; justify-content: center; }
 .touch.minispiel.fenster-offen #aktion { visibility: hidden; }
 .touch.minispiel #aktion::after { display: none; }

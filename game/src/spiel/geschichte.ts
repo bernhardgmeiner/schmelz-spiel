@@ -50,13 +50,13 @@ export const SEITEN: Seite[] = [
     teile: [
       z('Ich bin die Helga. Ich lege mein Lieblingsbuch in die Kapsel. Es fehlt mir jetzt schon.', 'I’m Helga. I’m putting my favourite book into the capsule. I miss it already.'),
       z('1998 bin ich 36. Dann lese ich es noch einmal und schaue, ob es noch stimmt.', 'In 1998 I’ll be 36. Then I’ll read it again and see if it’s still true.'),
-      z('Die Gerti schreibt am längsten von uns allen. Mein Siegel kommt an die erste Stelle.', 'Gerti’s taking longer over hers than any of us. My seal goes first.')],
+      z('Die Gerti schreibt am längsten von uns allen. Vor meinem Siegel kommt keines.', 'Gerti’s taking longer over hers than any of us. No seal comes before mine.')],
     gruss: [z('Du kommst wegen der Kapsel. Frau Brandl hat mich vorgewarnt.', 'You’ve come about the capsule. Frau Brandl did warn me.'),
       z('Ich habe ein Siegel, aber nicht die Seite dazu. Die liegt in drei Teilen irgendwo hier herinnen.', 'I’ve got a seal, but not the page that goes with it. That’s in three pieces, somewhere in this room.')],
     fragen: [
       [z('Warum haben Sie nie danach gesucht?', 'Why did you never look for it?'), z('Hab ich. Aber wer in einer Bibliothek ein Blatt Papier sucht, braucht Hilfe.', 'I did. But if you’re looking for one sheet of paper in a library, you need help.')],
       [z('Was steht auf der Seite?', 'What does the page say?'), z('Das wüsste ich selbst gern. Ich kenne nur den Buchstaben am Siegel.', 'I’d love to know. All I’ve seen is the letter on the seal.')]],
-    warten: z('Die Seite ist noch nicht ganz. Untersuch die Stationen hier herinnen, drei genügen.', 'The page isn’t complete yet. Have a go at the stations in here. Three will do.'),
+    warten: z('Die Seite ist noch nicht ganz. Bei jeder Aufgabe hier herinnen liegt ein Stück, drei genügen.', 'The page isn’t complete yet. There’s a piece with every task in here. Three will do.'),
     lesen: z('Lass sehen. „Ich lege mein Lieblingsbuch in die Kapsel. Es fehlt mir jetzt schon.“ Wer das geschrieben hat, hat gern gelesen.', 'Let me see. “I’m putting my favourite book into the capsule. I miss it already.” Whoever wrote that loved reading.'),
     woher: z('Das Siegel lag an meinem ersten Schultag in meinem Postfach. Ohne Namen, nur ein Zettel: Gut aufheben.', 'The seal was in my pigeonhole on my first day here. No name, just a note: keep it safe.'),
     spaeter: z('Der Zettel war also von ihr. Die Schrift hätte ich erkennen können, sie beschriftet jeden Schlüssel im Haus.', 'So that note was from her. I should’ve recognised the handwriting. She labels every key in the building.'),
@@ -66,13 +66,13 @@ export const SEITEN: Seite[] = [
     teile: [
       z('Ich bin der Franz. Von mir kommt ein Glasröhrchen mit Erde vom Schulhof hinein.', 'I’m Franz. I’m putting in a glass tube of soil from the schoolyard.'),
       z('Vielleicht kann man 1998 herausfinden, was alles drin ist. Ich weiß es nicht.', 'Maybe in 1998 someone can find out what’s in it. I don’t know.'),
-      z('Die Gerti sagt, sie liest ihre Seite beim Aufmachen als Erste vor. Mein Siegel ist das zweite.', 'Gerti says she’ll be the first to read her page aloud at the opening. My seal goes second.')],
+      z('Die Gerti sagt, sie liest ihre Seite beim Aufmachen als Erste vor. Mein Siegel kommt gleich nach dem von der Helga.', 'Gerti says she’ll be the first to read her page aloud at the opening. My seal goes right after Helga’s.')],
     gruss: [z('Einen Moment, ich schreibe das noch fertig. So. Du suchst eine Seite, richtig?', 'One moment, let me just finish writing this. There. You’re looking for a page, aren’t you?'),
       z('Das Siegel dazu liegt bei mir im Schrank. Die Seite selbst ist zerrissen und im Labor verteilt.', 'I’ve got the seal that goes with it in my cupboard. The page itself is in pieces, all over the lab.')],
     fragen: [
       [z('Haben Sie die Teile nie gesucht?', 'Didn’t you ever look for the pieces?'), z('Ich suche nichts ohne Methode. Und für diese Methode hat mir bisher die Zeit gefehlt.', 'I never search without a method. And I haven’t had time for this one yet.')],
       [z('Was ist das für ein Siegel?', 'What kind of seal is it?'), z('Messing, schätze ich. Ein C ist eingeprägt. Mehr sage ich erst, wenn ich die Seite gesehen habe.', 'Brass, I’d say. There’s a C stamped into it. I’ll tell you more once I’ve seen the page.')]],
-    warten: z('Noch unvollständig. Drei Stationen hier im Labor, dann passt das Blatt zusammen.', 'Still incomplete. Do three stations here in the lab and the page will fit together.'),
+    warten: z('Noch unvollständig. Drei richtige Ergebnisse hier im Labor, dann passt das Blatt zusammen.', 'Still incomplete. Get three correct results here in the lab and the page will fit together.'),
     lesen: z('„Ein Glasröhrchen mit Erde vom Schulhof.“ Eine Bodenprobe von 1973. Die hätte ich gern unter dem Mikroskop.', '“A glass tube of soil from the schoolyard.” A soil sample from 1973. I’d really like to get that under a microscope.'),
     woher: z('Das Siegel hing am Schlüssel für den Chemikalienschrank. Den Schlüssel habe ich aus dem Schulwartbüro bekommen.', 'The seal was hanging on the key to the chemicals cupboard. That key came from the caretaker’s office.'),
     spaeter: z('Sie hat das Siegel an meinen Schrankschlüssel gehängt, damit es jeden Tag jemand in der Hand hat. Kein schlechtes Versteck.', 'She hung the seal on my cupboard key so that somebody would pick it up every day. Not a bad hiding place.'),
@@ -82,13 +82,13 @@ export const SEITEN: Seite[] = [
     teile: [
       z('Ich bin die Brigitte. Ich gebe mein Rechenheft her. Auf Seite 12 ist ein Fehler, den hat niemand gefunden.', 'I’m Brigitte. I’m parting with my maths book. There’s a mistake on page 12 that nobody’s found.'),
       z('In 25 Jahren sage ich, welcher es ist. Vorher nicht.', 'In 25 years I’ll tell you what it is. Not before.'),
-      z('Neben mir schreibt die Gerti und hält die Hand davor. Mein Siegel kommt an die dritte Stelle.', 'Gerti’s writing next to me and hiding it with her hand. My seal goes third.')],
+      z('Neben mir schreibt die Gerti und hält die Hand davor. Mein Siegel sitzt zwischen dem vom Franz und dem vom Wolfgang.', 'Gerti’s writing next to me and hiding it with her hand. My seal sits between Franz’s and Wolfgang’s.')],
     gruss: [z('Ah, die Sache mit der Kapsel. Setz dich ruhig, wenn du willst.', 'Ah, the capsule. Take a seat if you like.'),
       z('Unter meiner Tischlade klebt ein Siegel. Die Seite dazu steckt in Teilen hier in der Klasse, und ich finde sie nicht.', 'There’s a seal stuck under my desk drawer. The page that goes with it is in pieces somewhere in this classroom, and I can’t find it.')],
     fragen: [
       [z('Seit wann klebt es dort?', 'How long has it been there?'), z('Länger, als ich hier unterrichte. Ich habe den Tisch übernommen und das Siegel gleich mit.', 'Longer than I’ve been teaching here. I took over the desk, and the seal came with it.')],
       [z('Haben Sie niemanden gefragt?', 'Didn’t you ask anyone?'), z('Doch. Die Antwort war jedes Mal: Lass es kleben.', 'I did. I always got the same answer: leave it where it is.')]],
-    warten: z('Da fehlt noch etwas. Drei Stationen hier in der Klasse, dann ist die Seite ganz.', 'There’s still something missing. Do three stations in this classroom and you’ll have the whole page.'),
+    warten: z('Da fehlt noch etwas. Löse drei Aufgaben hier in der Klasse, dann ist die Seite ganz. Lass dir Zeit.', 'There’s still something missing. Solve three tasks in this classroom and you’ll have the whole page. Take your time.'),
     lesen: z('„Auf Seite 12 ist ein Fehler, den hat niemand gefunden.“ Jetzt will ich dieses Heft sehen.', '“There’s a mistake on page 12 that nobody’s found.” Now I really want to see that book.'),
     fund: z('Das Siegel dazu klebt unter meiner Tischlade. Länger, als ich hier unterrichte.', 'The seal that goes with it is stuck under my desk drawer. It’s been there longer than I’ve been teaching here.'),
     woher: z('Gefragt habe ich übrigens Frau Brandl. Sie hat nur gesagt: Lass es kleben, das gehört dorthin.', 'It was Frau Brandl I asked, by the way. All she said was: leave it where it is, that’s where it belongs.'),
@@ -99,13 +99,13 @@ export const SEITEN: Seite[] = [
     teile: [
       z('Ich bin der Wolfgang. Ich lege ein Notenblatt hinein. Acht Takte, selbst geschrieben.', 'I’m Wolfgang. I’m putting in a sheet of music. Eight bars, all my own work.'),
       z('Gespielt hat es noch niemand. 1998 soll es jemand spielen, der es besser kann als ich.', 'Nobody’s played it yet. In 1998 I want someone to play it who’s better than me.'),
-      z('Die Gerti hat gefragt, ob man eine Seite später noch ändern darf. Darf man nicht. Mein Siegel ist das vierte.', 'Gerti asked if you’re allowed to change your page later on. You’re not. My seal goes fourth.')],
+      z('Die Gerti hat gefragt, ob man eine Seite später noch ändern darf. Darf man nicht. Mein Siegel kommt genau in die Mitte.', 'Gerti asked if you’re allowed to change your page later on. You’re not. My seal goes right in the middle.')],
     gruss: [z('Komm herein. Leise bitte, der Flügel ist frisch gestimmt.', 'Come in. Quietly, please, the piano’s just been tuned.'),
       z('Jemand hat ein Siegel in den Flügel gelegt, schon vor Jahren. Die Seite dazu ist in drei Stücken hier im Saal.', 'Someone put a seal inside the piano, years ago. The page that goes with it is in three pieces in this room.')],
     fragen: [
       [z('Hat das Siegel den Klang gestört?', 'Did the seal spoil the sound?'), z('Ein wenig, beim tiefen C. Ich habe es herausgenommen und aufgehoben.', 'A little, on the low C. I took it out and kept it.')],
       [z('Wer legt so etwas in einen Flügel?', 'Who puts something like that in a piano?'), z('Jemand mit einem Schlüssel zu diesem Saal. Das sind nicht viele.', 'Someone with a key to this room. There aren’t many of those.')]],
-    warten: z('Die Seite ist noch nicht ganz. Drei Stationen brauchst du. Eine Runde am Flügel zählt bei mir auch.', 'The page isn’t complete yet. You need three stations. A round on the piano counts too, as far as I’m concerned.'),
+    warten: z('Die Seite ist noch nicht ganz. Drei Aufgaben hier im Saal, mehr braucht es nicht. Eine Runde am Flügel zählt bei mir auch.', 'The page isn’t complete yet. Three tasks in this room, that’s all it takes. A round on the piano counts too, as far as I’m concerned.'),
     lesen: z('„Acht Takte, selbst geschrieben. Gespielt hat es noch niemand.“ Das spiele ich, sobald die Kapsel offen ist.', '“Eight bars, all my own work. Nobody’s played it yet.” I’ll play it as soon as the capsule’s open.'),
     fund: z('Das Siegel dazu hat jemand in den Flügel gelegt, schon vor Jahren.', 'Someone put the seal that goes with it inside the piano, years ago.'),
     woher: z('Einen Schlüssel zum Musiksaal haben nur zwei Leute. Ich bin die eine.', 'Only two people have a key to the music room. I’m one of them.'),
@@ -116,13 +116,13 @@ export const SEITEN: Seite[] = [
     teile: [
       z('Ich bin die Renate. Von mir ist die Zeitung von heute. Ich habe sie nicht gelesen, nur gefaltet.', 'I’m Renate. Mine’s today’s newspaper. I haven’t read it, I’ve only folded it.'),
       z('Wer sie 1998 aufschlägt, weiß mehr über heute als ich.', 'Whoever opens it in 1998 will know more about today than I do.'),
-      z('Die Gerti führt das Buch. Sie sagt, sie passt darauf auf, bis wir wiederkommen. Mein Siegel ist das fünfte.', 'Gerti’s in charge of the book. She says she’ll look after it until we come back. My seal goes fifth.')],
+      z('Die Gerti führt das Buch. Sie sagt, sie passt darauf auf, bis wir wiederkommen. Mein Siegel kommt gleich nach dem vom Wolfgang.', 'Gerti’s in charge of the book. She says she’ll look after it until we come back. My seal goes right after Wolfgang’s.')],
     gruss: [z('Du bist wegen 1998 hier. Das ist das Jahr, das in unserem Archiv fehlt.', 'You’re here about 1998. That’s the year that’s missing from our archive.'),
       z('Ich habe ein Siegel aus der Ausstellung genommen, als ich gemerkt habe, was es ist. Die Seite dazu ist in Teilen hier auf der Galerie.', 'I took a seal out of the exhibition when I realised what it was. The page that goes with it is in pieces up here in the gallery.')],
     fragen: [
       [z('Was heißt, das Jahr fehlt?', 'What do you mean, the year’s missing?'), z('Es gibt einen Ordner für 1998. Er ist leer. Jemand hat ihn trotzdem ordentlich beschriftet.', 'There’s a folder for 1998. It’s empty. Somebody labelled it very neatly all the same.')],
       [z('Warum lag das Siegel in der Ausstellung?', 'Why was the seal in the exhibition?'), z('Als Leihgabe ohne Namen. So etwas sollte man in meinem Fach nicht hinnehmen. Ich habe es trotzdem getan.', 'It was a loan with no name on it. A historian shouldn’t accept that. I did anyway.')]],
-    warten: z('Eine halbe Quelle ist keine Quelle. Drei Stationen hier oben, dann ist die Seite lesbar.', 'Half a source is no source at all. Do three stations up here and we’ll be able to read the page.'),
+    warten: z('Eine halbe Quelle ist keine Quelle. Hier oben gibt es zu vier Fragen etwas herauszufinden. Drei davon, und wir können die Seite lesen.', 'Half a source is no source at all. There are four questions up here to look into. Do three of them and we’ll be able to read the page.'),
     lesen: z('„Die Zeitung von heute. Ich habe sie nicht gelesen, nur gefaltet.“ Eine ungelesene Zeitung von 1973. Besser geht es nicht.', '“Today’s newspaper. I haven’t read it, I’ve only folded it.” An unread newspaper from 1973. It doesn’t get any better than that.'),
     fund: z('Das Siegel dazu lag in unserer Ausstellung. Ich habe es herausgenommen, als ich gemerkt habe, was es ist.', 'The seal that goes with it was in our exhibition. I took it out when I realised what it was.'),
     woher: z('Der Ordner für 1998 ist leer, aber in Blockschrift beschriftet. Dieselbe Schrift steht auf jedem Sicherungskasten im Haus.', 'The folder for 1998 is empty, but it’s labelled in block capitals. You’ll find the same writing on every fuse box in the building.'),
@@ -133,13 +133,13 @@ export const SEITEN: Seite[] = [
     teile: [
       z('Ich bin der Karl. Ich gebe Sonnenblumenkerne in einem Kuvert dazu.', 'I’m Karl. I’m putting in an envelope of sunflower seeds.'),
       z('Ich will wissen, ob sie nach 25 Jahren noch aufgehen. Bitte einsetzen und gießen.', 'I want to know if they’ll still grow after 25 years. Please plant them and water them.'),
-      z('Die Gerti will einmal weit weg. Ich bleibe lieber da. Mein Siegel kommt an die sechste Stelle.', 'Gerti wants to go far away one day. I’d rather stay here. My seal goes sixth.')],
+      z('Die Gerti will einmal weit weg. Ich bleibe lieber da. Nach meinem Siegel kommt nur noch eines.', 'Gerti wants to go far away one day. I’d rather stay here. There’s only one seal after mine.')],
     gruss: [z('Grüß dich. Du schaust aus, als würdest du etwas suchen.', 'Hello there. You look as if you’ve lost something.'),
       z('Ich hab beim Umgraben eine Blechdose gefunden, mit einem Siegel drin. Die Seite dazu liegt in drei Teilen im Garten.', 'I dug up a tin with a seal in it. The page that goes with it is in three pieces, here in the garden.')],
     fragen: [
       [z('Waren Sie 1998 schon hier?', 'Were you already here in 1998?'), z('Freilich. Das Fest war angekündigt, die Bänke sind schon gestanden. Am nächsten Tag hat es geheißen: abgesagt.', '’Course I was. They’d announced the celebration, the benches were already out. Next day they told us it was off.')],
       [z('Wo war die Dose?', 'Where was the tin?'), z('Beim hinteren Hochbeet, eine Spatentiefe unten. Die Dose war nicht alt, das hat mich gewundert.', 'By the raised bed at the back, one spade deep. The tin wasn’t old. That’s what surprised me.')]],
-    warten: z('Das braucht noch. Drei Stationen im Garten, dann hast du die Seite beisammen.', 'Give it a bit longer. Three stations in the garden and you’ll have your page.'),
+    warten: z('Das braucht noch. Zwischen den Beeten warten vier Aufgaben. Wenn du drei hast, hast du die Seite beisammen.', 'Give it a bit longer. There are four tasks waiting among the beds. Do three and you’ll have your page.'),
     lesen: z('„Sonnenblumenkerne. Bitte einsetzen und gießen.“ Das mach ich. Versprechen kann ich nichts, aber ich setz sie ein.', '“Sunflower seeds. Please plant them and water them.” I will. Can’t promise anything, but in they go.'),
     fund: z('Das Siegel dazu hab ich beim Umgraben gefunden, in einer Blechdose.', 'I dug up the seal that goes with it. It was in a tin.'),
     woher: z('Wer die Dose vergraben hat, hat gewusst, wo ich jedes Frühjahr umgrabe. Das wissen nur Leute vom Haus.', 'Whoever buried the tin knew where I dig every spring. Only people from the school would know that.'),
@@ -150,13 +150,13 @@ export const SEITEN: Seite[] = [
     teile: [
       z('Ich bin die Monika. Ich lege mein Springseil hinein. Der eine Griff ist geklebt.', 'I’m Monika. I’m putting in my skipping rope. One of the handles has been glued.'),
       z('Mit 36 kann ich sicher nicht mehr so springen. Aber ich probiere es beim Aufmachen.', 'I bet I won’t be able to skip like this when I’m 36. But I’ll have a go at the opening.'),
-      z('Die Gerti hat gesagt, wer 1998 nicht kommt, ist feig. Mein Siegel ist das letzte.', 'Gerti said anyone who doesn’t turn up in 1998 is a coward. My seal goes last.')],
+      z('Die Gerti hat gesagt, wer 1998 nicht kommt, ist feig. Mein Siegel macht den Schluss.', 'Gerti said anyone who doesn’t turn up in 1998 is a coward. My seal goes last.')],
     gruss: [z('Hallo. Du kommst von Frau Brandl, oder? Sie hat gesagt, dass jemand fragen wird.', 'Hi. Frau Brandl sent you, didn’t she? She said somebody would come asking.'),
       z('Im Erste-Hilfe-Koffer war ein Siegel, ganz unten. Die Seite dazu ist zerrissen und liegt irgendwo im Turnsaal.', 'There was a seal in the first-aid kit, right at the bottom. The page that goes with it is torn up and somewhere in the gym.')],
     fragen: [
       [z('Wie kommt ein Siegel in den Koffer?', 'How does a seal get into the kit?'), z('Das frage ich mich auch. Ich kontrolliere ihn jede Woche, und eines Tages war es da.', 'That’s what I’d like to know. I check it every week, and one day there it was.')],
       [z('Haben Sie es jemandem gezeigt?', 'Have you shown it to anyone?'), z('Nur Frau Brandl. Sie hat gesagt, ich soll es gut aufheben, und ist gegangen.', 'Only Frau Brandl. She told me to keep it safe and walked off.')]],
-    warten: z('Noch nicht ganz. Drei Stationen brauchst du hier. Eine Runde Freiwürfe zählt auch als eine.', 'Not quite. You need three stations here. A round of free throws counts as one.'),
+    warten: z('Noch nicht ganz. Drei Aufgaben hier im Turnsaal, dann hast du alle Stücke. Eine Runde Freiwürfe zählt als eine.', 'Not quite. Three tasks here in the gym and you’ll have all the pieces. A round of free throws counts as one.'),
     lesen: z('„Mein Springseil. Der eine Griff ist geklebt.“ Und sie wollte mit 36 noch einmal springen. Das gefällt mir.', '“My skipping rope. One of the handles has been glued.” And she wanted to have another go at 36. I like that.'),
     fund: z('Das Siegel dazu war im Erste-Hilfe-Koffer, ganz unten.', 'The seal that goes with it was in the first-aid kit, right at the bottom.'),
     woher: z('Den Koffer füllt außer mir nur eine Person auf. Sie hat für jede Tür hier einen Schlüssel.', 'There’s only one other person who restocks that kit. She’s got a key to every door in the place.'),
@@ -168,7 +168,7 @@ export const SEITEN: Seite[] = [
 /** Das Deckblatt (Vorplatz) und Frau Brandls eigene Seite (Atrium): je drei Teile, aber kein Siegel. */
 const DECKBLATT: [Zweisprachig, Zweisprachig, Zweisprachig] = [
   z('Kapselbuch der 1A. Verschlossen im Juni 1973. Zu öffnen im Juni 1998.', 'Capsule book of class 1A. Sealed in June 1973. To be opened in June 1998.'),
-  z('Sieben Siegel. Sieben Kinder hüten je eines. Jede Seite nennt die Stelle ihres Siegels am Schloss. Das Buch führt G. B.', 'Seven seals. Seven children keep one each. Every page says where its seal goes on the lock. The book is kept by G. B.'),
+  z('Sieben Siegel. Sieben Kinder hüten je eines. Auf jeder Seite steht, wo ihr Siegel am Schloss sitzt. Das Buch führt G. B.', 'Seven seals. Seven children keep one each. Every page tells you where its seal sits on the lock. The book is kept by G. B.'),
   z('Auf der Rückseite steht mit Bleistift, in neuerer Schrift: Bibliothek, Labor, Klasse, Musiksaal, Galerie, Garten, Turnsaal.', 'On the back, in pencil and written much later: library, lab, classroom, music room, gallery, garden, gym.'),
 ];
 const GERTI: [Zweisprachig, Zweisprachig, Zweisprachig] = [
@@ -187,7 +187,6 @@ const HALTUNG: Record<'feig' | 'verstehe' | 'warum', Zweisprachig> = {
   warum: z('Du wolltest wissen, warum ich es erst jetzt erzähle. Weil jemand gefragt hat.', 'You wanted to know why I’m only telling it now. Because someone asked.'),
 };
 
-const ORDNUNG = { de: ['erste', 'zweite', 'dritte', 'vierte', 'fünfte', 'sechste', 'siebte'], en: ['1', '2', '3', '4', '5', '6', '7'] };
 const ZAHL = { de: ['null', 'ein', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben'], en: ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'] };
 /** Zu dieser Person schickt Frau Brandl zuerst (Seite 1, gleich beim Atrium). */
 const ERSTE = 'bibliothek';
@@ -564,8 +563,8 @@ export class Geschichte {
         return b;
       }));
       steine.replaceChildren(...vorrat.map((v) => {
-        const b = el('button', `siegelstein ${v.da ? '' : 'leer'}`, el('span', '', v.da ? v.b : ''));
-        b.type = 'button'; b.disabled = !v.da; b.setAttribute('aria-label', v.b);
+        const kind = SEITEN.find((a) => a.buchstabe === v.b)!.kind.split(' ')[0], b = el('button', `siegelstein ${v.da ? '' : 'leer'}`, el('span', '', v.da ? v.b : ''));
+        b.type = 'button'; b.disabled = !v.da; b.setAttribute('aria-label', v.b); b.setAttribute('aria-description', kind);
         b.onclick = () => {
           klang.klick(); v.da = false; gelegt.push({ b: v.b, i: v.i }); zeichne(v.i);
           if (gelegt.length < WORT.length) return;
@@ -574,14 +573,17 @@ export class Geschichte {
             faecher.classList.add('offen');
             setTimeout(() => { w.schliessen(); this.nachAenderung(); this.finale(); }, 900);
           } else {
-            klang.falsch(); text.textContent = x.schlossFalsch;
-            setTimeout(() => { vorrat.forEach((y) => { y.da = true; }); gelegt = []; zeichne(0); }, 700);
+            // Was vorne schon stimmt, bleibt liegen: Man sucht ab der ersten falschen Stelle weiter
+            const n = gelegt.findIndex((g, i) => g.b !== WORT[i]);
+            klang.falsch(); text.textContent = x.schlossFalsch(n);
+            setTimeout(() => { gelegt = gelegt.slice(0, n); vorrat.forEach((y) => { y.da = !gelegt.some((g) => g.i === y.i); }); zeichne(vorrat.findIndex((y) => y.da)); }, 700);
           }
         };
-        return b;
+        return el('div', '', b, el('small', '', kind));
       }));
       // Tastatur: Der Fokus bleibt bei den Steinen
-      if (fokus >= 0) ((steine.children[fokus] as HTMLButtonElement).disabled ? steine.querySelector<HTMLElement>('button:not(:disabled)') : (steine.children[fokus] as HTMLElement))?.focus();
+      const alle = steine.querySelectorAll('button');
+      if (fokus >= 0) (alle[fokus].disabled ? steine.querySelector<HTMLElement>('button:not(:disabled)') : alle[fokus])?.focus();
     };
     zeichne();
     const nach = el('details', 'schloss-buch', el('summary', '', x.schlossBuch), el('ul', '', ...[...SEITEN].sort((p, q) => p.kind.localeCompare(q.kind)).map((a) => el('li', '', el('b', '', a.buchstabe), el('span', '', `${a.kind}: ${l(a.teile[2]).split('. ').slice(-1)[0]}`)))));
@@ -694,18 +696,18 @@ export class Geschichte {
     } });
     const stempel = el('div', 'stempel', el('span', '', a.buchstabe));
     stempel.style.setProperty('--farbe', bereich(a.id).farbe);
-    w.inhalt.append(stempel, el('p', 'siegel-text', x.siegelText(c.name, l(ORDNUNG)[a.stelle - 1])), siegelLeiste());
+    w.inhalt.append(stempel, el('p', 'siegel-text', x.siegelText(c.name, a.kind.split(' ')[0])), siegelLeiste());
     const b = knopf(x.weiter, 'haupt', w.schliessen);
     w.fuss.append(b); setTimeout(() => b.focus(), 30);
   }
 }
 
-/** Die sieben Plätze am Schloss, besetzt mit den Siegeln, die man schon hat. */
+/** Die Siegel, die man schon hat, in der Reihenfolge, in der man sie bekommen hat: Die richtige verrät erst das Schloss. */
 export function siegelLeiste(): HTMLElement {
-  return el('div', 'siegel-leiste', ...[...SEITEN].sort((p, q) => p.stelle - q.stelle).map((a) => {
-    const da = stand.siegel.includes(a.id);
-    const s = el('div', `siegelstein ${da ? '' : 'leer'}`, el('span', '', da ? a.buchstabe : ''));
-    s.title = da ? bereichName(a.id) : '';
+  return el('div', 'siegel-leiste', ...SEITEN.map((_, i) => SEITEN.find((a) => a.id === (stand.kapsel ? SEITEN[i].id : stand.siegel[i]))).map((a) => {
+    const s = el('div', `siegelstein ${a ? '' : 'leer'}`, el('span', '', a?.buchstabe ?? ''));
+    if (!a) return s;
+    s.title = bereichName(a.id);
     s.style.setProperty('--farbe', bereich(a.id).farbe);
     return s;
   }));
@@ -726,11 +728,13 @@ export function kapselbuch(g: Geschichte): HTMLElement {
   if (!stand.gesprochen.includes('brandl')) { kasten.append(el('p', 'hilfe', x.buchFehlt)); return kasten; }
   interface Blatt { id: string; kopf: string; name: string; teile: Zweisprachig[]; da: number; siegel?: Seite; info: string }
   const ort = (a: Seite) => `${bereichName(a.id)}, ${figur(a.figur).name}`;
+  // Gefundenes zuerst, dann das Nächste: So verrät das Buch die Reihenfolge am Schloss nicht
+  const rang = (a: Seite) => (stand.siegel.includes(a.id) ? stand.siegel.indexOf(a.id) : g.teile(a.id) ? 10 - g.teile(a.id) : g.kennt(a.id) ? 11 : 12);
   const blaetter: Blatt[] = [
     { id: 'vorplatz', kopf: x.deckblatt, name: '', teile: DECKBLATT, da: g.teile('vorplatz'), info: g.ganz('vorplatz') ? x.buchGanz : x.buchWo(bereichName('vorplatz')) },
-    ...[...SEITEN].sort((p, q) => p.stelle - q.stelle).map((a): Blatt => {
+    ...[...SEITEN].sort((p, q) => rang(p) - rang(q) || p.kind.localeCompare(q.kind)).map((a): Blatt => {
       const da = g.teile(a.id), hat = stand.siegel.includes(a.id);
-      return { id: a.id, kopf: x.buchSeite(a.stelle), name: da ? a.kind : '', teile: a.teile, da, siegel: hat ? a : undefined,
+      return { id: a.id, kopf: hat || da || g.kennt(a.id) ? bereichName(a.id) : x.buchSeite, name: da ? a.kind : '', teile: a.teile, da, siegel: hat ? a : undefined,
         info: hat ? x.buchSiegelDa(a.buchstabe) : da === 3 ? x.buchSiegelBei(ort(a)) : g.kennt(a.id) ? (g.leer(a.id) ? x.buchFrag(ort(a)) : x.buchWo(ort(a))) : x.buchKeineSpur };
     }),
     { id: 'atrium', kopf: stand.wende ? x.seiteBrandl : x.seiteOhneNamen, name: stand.wende ? 'Gerti B.' : '', teile: GERTI, da: g.teile('atrium'),

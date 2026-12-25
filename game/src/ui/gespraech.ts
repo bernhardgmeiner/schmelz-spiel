@@ -6,7 +6,7 @@ import { l, t } from '../i18n';
 import { stand } from '../kern/stand';
 import { klang, setzeSprechen } from '../kern/ton';
 import type { Charakter, Zweisprachig } from '../spiel/orte';
-import { el, istOben, knopf, oeffneFenster } from './dom';
+import { el, istOben, knopf, oeffneFenster, raeumePapier } from './dom';
 
 export interface Antwort {
   text: Zweisprachig;
@@ -36,7 +36,7 @@ export { sagt };
 export function sprich(c: Charakter, schritte: Schritt[], ende: () => void = () => {}, art: Gespraechsart = 'schulter', fest = false) {
   const offen = [...schritte];
   let zeichen = 0, timer = 0, fertig = false, ganz = '', waehlt = false;
-  beiGespraech(c, art); setzeSprechen(true);
+  beiGespraech(c, art); setzeSprechen(true); raeumePapier();
   const w = oeffneFenster({ titel: c.name, klasse: 'gespraech', zubar: !fest, beiZu: () => { clearInterval(timer); document.removeEventListener('keydown', taste); setzeSprechen(false); beiGespraech(null, art); if (fertig) ende(); } });
   const name = w.wurzel.querySelector('.fenster-titel') as HTMLElement;
   const text = el('p', 'gespraech-text'), wahl = el('div', 'gespraech-wahl');

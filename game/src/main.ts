@@ -564,7 +564,7 @@ function buehne(sofort = false) {
     const f = bewohner.find((x) => x.c.id === a.figur)!;
     if (geschichte.alleAmDach) { const [x, z] = DACHRUNDE[i]; stelleFigur(f, [x, DACH_Y, z], Math.atan2(kx - x, kz - z) + Math.PI); } else stelleFigur(f);
   });
-  kapsel.siegel([...SEITEN].sort((p, q) => p.stelle - q.stelle).map((a) => stand.siegel.includes(a.id)));
+  kapsel.siegel(stand.kapsel);
   nachlass.zeige(geschichte.fertig);
   if (sofort) kapsel.setze(stand.kapsel && !!stand.entscheidung && !geschichte.fertig, true);
 }
@@ -802,7 +802,7 @@ function freieKamera(dt: number, zeit: number) {
       const d = 1.9, halbB = d * Math.tan(THREE.MathUtils.degToRad(fov / 2)) * kamera.aspect, seite = hoch ? 0 : halbB * 0.42;
       kZiel.set(x + seite, y + 1.75, z + d); kBlick.set(x + seite, y + (hoch ? 1.05 : 1.38), z);
     } else if (kapselSicht === 'ding') {
-      kZiel.set(x + 0.12, y + 1.98, z + (hoch ? 1.75 : 1.6)); kBlick.set(x, y + (hoch ? 1.45 : 1.56), z + 0.1);
+      kZiel.set(x + 0.1, y + 1.93, z + (hoch ? 1.5 : 1.18)); kBlick.set(x, y + (hoch ? 1.4 : 1.47), z + 0.06);
     } else if (kapselSicht === 'sprecher') {
       const f = bewohner.find((b) => b.c === gespraech) ?? bewohner.find((b) => b.c.id === 'brandl')!;
       kZiel.set(f.pos.x * 0.65, f.pos.y + 1.62, f.pos.z + (hoch ? 2.4 : 2.0)); kBlick.set(f.pos.x, f.pos.y + (hoch ? 1.15 : 1.36), f.pos.z);

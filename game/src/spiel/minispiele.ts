@@ -8,7 +8,7 @@ import type { Spieler } from '../spieler';
 import { l, sprache, t } from '../i18n';
 import { ABZEICHEN_AB, type Abzeichen } from '../fortschritt';
 import { bestwert, speichere, stand } from '../kern/stand';
-import { klang, klavier, tonStart } from '../kern/ton';
+import { klang, klavier, laut, tonStart } from '../kern/ton';
 import { el, knopf, oeffneFenster, symbol } from '../ui/dom';
 import { BODEN, FREIWURF_Z, STADION } from '../welt/masse';
 import { KORB } from '../welt/turnsaal';
@@ -23,8 +23,8 @@ export const SPIELNAMEN: Record<string, Zweisprachig> = {
 };
 const ANLEITUNG: Record<string, { pc: Zweisprachig; touch: Zweisprachig }> = {
   freiwurf: {
-    pc: { de: 'Zehn Würfe. Halte E, die Leertaste oder die Maustaste, bis der Balken im grünen Feld ist, dann lass los. Treffer in Serie zählen mehr.', en: 'Ten shots. Hold E, space or the mouse button until the bar is in the green zone, then let go. Baskets in a row score more.' },
-    touch: { de: 'Zehn Würfe. Halte den Aktionsknopf, bis der Balken im grünen Feld ist, dann lass los. Treffer in Serie zählen mehr.', en: 'Ten shots. Hold the action button until the bar is in the green zone, then let go. Baskets in a row score more.' },
+    pc: { de: 'Zehn Würfe von fünf Plätzen. Halte E, die Leertaste oder die Maustaste, bis der Balken im grünen Feld ist, dann lass los. Der Freiwurf zählt 1, aus dem Feld 2, von hinter der roten Linie 3. Wer genau in die Mitte trifft, bekommt einen Punkt dazu.', en: 'Ten shots from five spots. Hold E, space or the mouse button until the bar is in the green zone, then let go. A free throw scores 1, a shot from the field 2, from behind the red line 3. Hit the exact middle for an extra point.' },
+    touch: { de: 'Zehn Würfe von fünf Plätzen. Halte den Aktionsknopf, bis der Balken im grünen Feld ist, dann lass los. Der Freiwurf zählt 1, aus dem Feld 2, von hinter der roten Linie 3. Wer genau in die Mitte trifft, bekommt einen Punkt dazu.', en: 'Ten shots from five spots. Hold the action button until the bar is in the green zone, then let go. A free throw scores 1, a shot from the field 2, from behind the red line 3. Hit the exact middle for an extra point.' },
   },
   lauf: {
     pc: { de: 'Eine Runde durch alle Tore. Halte E oder die Leertaste für einen Sprint. Die Ausdauer erholt sich, wenn du loslässt.', en: 'One lap through all the gates. Hold E or space to sprint. Your stamina recovers when you let go.' },
@@ -133,18 +133,32 @@ export class Minispiele {
 }
 
 // ---------- Freiwurf ----------
-const WINKEL = (58 * Math.PI) / 180, G = 9.81, ZIEL = 0.66, ZONE = 0.075;
+const WINKEL = (58 * Math.PI) / 180, G = 9.81, ZIEL = 0.66;
+/** Fünf Plätze zu je zwei Würfen: Ort am Boden und Punkte. Die rote Linie liegt sechs Meter vor dem Korb. */
+const PLAETZE: [x: number, z: number, punkte: number][] = [[0, FREIWURF_Z, 1], [-3.1, 78.2, 2], [3.1, 78.2, 2], [-4.4, 76.1, 3], [0, 74.25, 3]];
 
 function freiwurf({ szene, kamera, spieler, eingabe }: Umfeld): Lauf {
-  spieler.versetze([0, BODEN, FREIWURF_Z], Math.PI);
   spieler.steuerbar = false; spieler.kameraFrei = true;
   const ball = new THREE.Mesh(new THREE.SphereGeometry(0.12, 18, 12), new THREE.MeshPhongMaterial({ color: 0xe07a2c, shininess: 12 }));
   // Abwurf über der Stirn, so hoch die Arme der Figur reichen; die Baukastenfigur wirft wie bisher neben dem Kopf
   const f = spieler.figur, neu = !!f.neu, hoch = neu ? augenhoehe(f) : 1.5;
-  const hand = neu ? new THREE.Vector3(-0.05, BODEN + Math.min(1.98, hoch + 0.42), FREIWURF_Z + 0.34) : new THREE.Vector3(0.18, BODEN + 1.95, FREIWURF_Z + 0.3);
-  const brust = new THREE.Vector3(-0.02, BODEN + hoch - 0.42, FREIWURF_Z + 0.34), stirn = new THREE.Vector3(-0.05, BODEN + hoch + 0.2, FREIWURF_Z + 0.24);
-  const wurf: Wurf | undefined = neu ? { ball: new THREE.Vector3().copy(brust), hoch: 0, frei: 0, knie: 0 } : undefined;
-  if (wurf) { f.wurf = wurf; blickZu(f, new THREE.Vector3(KORB.x, KORB.y, KORB.z)); }
+  const hand = new THREE.Vector3(), brust = new THREE.Vector3(), stirn = new THREE.Vector3(), hin = new THREE.Vector3(), quer = new THREE.Vector3(), platz = new THREE.Vector3(), kOrt = new THREE.Vector3(), kBlick = new THREE.Vector3();
+  let D = 0, ideal = 0, wert = 1, kZeit = 9;
+  /** Zum nächsten Platz gehen: Alle Maße hängen an der Richtung zum Korb */
+  const stelle = (n: number) => {
+    const [x, z, p] = PLAETZE[n]; wert = p; platz.set(x, BODEN, z);
+    hin.set(KORB.x - x, 0, KORB.z - z).normalize(); quer.set(hin.z, 0, -hin.x);
+    const setze = (v: THREE.Vector3, q: number, h: number, w: number) => v.copy(platz).addScaledVector(quer, q).addScaledVector(hin, w).setY(BODEN + h);
+    if (neu) setze(hand, -0.05, Math.min(1.98, hoch + 0.42), 0.34); else setze(hand, 0.18, 1.95, 0.3);
+    setze(brust, -0.02, hoch - 0.42, 0.34); setze(stirn, -0.05, hoch + 0.2, 0.24);
+    D = Math.hypot(KORB.x - hand.x, KORB.z - hand.z);
+    ideal = Math.sqrt((G * D * D) / (2 * Math.cos(WINKEL) ** 2 * (D * Math.tan(WINKEL) - (KORB.y - hand.y))));
+    spieler.versetze([x, BODEN, z], Math.atan2(-hin.x, -hin.z)); kZeit = 0;
+    if (wurf) blickZu(f, new THREE.Vector3(KORB.x, KORB.y, KORB.z));
+  };
+  const wurf: Wurf | undefined = neu ? { ball: new THREE.Vector3(), hoch: 0, frei: 0, knie: 0 } : undefined;
+  stelle(0); kZeit = 9;
+  if (wurf) { wurf.ball.copy(brust); f.wurf = wurf; }
   /** Zeit seit dem Loslassen der Taste, bis die Arme gestreckt sind und der Ball fliegt */
   const STRECKEN = 0.1; let streckt = 0;
   const glatt = (x: number) => THREE.MathUtils.smoothstep(x, 0, 1);
@@ -152,15 +166,26 @@ function freiwurf({ szene, kamera, spieler, eingabe }: Umfeld): Lauf {
     if (!wurf) { ball.position.copy(hand); return; }
     const ziel = ladend ? glatt(kraft / 0.3) : 0; wurf.frei = 0;
     wurf.hoch += (ziel - wurf.hoch) * (ladend ? 1 : Math.min(1, dt * 7)); wurf.knie = 0.1 * glatt(kraft / 0.5) * wurf.hoch;
-    ball.position.lerpVectors(brust, stirn, wurf.hoch); ball.position.z += Math.sin(wurf.hoch * Math.PI) * 0.09; ball.position.y -= wurf.knie;
+    ball.position.lerpVectors(brust, stirn, wurf.hoch); ball.position.addScaledVector(hin, Math.sin(wurf.hoch * Math.PI) * 0.09); ball.position.y -= wurf.knie;
     wurf.ball.copy(ball.position);
   };
   szene.add(ball);
-  const D = Math.hypot(KORB.x - hand.x, KORB.z - hand.z), H = KORB.y - hand.y;
-  const ideal = Math.sqrt((G * D * D) / (2 * Math.cos(WINKEL) ** 2 * (D * Math.tan(WINKEL) - H)));
+  // Das Netz zuckt beim Treffer nach und schwingt aus
+  const netz = szene.getObjectByName('korbnetz'); let zuckt = 9;
+  const bewegeNetz = (dt: number) => {
+    if (!netz || zuckt > 1.2) return;
+    zuckt += dt; const a = zuckt > 1.2 ? 0 : Math.exp(-zuckt * 4.5) * Math.cos(zuckt * 17);
+    netz.scale.set(1 + a * 0.16, 1 - a * 0.3, 1 + a * 0.16); netz.updateMatrix(); netz.updateMatrixWorld(true);
+  };
   const v = new THREE.Vector3(), von = new THREE.Vector3();
-  let wuerfe = 0, punkte = 0, serie = 0, kraft = 0, ladend = false, fliegt = false, treffer = false, beruehrt = false, pause = 0.4, flugzeit = 0;
-  const text = () => { zahl().textContent = String(punkte); unten().textContent = l({ de: `Wurf ${Math.min(10, wuerfe + 1)} von 10${serie > 1 ? ` · Serie ${serie}` : ''}`, en: `Shot ${Math.min(10, wuerfe + 1)} of 10${serie > 1 ? ` · streak ${serie}` : ''}` }); };
+  let wuerfe = 0, punkte = 0, serie = 0, kraft = 0, ladend = false, fliegt = false, treffer = false, beruehrt = false, pause = 0.4, flugzeit = 0, genau = false;
+  // Ab drei Treffern hintereinander wird es etwas schneller und enger
+  const zone = () => (serie >= 3 ? 0.06 : 0.075), tempo = () => (serie >= 3 ? 1 : 0.85);
+  const text = () => {
+    zahl().textContent = String(punkte); const n = Math.min(10, wuerfe + 1);
+    unten().textContent = treffer ? (genau ? l({ de: `Genau in die Mitte: ${wert} + 1`, en: `Exact middle: ${wert} + 1` }) : `+ ${wert}`)
+      : l({ de: `Wurf ${n} von 10 · zählt ${wert}${serie > 1 ? ` · Serie ${serie}` : ''}`, en: `Shot ${n} of 10 · scores ${wert}${serie > 1 ? ` · streak ${serie}` : ''}` });
+  };
   const SCHRITT = 1 / 120;
   let rest = 0;
   const fliege = (dt: number) => {
@@ -172,7 +197,7 @@ function freiwurf({ szene, kamera, spieler, eingabe }: Umfeld): Lauf {
     if (!treffer && v.y < 0 && vorherY >= KORB.y && ball.position.y < KORB.y) {
       const d = Math.hypot(ball.position.x - KORB.x, ball.position.z - KORB.z);
       if (d < 0.25) {
-        treffer = true; serie++; punkte += Math.min(3, serie); klang.korb();
+        treffer = true; genau = d < 0.07 && !beruehrt; serie++; punkte += wert + (genau ? 1 : 0); klang.korb(); zuckt = 0; if (serie === 3) laut.applaus(); text();
         v.x *= 0.15; v.z *= 0.15; v.y *= 0.6;
       } else if (d < 0.46 && !beruehrt) { beruehrt = true; klang.ring(); v.y = 2.2; v.z = (ball.position.z - KORB.z) * 4; v.x = (Math.random() - 0.5) * 2; }
     }
@@ -185,8 +210,11 @@ function freiwurf({ szene, kamera, spieler, eingabe }: Umfeld): Lauf {
       // Am Handy im Querformat ist der Korb sonst nur ein paar Pixel groß
       const flach = innerHeight < 520 && innerWidth > innerHeight, fov = flach ? 40 : spieler.sichtfeld;
       if (Math.abs(kamera.fov - fov) > 0.01) { kamera.fov = fov; kamera.updateProjectionMatrix(); }
-      kamera.position.set(1.25, BODEN + 2.3, FREIWURF_Z - 3.3);
-      kamera.lookAt(-0.05, BODEN + (flach ? 2.2 : 1.9), KORB.z);
+      // Beim Platzwechsel zieht die Kamera nach
+      kZeit += dt; bewegeNetz(dt); const nach = kZeit > 1.4 || stand.einst.ruhig ? 1 : 1 - Math.exp(-dt * 6);
+      kOrt.lerp(new THREE.Vector3().copy(platz).addScaledVector(quer, 1.25).addScaledVector(hin, -3.3).setY(BODEN + 2.3), nach);
+      kBlick.lerp(new THREE.Vector3(KORB.x, BODEN + (flach ? 2.2 : 2.15), KORB.z).addScaledVector(quer, -0.05), nach);
+      kamera.position.copy(kOrt); kamera.lookAt(kBlick);
       const { arme: arm, ellbogen } = f;
       if (!neu) { arm[0].rotation.set(2.45, 0, 0.12); arm[1].rotation.set(2.55, 0, -0.05); ellbogen[0].rotation.set(0.5, 0, 0); ellbogen[1].rotation.set(0.35, 0, 0); }
       pause = Math.max(0, pause - dt);
@@ -201,27 +229,27 @@ function freiwurf({ szene, kamera, spieler, eingabe }: Umfeld): Lauf {
         if (wuerfe >= 10) return pause > 0 ? null : punkte;
         if (!ladend && eingabe.halten && pause <= 0) { ladend = true; kraft = 0; }
         if (ladend) {
-          kraft += dt * 0.85;
+          kraft += dt * tempo();
           if (!eingabe.halten || kraft >= 1) {
             // Kraft im grünen Feld trifft; daneben wird der Wurf zu kurz oder zu weit
-            const d = Math.min(1, kraft) - ZIEL, f = ideal * (1 + (d > ZONE ? 0.19 + d * 0.3 : d < -ZONE ? d * 0.55 : d * (d < 0 ? 0.26 : 0.32)));
+            // Von weiter weg wirkt dieselbe Abweichung stärker, deshalb zählt sie im grünen Feld nach der Entfernung
+            const d = Math.min(1, kraft) - ZIEL, Z = zone(), f = ideal * (1 + (d > Z ? 0.19 + d * 0.3 : d < -Z ? d * 0.55 : (d * (d < 0 ? 0.26 : 0.32) * 3.9) / D));
             v.set(((KORB.x - hand.x) / D) * Math.cos(WINKEL) * f, Math.sin(WINKEL) * f, ((KORB.z - hand.z) / D) * Math.cos(WINKEL) * f);
             ladend = false; treffer = beruehrt = false; flugzeit = rest = 0;
-            if (wurf) { streckt = STRECKEN; von.copy(ball.position); zeigeBalken(Math.min(1, kraft), [ZIEL - ZONE, ZIEL + ZONE]); return null; }
+            if (wurf) { streckt = STRECKEN; von.copy(ball.position); zeigeBalken(Math.min(1, kraft), [ZIEL - Z, ZIEL + Z]); return null; }
             fliegt = true; klang.wurf();
           }
         }
-        zeigeBalken(ladend ? Math.min(1, kraft) : 0, [ZIEL - ZONE, ZIEL + ZONE]);
+        zeigeBalken(ladend ? Math.min(1, kraft) : 0, [ZIEL - zone(), ZIEL + zone()]);
         return null;
       }
       // Der Flug läuft in festen Schritten: Er ist bei jeder Bildrate gleich
       if (wurf) { wurf.frei = Math.min(1, wurf.frei + dt * 9); wurf.hoch = flugzeit < 0.75 ? 1 : wurf.hoch * Math.exp(-dt * 5); wurf.knie = 0; wurf.ball.lerpVectors(brust, hand, flugzeit < 0.75 ? 1 : wurf.hoch); }
       for (rest = Math.min(rest + dt, 0.25); rest >= SCHRITT && flugzeit <= 2; rest -= SCHRITT) fliege(SCHRITT);
-      if (flugzeit > 2) { fliegt = false; wuerfe++; if (!treffer) serie = 0; pause = 0.25; text(); }
-      else if (treffer) text();
+      if (flugzeit > 2) { fliegt = false; wuerfe++; if (!treffer) serie = 0; treffer = false; pause = 0.25; if (wuerfe < 10 && wuerfe % 2 === 0) { stelle(wuerfe / 2); if (wurf) wurf.hoch = 0; } text(); }
       return null;
     },
-    ende() { if (wurf) { wurf.aus = true; f.blick = undefined; } ball.removeFromParent(); ball.geometry.dispose(); (ball.material as THREE.Material).dispose(); },
+    ende() { zuckt = 1.19; bewegeNetz(1); if (wurf) { wurf.aus = true; f.blick = undefined; } ball.removeFromParent(); ball.geometry.dispose(); (ball.material as THREE.Material).dispose(); },
   };
 }
 

@@ -4,9 +4,9 @@
 import * as THREE from 'three';
 import { l, sprache } from '../i18n';
 import { speichere, stand, jahreszeit } from '../kern/stand';
-import { klang, laut } from '../kern/ton';
+import { laut } from '../kern/ton';
 import type { Spieler } from '../spieler';
-import { el, meldung } from '../ui/dom';
+import { el } from '../ui/dom';
 import type { Welt } from '../welt';
 import { raumBei } from '../welt';
 import { augenhoehe, blickZu, dreheZu, rede, springe, winke, zeige, type Figur } from '../welt/figur2';
@@ -15,8 +15,6 @@ import { merke, STELLEN, type Stelle } from '../welt/stellen';
 import { LEUTE, ORTE, TATEN, VONSELBST, type Zeile } from './taten';
 
 const T = (z: Zeile) => l({ de: z[0], en: z[1] });
-/** Alle Entdeckungen: jede Zeile jeder Tat */
-export const GESAMT = Object.values(TATEN).reduce((n, t) => n + t.z.length, 0) + LEUTE.reduce((n, t) => n + t.z.length, 0) + Object.values(VONSELBST).reduce((n, z) => n + z.length, 0);
 export interface Kleines { id: string; p: THREE.Vector3; h: number; d: number; wert: number; text: string; f: () => void }
 interface Kandidat { id: string; s?: Stelle; f?: Figur; halt?: (s: number) => void; p: THREE.Vector3; h: number; r: number; art: string }
 
@@ -86,7 +84,7 @@ export class Kleinigkeiten {
   private pos = new THREE.Vector3(); private sperre = 0; private ruf = 0; private kand: Kandidat[] = []; private kandZeit = 0; private personAktion = new Map<string, number>();
   private ballGeo?: THREE.SphereGeometry; private besetzt: () => THREE.Vector3[];
 
-  constructor(private szene: THREE.Scene, private welt: Welt, private spieler: Spieler, private kamera: THREE.PerspectiveCamera, private huelle: HTMLElement, besetzt: () => THREE.Vector3[], private zaehlt: () => void) {
+  constructor(private szene: THREE.Scene, private welt: Welt, private spieler: Spieler, private kamera: THREE.PerspectiveCamera, private huelle: HTMLElement, besetzt: () => THREE.Vector3[], private zaehlt: (art: string, ding: string, neueArt: boolean) => void) {
     this.teilchen = new Teilchen(szene); this.besetzt = besetzt;
     const k = welt.leben.katzeOrt; merke('katze', k.x, 0, k.z, 0.45); for (const [x, z] of SCHWAERME) merke('kraehen', x, 0, z, 0.35);
     welt.leben.verkehr.beiFall = (f, ort, d) => {
@@ -149,12 +147,10 @@ export class Kleinigkeiten {
   }
   private entdecke(id: string) {
     if (stand.klein.includes(id)) return;
-    stand.klein.push(id); speichere(); this.zaehlt(); const n = stand.klein.length;
-    if ([1, 10, 25, 50, 100, 150, 200].includes(n) || n === GESAMT) {
-      if (n > 1) klang.fund();
-      meldung(l({ de: `${n} von ${GESAMT} Kleinigkeiten entdeckt`, en: `${n} of ${GESAMT} little things found` }), n === 1 ? l({ de: 'In der Schule und draußen gibt es noch viel mehr zum Ausprobieren.', en: 'There is much more to try, in school and outside.' }) : '', 'raute');
-    }
+    stand.klein.push(id); speichere();
   }
+  /** Für Pausenaufträge und Raumzähler (auftraege.ts); f trägt die Entdeckung ein */
+  private melde(art: string, ding: string, f: () => void) { const neu = !stand.klein.some((k) => k.startsWith(`${art}.`)); f(); this.zaehlt(art, ding, neu); }
   private sage(z: Zeile[], id: string, p: () => THREE.Vector3, f?: Figur, ersatz: Record<string, string> = {}, nr = this.naechste(id, z.length)) {
     this.entdecke(`${id}.${nr}`);
     let s = T(z[nr]); for (const [a, b] of Object.entries(ersatz)) s = s.replace(`{${a}}`, b);
@@ -199,7 +195,7 @@ export class Kleinigkeiten {
       case 'wurfKuebel': this.ball(o, 0.045, 0xf3efe4, new THREE.Vector3(s.x, 0.85, s.z), 3.6, () => laut.klopf(1), true); warte = 0.6; break;
       case 'wuzzler': this.nach(0.35, () => { laut.tritt(); if (nr !== 2) this.nach(0.25, () => laut.applaus()); }); break;
       case 'baum': { const w = jahreszeit() === 'winter', krone = new THREE.Vector3(s.x, 3.1, s.z); this.teilchen.streue(w ? 'schnee' : 'blatt', krone, w ? 34 : 14, 1.6); break; }
-      case 'beet': if (jahreszeit() === 'winter') { this.fx('schnee schnee:12', o); this.entdecke(`hochbeet.${nr}`); this.blase(l({ de: 'Alles zugeschneit. Darunter schläft der Garten.', en: 'All snowed in. The garden is asleep underneath.' }), mk, ich); return; } break;
+      case 'beet': if (jahreszeit() === 'winter') { this.fx('schnee schnee:12', o); this.melde(k.art, k.id, () => this.entdecke(`hochbeet.${nr}`)); this.blase(l({ de: 'Alles zugeschneit. Darunter schläft der Garten.', en: 'All snowed in. The garden is asleep underneath.' }), mk, ich); return; } break;
       case 'globus': case 'zeigen': case 'tuer': case 'uhr': zeige(ich); if (t.tu === 'tuer') warte = 0.8; break;
       case 'bus': winke(ich, 2.4); this.welt.leben.verkehr.winken(); break;
       case 'katze': this.welt.leben.katzeSchaut = 5; if (nr % 2) this.nach(0.7, () => laut.miau()); break;
@@ -208,7 +204,7 @@ export class Kleinigkeiten {
     }
     if (t.tu !== 'schuss' && t.tu !== 'korb' && !/^sitz|^stufe/.test(t.tu ?? '') && !ich.winkt) zeige(ich);
     this.fx(fx, o);
-    this.nach(warte, () => this.sage(t.z, k.art, mk, ich, ersatz, nr));
+    this.nach(warte, () => this.melde(k.art, k.id, () => this.sage(t.z, k.art, mk, ich, ersatz, nr)));
   }
   private setze(s: Stelle, hoehe: number) { this.spieler.setzeDich(s.x, s.y, s.z, s.n, hoehe); }
   private korbOrt(s: Stelle, daneben: boolean) { const d = Math.atan2(this.pos.x - s.x, this.pos.z - s.z); return new THREE.Vector3(s.x + Math.sin(d) * (daneben ? 0.2 : 0.35), 3.05, s.z + Math.cos(d) * (daneben ? 0.2 : 0.35)); }
@@ -226,7 +222,7 @@ export class Kleinigkeiten {
       const x = nr === 0 ? (m + 2) % 3 : nr === 1 ? m : (m + 1) % 3; zeige(ich); zeige(f); this.blase(H[m], this.kopf(ich), ich); this.blase(H[x], this.kopf(f), f); warte = 1.5;
     } else { zeige(ich); if (a.tu === 'lachen') this.nach(0.9, () => { laut.plopp(); }); }
     if (a.fx && a.tu !== 'highfive') this.fx(a.fx, mitte);
-    this.nach(warte, () => this.sage(a.z, a.id, this.kopf(f), f, {}, nr));
+    this.nach(warte, () => this.melde('person', k.id, () => this.sage(a.z, a.id, this.kopf(f), f, {}, nr)));
     this.personAktion.set(k.id, (i + 1) % LEUTE.length); // beim nächsten Mal etwas anderes
   }
 

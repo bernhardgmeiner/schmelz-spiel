@@ -17,6 +17,7 @@ import { beiSprachwechsel, l, setzeSprache, sprache, t } from './i18n';
 import { neuesAbenteuer, setzeSpeicherFehler, speichere, speicherGeht, stand, standFuerQuest, uebernimmTab } from './kern/stand';
 import { klang, setzeInnen, setzeRaum, tonStart } from './kern/ton';
 import { Nachlass } from './spiel/nachlass';
+import { auftragHier, auftragStand, auftragTat } from './spiel/auftraege';
 import { Kleinigkeiten } from './spiel/kleinigkeiten';
 import { Geschichte, SEITEN, type Kapselsicht } from './spiel/geschichte';
 import type { Ding } from './spiel/kapsel';
@@ -461,6 +462,9 @@ function zielAnzeige(dt: number, pos: THREE.Vector3) {
     const o = ziel.ort;
     zielStation = o ? stationen.find((s) => Math.abs(s.pos.x - o[0]) + Math.abs(s.pos.z - o[2]) < 0.1 && Math.abs(s.pos.y - o[1]) < 1) ?? null : null;
     stueck = o ? wegsuche.suche(pos, o) : null;
+    // Pausenauftrag nur dort nennen, wo es etwas dafür zu tun gibt, und erst, wenn man das Lösen schon kennt
+    const neben = fortschritt.anzahlGeloest ? auftragHier(ortId) : undefined, nebenText = neben ? `${t().pausenauftrag}: ${l(neben.text)}${neben.anzahl > 1 ? ` (${auftragStand(neben)})` : ''}` : '';
+    if ($('hud-neben').textContent !== nebenText) $('hud-neben').textContent = nebenText;
     const neu = JSON.stringify([ziel.text, ziel.unter]);
     if (neu !== zielText) {
       zielText = neu;
@@ -935,7 +939,7 @@ function bild(dt: number) {
   const mitte = gestartet && !mini.laeuft ? pos : kamera.position;
   welt!.himmel.update(dt, zeit, mitte, innen);
   welt!.leben.update(dt, zeit, mitte, welt!.zeigt);
-  klein ??= new Kleinigkeiten(szene, welt!, spieler, kamera, $('hud'), () => [...welt!.leben.personen.map((p) => p.f.gruppe.position), ...bewohner.map((b) => b.pos)], () => {});
+  klein ??= new Kleinigkeiten(szene, welt!, spieler, kamera, $('hud'), () => [...welt!.leben.personen.map((p) => p.f.gruppe.position), ...bewohner.map((b) => b.pos)], (art, ding, neu) => { auftragTat(art, ding, ortId, neu); zielNeu = 0; hud(); });
   klein.update(dt, pos, gestartet && spielBereit() && !mini.laeuft); klein.zeichne2d(dt, stand.einst.ruhig);
   welt!.sichtbarkeit(kamera.position, gestartet && !mini.laeuft ? pos.y : undefined);
   // Kleine Dinge, die man von hier nicht sieht oder nicht erkennt, kosten sonst je zwei bis zwanzig Zeichenaufrufe

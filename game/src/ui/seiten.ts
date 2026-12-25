@@ -1,7 +1,7 @@
 // Die Seiten des Spiels: Karte, Kapselbuch, Menü, Einstellungen, Figur, Hilfe, Abschlusscode, Lehrkräfte.
 
 import { ladeKarte, type Karte } from '../welt/karte';
-import { GESAMT } from '../spiel/kleinigkeiten';
+import { auftragStand, offeneAuftraege, raeumeMitDingen, raumStand } from '../spiel/auftraege';
 import { UMRISS } from '../welt/gebaeude';
 import { STADION, stockwerk } from '../welt/masse';
 import type { Fortschritt } from '../fortschritt';
@@ -155,13 +155,13 @@ export function zeigeKarte(sp: Spielsicht) {
 }
 
 // ---------- Kapselbuch ----------
-type Buchseite = 'buch' | 'lexikon' | 'funde' | 'stand';
+type Buchseite = 'buch' | 'lexikon' | 'funde' | 'pausen' | 'stand';
 export const buchName = (sp: Spielsicht) => (sp.geschichte.aktiv ? t().buch : t().notizen);
 export function zeigeJournal(sp: Spielsicht, start: Buchseite = sp.geschichte.aktiv ? 'buch' : 'stand') {
   const w = oeffneFenster({ titel: buchName(sp), klasse: 'weit' });
   const reiter = el('div', 'reiter'), seite = el('div', 'journal-seite');
   reiter.setAttribute('role', 'tablist');
-  const seiten = (sp.geschichte.aktiv ? ['buch', 'lexikon', 'funde', 'stand'] : ['lexikon', 'funde', 'stand']) as Buchseite[];
+  const seiten = (sp.geschichte.aktiv ? ['buch', 'lexikon', 'funde', 'pausen', 'stand'] : ['lexikon', 'funde', 'pausen', 'stand']) as Buchseite[];
   const zeige = (x: Buchseite, fokus = false) => {
     reiter.replaceChildren(...seiten.map((n) => {
       const b = knopf(t()[n], n === x ? 'an' : '', () => zeige(n, true));
@@ -180,11 +180,17 @@ export function zeigeJournal(sp: Spielsicht, start: Buchseite = sp.geschichte.ak
     }
     if (x === 'funde') {
       seite.append(el('p', 'hilfe', t().fundeStand(stand.fund.length, FUNDE.length)));
-      seite.append(el('p', 'hilfe', l({ de: `Kleinigkeiten ausprobiert: ${stand.klein.length} von ${GESAMT}`, en: `Little things tried: ${stand.klein.length} of ${GESAMT}` })));
       for (const f of FUNDE) {
         if (!stand.fund.includes(f.id)) { seite.append(el('div', 'lexikon zu', symbol('schloss'), el('span', '', t().nichtGefunden))); continue; }
         seite.append(el('div', 'lexikon fund', el('strong', '', l(f.name)), el('p', '', l(f.text))));
       }
+    }
+    if (x === 'pausen') {
+      const offen = offeneAuftraege();
+      seite.append(el('p', 'hilfe', t().pausenHilfe(stand.auftraege.length)),
+        el('div', 'bestliste', ...offen.map((a) => el('div', '', el('span', '', l(a.text)), el('b', '', auftragStand(a))))),
+        el('h3', '', t().ausprobiert),
+        el('div', 'bestliste raeume', ...raeumeMitDingen().map((b) => { const [da, alle] = raumStand(b.id); return el('div', '', el('span', '', l(b.name)), el('b', '', `${da}/${alle}`)); })));
     }
     if (x === 'stand') {
       const f = sp.fortschritt;

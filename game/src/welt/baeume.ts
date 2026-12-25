@@ -8,14 +8,14 @@ import { pseudoZufall } from './bauer';
 import { RAND } from './boden';
 import type { Maske } from './karte';
 import type { Jahreszeit } from './jahr';
-import { durchsichtig } from './sicht';
+import { durchsichtig, SICHT } from './sicht';
 import { belege, gemeinsam, LATERNEN_GLSL } from './stoffe';
 
 /** x, z, Höhe in Metern, Art (0 Laub, 1 Nadel, 2 Birke, 3 Schwarzkiefer), eigene Farbe, Versatz nach unten (Sträucher) */
 export type Baum = [number, number, number, number, number?, number?];
 const NAH = 46, LAUB: Record<Jahreszeit, number[]> = {
   fruehling: [0x8db24e, 0xa3c05a, 0x7da648, 0xb5c766, 0xe8c4d0, 0x94b858], sommer: [0x5f8a3a, 0x6d9640, 0x557f38, 0x7a9c48, 0x648c3e, 0x4f7636],
-  herbst: [0xd98a2e, 0xc9682a, 0xdfae38, 0xa8542a, 0xa9a044, 0xe0b94a], winter: [0x8a7a6a, 0x7d6e60, 0x958676, 0x84766a, 0x8a7a6a, 0x7d6e60],
+  herbst: [0xd98a2e, 0xc9682a, 0xdfae38, 0xa8542a, 0xa9a044, 0xe0b94a], winter: [0x5d5650, 0x504a45, 0x67605a, 0x5a534d, 0x5f5852, 0x4d4843],
 };
 const NADEL = [0x4a6e44, 0x3f6340, 0x557a4c], KIEFER = [0x2c4136, 0x26392f, 0x32463a];
 
@@ -39,10 +39,10 @@ function kahlerAst(): THREE.CanvasTexture {
       g.strokeStyle = `rgb(${h},${h},${h})`; g.lineWidth = d; g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke();
       if (d > 3.4) { g.strokeStyle = 'rgb(250,250,250)'; g.lineWidth = d * 0.38; g.beginPath(); g.moveTo(x, y - d * 0.34); g.lineTo(nx, ny - d * 0.34); g.stroke(); }
       x = nx; y = ny; d *= 0.93;
-      if (tiefe && (i > 0 || tiefe < 3)) for (const s of r() < 0.6 ? [-1, 1] : [r() < 0.5 ? -1 : 1]) ast(x, y, w + s * (0.38 + r() * 0.42), l * (0.42 + r() * 0.2), Math.max(1.7, d * 0.62), tiefe - 1);
+      if (tiefe && (i > 0 || tiefe < 3)) for (const s of r() < 0.6 ? [-1, 1] : [r() < 0.5 ? -1 : 1]) ast(x, y, w + s * (0.38 + r() * 0.42), l * (0.42 + r() * 0.2), Math.max(1.1, d * 0.6), tiefe - 1);
     }
   };
-  ast(S / 2, S - 4, -Math.PI / 2, S * 0.8, 9, 3);
+  ast(S / 2, S - 4, -Math.PI / 2, S * 0.8, 6.8, 3);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
@@ -97,8 +97,8 @@ function krone(art: number, saat: number, kahl = false): THREE.BufferGeometry {
     for (let i = 0; i < 3; i++) karte(new THREE.Vector3(0, 0.94, 0), new THREE.Vector3(Math.cos(i * 1.047), 0, Math.sin(i * 1.047)), 0.1, 0.17, 0, 1, new THREE.Vector3(0, 0.8, 0));
   } else {
     const [cy, rx, ry, n] = art === 2 ? [0.62, 0.2, 0.35, 48] : [0.63, 0.34, 0.34, 72], M = new THREE.Vector3(0, cy, 0);
-    if (kahl) for (let i = 0; i < 36; i++) { // höher und runder, damit die Krone aus der Ferne kein flacher Schirm ist
-      const y = 0.98 - (1.5 * i) / 36, w = i * 2.39996, q = Math.sqrt(Math.max(0, 1 - y * y)), d = new THREE.Vector3(Math.cos(w) * q, y * 0.9 + 0.25, Math.sin(w) * q).normalize();
+    if (kahl) for (let i = 0; i < 26; i++) { // höher und runder, damit die Krone aus der Ferne kein flacher Schirm ist
+      const y = 0.98 - (1.5 * i) / 26, w = i * 2.39996, q = Math.sqrt(Math.max(0, 1 - y * y)), d = new THREE.Vector3(Math.cos(w) * q, y * 0.9 + 0.25, Math.sin(w) * q).normalize();
       const nn = d.clone().cross(new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5)).normalize(), a = Math.abs(nn.y) > 0.95 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0), u = a.cross(nn).normalize(), v = nn.clone().cross(u), g = (art === 2 ? 0.26 : 0.34) * (0.8 + r() * 0.4);
       karte(new THREE.Vector3(d.x * rx * 0.56, cy - 0.03 + d.y * ry * 0.74, d.z * rx * 0.56), nn, g, g, Math.atan2(-d.dot(u), d.dot(v)), 0.75 + 0.25 * r(), M);
     }
@@ -123,8 +123,15 @@ function stamm(art: number): THREE.BufferGeometry {
   return mergeGeometries(t);
 }
 
+/**
+ * Kahle Zweige sind dünner als ein Bildpunkt. Mit fester Schwelle verschwinden sie oder ballen sich zu schwarzem Laub. Darum gilt der Anteil,
+ * den sie vom Bildpunkt bedecken, als Wahrscheinlichkeit: Die zeitliche Glättung mittelt daraus einen durchscheinenden Schleier.
+ * Ohne zeitliche Glättung (uSichtPh = 0) bleibt es bei der Schwelle, sonst sähe man das Raster.
+ */
+const STREUEN = (a: string, schwelle: string) => `if(uSichtPh<.5) ${a}=clamp((${a}-${schwelle})/max(fwidth(${a}),.0001)+.5,0.,1.); else ${a}=step(fract(52.9829189*fract(dot(gl_FragCoord.xy+uSichtPh*vec2(5.588,3.167),vec2(.06711056,.00583715))))*.94+.03,${a});`;
+
 /** Blätter wiegen sich leicht im Wind. */
-function wind(m: THREE.Material, staerke: number, duckt = false, schnee = false) {
+function wind(m: THREE.Material, staerke: number, duckt = false, schnee = false, zweige = false) {
   m.onBeforeCompile = (s) => {
     s.uniforms.uZeit = gemeinsam.uZeit; s.uniforms.uLampen = gemeinsam.uLampen; s.uniforms.uNacht = gemeinsam.uNacht;
     s.vertexShader = 'uniform float uZeit; varying float vSchnee; varying vec3 vWP;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vWP=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;').replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
@@ -135,10 +142,10 @@ function wind(m: THREE.Material, staerke: number, duckt = false, schnee = false)
     // Schnee liegt auf allem, was nach oben schaut
     // Laternen beleuchten auch Laub und Halme, sonst stehen nachts helle Stämme unter schwarzen Kronen
     s.fragmentShader = LATERNEN_GLSL + 'uniform float uNacht; varying vec3 vWP;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `if(uNacht>.05) outgoingLight+=diffuseColor.rgb*laternen(vWP,vec3(0.,${duckt ? '1.' : '0.'},0.))*uNacht*${duckt ? '1.25' : '2.6'};\n#include <opaque_fragment>`);
-    if (schnee) s.fragmentShader = 'varying float vSchnee;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.9,.93,.97),smoothstep(.28,.7,vSchnee)*.8);');
-    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal=normalize(vNormal);').replace('#include <alphatest_fragment>', 'diffuseColor.a=clamp((diffuseColor.a-.42)/max(fwidth(diffuseColor.a),.0001)+.5,0.,1.);\n#include <alphatest_fragment>');
+    if (schnee) s.fragmentShader = 'varying float vSchnee;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.9,.93,.97),smoothstep(.42,.82,vSchnee)*.72);');
+    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal=normalize(vNormal);').replace('#include <alphatest_fragment>', `${zweige ? STREUEN('diffuseColor.a', '.30') : 'diffuseColor.a=clamp((diffuseColor.a-.42)/max(fwidth(diffuseColor.a),.0001)+.5,0.,1.);'}\n#include <alphatest_fragment>`);
   };
-  m.customProgramCacheKey = () => `wind${staerke}${duckt}${schnee}`;
+  m.customProgramCacheKey = () => `wind${staerke}${duckt}${schnee}${zweige}`;
 }
 
 export class Baeume {
@@ -155,11 +162,11 @@ export class Baeume {
     for (let art = 0; art < 4; art++) {
       const mein = liste.map((b, i) => [b, i] as const).filter(([b]) => b[3] === art).map(([, i]) => i), n = Math.max(1, mein.length), max = Math.min(n, 260);
       const map = tex[art === 3 ? 2 : art === 1 ? 1 : 0], kg = krone(art, 7 + art, winter), sg = stamm(art);
-      const km = new THREE.MeshLambertMaterial({ map, vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.5 }); wind(km, 0.006, false, winter && art !== 0 && art !== 2); durchsichtig(km, false);
+      const km = new THREE.MeshLambertMaterial({ map, vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.5 }); wind(km, 0.006, false, winter && art !== 0 && art !== 2, winter && (art === 0 || art === 2)); durchsichtig(km, false);
       const rinde = durchsichtig(belege(new THREE.MeshLambertMaterial({ color: art === 2 ? 0xd8d4ca : art === 3 ? 0x6b6058 : winter ? 0x6a5f55 : 0x7b7064 }), { art: 'aussen', stoff: 'rinde', rund: true }));
       const S = new THREE.InstancedMesh(sg, rinde, max), K = new THREE.InstancedMesh(kg, km, max);
       K.setColorAt(0, this.farben[0]); // legt den Farbpuffer an
-      const F = this.fernNetz(this.aufnahme(renderer, kg, sg, map, winter ? (art === 1 || art === 3 ? 1 : 2) : 0), n, art === 2);
+      const F = this.fernNetz(this.aufnahme(renderer, kg, sg, map, winter ? (art === 1 || art === 3 ? 1 : 2) : 0), n, art === 2, winter && (art === 0 || art === 2));
       for (const m of [S, K]) { m.castShadow = true; m.frustumCulled = false; } S.receiveShadow = true; F.frustumCulled = false;
       this.gruppe.add(S, K, F); this.nah.push({ stamm: S, krone: K, fern: F, liste: mein });
     }
@@ -170,8 +177,9 @@ export class Baeume {
   private aufnahme(renderer: THREE.WebGLRenderer, kg: THREE.BufferGeometry, sg: THREE.BufferGeometry, map: THREE.Texture, winter = 0): THREE.Texture {
     const ziel = new THREE.WebGLRenderTarget(256, 256, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, samples: 4 }), s = new THREE.Scene();
     const VS = 'varying vec2 vU; varying vec3 vN; varying float vC; attribute vec3 color; void main(){ vU=uv; vN=normal; vC=color.r; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }';
-    const kr = new THREE.ShaderMaterial({ uniforms: { t: { value: map } }, side: THREE.DoubleSide, toneMapped: false, vertexShader: VS, fragmentShader: 'varying vec2 vU; varying vec3 vN; varying float vC; uniform sampler2D t; void main(){ vec4 a=texture2D(t,vU); if(a.a<.42) discard; float l=(.62+.38*vN.y)*(.86+.2*vN.x)*vC*pow(a.r,.8)*1.25; gl_FragColor=vec4(l' + (winter === 2 ? '*1.55' : '') + ',0.,' + (winter === 1 ? 'smoothstep(.28,.7,vN.y)*.8' : '0.') + ',1.); }' });
+    const kr = new THREE.ShaderMaterial({ uniforms: { t: { value: map } }, side: THREE.DoubleSide, toneMapped: false, vertexShader: VS, fragmentShader: 'varying vec2 vU; varying vec3 vN; varying float vC; uniform sampler2D t; void main(){ vec4 a=texture2D(t,vU); if(a.a<' + (winter === 2 ? '.02' : '.42') + ') discard; float l=(.62+.38*vN.y)*(.86+.2*vN.x)*vC*pow(a.r,.8)*1.25; gl_FragColor=vec4(l' + (winter === 2 ? '*1.15' : '') + ',0.,' + (winter === 1 ? 'smoothstep(.42,.82,vN.y)*.72' : '0.') + ',1.)' + (winter === 2 ? '*a.a' : '') + '; }' });
     const st = new THREE.ShaderMaterial({ side: THREE.DoubleSide, toneMapped: false, vertexShader: 'varying vec3 vN; void main(){ vN=normal; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec3 vN; void main(){ gl_FragColor=vec4(.55+.25*vN.x,1.,0.,1.); }' });
+    if (winter === 2) { kr.transparent = true; kr.depthWrite = false; kr.blending = THREE.CustomBlending; kr.blendSrc = THREE.OneFactor; kr.blendDst = THREE.OneMinusSrcAlphaFactor; } // Zweige nach ihrem Anteil am Bildpunkt übereinanderlegen, sonst wird die ferne Krone ein schwarzer Klumpen
     s.add(new THREE.Mesh(kg, kr), new THREE.Mesh(sg, st));
     const k = new THREE.OrthographicCamera(-0.55, 0.55, 1.08, -0.02, 0, 10); k.position.set(0, 0, 5);
     const alt = renderer.getRenderTarget(), f = renderer.getClearColor(new THREE.Color()), a = renderer.getClearAlpha();
@@ -179,16 +187,16 @@ export class Baeume {
     kr.dispose(); st.dispose(); return ziel.texture;
   }
 
-  private fernNetz(t: THREE.Texture, n: number, birke: boolean) {
+  private fernNetz(t: THREE.Texture, n: number, birke: boolean, zweige: boolean) {
     const g = new THREE.PlaneGeometry(1.1, 1.1).translate(0, 0.53, 0), m = new THREE.MeshBasicMaterial({ map: t, alphaTest: 0.4 });
     m.onBeforeCompile = (s) => {
-      s.uniforms.uBaumL = gemeinsam.uBaumL;
+      s.uniforms.uBaumL = gemeinsam.uBaumL; s.uniforms.uSichtPh = SICHT.uSichtPh;
       s.vertexShader = s.vertexShader.replace('#include <project_vertex>', /* glsl */ `
         vec4 o=modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.); float hh=length(instanceMatrix[1].xyz), bb=length(instanceMatrix[0].xyz)*(fract(o.x*7.3)>.5?1.:-1.); vec2 q=normalize(cameraPosition.xz-o.xz+vec2(1e-4)); vec3 re=vec3(q.y,0.,-q.x);
         vec4 mvPosition=viewMatrix*vec4(o.xyz+re*position.x*bb+vec3(0.,position.y*hh,0.),1.); gl_Position=projectionMatrix*mvPosition;`);
-      s.fragmentShader = 'uniform vec3 uBaumL;\n' + s.fragmentShader.replace('#include <map_fragment>', 'vec4 tt=texture2D(map,vMapUv); vec3 c2=tt.rgb/max(tt.a,.02); diffuseColor.a=clamp((tt.a-.4)/max(fwidth(tt.a),.001)+.5,0.,1.);').replace('#include <color_fragment>', `diffuseColor.rgb=mix(mix(vColor,vec3(${birke ? '.62,.6,.55' : '.18,.13,.09'}),c2.g)*c2.r,vec3(.9,.93,.97)*(.55+.5*c2.r),c2.b)*uBaumL;`);
+      s.fragmentShader = 'uniform vec3 uBaumL; uniform float uSichtPh;\n' + s.fragmentShader.replace('#include <map_fragment>', 'vec4 tt=texture2D(map,vMapUv); vec3 c2=tt.rgb/max(tt.a,.02); diffuseColor.a=tt.a; ' + (zweige ? STREUEN('diffuseColor.a', '.52') : 'diffuseColor.a=clamp((tt.a-.4)/max(fwidth(tt.a),.001)+.5,0.,1.);')).replace('#include <color_fragment>', `diffuseColor.rgb=mix(mix(vColor,vec3(${birke ? '.62,.6,.55' : zweige ? '.135,.115,.10' : '.18,.13,.09'}),c2.g)*c2.r,vec3(.9,.93,.97)*(.55+.5*c2.r),c2.b)*uBaumL;`);
     };
-    m.customProgramCacheKey = () => `fern${birke}`;
+    m.customProgramCacheKey = () => `fern${birke}${zweige}`;
     const F = new THREE.InstancedMesh(g, m, n); F.setColorAt(0, this.farben[0] ?? new THREE.Color()); return F;
   }
 

@@ -938,7 +938,7 @@ function bild(dt: number) {
     tipps(dt);
   }
   // Schattenbild in jedem Bild: Das Feste liegt bereit, neu gezeichnet wird nur das Bewegliche (siehe Himmel)
-  bildNr++; SICHT.uSichtPh.value = nach.moeglich && stufe > 0 ? bildNr % 16 : 0; renderer.shadowMap.needsUpdate = welt!.schatten;
+  bildNr++; SICHT.uSichtPh.value = nach.moeglich && stufe > 0 ? 1 + (bildNr % 16) : 0; renderer.shadowMap.needsUpdate = welt!.schatten;
   welt!.licht();
   // Grundbelichtung: drinnen etwas offener als im Sonnenlicht, nachts weit offen. Den Rest führt die Bildkette nach.
   const bel = innen ? 1.1 + 0.5 * welt!.himmel.nacht : 0.8 + 0.25 * welt!.himmel.nacht;

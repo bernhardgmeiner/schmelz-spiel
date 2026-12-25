@@ -27,6 +27,8 @@ export interface BauOpt {
   rund?: number;
   /** unten etwas dunkler (nur draußen) */
   verlauf?: boolean;
+  /** Tropfkante für Regenläufer (nur draußen): Höhe der Kante und Breite des Teils im Verhältnis zum Fensterblech darüber (0 = überall) */
+  traufe?: [number, number];
 }
 
 // Kollisionsgruppen: 1 = Wände/Boden, 2 = Möbel
@@ -113,7 +115,7 @@ export class Bauer {
   private runde = new Map<string, THREE.BufferGeometry>();
   readonly spiegel = new Map<string, Spiegel>();
   readonly material = {
-    matt: belege(new THREE.MeshLambertMaterial({ vertexColors: true }), { art: 'aussen' }),
+    matt: belege(new THREE.MeshLambertMaterial({ vertexColors: true }), { art: 'aussen', spuren: true, traufe: true }),
     mast: durchsichtig(belege(new THREE.MeshLambertMaterial({ vertexColors: true }), { art: 'aussen' })),
     leucht: new THREE.MeshBasicMaterial({ vertexColors: true }),
     glas: glasMaterial(),
@@ -132,7 +134,7 @@ export class Bauer {
       const r = RAEUME[zone] ?? RAEUME['innen-atrium'];
       const sp: Spiegel = { uKontrast: { value: KONTRAST[zone] ?? 0 }, uWuerfel: { value: null }, uKMin: { value: v3(r[0]) }, uKMax: { value: v3(r[1]) }, uKPos: { value: v3(r[2]) } };
       this.spiegel.set(zone, sp);
-      m = belege(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }), { art: 'innen', spiegel: sp });
+      m = belege(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }), { art: 'innen', spiegel: sp, spuren: true });
       this.innenMat.set(zone, m);
     }
     return m;
@@ -236,6 +238,7 @@ export class Bauer {
         uv[i * 2] = p[e[0]] + ox; uv[i * 2 + 1] = p[e[1]] + oy;
       }
     }
+    const quer = opt.traufe ? Float32Array.from({ length: n }, (_, i) => pos.getX(i)) : []; // Lage quer im Einheitswürfel, vor dem Einbau
     const g = roh.applyMatrix4(m);
     if (!lokal) for (let i = 0; i < n; i++) {
       const a = Math.abs(nor.getX(i)), h = Math.abs(nor.getY(i)), c = Math.abs(nor.getZ(i));
@@ -257,7 +260,13 @@ export class Bauer {
       g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
       g.setAttribute('stoff', new THREE.BufferAttribute(new Float32Array(n).fill(stoffNr(stoff)), 1));
     }
-    const schatten = (opt.schatten ?? true) && matt;
+    if (art === 'matt') {
+      const k = new Int16Array(n * 2), [hoch, br] = opt.traufe ?? [0, 0]; // Zentimeter unter der Kante, Tausendstel quer dazu
+      for (let i = 0; i < n; i++) { k[i * 2] = opt.traufe ? Math.round((hoch - pos.getY(i)) * 100) : 30000; k[i * 2 + 1] = br ? Math.round(quer[i] * br * 2000) : 0; }
+      g.setAttribute('kante', new THREE.BufferAttribute(k, 2));
+    }
+    // Fassadenfenster werfen auch Schatten: Von außen sind die Räume ausgeblendet, sonst scheint die Sonne durchs ganze Haus und malt Fenster auf den Schnee
+    const schatten = (opt.schatten ?? true) && (matt || (art === 'scheibe' && this.zone === 'aussen'));
     let zone = this.zone;
     if (art === 'mast') weite = ''; // wenige Dreiecke: ein einziges Netz für alle Masten
     else if (zone === 'aussen') {

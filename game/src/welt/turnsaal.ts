@@ -6,12 +6,26 @@ import { BODEN, FREIWURF_Z } from './masse';
 import { wand, type Haenge } from './moebel';
 import { plakat } from './plakate';
 import { merke } from './stellen';
+import { belege } from './stoffe';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const deko: BauOpt = { kollision: false };
 const moebel: BauOpt = { moebel: true };
 const licht: BauOpt = { kollision: false, art: 'leucht' };
 
 export const KORB = new THREE.Vector3(0, BODEN + 3.05, 80.6);
+
+/** Netz aus Schnüren mit Rauten, oben am Ring, unten enger. Nach unten gemessen, damit es sich vom Ring aus dehnen lässt. */
+function korbnetz(): THREE.Mesh {
+  const teile: THREE.BufferGeometry[] = [], N = 12, R = 5, RAD = [0.222, 0.19, 0.16, 0.138, 0.126, 0.13], oben = new THREE.Vector3(0, 1, 0);
+  const p = (i: number, r: number) => { const w = ((i + (r % 2) / 2) / N) * Math.PI * 2; return new THREE.Vector3(Math.cos(w) * RAD[r], -0.012 - r * 0.084, Math.sin(w) * RAD[r]); };
+  for (let r = 0; r < R; r++) for (let i = 0; i < N; i++) for (const k of r % 2 ? [i, i + 1] : [i, i - 1]) {
+    const a = p(i, r), z = p(k, r + 1), d = z.clone().sub(a), g = new THREE.CylinderGeometry(0.0052, 0.0052, d.length() + 0.004, 4, 1, true);
+    teile.push(g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(oben, d.clone().normalize())).translate(...a.add(z).multiplyScalar(0.5).toArray()));
+  }
+  const m = new THREE.Mesh(mergeGeometries(teile), belege(new THREE.MeshLambertMaterial({ color: 0xe9e4d8 }), { art: 'beide', stoff: null }));
+  m.name = 'korbnetz'; return m;
+}
 
 export function turnsaal(b: Bauer, haenge: Haenge) {
   const X = 9.7, z0 = 57, z1 = 82.8, H = 6.1, POLSTER = 0x3d5c96;
@@ -52,7 +66,8 @@ export function turnsaal(b: Bauer, haenge: Haenge) {
     for (const [x, y, w, h] of [[0, 2.9, 1.8, 0.05], [0, 3.9, 1.8, 0.05], [-0.88, 2.9, 0.05, 1.05], [0.88, 2.9, 0.05, 1.05], [0, 3.07, 0.6, 0.04], [0, 3.5, 0.6, 0.04], [-0.29, 3.07, 0.04, 0.45], [0.29, 3.07, 0.04, 0.45]]) b.box(x, BODEN + y, bz - s * 0.035, w, h, 0.02, 0x22252c, deko);
     b.form(new THREE.TorusGeometry(0.225, 0.02, 7, 22).rotateX(Math.PI / 2), new THREE.Matrix4().makeTranslation(0, BODEN + 3.05, kz), 0xe0522c, deko);
     b.box(0, BODEN + 3.03, kz + s * 0.3, 0.12, 0.05, 0.16, 0xe0522c, deko);
-    for (let i = 0; i < 12; i++) { const w = (i / 12) * Math.PI * 2; b.box(Math.cos(w) * 0.18, BODEN + 2.62, kz + Math.sin(w) * 0.18, 0.012, 0.43, 0.012, 0xfffdf6, { kollision: false, verlauf: false }); }
+    if (s > 0) haenge(korbnetz(), KORB.x, KORB.y, KORB.z); // hier wird geworfen: Das Netz kann zucken
+    else for (let i = 0; i < 12; i++) { const w = (i / 12) * Math.PI * 2; b.box(Math.cos(w) * 0.18, BODEN + 2.62, kz + Math.sin(w) * 0.18, 0.012, 0.43, 0.012, 0xfffdf6, { kollision: false, verlauf: false }); }
     const l = s > 0 ? z1 - bz : bz - z0;
     for (const x of [-0.5, 0.5]) for (const y of [3.0, 3.75]) b.box(x, BODEN + y, bz + (s * l) / 2, 0.06, 0.06, l, 0xb8bec2, deko);
   }

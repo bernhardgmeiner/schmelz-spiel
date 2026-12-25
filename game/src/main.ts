@@ -17,6 +17,7 @@ import { beiSprachwechsel, l, setzeSprache, sprache, t } from './i18n';
 import { neuesAbenteuer, setzeSpeicherFehler, speichere, speicherGeht, stand, standFuerQuest, uebernimmTab } from './kern/stand';
 import { klang, setzeInnen, setzeRaum, tonStart } from './kern/ton';
 import { Nachlass } from './spiel/nachlass';
+import { auftragHier, auftragStand, auftragTat } from './spiel/auftraege';
 import { Kleinigkeiten } from './spiel/kleinigkeiten';
 import { Geschichte, SEITEN, type Kapselsicht } from './spiel/geschichte';
 import type { Ding } from './spiel/kapsel';
@@ -26,6 +27,7 @@ import { Minispiele, SPIELNAMEN } from './spiel/minispiele';
 import { BEREICHE, bereichBei, BRANDL_ORTE, istInnen, PUNKTE, type Charakter, type P3 } from './spiel/orte';
 import { animiere, animiereCharaktere, baueCharaktere, bauePunkte, baueStationen, baueTafeln, DACHRUNDE, Funde, Kapsel, setzeStatus, stelleFigur, tauscheAufgaben, verteile, type Bewohner, type Punkt, type Station } from './spiel/stationen';
 import { verteileQuest } from './spiel/verteilen';
+import { Wegsuche, type Wegstueck } from './spiel/wege';
 import { Spieler } from './spieler';
 import { el, fensterOffen, knopf, meldung, oeffneFenster, setzeFensterWechsel, symbol } from './ui/dom';
 import { Fotomodus } from './ui/foto';
@@ -36,7 +38,7 @@ import { baueWelt, type Welt } from './welt';
 import { DACH_Y, stockwerk } from './welt/masse';
 import { bildketteMoeglich, bildtonEinrichten, Nach } from './welt/nach';
 import { SICHT } from './welt/sicht';
-import { augenhoehe, figurenEingesetzt, figurenVorladen, raeumeSicht, setzeFigurenStufe } from './welt/figur2';
+import { augenhoehe, blickZu, figurenEingesetzt, figurenVorladen, raeumeSicht, setzeFigurenStufe, winke } from './welt/figur2';
 import { matrizen } from './welt/matrizen';
 import { programmeFertig, schattenFilter } from './welt/stoffe';
 
@@ -443,12 +445,26 @@ function wegAn(dt: number): boolean {
 }
 let ruheIn = 5;
 
-let ziel: ReturnType<Geschichte['ziel']> | null = null, zielNeu = 0, zielText = '';
+let ziel: ReturnType<Geschichte['ziel']> | null = null, zielNeu = 0, zielText = '', zielStation: Station | null = null, stueck: Wegstueck | null = null;
+/** Freie Gehstrecke: sechs Strahlen in Körperbreite, von der Bank bis zum Kopf. Vor dem Ziel selbst (Pult, Person) enden sie früher. */
+const wegsuche = new Wegsuche((a, b, zumZiel) => {
+  const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) - (zumZiel ? 1 : 0);
+  if (l < 0.3) return true;
+  const v = new THREE.Vector3(dx, b.y - a.y, dz).normalize(), q = 0.27 / Math.hypot(dx, dz), unten = Math.abs(b.y - a.y) < 0.25 ? 0.45 : 0.85; // in den Sitzstufen über die Kanten hinweg
+  for (const s of [q, -q]) for (const h of [unten, 1.1, 1.55]) if (physik.castRay(new RAPIER.Ray({ x: a.x - dz * s, y: a.y + h, z: a.z + dx * s }, v), l, true, RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC)) return false;
+  return true;
+});
 function zielAnzeige(dt: number, pos: THREE.Vector3) {
   zielNeu -= dt;
   if (zielNeu <= 0) {
     zielNeu = 0.4;
     ziel = geschichte.ziel(pos, ortId);
+    const o = ziel.ort;
+    zielStation = o ? stationen.find((s) => Math.abs(s.pos.x - o[0]) + Math.abs(s.pos.z - o[2]) < 0.1 && Math.abs(s.pos.y - o[1]) < 1) ?? null : null;
+    stueck = o ? wegsuche.suche(pos, o) : null;
+    // Pausenauftrag nur dort nennen, wo es etwas dafür zu tun gibt, und erst, wenn man das Lösen schon kennt
+    const neben = fortschritt.anzahlGeloest ? auftragHier(ortId) : undefined, nebenText = neben ? `${t().pausenauftrag}: ${l(neben.text)}${neben.anzahl > 1 ? ` (${auftragStand(neben)})` : ''}` : '';
+    if ($('hud-neben').textContent !== nebenText) $('hud-neben').textContent = nebenText;
     const neu = JSON.stringify([ziel.text, ziel.unter]);
     if (neu !== zielText) {
       zielText = neu;
@@ -459,15 +475,13 @@ function zielAnzeige(dt: number, pos: THREE.Vector3) {
     }
   }
   const w = $('wegweiser');
-  const zeigen = !!ziel?.ort && spielBereit() && wegAn(dt) && !mini.laeuft;
+  const zeigen = !!stueck && spielBereit() && wegAn(dt) && !mini.laeuft;
   w.classList.toggle('an', zeigen);
   if (!zeigen) return;
-  let [zx, zy, zz] = ziel!.ort!;
-  // Liegt das Ziel in einem anderen Stock, zeigt der Pfeil zuerst zum Lift
-  let zumLift = false;
-  if (stockwerk(zy) !== stockwerk(pos.y)) { [zx, zy, zz] = PUNKTE.lift[stockwerk(pos.y)]; zumLift = true; }
-  const d = Math.hypot(zx - pos.x, zy - pos.y, zz - pos.z);
-  const v = new THREE.Vector3(zx, zy + 2.5, zz).applyMatrix4(kamera.matrixWorldInverse);
+  // Der Pfeil zeigt auf die nächste Ecke am Weg (spiel/wege.ts), die Zahl nennt den ganzen Weg
+  const { ort: [zx, zy, zz], amZiel, art } = stueck!;
+  const d = Math.hypot(zx - pos.x, zy - pos.y, zz - pos.z), weg = amZiel ? d : stueck!.lang;
+  const v = new THREE.Vector3(zx, zy + (!amZiel ? 1.6 : zielStation ? (zielStation.figur ? 2 : 1.55) : 2.5), zz).applyMatrix4(kamera.matrixWorldInverse);
   const hinten = v.z > -0.1;
   v.applyMatrix4(kamera.projectionMatrix);
   let x = v.x, y = v.y;
@@ -480,8 +494,8 @@ function zielAnzeige(dt: number, pos: THREE.Vector3) {
   }
   w.style.transform = `translate(${((x + 1) / 2) * innerWidth}px, ${((1 - y) / 2) * innerHeight}px)`;
   w.style.setProperty('--dreh', `${rand ? (Math.atan2(x, y) * 180) / Math.PI : 180}deg`);
-  w.lastElementChild!.textContent = zumLift ? `${l({ de: 'Lift', en: 'Lift' })} · ${Math.round(d)} m` : `${Math.round(d)} m`;
-  w.classList.toggle('nah', d < 3);
+  w.lastElementChild!.textContent = (art && d < 14 ? `${art === 'lift' ? l({ de: 'Lift', en: 'Lift' }) : l({ de: 'Treppe', en: 'Stairs' })} · ` : '') + `${Math.round(weg)} m`;
+  w.classList.toggle('nah', amZiel && d < 3);
   w.classList.toggle('rand', rand);
 }
 
@@ -554,7 +568,7 @@ function buehne(sofort = false) {
     const f = bewohner.find((x) => x.c.id === a.figur)!;
     if (geschichte.alleAmDach) { const [x, z] = DACHRUNDE[i]; stelleFigur(f, [x, DACH_Y, z], Math.atan2(kx - x, kz - z) + Math.PI); } else stelleFigur(f);
   });
-  kapsel.siegel([...SEITEN].sort((p, q) => p.stelle - q.stelle).map((a) => stand.siegel.includes(a.id)));
+  kapsel.siegel(stand.kapsel);
   nachlass.zeige(geschichte.fertig);
   if (sofort) kapsel.setze(stand.kapsel && !!stand.entscheidung && !geschichte.fertig, true);
 }
@@ -639,6 +653,8 @@ function aktionsKnopf(n: Nah | null) {
 }
 
 let inspekt: Station | null = null;
+/** Kameraplatz vor einer Figur mit Aufgabe: Abstand und Drehung, einmal beim Öffnen gesucht, damit keine Wand dazwischen ist */
+let iLage: [number, number] | null = null;
 // Kleine Punkte an allem, was man ansprechen kann; der Aktionsknopf sitzt am Ding selbst
 const punktEl: HTMLElement[] = [];
 const vAnker = new THREE.Vector3();
@@ -663,7 +679,7 @@ function anker(an: boolean, pos: THREE.Vector3) {
     e.style.opacity = String(Math.min(1, (weit - d) / (weit * 0.32)));
   };
   if (an) {
-    for (const s of stationen) zeige(s.pos, s.figur ? 1.72 : 1.3, fortschritt.istGeloest(s.aufgabe.id) ? 'fertig' : 'offen', s.aufgabe.id);
+    for (const s of stationen) zeige(s.pos, s.figur ? 1.72 : 1.3, fortschritt.istGeloest(s.aufgabe.id) ? 'fertig' : s === zielStation && geschichte.aktiv ? 'ruft ziel' : 'offen', s.aufgabe.id);
     for (const b of bewohner) zeige(b.pos, 1.85, geschichte.ruft(b.c.id) ? 'ruft' : 'person', b.c.id);
     for (const x of tafeln) zeige(x.pos, 1.2, stand.tafeln.includes(x.id) ? 'fertig' : 'lesen', x.id);
     for (const p of punkte) zeige(p.pos, p.id === 'kapsel' ? 1.6 : 1.2, 'spiel', p.id);
@@ -680,19 +696,29 @@ function anker(an: boolean, pos: THREE.Vector3) {
 
 async function oeffne(s: Station) {
   const vorher = fortschritt.istGeloest(s.aufgabe.id);
-  inspekt = s; spieler.kameraFrei = true; spieler.figur.gruppe.visible = false;
+  inspekt = s; iLage = null; spieler.kameraFrei = true; spieler.figur.gruppe.visible = false;
   const id = s.aufgabe.id;
   const erg = await zeigeAufgabe(s.aufgabe, dialoge, vorher, { fehler: fortschritt.fehlversuche(id), beiFehler: (n) => fortschritt.merkeFehler(id, n), loesung: vorher ? fortschritt.geloest[id] : undefined });
   inspekt = null; spieler.kameraFrei = false; spieler.figur.gruppe.visible = true;
   if (!erg.geloest || vorher) return;
   fortschritt.loese(s.aufgabe, erg.versuche, erg.gezeigt);
-  setzeStatus(s, true);
+  setzeStatus(s, true); freutSich(s);
   geschichte.pruefeSeiten();
   if (fortschritt.anzahlGeloest === aufgaben.length) {
     if (quest && !geschichte.aktiv) questFertig(quest, () => zeigeCode(sicht));
     else meldung(quest && !stand.beitrag ? t().alleGeloestWeiter : t().alleGeloest, '', 'code');
   }
   hud();
+}
+
+/** Nach einer Lösung schaut die nächste Person im selben Raum kurz herüber und winkt */
+function freutSich(s: Station) {
+  const p = spieler.position, nah = [...welt!.leben.personen.map((x) => ({ f: x.f, halt: () => x.halt(2.6) })), ...bewohner.map((b) => ({ f: b.f, halt: () => {} })), ...stationen.filter((x) => x.figur && x !== s).map((x) => ({ f: x.figur!, halt: () => {} }))]
+    .map((x) => ({ ...x, d: x.f.gruppe.position.distanceTo(p) }))
+    .filter((x) => x.d < 6 && x.f.gruppe.visible && Math.abs(x.f.gruppe.position.y - p.y) < 1 && frei(new THREE.Vector3(p.x, p.y + 1.5, p.z), x.f.gruppe.position.clone().setY(p.y + 1.5))).sort((a, b) => a.d - b.d)[0];
+  const f = s.figur ?? nah?.f; if (!f) return;
+  if (!s.figur) nah.halt();
+  blickZu(f, new THREE.Vector3(p.x, p.y + 1.5, p.z)); setTimeout(() => { winke(f, 1.6); }, 350); setTimeout(() => blickZu(f, null), 3200);
 }
 
 function liesTafel(id: string) {
@@ -774,13 +800,22 @@ function freieKamera(dt: number, zeit: number) {
     }
   } else if (inspekt) {
     // Nah an das Ding heran, das Ding steht links, die Aufgabe rechts daneben
-    const s = inspekt, dr = s.figur ? Math.atan2(spieler.position.x - s.pos.x, spieler.position.z - s.pos.z) + Math.PI : s.gruppe.rotation.y;
+    const s = inspekt, hoch = innerWidth < 760 && innerHeight > innerWidth, kopf = s.figur ? 1.5 : 1.08, fov = 40, tanH = Math.tan(THREE.MathUtils.degToRad(fov / 2));
+    const zuMir = s.figur ? Math.atan2(spieler.position.x - s.pos.x, spieler.position.z - s.pos.z) + Math.PI : s.gruppe.rotation.y;
+    if (s.figur && !iLage) {
+      const auge = s.pos.clone().add(new THREE.Vector3(0, kopf, 0));
+      iLage = [1.1, 0];
+      suche: for (const d of [2, 1.5, 1.1]) for (const g of [0, 35, -35, 70, -70, 110, -110]) {
+        const w = zuMir + THREE.MathUtils.degToRad(g), q = hoch ? 0 : d * tanH * kamera.aspect * 0.42;
+        if (frei(auge, new THREE.Vector3(s.pos.x - Math.sin(w) * d - Math.cos(w) * q, s.pos.y + kopf + 0.32, s.pos.z - Math.cos(w) * d + Math.sin(w) * q))) { iLage = [d, w - zuMir]; break suche; }
+      }
+    }
+    const d = s.figur ? iLage![0] : 1.35, dr = zuMir + (s.figur ? iLage![1] : 0);
     const vorn = new THREE.Vector3(-Math.sin(dr), 0, -Math.cos(dr)), quer = new THREE.Vector3(-vorn.z, 0, vorn.x);
-    const hoch = innerWidth < 760 && innerHeight > innerWidth, d = s.figur ? 2.0 : 1.35, kopf = s.figur ? 1.5 : 1.08;
-    const fov = 40; if (Math.abs(kamera.fov - fov) > 0.01) { kamera.fov = fov; kamera.updateProjectionMatrix(); }
-    const halbH = d * Math.tan(THREE.MathUtils.degToRad(fov / 2)), halbB = halbH * kamera.aspect;
+    if (Math.abs(kamera.fov - fov) > 0.01) { kamera.fov = fov; kamera.updateProjectionMatrix(); }
+    const halbH = d * tanH, halbB = halbH * kamera.aspect;
     kZiel.copy(s.pos).addScaledVector(vorn, d).add(new THREE.Vector3(0, kopf + 0.32, 0));
-    kBlick.copy(s.pos).add(new THREE.Vector3(0, kopf - (hoch ? halbH * 0.55 : 0), 0)).addScaledVector(quer, hoch ? 0 : -halbB * 0.42);
+    kBlick.copy(s.pos).add(new THREE.Vector3(0, kopf - (hoch ? halbH * (s.figur ? 0.4 : 0.55) : 0), 0)).addScaledVector(quer, hoch ? 0 : -halbB * 0.42);
     kZiel.addScaledVector(quer, hoch ? 0 : -halbB * 0.42);
     schnell = 6;
   } else if (kapselSicht) {
@@ -792,7 +827,7 @@ function freieKamera(dt: number, zeit: number) {
       const d = 1.9, halbB = d * Math.tan(THREE.MathUtils.degToRad(fov / 2)) * kamera.aspect, seite = hoch ? 0 : halbB * 0.42;
       kZiel.set(x + seite, y + 1.75, z + d); kBlick.set(x + seite, y + (hoch ? 1.05 : 1.38), z);
     } else if (kapselSicht === 'ding') {
-      kZiel.set(x + 0.12, y + 1.98, z + (hoch ? 1.75 : 1.6)); kBlick.set(x, y + (hoch ? 1.45 : 1.56), z + 0.1);
+      kZiel.set(x + 0.1, y + 1.93, z + (hoch ? 1.5 : 1.18)); kBlick.set(x, y + (hoch ? 1.4 : 1.47), z + 0.06);
     } else if (kapselSicht === 'sprecher') {
       const f = bewohner.find((b) => b.c === gespraech) ?? bewohner.find((b) => b.c.id === 'brandl')!;
       kZiel.set(f.pos.x * 0.65, f.pos.y + 1.62, f.pos.z + (hoch ? 2.4 : 2.0)); kBlick.set(f.pos.x, f.pos.y + (hoch ? 1.15 : 1.36), f.pos.z);
@@ -914,7 +949,7 @@ function bild(dt: number) {
   const mitte = gestartet && !mini.laeuft ? pos : kamera.position;
   welt!.himmel.update(dt, zeit, mitte, innen);
   welt!.leben.update(dt, zeit, mitte, welt!.zeigt);
-  klein ??= new Kleinigkeiten(szene, welt!, spieler, kamera, $('hud'), () => [...welt!.leben.personen.map((p) => p.f.gruppe.position), ...bewohner.map((b) => b.pos)], () => {});
+  klein ??= new Kleinigkeiten(szene, welt!, spieler, kamera, $('hud'), () => [...welt!.leben.personen.map((p) => p.f.gruppe.position), ...bewohner.map((b) => b.pos)], (art, ding, neu) => { auftragTat(art, ding, ortId, neu); zielNeu = 0; hud(); });
   klein.update(dt, pos, gestartet && spielBereit() && !mini.laeuft); klein.zeichne2d(dt, stand.einst.ruhig);
   welt!.sichtbarkeit(kamera.position, gestartet && !mini.laeuft ? pos.y : undefined);
   // Kleine Dinge, die man von hier nicht sieht oder nicht erkennt, kosten sonst je zwei bis zwanzig Zeichenaufrufe
@@ -923,10 +958,10 @@ function bild(dt: number) {
   for (const x of funde.liste) x.g.visible = !x.weg && nahGenug(x.pos, 30);
   nachlass.update(nahGenug);
   kapsel.gruppe.visible = !!kapselSicht || nahGenug(kapsel.gruppe.position, 45);
-  animiere(stationen, zeit, mitte, welt!.zeigt);
+  animiere(stationen, zeit, inspekt?.figur ? kamera.position : mitte, welt!.zeigt); // wer eine Aufgabe stellt, schaut in die Kamera
   animiereCharaktere(bewohner, zeit, mitte, (id) => geschichte.ruft(id), gespraech?.id ?? null, welt!.zeigt);
   // Niemand steht der Kamera im Bild: wer zu nah davor oder zwischen Kamera und Aufgabe steht, wird für den Moment ausgeblendet
-  raeumeSicht(kamera.position, [spieler.figur, gespraech ? bewohner.find((b) => b.c.id === gespraech!.id)?.f : null], inspekt ? 1.5 : 1.1, inspekt?.pos);
+  raeumeSicht(kamera.position, [spieler.figur, inspekt?.figur, gespraech ? bewohner.find((b) => b.c.id === gespraech!.id)?.f : null], inspekt ? 1.5 : 1.1, inspekt?.pos);
   kapsel.update(dt);
   if (gestartet) {
     const frei = spielBereit() && !mini.laeuft;
@@ -959,6 +994,7 @@ laden().catch((e) => {
   get welt() { return welt; }, get nach() { return nach; }, renderer, szene, kamera,
   get klein() { return klein; }, get kapsel() { return kapsel; }, get bewohner() { return bewohner; },
   stand, eingabe, oeffne, starte, reise,
+  weg: (p: THREE.Vector3, z: P3) => wegsuche.suche(p, z),
   anhalten: (a: boolean) => { angehalten = a; },
   tick: (n: number, dt = 1 / 60) => { for (let i = 0; i < n; i++) bild(dt); },
 };

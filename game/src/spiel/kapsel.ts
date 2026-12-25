@@ -165,9 +165,17 @@ export class Kapselinhalt {
   readonly gruppe = new THREE.Group();
   private gebaut = new Map<Ding, THREE.Object3D>();
   private hoehe = new Map<Ding, number>();
-  private zeit = 0;
   aktuell: Ding | null = null;
-  constructor() { this.gruppe.name = 'kapselinhalt'; }
+  /** Dunkles Tuch über der Öffnung, solange ein Ding gezeigt wird: Darauf liegen die Sachen, statt zu schweben */
+  private tuch: THREE.Mesh;
+  constructor() {
+    this.gruppe.name = 'kapselinhalt';
+    const g = new THREE.CircleGeometry(0.312, 48, 0).rotateX(-Math.PI / 2), form = new THREE.RingGeometry(0.001, 0.312, 48, 10).rotateX(-Math.PI / 2), p = form.attributes.position; g.dispose();
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), r = Math.hypot(x, z), w = Math.atan2(z, x); p.setY(i, Math.sin(w * 5 + r * 9) * 0.012 * (r / 0.3) + Math.sin(w * 11 + 2) * 0.006 * (r / 0.3) - 0.03 * Math.cos(r * 5)); }
+    form.computeVertexNormals();
+    this.tuch = new THREE.Mesh(form, new THREE.MeshLambertMaterial({ color: 0x2b2a2c })); this.tuch.position.y = 1.44; this.tuch.visible = false; this.tuch.receiveShadow = true;
+    this.gruppe.add(this.tuch);
+  }
   zeige(d: Ding | null) {
     this.aktuell = d;
     if (d && !this.gebaut.has(d)) {
@@ -176,15 +184,17 @@ export class Kapselinhalt {
     }
   }
   update(dt: number, ruhig: boolean) {
-    this.zeit += dt;
+    let sicht = 0;
     for (const [d, o] of this.gebaut) {
       const da = d === this.aktuell, alt = this.hoehe.get(d)!;
       const h = ruhig ? +da : THREE.MathUtils.clamp(alt + (da ? dt / 0.9 : -dt / 0.3), 0, 1), k = h * h * (3 - 2 * h);
-      this.hoehe.set(d, h); o.visible = h > 0.01;
+      this.hoehe.set(d, h); o.visible = h > 0.01; sicht = Math.max(sicht, k);
       if (!o.visible) continue;
-      o.position.set(0, 1.28 + k * 0.45, 0.02 + k * 0.1);
-      o.scale.setScalar(0.45 + 0.75 * k);
-      o.rotation.set(-0.12, ruhig ? 0.08 : 0.08 + Math.sin(this.zeit * 0.7) * 0.16, 0);
+      // Es wird aus der Öffnung gehoben und angelehnt, in seiner wirklichen Größe
+      o.position.set(0, 1.28 + k * 0.25, 0.02 + k * 0.03);
+      o.scale.setScalar(0.7 + 0.3 * k);
+      o.rotation.set(-0.5 + 0.12 * (1 - k), 0.06, 0);
     }
+    this.tuch.visible = sicht > 0.02;
   }
 }

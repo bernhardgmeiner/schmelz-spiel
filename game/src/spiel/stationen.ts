@@ -24,6 +24,7 @@ export interface Station {
   figur?: Figur;
   /** Beschriftet den Schirm neu, wenn die Aufgabe gewechselt hat */
   beschrifte?: () => void;
+  geloest?: boolean;
 }
 
 export function verteile(aufgaben: Aufgabe[]): { zuteilung: [Aufgabe, string][]; warnungen: string[] } {
@@ -70,11 +71,19 @@ const ding = (farbe: number, stoff: 'glatt' | 'holz' | 'metall' = 'glatt') => be
 /** Lernterminal: Bodenplatte, Säule und schräges Tablet in einem Netz */
 const saeuleGeo = (() => { const t = [new THREE.CylinderGeometry(0.23, 0.25, 0.025, 32).translate(0, 0.013, 0), new THREE.CylinderGeometry(0.032, 0.04, 0.96, 18).translate(0, 0.5, 0.05), new THREE.BoxGeometry(0.09, 0.07, 0.1).translate(0, 0.985, 0.05), new THREE.BoxGeometry(0.62, 0.42, 0.028).rotateX(0.95).translate(0, 1.04, 0.02)]; return mergeGeometries(t.map((g) => g.toNonIndexed())); })();
 const schirmGeo = new THREE.PlaneGeometry(0.57, 0.37).rotateY(Math.PI).rotateX(0.95).translate(0, 1.0525, 0.0116);
-function schirmBild(fach: string, farbe: string): THREE.CanvasTexture {
+/** Der Schirm nennt Fach und Aufgabe, nach dem Lösen mit Haken. */
+function schirmBild(fach: string, titel: string, farbe: string, geloest: boolean): THREE.CanvasTexture {
   const c = document.createElement('canvas'); c.width = 512; c.height = 332; const g = c.getContext('2d')!, v = g.createLinearGradient(0, 0, 512, 332);
   v.addColorStop(0, '#1b242d'); v.addColorStop(1, '#0d1319'); g.fillStyle = v; g.fillRect(0, 0, 512, 332);
-  g.fillStyle = farbe; g.fillRect(44, 60, 6, 212); g.fillStyle = '#eef2f4'; g.textAlign = 'left'; let gr = 58; do { g.font = `600 ${gr}px ${SCHRIFT}`; gr -= 3; } while (g.measureText(fach).width > 390 && gr > 18); g.fillText(fach, 76, 104);
-  g.fillStyle = 'rgba(238,242,244,.22)'; for (let i = 0; i < 4; i++) g.fillRect(76, 146 + i * 34, [350, 310, 372, 190][i], 10);
+  g.fillStyle = farbe; g.fillRect(36, 34, 6, 264); g.textAlign = 'left';
+  // Bereichsfarben sind teils dunkel: aufgehellt bleibt die kleine Zeile lesbar
+  g.font = `700 30px ${SCHRIFT}`; g.fillText(fach, 62, 60, 410); g.fillStyle = 'rgba(255,255,255,.45)'; g.fillText(fach, 62, 60, 410);
+  let gr = 60, zeilen: string[]; const breit = 412;
+  do { gr -= 2; g.font = `700 ${gr}px ${SCHRIFT}`; zeilen = ['']; for (const w of titel.split(' ')) { const z = zeilen[zeilen.length - 1], n = z ? z + ' ' + w : w; if (z && g.measureText(n).width > breit) zeilen.push(w); else zeilen[zeilen.length - 1] = n; } } while (gr > 26 && (zeilen.length > 3 || zeilen.some((z) => g.measureText(z).width > breit)));
+  g.fillStyle = geloest ? '#aab4ba' : '#f4f7f8'; zeilen.slice(0, 3).forEach((z, i) => g.fillText(z, 62, 84 + gr * 0.95 + i * gr * 1.14, breit));
+  g.font = `600 28px ${SCHRIFT}`; g.fillStyle = geloest ? '#8fd0a4' : '#aeb9c0';
+  if (geloest) { g.strokeStyle = '#8fd0a4'; g.lineWidth = 6; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(65, 283); g.lineTo(74, 292); g.lineTo(92, 270); g.stroke(); }
+  g.fillText(geloest ? l({ de: 'Gelöst', en: 'Solved' }) : l({ de: 'Aufgabe', en: 'Task' }), geloest ? 106 : 62, 292);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
@@ -94,11 +103,14 @@ export function baueStationen(szene: THREE.Scene, zuteilung: [Aufgabe, string][]
       gruppe.add(f.gruppe);
     } else {
       const saeule = new THREE.Mesh(saeuleGeo, stahl); saeule.castShadow = true;
-      const male = () => schirmBild(fachName(station.aufgabe.fach) || station.aufgabe.titel || 'Station', bereich(ber).farbe), m = new THREE.MeshBasicMaterial({ map: male() });
+      const male = () => { const a = station.aufgabe, fach = fachName(a.fach); return schirmBild(a.titel ? fach : '', a.titel || fach || 'Station', bereich(ber).farbe, !!station.geloest); }, m = new THREE.MeshBasicMaterial({ map: male() });
       beiSprachwechsel(station.beschrifte = () => { m.map?.dispose(); m.map = male(); });
       station.anzeige = new THREE.Mesh(schirmGeo, m); gruppe.add(saeule, station.anzeige); gruppe.rotation.y = blickAuf(pos);
     }
     szene.add(gruppe);
+    // Ferne Stationen sind ausgeblendet und rechnen ihren Ort erst beim ersten Zeigen. Ohne diese Zeile gilt eine Figur bis dahin
+    // als am Nullpunkt stehend, und dort ist der Haupteingang: Man lief in der Türmitte gegen nichts.
+    gruppe.updateMatrixWorld(true);
     return station;
   });
 }
@@ -117,10 +129,11 @@ function blickAuf(p: THREE.Vector3): number {
   return Math.hypot(dx, dz) < 0.5 ? 0 : Math.atan2(-dx, -dz);
 }
 
-/** Erledigte Terminals dimmen ihren Schirm. */
+/** Erledigte Terminals zeigen einen Haken und einen ruhigeren Schirm. */
 export function setzeStatus(s: Station, geloest: boolean) {
   const m = s.anzeige?.material as THREE.MeshBasicMaterial | undefined;
-  m?.color.setScalar(geloest ? 0.32 : 1);
+  m?.color.setScalar(geloest ? 0.62 : 1);
+  if (!!s.geloest !== geloest) { s.geloest = geloest; s.beschrifte?.(); }
 }
 
 export function animiere(stationen: Station[], zeit: number, pos: THREE.Vector3, zeigt: (p: THREE.Vector3) => boolean) {
@@ -239,59 +252,95 @@ export function bauePunkte(): Punkt[] {
   return liste;
 }
 
-/** Die Zeitkapsel: ein Behälter aus Kupfer mit Klappdeckel und sieben Fassungen. Sie öffnet sich als Gegenstand. */
+/** Altes Kupferblech: braun angelaufen, an den Nähten und in Laufspuren grün. Farbe und Rauheit in zwei Bildern. */
+function kupferblech(): { map: THREE.CanvasTexture; roughnessMap: THREE.CanvasTexture } {
+  const mach = () => { const c = document.createElement('canvas'); c.width = 1024; c.height = 512; return c.getContext('2d')!; };
+  let n = 7; const r = () => { n = (n * 16807) % 2147483647; return n / 2147483647; };
+  const g = mach(), h = mach();
+  g.fillStyle = '#8a5b40'; g.fillRect(0, 0, 1024, 512); h.fillStyle = '#8c8c8c'; h.fillRect(0, 0, 1024, 512);
+  const fleck = (c: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, farbe: string, k: number) => {
+    for (const q of [x - 1024, x, x + 1024]) { c.save(); c.translate(q, y); c.scale(rx, ry); const v = c.createRadialGradient(0, 0, 0, 0, 0, 1); v.addColorStop(0, `rgba(${farbe},${k})`); v.addColorStop(1, `rgba(${farbe},0)`); c.fillStyle = v; c.fillRect(-1, -1, 2, 2); c.restore(); }
+  };
+  for (let i = 0; i < 170; i++) { const x = r() * 1024, y = r() * 512, a = 20 + r() * 90, dunkel = r() < 0.6; fleck(g, x, y, a, a * (0.5 + r()), dunkel ? '52,34,27' : '150,98,68', 0.14 + r() * 0.26); fleck(h, x, y, a, a, dunkel ? '190,190,190' : '80,80,80', 0.25); }
+  // Grünspan sitzt an den Kanten und rinnt von dort hinunter
+  for (let i = 0; i < 150; i++) { const x = r() * 1024, oben = r() < 0.55, y = oben ? r() * 30 : 512 - r() * 40, a = 14 + r() * 46; fleck(g, x, y, a, a * 0.55, '108,140,126', 0.24 + r() * 0.36); fleck(h, x, y, a, a * 0.55, '225,225,225', 0.5); if (oben && r() < 0.5) { const l = 60 + r() * 190; fleck(g, x, y + l * 0.45, 3 + r() * 6, l, '112,142,126', 0.16 + r() * 0.16); } }
+  for (let i = 0; i < 40; i++) { g.strokeStyle = `rgba(${r() < 0.5 ? '40,24,18' : '206,156,116'},${0.1 + r() * 0.14})`; g.lineWidth = 0.7 + r(); const x = r() * 1024, y = r() * 512; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 120, y + (r() - 0.5) * 60); g.stroke(); }
+  const tex = (c: CanvasRenderingContext2D, farbe: boolean) => { const t = new THREE.CanvasTexture(c.canvas); if (farbe) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; return t; };
+  return { map: tex(g, true), roughnessMap: tex(h, false) };
+}
+/** Messingplättchen mit eingeschlagener Schrift */
+function messingschild(text: string, b: number, h: number, gr: number): THREE.CanvasTexture {
+  const c = document.createElement('canvas'); c.width = b; c.height = h; const g = c.getContext('2d')!, v = g.createLinearGradient(0, 0, b, h);
+  v.addColorStop(0, '#b5975a'); v.addColorStop(0.5, '#a08148'); v.addColorStop(1, '#8a6c3a'); g.fillStyle = v; g.fillRect(0, 0, b, h);
+  g.strokeStyle = 'rgba(60,42,18,.55)'; g.lineWidth = h * 0.03; g.strokeRect(h * 0.07, h * 0.07, b - h * 0.14, h * 0.86);
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `800 ${gr}px ${SCHRIFT}`; const o = Math.max(1.5, gr * 0.025);
+  g.fillStyle = 'rgba(255,236,190,.7)'; g.fillText(text, b / 2 + o, h * 0.53 + o); g.fillStyle = '#3a2812'; g.fillText(text, b / 2, h * 0.53);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+
+/** Die Zeitkapsel: ein genieteter Behälter aus altem Kupfer mit Klappdeckel. In die sieben Fassungen im Band kommen die Siegel. */
 export class Kapsel {
   readonly gruppe = new THREE.Group();
   private deckel = new THREE.Group();
-  private fassungen: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
+  private siegelSteine = new THREE.Group();
   private schein: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-  private hof: THREE.Sprite;
   /** Was gerade über der Öffnung gezeigt wird */
   readonly inhalt = new Kapselinhalt();
   /** 0 = zu, 1 = offen */
   offen = 0;
   ziel = 0;
   constructor(szene: THREE.Scene) {
-    const kupfer = new THREE.MeshPhongMaterial({ color: 0xb9794a, shininess: 70, specular: 0xffd9b0, side: THREE.DoubleSide });
-    const dunkel = new THREE.MeshPhongMaterial({ color: 0x1f3346, shininess: 40 });
-    const R = 0.34, Y = 1.46;
-    const profil = (p: [number, number][]) => new THREE.LatheGeometry(p.map(([r, y]) => new THREE.Vector2(r, y)), 36);
-    const rumpf = new THREE.Mesh(profil([[0.001, 0.84], [0.16, 0.855], [0.27, 0.91], [0.325, 1.0], [R, 1.1], [R, Y], [R - 0.022, Y], [R - 0.022, 1.12]]), kupfer);
-    rumpf.castShadow = true;
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.012, R + 0.012, 0.13, 36, 1, true), dunkel); band.position.y = Y - 0.115;
-    const boden = new THREE.Mesh(new THREE.CircleGeometry(R - 0.03, 28).rotateX(-Math.PI / 2), new THREE.MeshPhongMaterial({ color: 0x3a2a20 })); boden.position.y = 1.2;
+    const kupfer = new THREE.MeshStandardMaterial({ ...kupferblech(), color: 0xb8aca2, metalness: 0.32, roughness: 0.95, side: THREE.DoubleSide });
+    const messing = new THREE.MeshStandardMaterial({ color: 0x957640, metalness: 0.4, roughness: 0.5 }), dunkel = new THREE.MeshStandardMaterial({ color: 0x2e2723, metalness: 0.35, roughness: 0.62 });
+    const R = 0.34, Y = 1.46, BAND = Y - 0.135;
+    const profil = (p: [number, number][]) => new THREE.LatheGeometry(p.map(([r, y]) => new THREE.Vector2(r, y)), 48);
+    const netz = (geo: THREE.BufferGeometry, m: THREE.Material, y = 0) => { const n = new THREE.Mesh(geo, m); n.position.y = y; n.castShadow = true; this.gruppe.add(n); return n; };
+    // Rumpf mit Fußring und Flansch, auf dem der Deckel sitzt
+    netz(profil([[0.001, 0.845], [0.29, 0.845], [0.315, 0.86], [0.315, 0.9], [0.3, 0.915], [R - 0.012, 0.955], [R, 1.0], [R, Y - 0.028], [R + 0.03, Y - 0.024], [R + 0.03, Y], [R - 0.03, Y], [R - 0.03, 1.12]]), kupfer);
+    netz(new THREE.CylinderGeometry(R + 0.006, R + 0.006, 0.128, 48, 1, true), dunkel, BAND);
+    for (const y of [-0.07, 0.07]) netz(new THREE.TorusGeometry(R + 0.005, 0.006, 6, 48).rotateX(Math.PI / 2), messing, BAND + y);
+    netz(new THREE.CircleGeometry(R - 0.03, 28).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x2c211b }), 1.2);
+    // Nieten: am Fuß, am Flansch und am Deckelrand
+    const niete = new THREE.SphereGeometry(0.0095, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), oben = new THREE.Vector3(0, 1, 0), eins = new THREE.Vector3(1, 1, 1);
+    const nieten = (n: number, r: number, y: number, aussen: boolean) => {
+      const m = new THREE.InstancedMesh(niete, messing, n);
+      for (let i = 0; i < n; i++) { const w = ((i + 0.5) / n) * Math.PI * 2, v = new THREE.Vector3(Math.sin(w), 0, Math.cos(w)); m.setMatrixAt(i, m4.compose(new THREE.Vector3(v.x * r, y, v.z * r), aussen ? q.setFromUnitVectors(oben, v) : q.identity(), eins)); }
+      return m;
+    };
+    this.gruppe.add(nieten(26, R - 0.001, 1.015, true));
     // Inhalt: Papierrolle, ein Heft, ein Kuvert
-    const papier = new THREE.MeshPhongMaterial({ color: 0xe9dfc6, shininess: 4 });
-    const rolle = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.36, 14), papier); rolle.position.set(-0.08, 1.38, 0.02); rolle.rotation.set(0.2, 0, 0.32);
-    const heft = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.3, 0.02), new THREE.MeshPhongMaterial({ color: 0x4f7cab, shininess: 6 })); heft.position.set(0.1, 1.34, -0.05); heft.rotation.set(-0.25, 0.5, -0.2);
-    const kuvert = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.11, 0.012), papier); kuvert.position.set(0.04, 1.36, 0.14); kuvert.rotation.set(0.5, -0.3, 0.1);
+    const papier = new THREE.MeshLambertMaterial({ color: 0xcfc4a6 });
+    const rolle = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.36, 14), papier); rolle.position.set(-0.08, 1.21, 0.02); rolle.rotation.set(0.2, 0, 0.32);
+    const heft = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.3, 0.02), new THREE.MeshLambertMaterial({ color: 0x3f6286 })); heft.position.set(0.1, 1.23, -0.05); heft.rotation.set(-0.25, 0.5, -0.2);
+    const kuvert = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.11, 0.012), papier); kuvert.position.set(0.04, 1.32, 0.14); kuvert.rotation.set(0.5, -0.3, 0.1);
     // Ein zurückhaltender Schein aus dem Inneren, sonst kein Effekt
-    this.schein = new THREE.Mesh(new THREE.CircleGeometry(R - 0.03, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 0, toneMapped: false, depthWrite: false }));
+    this.schein = new THREE.Mesh(new THREE.CircleGeometry(R - 0.03, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 0, depthWrite: false }));
     this.schein.position.y = 1.215;
-    const cv = document.createElement('canvas'); cv.width = cv.height = 128;
-    const g = cv.getContext('2d')!, v = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-    v.addColorStop(0, 'rgba(255,226,170,.9)'); v.addColorStop(0.4, 'rgba(255,214,150,.28)'); v.addColorStop(1, 'rgba(255,214,150,0)');
-    g.fillStyle = v; g.fillRect(0, 0, 128, 128);
-    this.hof = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, opacity: 0, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
-    this.hof.scale.set(1.5, 1.5, 1); this.hof.position.y = 1.55;
-    // Deckel: dreht sich um ein Scharnier an der Nordseite, weg von der Kamera
-    const haube = new THREE.Mesh(profil([[R + 0.004, 0], [R + 0.004, 0.1], [0.315, 0.2], [0.24, 0.3], [0.12, 0.365], [0.001, 0.385]]), kupfer);
+    // Deckel: flache Haube mit Rand, dreht sich um ein Scharnier an der Nordseite, weg von der Kamera
+    const haube = new THREE.Mesh(profil([[R + 0.03, 0.002], [R + 0.03, 0.028], [R - 0.004, 0.032], [R - 0.014, 0.075], [0.285, 0.135], [0.215, 0.18], [0.12, 0.208], [0.001, 0.216]]), kupfer);
     haube.castShadow = true; haube.position.set(0, 0, R);
-    const knauf = new THREE.Mesh(new THREE.SphereGeometry(0.045, 14, 10), dunkel); knauf.position.set(0, 0.4, R);
-    this.deckel.add(haube, knauf); this.deckel.position.set(0, Y, -R);
-    const scharnier = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.16, 10).rotateZ(Math.PI / 2), dunkel); scharnier.position.set(0, Y, -R - 0.012);
-    this.gruppe.add(rumpf, band, boden, rolle, heft, kuvert, this.schein, this.hof, this.deckel, scharnier, this.inhalt.gruppe);
-    for (let i = 0; i < 7; i++) {
-      // Stelle 1 steht vorn links, die Reihe läuft im Uhrzeigersinn über die Südseite
-      const w = Math.PI * (0.72 - (i / 6) * 1.44), f = new THREE.Mesh(new THREE.OctahedronGeometry(0.05, 0), new THREE.MeshBasicMaterial({ color: 0x33475a, toneMapped: false }));
-      f.position.set(Math.sin(w) * (R + 0.02), Y - 0.115, Math.cos(w) * (R + 0.02)); f.scale.set(1, 1, 0.5); f.rotation.y = w;
-      this.fassungen.push(f); this.gruppe.add(f);
-    }
+    const rand = nieten(26, R + 0.013, 0.029, false); rand.position.z = R;
+    const sockel = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.014, 20), messing); sockel.position.set(0, 0.2235, R);
+    const griff = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.0095, 8, 20, Math.PI), messing); griff.position.set(0, 0.226, R); griff.castShadow = true;
+    this.deckel.add(haube, rand, sockel, griff); this.deckel.position.set(0, Y, -R);
+    const scharnier = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.17, 12).rotateZ(Math.PI / 2), messing); scharnier.position.set(0, Y + 0.004, -R - 0.034);
+    // Schild vorne am Rumpf, so gebogen wie das Blech
+    const bogen = (r: number, h: number, w: number) => new THREE.CylinderGeometry(r, r, h, 12, 1, true, -w / 2, w);
+    netz(bogen(R + 0.004, 0.09, 0.62), new THREE.MeshStandardMaterial({ map: messingschild('1A · 1973', 384, 160, 74), metalness: 0.35, roughness: 0.55 }), 1.125);
+    this.gruppe.add(rolle, heft, kuvert, this.schein, this.deckel, scharnier, this.inhalt.gruppe, this.siegelSteine);
+    'SCHMELZ'.split('').forEach((b, i) => {
+      // Stelle 1 sitzt vorn links, die Reihe läuft im Uhrzeigersinn über die Südseite
+      const w = Math.PI * (-0.72 + (i / 6) * 1.44), an = (o: THREE.Object3D, r: number) => { o.position.set(Math.sin(w) * r, BAND, Math.cos(w) * r); o.rotation.set(0, w, 0); o.rotateZ(Math.PI / 4); return o; };
+      this.gruppe.add(an(new THREE.Mesh(new THREE.BoxGeometry(0.076, 0.076, 0.012), messing), R + 0.004), an(new THREE.Mesh(new THREE.PlaneGeometry(0.062, 0.062), new THREE.MeshLambertMaterial({ color: 0x0f0c0a })), R + 0.0106));
+      const schrift = messingschild(b, 128, 128, 84); schrift.center.set(0.5, 0.5); schrift.rotation = -Math.PI / 4; schrift.repeat.setScalar(0.72);
+      this.siegelSteine.add(an(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.016), new THREE.MeshStandardMaterial({ map: schrift, metalness: 0.35, roughness: 0.45 })), R + 0.01));
+    });
+    this.siegelSteine.visible = false;
     this.gruppe.position.set(...PUNKTE.kapsel); this.gruppe.name = 'kapsel';
     szene.add(this.gruppe);
   }
-  /** Welche Stellen (0 bis 6) ein Siegel tragen. */
-  siegel(besetzt: boolean[]) { this.fassungen.forEach((f, i) => f.material.color.setHex(besetzt[i] ? 0xffa62b : 0x33475a)); }
+  /** Die Siegel sitzen erst in den Fassungen, wenn das Schloss gelöst ist: Vorher würden sie die Reihenfolge verraten. */
+  siegel(da: boolean) { this.siegelSteine.visible = da; }
   setze(offen: boolean, sofort = false) { this.ziel = offen ? 1 : 0; if (sofort) { this.offen = this.ziel; this.update(0); } }
   update(dt: number) {
     this.inhalt.update(dt, stand.einst.ruhig);
@@ -299,7 +348,6 @@ export class Kapsel {
     this.offen = THREE.MathUtils.clamp(this.offen + Math.sign(this.ziel - this.offen) * dt / 2.6, 0, 1);
     const k = this.offen * this.offen * (3 - 2 * this.offen);
     this.deckel.rotation.x = -k * 1.9;
-    this.schein.material.opacity = k * 0.55;
-    this.hof.material.opacity = k * 0.3;
+    this.schein.material.opacity = k * 0.22;
   }
 }

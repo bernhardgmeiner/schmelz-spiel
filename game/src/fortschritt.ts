@@ -116,6 +116,7 @@ export class Fortschritt {
       { id: 'kapsel', name: { de: 'Zeitkapsel geöffnet', en: 'Time capsule opened' }, symbol: 'schloss', da: stand.kapsel },
       { id: 'funde', name: { de: 'Alle Fundstücke von 1973', en: 'All finds from 1973' }, symbol: 'buch', da: stand.fund.length >= FUNDE.length },
       { id: 'tafeln', name: { de: 'Alle Tafeln gelesen', en: 'All signs read' }, symbol: 'buch', da: stand.tafeln.length >= TAFELN.length },
+      { id: 'pausen', name: { de: 'Acht Pausenaufträge erledigt', en: 'Eight break-time tasks done' }, symbol: 'haken', da: stand.auftraege.length >= 8 },
       { id: 'korb', name: { de: 'Freiwurf: 15 Punkte', en: 'Free throws: 15 points' }, symbol: 'pokal', da: (b.freiwurf ?? 0) >= ABZEICHEN_AB.freiwurf },
       { id: 'lauf', name: { de: 'Uni-Runde unter 45 Sekunden', en: 'Campus lap under 45 seconds' }, symbol: 'pokal', da: (b.lauf ?? 999) < ABZEICHEN_AB.lauf },
       { id: 'klavier', name: { de: 'Klavier-Echo: 8 Töne', en: 'Piano echo: 8 notes' }, symbol: 'ton', da: (b.klavier ?? 0) >= ABZEICHEN_AB.klavier },

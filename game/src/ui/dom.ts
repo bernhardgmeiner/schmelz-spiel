@@ -135,7 +135,16 @@ export function meldung(text: string, unter = '', sym?: Symbolname) {
 }
 /** Ein gefundenes Stück Papier: Die Sätze stehen gleich im Bild, nicht erst im Kapselbuch. */
 export function papierstreifen(kopf: string, saetze: string[], fuss: string) {
-  reiheEin(el('div', 'meldung-karte streifen', el('div', '', el('small', '', kopf), ...saetze.map((s) => el('p', '', s)), el('span', '', fuss))), kopf.length + saetze.join('').length + fuss.length);
+  raeumePapier(kopf);
+  const karte = el('div', 'meldung-karte streifen', el('div', '', el('small', '', kopf), ...saetze.map((s) => el('p', '', s)), el('span', '', fuss)));
+  karte.dataset.kopf = kopf;
+  reiheEin(karte, kopf.length + saetze.join('').length + fuss.length);
+}
+/** Papierstreifen wegräumen, die von einem neueren Stück derselben Seite überholt sind; ohne Angabe alle. Nachlesen kann man sie im Kapselbuch. */
+export function raeumePapier(kopf?: string) {
+  const alt = (k: HTMLElement) => k.classList.contains('streifen') && (!kopf || k.dataset.kopf === kopf);
+  for (let i = wartend.length - 1; i >= 0; i--) if (alt(wartend[i].karte)) wartend.splice(i, 1);
+  for (const k of document.querySelectorAll<HTMLElement>('#meldungen .streifen')) if (alt(k)) k.click();
 }
 function reiheEin(karte: HTMLElement, laenge: number) {
   if (wartend.length > 5) wartend.shift();

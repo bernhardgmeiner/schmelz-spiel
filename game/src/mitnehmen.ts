@@ -16,6 +16,8 @@ const BESUCHT = ['vorplatz', 'atrium', 'bibliothek', 'klasse', 'labor', 'musik',
 const BESUCHT_NEU = ['verteiler', 'speise', 'nachmittag', 'verteilerw', 'klasse1a', 'klasse1b'];
 const FUND = ['schilling', 'murmel', 'fahrschein', 'lesezeichen', 'zettel', 'kappe', 'kassette', 'knopf', 'startnummer', 'samen', 'foto', 'schluessel'];
 const TAFEL = ['name', 'exerzierplatz', 'friedhof', 'zukunft', 'nibelungen', 'usz', 'schule', 'rapid', 'bezirk', 'wien', 'marcus', 'bienen'];
+/** Reihenfolge wie AUFTRAEGE in spiel/auftraege.ts. Steht ganz hinten im Code, Neues nur ans Ende dieser Liste. */
+const AUFTRAG = ['leute', 'buecher', 'wuzzler', 'instrumente', 'tiere', 'labor', 'rufen', 'kreide', 'turnen', 'uhren', 'welt', 'garten', 'schuss', 'kanzlei', 'raeder', 'bus'];
 const SPIELE = ['freiwurf', 'lauf', 'klavier'];
 const WEGE = ['', 'leise', 'alle', 'selbst'] as const;
 const BEITRAG = ['', 'satz1', 'satz2', 'satz3', ...FUND.map((f) => `fund:${f}`)];
@@ -89,6 +91,8 @@ export function spielCode(paket: string, aufgaben: Aufgabe[], f: Fortschritt): s
   plaetze.forEach((id, i) => { if (zustand(f, id)) s.zahl(id === liste[i] ? 0 : 1, 1); });
   for (const id of [...plaetze, ...extra.slice(0, 31)]) if (zustand(f, id) === 7) { const g = f.geloest[id].gezeigt; s.zahl(g === undefined ? 0 : g ? 2 : 1, 2); }
   s.menge(BESUCHT_NEU, stand.besucht);
+  s.zahl((stand.best.freiwurf ?? 0) - 31, 3); // über 31 reicht der Platz oben nicht
+  s.menge(AUFTRAG, stand.auftraege);
   while (s.bits.length && !s.bits[s.bits.length - 1]) s.bits.pop();
   while (s.bits.length % 5) s.bits.push(0);
   let text = '';
@@ -130,6 +134,8 @@ export function liesSpielCode(eingabe: string, paket: string, aufgaben: Aufgabe[
   const plaetze = liste.map((id, i): [string, number] => [zustaende[i] && l.zahl(1) ? zweitfassung(paket, aufgaben, id) ?? '' : id, zustaende[i]]);
   for (const [id, z] of [...plaetze, ...dazu]) { setzeZustand(m, finde(id), z); if (z === 7) { const g = l.zahl(2); if (g && m.geloest[id]) m.geloest[id].gezeigt = g === 2; } }
   s.besucht.push(...l.menge(BESUCHT_NEU));
+  const korbDazu = l.zahl(3); if (korb === 31 && korbDazu) s.best.freiwurf = 31 + korbDazu;
+  s.auftraege = l.menge(AUFTRAG);
   return m;
 }
 
@@ -138,10 +144,10 @@ const ART = 'schmelz-spielstand';
 const KOERPER = ['kw', 'km', 'kd', 'ja', 'jm', 'jd'];
 const FARBEN: Record<string, number> = { haut: HAUT.length, haar: HAAR.length, jacke: JACKE.length, hose: HOSE.length, rucksack: RUCKSACK.length };
 export function spielDatei(paket: string, f: Fortschritt): string {
-  const { siegel, gesprochen, kapsel, tafeln, fund, wende, entscheidung, spuren, beitrag, finale, besucht, best, gespielt, figur, ort, stufe } = stand;
+  const { siegel, gesprochen, kapsel, tafeln, fund, wende, entscheidung, spuren, beitrag, finale, besucht, best, gespielt, figur, ort, stufe, auftraege } = stand;
   const { schrift, ruhig, kontrast, vorlesen, hoertext } = stand.einst;
   return JSON.stringify({ art: ART, version: VERSION, paket, kuerzel: f.kuerzel, geloest: f.geloest, fehler: f.offeneFehler,
-    stand: { siegel, gesprochen, kapsel, tafeln, fund, wende, entscheidung, spuren, beitrag, finale, besucht, best, gespielt, figur, ort, stufe }, einst: { schrift, ruhig, kontrast, vorlesen, hoertext } }, null, 1);
+    stand: { siegel, gesprochen, kapsel, tafeln, fund, wende, entscheidung, spuren, beitrag, finale, besucht, best, gespielt, figur, ort, stufe, auftraege }, einst: { schrift, ruhig, kontrast, vorlesen, hoertext } }, null, 1);
 }
 
 /** Dateien können aus fremder Hand kommen: Übernommen wird nur, was das Spiel kennt. */
@@ -161,7 +167,7 @@ export function liesSpielDatei(text: string, paket: string, aufgaben: Aufgabe[])
     else if (Object.hasOwn(fe, a.id) && ganz(fe[a.id])) m.fehler[a.id] = ganz(fe[a.id]);
   }
   s.siegel = menge(r.siegel, RAEUME); s.gesprochen = menge(r.gesprochen, LEUTE); s.spuren = menge(r.spuren, RAEUME); s.besucht = menge(r.besucht, [...BESUCHT, ...BESUCHT_NEU]);
-  s.fund = menge(r.fund, FUND); s.tafeln = menge(r.tafeln, TAFEL); s.gespielt = menge(r.gespielt, SPIELE);
+  s.fund = menge(r.fund, FUND); s.tafeln = menge(r.tafeln, TAFEL); s.gespielt = menge(r.gespielt, SPIELE); s.auftraege = menge(r.auftraege, AUFTRAG);
   s.stufe = leseStufe(r.stufe); s.kapsel = r.kapsel === true; s.wende = r.wende === true;
   s.entscheidung = WEGE.find((w) => w === r.entscheidung) ?? ''; s.beitrag = BEITRAG.find((b) => b === r.beitrag) ?? ''; s.finale = Math.min(9, ganz(r.finale));
   s.best = {};
@@ -179,7 +185,7 @@ export function liesSpielDatei(text: string, paket: string, aufgaben: Aufgabe[])
 
 /** Ersetzt den Stand auf diesem Gerät. Figur und Einstellungen bleiben, wenn die Quelle keine enthält. */
 export function uebernimmStand(m: Mitgebracht, f: Fortschritt) {
-  Object.assign(stand, { siegel: [], gesprochen: [], kapsel: false, tafeln: [], fund: [], wende: false, entscheidung: '', spuren: [], beitrag: '', finale: 0, haltung: '', nachher: [], besucht: [], best: {}, gespielt: [], stufe: '', ort: null }, m.stand, { einfuehrung: true });
+  Object.assign(stand, { siegel: [], gesprochen: [], kapsel: false, tafeln: [], fund: [], wende: false, entscheidung: '', spuren: [], beitrag: '', finale: 0, haltung: '', nachher: [], besucht: [], best: {}, tore: [], gespielt: [], auftraege: [], auftragTeil: {}, stufe: '', ort: null }, m.stand, { einfuehrung: true });
   f.ersetze(m.geloest, m.fehler, m.kuerzel);
   speichere();
 }

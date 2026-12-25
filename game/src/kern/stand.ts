@@ -51,6 +51,9 @@ export interface SpielStand {
   fundFertig: boolean;
   /** Entdeckte Kleinigkeiten (spiel/taten.ts), „Art.Nummer“ */
   klein: string[];
+  /** Erledigte Pausenaufträge (spiel/auftraege.ts) und was bei den offenen schon gezählt hat */
+  auftraege: string[];
+  auftragTeil: Record<string, string[]>;
   /** Frau Brandl hat erzählt, was 1998 war */
   wende: boolean;
   /** Wie die Kapsel geöffnet wurde: zu zweit, mit allen sieben, oder Frau Brandl selbst */
@@ -69,6 +72,8 @@ export interface SpielStand {
   v: number;
   besucht: string[];
   best: Record<string, number>;
+  /** Zeiten der besten Uni-Runde an jedem Tor, für die Schrittmacherin */
+  tore: number[];
   /** Minispiele, die einmal zu Ende gespielt wurden, auch mit null Punkten */
   gespielt: string[];
   figur: FigurWahl;
@@ -94,7 +99,7 @@ export const STANDARD_EINST: Einstellungen = {
 
 function neu(): SpielStand {
   return {
-    siegel: [], gesprochen: [], kapsel: false, kipferl: [], tafeln: [], fund: [], fundFertig: false, klein: [], wende: false, entscheidung: '', spuren: [], beitrag: '', finale: 0, haltung: '', nachher: [], v: 3, besucht: [], best: {}, gespielt: [],
+    siegel: [], gesprochen: [], kapsel: false, kipferl: [], tafeln: [], fund: [], fundFertig: false, klein: [], auftraege: [], auftragTeil: {}, wende: false, entscheidung: '', spuren: [], beitrag: '', finale: 0, haltung: '', nachher: [], v: 3, besucht: [], best: {}, tore: [], gespielt: [],
     figur: { haut: 1, haar: 1, frisur: 'kurz', jacke: 0, hose: 0, rucksack: 0, hut: 'keiner' },
     einst: { ...STANDARD_EINST }, einfuehrung: false, stufe: '', ort: null,
   };

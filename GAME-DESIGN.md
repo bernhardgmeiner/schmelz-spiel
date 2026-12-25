@@ -174,9 +174,11 @@ Auslöser war Bernhards Urteil über 2.0: zu schlecht und zu verspielt. Leitlini
 
 ## Geschichte 3.1
 
-- **Anfang:** Die erste Station steht neben Frau Brandl, der Wegweiser zeigt bis zur ersten gelösten Aufgabe von selbst. Ist das Deckblatt ganz, erklärt sie Siegel und Leute und schickt zu Ms Novak.
+- **Anfang:** Die erste Station steht neben Frau Brandl, der Wegweiser zeigt von selbst, bis das Deckblatt beisammen ist. Ist das Deckblatt ganz, erklärt sie Siegel und Leute und schickt zu Ms Novak.
 - **Schluss:** Texte in `spiel/schluss.ts`, Modelle der Dinge in `spiel/kapsel.ts`, Ablauf in `Geschichte.finale()`. Zu zweit packt Frau Brandl aus und liest dir vor; mit allen nimmt jede Person ihr Ding selbst und antwortet auf die Seite; macht sie selbst auf, liest sie zuerst und schreibt etwas dazu.
 - **Danach** reden alle anders, je nach Weg (`NACHHER`). `stand.finale` merkt sich den Abschnitt für ein Neuladen.
+- **Sichtbar danach:** Die Dinge liegen in den Räumen (`spiel/nachlass.ts`), passend zum gewählten Weg. Wer noch etwas zu erzählen hat, ruft (`stand.nachher`).
+- **Papierstreifen:** Jede gelöste Station zeigt ihren Satz sofort im Bild, das Ziel zählt „1 von 3“.
 
 ## Eigenes Material als Quest (Dezember 2026)
 

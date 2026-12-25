@@ -1,5 +1,7 @@
 /* Gemeinsames Aussehen der Seiten für Lehrkräfte (Werkstatt, Codes prüfen). Baut auf stil.css auf. */
-html, body.seite { height: auto; overflow: auto; background: var(--papier2); }
+/* Nur html scrollt. Mit overflow: auto wäre body ein eigener Scrollbereich, und overscroll-behavior: none aus stil.css schluckt dann am Handy jede Wischgeste. */
+html { height: auto; overflow: auto; background: var(--papier2); }
+body.seite { height: auto; overflow: visible; overscroll-behavior: auto; background: var(--papier2); }
 body.seite { user-select: text; -webkit-user-select: text; min-height: 100vh; }
 .seite main { max-width: 76rem; margin: 0 auto; padding: 2rem 1.2rem 5rem; }
 .seite h1 { font-size: clamp(1.9rem, 5vw, 2.7rem); line-height: 1.05; letter-spacing: -.02em; margin: .2em 0 .4em; }

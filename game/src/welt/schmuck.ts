@@ -30,23 +30,38 @@ export function formenAmHimmel(b: Bauer) {
 }
 
 export function christbaum(b: Bauer, x: number, y: number, z: number, g: number) {
-  b.zylinder(x, y, z, 0.2 * g, 0.24 * g, 0.7 * g, 0x7a5236, deko);
+  const r = pseudoZufall(24), H = 5.1 * g, o: BauOpt = { kollision: false, verlauf: false }, m = new THREE.Matrix4(), q = new THREE.Quaternion();
+  b.zylinder(x, y, z, 0.02 * g, 0.12 * g, H, 0x5b4331, deko); b.zylinder(x, y, z, 0.34 * g, 0.42 * g, 0.2 * g, 0x3d4449, deko); // Stamm und Ständer
   b.kollisionRund(x, y, z, 1.5 * g, 5 * g); // bis zu den Spitzen der untersten Zweige
-  // Viele gezackte Lagen übereinander: Spitzen hängen, Kerben liegen höher
-  for (let i = 0; i < 11; i++) {
-    const n = 26 - i, R = (1.8 - i * 0.155) * g, h = (0.95 - i * 0.03) * g, y0 = y + (0.62 + i * 0.4) * g, p: number[] = [];
-    const rand = (k: number): number[] => { const w = (k / (2 * n)) * Math.PI * 2 + i * 0.37, spitz = k % 2 === 0, q = R * (spitz ? 1 + 0.07 * Math.sin(k * 5.3 + i) : 0.74); return [Math.cos(w) * q, spitz ? -0.1 * g : 0.13 * g, Math.sin(w) * q]; };
-    for (let k = 0; k < 2 * n; k++) p.push(...rand(k + 1), ...rand(k), 0, h, 0, ...rand(k), ...rand(k + 1), 0, 0.3 * g, 0);
-    const lage = new THREE.BufferGeometry(); lage.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); lage.computeVertexNormals();
-    b.form(lage, new THREE.Matrix4().makeTranslation(x, y0, z), [0x24583a, 0x2b6442, 0x1f4f34][i % 3], { kollision: false });
+  // Ein Ast von einem Meter: Mittelrippe und drei Paar Seitentriebe, dicht mit Nadeln besetzt, die Spitze hängt
+  const ast = (saat: number) => {
+    const p: number[] = [], z0 = pseudoZufall(saat), faellt = (u: number) => 0.05 * Math.sin(u * 3) - 0.16 * u * u;
+    const trieb = (ax: number, az: number, w: number, l: number, n: number) => {
+      const c = Math.cos(w), si = Math.sin(w), ort = (u: number, quer: number, hoch: number) => { const px = ax + c * u - si * quer, pz = az + si * u + c * quer; return [px, faellt(px) + hoch, pz]; };
+      const zwei = (a: number[], d: number[], e: number[]) => p.push(...a, ...d, ...e, ...a, ...e, ...d);
+      zwei(ort(0, -0.008, 0), ort(0, 0.008, 0), ort(l, 0, 0));
+      for (let i = 0; i < n; i++) { const u = ((i + z0() * 0.6) / n) * l, nl = 0.085 * (1 - (u / l) * 0.45); for (const k of [-1, 1]) zwei(ort(u, 0, 0), ort(u + 0.03, 0, 0), ort(u + nl * 0.62, k * nl * 0.8, 0.03 * (z0() - 0.35))); if (i % 2) zwei(ort(u, 0, 0), ort(u + 0.032, 0, 0), ort(u + nl * 0.5, (z0() - 0.5) * 0.05, (i % 4 === 1 ? 0.8 : -0.9) * nl)); }
+      zwei(ort(l - 0.03, -0.006, 0), ort(l - 0.03, 0.006, 0), ort(l + 0.05, 0, 0));
+    };
+    trieb(0, 0, 0, 1, 19); for (const [u, l] of [[0.22, 0.46], [0.45, 0.38], [0.68, 0.26]]) for (const k of [-1, 1]) trieb(u + z0() * 0.05, 0, k * (0.72 + z0() * 0.2), l * (0.85 + z0() * 0.3), Math.round(l * 21));
+    const f = new THREE.BufferGeometry(); f.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); f.computeVertexNormals();
+    const k = f.getAttribute('normal'); for (let i = 0; i < k.count; i++) k.setXYZ(i, 0.42, 0.9, 0); return f;
+  }, A = [ast(3), ast(8), ast(15)], spitzen: THREE.Vector3[] = [];
+  for (let i = 0; i < 9; i++) { const t = i / 9, h = (0.1 + 0.8 * t) * H; b.zylinder(x, y + h, z, (0.42 * (1 - t) + 0.02) * g, (0.62 * (1 - t) + 0.05) * g, 0.12 * H, [0x1c3a26, 0x20422b][i % 2], { ...o, seiten: 14, stoff: 'gras' }); } // dunkles Inneres
+  for (let i = 0; i < 24; i++) {
+    const t = i / 23, h = (0.1 + 0.85 * (1 - (1 - t) ** 1.25)) * H, l = (1.75 * (1 - t) ** 0.92 + 0.16) * g, n = Math.round(10 - t * 4);
+    for (let k = 0; k < n; k++) {
+      const w = (k / n) * 6.283 + i * 0.9 + (r() - 0.5) * 0.3, lk = l * (0.86 + r() * 0.22), auf = -0.1 + t * 0.75 + (r() - 0.5) * 0.12;
+      q.setFromEuler(new THREE.Euler((r() - 0.5) * 0.3, w, auf, 'YXZ')); m.compose(new THREE.Vector3(x, y + h, z), q, new THREE.Vector3(lk, lk * 0.9, lk * (0.95 + t * 0.4)));
+      b.form(A[(i + k) % 3], m, [0x2f5a38, 0x28502f, 0x376640, 0x234a30][Math.floor(r() * 4)], o); spitzen.push(new THREE.Vector3(0.86, -0.09, 0).applyMatrix4(m));
+    }
   }
-  const kf = [0xa8382e, 0xe8c36a, 0xf3e6c8, 0xb8453a, 0xe2b657]; // Rot, Gold und Creme
-  for (let i = 0; i < 34; i++) {
-    const t = i / 34, w = i * 2.4, r = (1.68 - t * 1.42) * g;
-    b.kugel(x + Math.cos(w) * r, y + (0.85 + t * 3.8) * g, z + Math.sin(w) * r, 0.06 * g, kf[i % 5], { art: 'leucht', kollision: false });
-  }
-  const stern = new THREE.OctahedronGeometry(0.28 * g, 0);
-  b.form(stern, new THREE.Matrix4().makeTranslation(x, y + 5.3 * g, z), 0xffe07a, licht);
+  // Glaskugeln in Rot und Gold hängen knapp unter den Zweigspitzen, dazwischen kleine warme Lämpchen
+  spitzen.forEach((s, i) => { if (i % 4 === 0 && i < spitzen.length - 8) b.kugel(s.x, s.y - 0.075 * g, s.z, (0.05 + (i % 2) * 0.012) * g, [0x9c2f28, 0xb98a3c, 0x8a2a2a, 0xc9a45c][(i / 4) % 4 | 0], { ...o, stoff: 'glatt' }); });
+  const lampe = new THREE.OctahedronGeometry(0.022 * g, 0);
+  for (let i = 0; i < 110; i++) { const s = spitzen[Math.floor(r() * spitzen.length)], u = 0.55 + r() * 0.4; b.form(lampe, m.makeTranslation(x + (s.x - x) * u, s.y + (0.05 + r() * 0.05) * g, z + (s.z - z) * u), 0xffdf9e, licht); }
+  const stern = new THREE.Shape(); for (let i = 0; i < 10; i++) { const w = (i / 10) * 6.283 + Math.PI / 2, q0 = (i % 2 ? 0.085 : 0.2) * g; if (i) stern.lineTo(Math.cos(w) * q0, Math.sin(w) * q0); else stern.moveTo(Math.cos(w) * q0, Math.sin(w) * q0); }
+  b.form(new THREE.ExtrudeGeometry(stern, { depth: 0.03 * g, bevelEnabled: true, bevelSize: 0.012 * g, bevelThickness: 0.02 * g, bevelSegments: 1 }), new THREE.Matrix4().makeRotationY(-0.7).setPosition(x, y + H + 0.12 * g, z), 0xc9a045, { ...o, stoff: 'metall' });
 }
 
 /** Lichterkette um eine Tanne (Baum aus baeume.ts: x, z, Höhe): kleine warmweiße Lämpchen, die in den Zweigen sitzen, dazu ein schlichter Stern */

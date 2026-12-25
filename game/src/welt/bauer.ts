@@ -170,7 +170,7 @@ export class Bauer {
     const d = RAPIER.ColliderDesc.cuboid(b / 2, h / 2, t / 2).setTranslation(x, y, z)
       .setCollisionGroups(moebel ? GRUPPE_MOEBEL : GRUPPE_WAND);
     if (q) d.setRotation(q);
-    this.physik.createCollider(d);
+    return this.physik.createCollider(d);
   }
 
   /** Unsichtbarer Zylinder um Pflanzen und Bäume, Bezugspunkt unten. Bremst die Figur, nicht die Kamera. */

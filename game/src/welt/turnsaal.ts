@@ -5,6 +5,7 @@ import { Bauer, schild, type BauOpt } from './bauer';
 import { BODEN, FREIWURF_Z } from './masse';
 import { wand, type Haenge } from './moebel';
 import { plakat } from './plakate';
+import { merke } from './stellen';
 
 const deko: BauOpt = { kollision: false };
 const moebel: BauOpt = { moebel: true };
@@ -32,6 +33,8 @@ export function turnsaal(b: Bauer, haenge: Haenge) {
   wand(b, 'x', z0 - 0.1, -X, X, BODEN, H, 0.2, 0xe6cfa6, [[0, 2.7, 2.7]]);
   for (const s of [-1, 1]) b.box(s * (X + 1.35) / 2, BODEN, z0 + 0.04, X - 1.35, 2.4, 0.08, POLSTER, deko);
   haenge(plakat('korb'), -5, BODEN + 3.25, z0 + 0.02); haenge(plakat('puls'), 5, BODEN + 3.25, z0 + 0.02);
+  for (const s of [-1, 1]) for (const z of [63, 65.2, 74, 76.2]) merke('sprossenwand', s * (X - 0.3), BODEN, z, 1.4, -s * Math.PI / 2);
+  merke('kasten', -8, BODEN, 59.2, 1); merke('matten', 7.8, BODEN, 59.4, 0.7); for (const z of [68.5, 71.5]) merke('sitz', 8.6, BODEN, z, 0.5, Math.PI / 2, 0.42);
   // Linien
   const linie = (x: number, z: number, w: number, t: number, f: number) => b.box(x, BODEN + 0.004, z, w, f === 0x22252c ? 0.006 : f === 0x3f77b5 ? 0.0045 : 0.0075, t, f, { kollision: false, verlauf: false });
   const zm = (z0 + z1) / 2;

@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { baueFigur, bewege, FRISUREN, HAAR, HAUT, haltung, HOSE, JACKE, RUCKSACK, SITZ, sitze, type Figur } from './figur2';
 import { belege } from './stoffe';
 import { pseudoZufall } from './bauer';
-import { HAUPTSTRASSE } from './umgebung';
+import { Busverkehr } from './busverkehr';
 import { BODEN, GALERIE, GRUBE, OG2 } from './masse';
 import { jahreszeit } from '../kern/stand';
 
@@ -33,8 +33,10 @@ export class Leben {
   /** Gehende: x, z = Ort auf dem Weg (ohne Ausweichen), v = Tempo, seite = Ausweichen zur Innenseite der Runde, mitte = Mittelpunkt der Runde */
   private gehende: { f: Figur; weg: Weg; i: number; phase: number; pause: number; x: number; z: number; v: number; seite: number; mitte: [number, number]; platz: number; ox: number; oz: number; dir: number; wartet: number }[] = [];
   private ruhende: Figur[] = [];
-  private busse: THREE.Group[] = [];
-  private strasse: THREE.CatmullRomCurve3;
+  readonly verkehr: Busverkehr;
+  /** Krähen am Boden: picken, fliegen auf, wenn man ihnen zu nahe kommt, und kommen später wieder */
+  private schwarm: { g: THREE.Group; fl: THREE.Mesh[]; hx: number; hz: number; x: number; z: number; t: number; art: 'pickt' | 'fliegt' | 'weg' | 'kommt'; ph: number; vx: number; vz: number }[] = [];
+  beiSchwarm: (ort: THREE.Vector3) => void = () => {};
   private kraehen: { g: THREE.Group; fl: THREE.Mesh[]; r: number; h: number; v: number; x: number; z: number }[] = [];
   private falter: THREE.Group[] = [];
   private katze: THREE.Group;
@@ -65,8 +67,11 @@ export class Leben {
       if (sitzt) sitze(f, 0, y < BODEN ? 0.35 : 0.47); else if (this.ruhende.length % 3 !== 2) haltung(f, this.ruhende.length % 3 ? 'handy' : 'arme'); // nicht alle stehen gleich da
       szene.add(f.gruppe); this.ruhende.push(f);
     }
-    this.strasse = new THREE.CatmullRomCurve3(HAUPTSTRASSE.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'catmullrom', 0.12);
-    for (let i = 0; i < 2; i++) { const g = bus(); szene.add(g); this.busse.push(g); }
+    this.verkehr = new Busverkehr([0, 1].map(() => { const g = bus(); szene.add(g); return g; }));
+    for (const [mx, mz] of SCHWAERME) for (let i = 0; i < 4; i++) {
+      const k = kraehe(), hx = mx + (r() - 0.5) * 3.2, hz = mz + (r() - 0.5) * 3.2; k.g.scale.setScalar(0.72); k.g.rotation.y = r() * 6; szene.add(k.g);
+      this.schwarm.push({ ...k, hx, hz, x: hx, z: hz, t: r() * 5, art: 'pickt', ph: r() * 6, vx: 0, vz: 0 });
+    }
     for (let i = 0; i < 9; i++) {
       const k = kraehe(); szene.add(k.g);
       this.kraehen.push({ ...k, r: 14 + r() * 30, h: 17 + r() * 16, v: 0.12 + r() * 0.12, x: -10 + r() * 30, z: r() * 80 });
@@ -76,6 +81,8 @@ export class Leben {
       for (const s of [-1, 1]) { const fl = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.15).translate(s * 0.06, 0, 0).rotateX(-Math.PI / 2), m); g.add(fl); }
       g.position.set(-10 + r() * 20, 1, 92 + r() * 16); szene.add(g); this.falter.push(g);
     }
+    this.gehende.forEach((g, i) => this.personen.push({ id: `geh${i}`, f: g.f, halt: (s) => { g.pause = s; g.v = 0; g.wartet = -s; }, eilig: true }));
+    this.ruhende.forEach((f, i) => this.personen.push({ id: `ruh${i}`, f, halt: () => {}, eilig: false }));
     this.katze = katze(); this.katze.position.set(14.05, 0.03, -7.5); szene.add(this.katze);
   }
 
@@ -130,13 +137,8 @@ export class Leben {
       if (sitzt) sitze(f, zeit, y < BODEN ? 0.35 : 0.47); else bewege(f, 0, 0, zeit);
       f.kopf.rotation.y = Math.sin(zeit * 0.5 + i * 2) * 0.3;
     });
-    // Zwei Busse, je einer pro Fahrtrichtung, rechts der Mitte
-    this.busse.forEach((g, i) => {
-      const u = (zeit / 62 + i * 0.45) % 1, s = THREE.MathUtils.clamp(i ? 1 - u : u, 0.002, 0.998), p = this.strasse.getPointAt(s), r = this.strasse.getTangentAt(s).multiplyScalar(i ? -1 : 1);
-      g.position.set(p.x - r.z * 1.9, 0, p.z + r.x * 1.9); g.rotation.y = Math.atan2(-r.x, -r.z);
-      g.visible = g.position.distanceToSquared(spieler) < 240 * 240 && zeigt(g.position); if (!g.visible) return;
-      for (const rad of g.children) if (rad.name === 'rad') rad.rotation.x = -zeit * 20;
-    });
+    this.verkehr.update(dt, spieler, zeigt);
+    this.fliegeSchwarm(dt, zeit, spieler, zeigt);
     for (const k of this.kraehen) {
       const w = zeit * k.v + k.r;
       k.g.position.set(k.x + Math.cos(w) * k.r, k.h + Math.sin(zeit * 0.6 + k.r) * 1.6, k.z + Math.sin(w) * k.r);
@@ -152,8 +154,47 @@ export class Leben {
     });
     this.katze.visible = this.katze.position.distanceToSquared(spieler) < 45 * 45 && zeigt(this.katze.position);
     (this.katze.getObjectByName('schwanz') as THREE.Object3D).rotation.z = Math.sin(zeit * 1.8) * 0.4;
+    if (this.katzeSchaut > 0) { this.katzeSchaut -= dt; const z = Math.atan2(spieler.x - this.katze.position.x, spieler.z - this.katze.position.z) + Math.PI, d = Math.atan2(Math.sin(z - this.katze.rotation.y), Math.cos(z - this.katze.rotation.y)); this.katze.rotation.y += d * Math.min(1, dt * 4); }
+  }
+  katzeSchaut = 0;
+  get katzeOrt() { return this.katze.position; }
+
+  /** Alle, die man im Vorbeigehen ansprechen kann. halt = kurz stehen bleiben */
+  readonly personen: { id: string; f: Figur; halt: (s: number) => void; eilig: boolean }[] = [];
+
+  /** Verscheuchte Vögel sollen zu Krümeln zurückkommen */
+  fuettere(p: THREE.Vector3) { for (const k of this.schwarm) if (Math.hypot(k.hx - p.x, k.hz - p.z) < 16) { k.hx = p.x + Math.cos(k.ph * 7) * (1.1 + (k.ph % 1)); k.hz = p.z + Math.sin(k.ph * 7) * (1.1 + (k.ph % 1)); k.t = 0; if (k.art !== 'fliegt') k.art = 'kommt'; this.zahm = 14; } }
+  private zahm = 0; private letzterOrt = new THREE.Vector3(); private spielerV = 0;
+  private fliegeSchwarm(dt: number, zeit: number, spieler: THREE.Vector3, zeigt: (p: THREE.Vector3) => boolean) {
+    const v = Math.min(9, Math.hypot(spieler.x - this.letzterOrt.x, spieler.z - this.letzterOrt.z) / Math.max(dt, 1e-3)); this.letzterOrt.copy(spieler); this.spielerV += (v - this.spielerV) * Math.min(1, dt * 6);
+    this.zahm -= dt; const scheu = this.zahm > 0 ? 0.7 : 1.6 + this.spielerV * 0.55; let auf: THREE.Vector3 | null = null;
+    for (const k of this.schwarm) {
+      const p = k.g.position, d = Math.hypot(k.x - spieler.x, k.z - spieler.z); k.t += dt;
+      if (k.art === 'pickt') {
+        if (d < scheu && spieler.y < 1.5) { const w = Math.atan2(k.z - spieler.z, k.x - spieler.x) + Math.sin(k.ph * 5) * 0.7; k.art = 'fliegt'; k.t = 0; k.vx = Math.cos(w); k.vz = Math.sin(w); auf ??= p; }
+        else if (Math.sin(zeit * 0.31 + k.ph * 3) > 0.93) { const w = k.ph * 9 + Math.floor(zeit * 0.31 + k.ph * 3); k.x += Math.cos(w) * dt * 0.5; k.z += Math.sin(w) * dt * 0.5; k.g.rotation.y = Math.atan2(-Math.cos(w), -Math.sin(w)); }
+        const pick = Math.max(0, Math.sin(zeit * 2.1 + k.ph * 4)) ** 6;
+        p.set(k.x, 0.13, k.z); k.g.rotation.x = 0.12 - pick * 0.6; fluegel(k, 0.16, 0);
+      } else if (k.art === 'fliegt') {
+        const s = 2.5 + k.t * 2.6; k.x += k.vx * s * dt; k.z += k.vz * s * dt; p.set(k.x, 0.13 + Math.min(14, k.t * 2.1 + k.t * k.t * 0.7), k.z);
+        k.g.rotation.set(0.35, Math.atan2(-k.vx, -k.vz), 0); fluegel(k, 1, Math.sin(zeit * 21 + k.ph) * 0.95);
+        if (k.t > 4.5) { k.art = 'weg'; k.t = 0; }
+      } else if (k.art === 'weg') { if (k.t > 16 + k.ph * 2 && Math.hypot(k.hx - spieler.x, k.hz - spieler.z) > 9) { k.art = 'kommt'; k.t = 0; } }
+      else {
+        // Landeanflug über 2,6 Sekunden
+        const a = Math.min(1, k.t / 2.6), w = k.ph * 7, weit = (1 - a) * 13, e = 1 - a; k.x = k.hx + Math.cos(w) * weit; k.z = k.hz + Math.sin(w) * weit;
+        p.set(k.x, 0.13 + e * e * 7, k.z); k.g.rotation.set(-0.25 * a, Math.atan2(Math.cos(w), Math.sin(w)), 0); fluegel(k, 1, Math.sin(zeit * 17 + k.ph) * 0.7);
+        if (a >= 1) k.art = 'pickt';
+      }
+      k.g.visible = k.art !== 'weg' && p.distanceToSquared(spieler) < 55 * 55 && zeigt(p);
+    }
+    if (auf) this.beiSchwarm(auf);
   }
 }
+
+/** Wo Krähen am Boden nach Futter suchen */
+export const SCHWAERME: [number, number][] = [[8.2, -13.6], [-3, -19.2], [-52, 40], [1.5, 109], [26, -60]];
+function fluegel(k: { fl: THREE.Mesh[] }, auf: number, schlag: number) { for (const i of [0, 1]) { k.fl[i].scale.x = auf; k.fl[i].rotation.z = i ? -schlag : schlag; } }
 
 /** Einfarbige Ecken: So passen verschieden gefärbte Teile in ein einziges Netz */
 function gefaerbt(g: THREE.BufferGeometry, farbe: number): THREE.BufferGeometry {
@@ -175,7 +216,7 @@ function bus(): THREE.Group {
   kasten(B + 0.02, 1.08, L - 1.6, 1.24, 0.3, 0, 0.05, glas); kasten(B - 0.24, 1.5, L + 0.03, 1.1, 0, 0, 0.12, glas);
   for (const z of [-3.9, -1.2, 1.5, 4.2]) kasten(B + 0.05, 1.12, 0.09, 1.22, z, 0x2c3034, 0.02);
   const lampe = new THREE.SphereGeometry(0.12, 12, 8).scale(1.3, 0.9, 0.35), paar = (y: number, z: number, f: number) => new THREE.Mesh(mergeGeometries([-0.95, 0.95].map((s) => lampe.clone().translate(s, y, z))), new THREE.MeshBasicMaterial({ color: f }));
-  g.add(paar(0.72, -L / 2 - 0.01, 0xfff6dc), paar(0.8, L / 2 + 0.01, 0xb8161c));
+  const heck = paar(0.8, L / 2 + 0.01, 0xa0141a); heck.name = 'bremslicht'; g.add(paar(0.72, -L / 2 - 0.01, 0xfff6dc), heck);
   const rumpf = new THREE.Mesh(mergeGeometries(farbig), lack), fenster = new THREE.Mesh(mergeGeometries(glas), scheibe); rumpf.castShadow = true; g.add(rumpf, fenster);
   const radGeo = mergeGeometries([gefaerbt(new THREE.CylinderGeometry(0.48, 0.48, 0.3, 24).rotateZ(Math.PI / 2), 0x1b1d20), gefaerbt(new THREE.CylinderGeometry(0.25, 0.25, 0.32, 8).rotateZ(Math.PI / 2), 0xa9afb3)]), radMat = new THREE.MeshLambertMaterial({ vertexColors: true });
   for (const z of [-3.6, 3.2]) for (const s of [-1, 1]) { const r = new THREE.Mesh(radGeo, radMat); r.name = 'rad'; r.position.set(s * (B / 2 - 0.13), 0.48, z); g.add(r); }

@@ -1,17 +1,17 @@
 {
  "id": "am",
  "ziele": {
-  "expression/units/caucasian/mouth-corner-puller": 0.5,
-  "expression/units/caucasian/eyebrows-left-up": 0.3,
-  "expression/units/caucasian/eyebrows-right-up": 0.3,
-  "expression/units/caucasian/eyebrows-left-extern-up": 0.25,
-  "expression/units/caucasian/eyebrows-right-extern-up": 0.25,
-  "expression/units/caucasian/eyebrows-left-inner-up": 0.3,
-  "expression/units/caucasian/eyebrows-right-inner-up": 0.3
+  "expression/units/caucasian/mouth-corner-puller": 0.45,
+  "expression/units/caucasian/eyebrows-left-up": 0.15,
+  "expression/units/caucasian/eyebrows-right-up": 0.12,
+  "nose/nose-volume-incr": 0.3,
+  "ears/l-ear-lobe-incr": 0.4,
+  "ears/r-ear-lobe-incr": 0.4,
+  "asym/asym-nose-2-r": 0.35
  },
  "schuhe": "shoes01",
  "augen": "blue",
- "brauen": "eyebrow009",
+ "brauen": "eyebrow011",
  "wimpern": "eyelashes01",
  "art": "m",
  "alter": 68,
@@ -35,5 +35,11 @@
  "kleid": [
   "male_casualsuit03"
  ],
- "glatt": 7
+ "glatt": 7,
+ "gesicht": {
+  "samen": 71,
+  "bart": 0.5,
+  "roete": 1.3,
+  "brauendichte": 1.3
+ }
 }

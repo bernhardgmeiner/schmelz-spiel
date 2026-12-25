@@ -1,0 +1,57 @@
+{
+ "id": "yildiz",
+ "ziele": {
+  "expression/units/caucasian/mouth-corner-puller": 0.4,
+  "expression/units/caucasian/eyebrows-left-up": 0.1,
+  "expression/units/caucasian/eyebrows-right-up": 0.08000000000000002,
+  "nose/nose-hump-incr": 0.5,
+  "nose/nose-scale-depth-incr": 0.3,
+  "nose/nose-width1-decr": 0.3,
+  "head/head-diamond": 0.35,
+  "mouth/mouth-lowerlip-volume-incr": 0.4,
+  "mouth/mouth-upperlip-volume-incr": 0.2,
+  "eyes/l-eye-corner1-up": 0.25,
+  "eyes/r-eye-corner1-up": 0.25,
+  "eyes/l-eye-scale-incr": 0.25,
+  "eyes/r-eye-scale-incr": 0.25,
+  "chin/chin-height-incr": 0.15,
+  "asym/asym-mouth-2-r": 0.35,
+  "asym/asym-jaw-1-l": 0.3
+ },
+ "schuhe": "shoes04",
+ "augen": "brown",
+ "brauen": "eyebrow008",
+ "wimpern": "eyelashes01",
+ "art": "w",
+ "alter": 41,
+ "groesse": 1.68,
+ "makro": {
+  "gender": 0.08,
+  "age": 0.58,
+  "muscle": 0.42,
+  "weight": 0.5,
+  "height": 0.5,
+  "proportions": 0.5,
+  "cupsize": 0.35,
+  "firmness": 0.5,
+  "race": {
+   "asian": 0.25,
+   "caucasian": 0.7,
+   "african": 0.05
+  }
+ },
+ "haut": "middleage_asian_female/middleage_asian_female.mhmat",
+ "kleid": [
+  "male_casualsuit01"
+ ],
+ "kittel": true,
+ "frisuren": [
+  "tuch"
+ ],
+ "gesicht": {
+  "samen": 11,
+  "brauendichte": 1.7,
+  "roete": 0.8
+ },
+ "eigen": true
+}

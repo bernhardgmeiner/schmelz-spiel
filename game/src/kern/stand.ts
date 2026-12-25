@@ -49,6 +49,8 @@ export interface SpielStand {
   /** Fundstücke von 1973 (ids aus spiel/orte.ts) */
   fund: string[];
   fundFertig: boolean;
+  /** Entdeckte Kleinigkeiten (spiel/taten.ts), „Art.Nummer“ */
+  klein: string[];
   /** Frau Brandl hat erzählt, was 1998 war */
   wende: boolean;
   /** Wie die Kapsel geöffnet wurde: zu zweit, mit allen sieben, oder Frau Brandl selbst */
@@ -92,7 +94,7 @@ export const STANDARD_EINST: Einstellungen = {
 
 function neu(): SpielStand {
   return {
-    siegel: [], gesprochen: [], kapsel: false, kipferl: [], tafeln: [], fund: [], fundFertig: false, wende: false, entscheidung: '', spuren: [], beitrag: '', finale: 0, haltung: '', nachher: [], v: 3, besucht: [], best: {}, gespielt: [],
+    siegel: [], gesprochen: [], kapsel: false, kipferl: [], tafeln: [], fund: [], fundFertig: false, klein: [], wende: false, entscheidung: '', spuren: [], beitrag: '', finale: 0, haltung: '', nachher: [], v: 3, besucht: [], best: {}, gespielt: [],
     figur: { haut: 1, haar: 1, frisur: 'kurz', jacke: 0, hose: 0, rucksack: 0, hut: 'keiner' },
     einst: { ...STANDARD_EINST }, einfuehrung: false, stufe: '', ort: null,
   };

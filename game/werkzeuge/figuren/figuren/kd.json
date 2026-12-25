@@ -1,17 +1,18 @@
 {
  "id": "kd",
  "ziele": {
-  "expression/units/caucasian/mouth-corner-puller": 0.5,
-  "expression/units/caucasian/eyebrows-left-up": 0.3,
-  "expression/units/caucasian/eyebrows-right-up": 0.3,
-  "expression/units/caucasian/eyebrows-left-extern-up": 0.25,
-  "expression/units/caucasian/eyebrows-right-extern-up": 0.25,
-  "expression/units/caucasian/eyebrows-left-inner-up": 0.3,
-  "expression/units/caucasian/eyebrows-right-inner-up": 0.3
+  "expression/units/caucasian/mouth-corner-puller": 0.45,
+  "expression/units/caucasian/eyebrows-left-up": 0.15,
+  "expression/units/caucasian/eyebrows-right-up": 0.12,
+  "head/head-oval": 0.3,
+  "cheek/l-cheek-volume-incr": 0.3,
+  "cheek/r-cheek-volume-incr": 0.3,
+  "nose/nose-width2-incr": 0.2,
+  "asym/asym-nose-1-r": 0.3
  },
  "schuhe": "shoes04",
  "augen": "brownlight",
- "brauen": "eyebrow001",
+ "brauen": "eyebrow002",
  "wimpern": "eyelashes01",
  "art": "d",
  "alter": 11,
@@ -31,8 +32,13 @@
    "african": 0.3
   }
  },
- "haut": "young_caucasian_female/young_caucasian_female.mhmat",
+ "haut": "young_asian_female/young_asian_female.mhmat",
  "kleid": [
   "male_casualsuit01"
- ]
+ ],
+ "gesicht": {
+  "samen": 41,
+  "roete": 1.1,
+  "brauendichte": 1
+ }
 }

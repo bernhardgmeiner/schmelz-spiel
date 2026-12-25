@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import type { Baum } from './baeume';
 import { pseudoZufall, type Bauer, type BauOpt } from './bauer';
+import { merke } from './stellen';
 import type { Lagen } from './boden';
 import { HARTPLATZ } from './masse';
 import type { Jahreszeit } from './jahr';
@@ -94,6 +95,7 @@ function linien(): THREE.Mesh {
 // ---------- Tore, Körbe, Zäune ----------
 /** Kleinfeldtor 3 x 2 m, rot-weiß; s = Richtung nach außen (x) */
 function tor(b: Bauer, x: number, z: number, s: number, netz: Netze) {
+  merke('tor', x, 0, z, 1.1, s > 0 ? Math.PI / 2 : -Math.PI / 2, 3);
   const R = 0xc8323a, H = 0xeceae4, B = 3, h = 2, o = 0.75, u = 1, O: BauOpt = { ...deko, rund: 0.012, verlauf: false };
   for (const e of [-1, 1]) {
     const q = z + (e * (B + 0.08)) / 2;
@@ -112,6 +114,7 @@ function tor(b: Bauer, x: number, z: number, s: number, netz: Netze) {
 
 /** Basketballkorb: verzinkter Mast am Rand, weißes Brett mit schwarzem Rahmen; s = Richtung ins Feld (x) */
 export function korb(b: Bauer, x: number, z: number, s: number) {
+  merke('korb', x, 0, z, 1.6);
   const br = x + s * 0.95, K = 0x23262a, R = 0xc9382f;
   b.stab([x, 0, z], [x, 3.55, z], 0.13, ZINK, { ...rohr, seiten: 12 }); b.kollision(x, 1.8, z, 0.2, 3.6, 0.2, undefined, true);
   b.stab([x, 3.5, z], [br, 3.5, z], 0.08, ZINK, rohr); b.stab([x, 2.75, z], [br, 3.15, z], 0.05, ZINK, rohr);
@@ -140,6 +143,9 @@ function zaun(b: Bauer, z: number, netz: Netze, matte: Netze) {
 
 // ---------- Rundherum ----------
 function moebel(b: Bauer) {
+  for (const [x, z] of [[-55.6, 55.6], [-52.6, 58.4]]) merke('jausentisch', x, 0, z, 0.8);
+  for (const [x, z] of [[O0 + 4.4, 30.6], [O0 + 1.2, S0 - 1.2], [W0 - 1.8, 22.6]]) merke('muell', x, 0, z, 0.9);
+  merke('huetchen', W0 + 0.7, 0, 59.8, 0.3); merke('klettern', -132, 0, 11, 1.2); merke('sitz', O0 + 1.7, 0, 46.6, 0.6, Math.PI / 2, 0.47); merke('sitz', W0 - 2.6, 0, 41.5, 0.6, -Math.PI / 2, 0.47);
   const M: BauOpt = { moebel: true }, H = { ...deko, stoff: 'holz' as const, rund: 0.012 };
   const bank = (x: number, z: number, s: number, f: number) => {
     for (const e of [-0.75, 0.75]) { b.box(x, 0, z + e, 0.42, 0.42, 0.06, 0x3c4144, deko); b.stab([x + s * 0.2, 0.42, z + e], [x + s * 0.3, 0.86, z + e], 0.05, 0x3c4144, rohr); }

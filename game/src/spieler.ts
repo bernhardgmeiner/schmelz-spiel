@@ -5,7 +5,8 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { Eingabe } from './eingabe';
-import { alsSpieler, ausWahl, baueFigur, bewege, entsorge, figurenNahe, lande, schritte, springe, type Bodentreffer, type Figur } from './welt/figur2';
+import { sitze, SITZ, alsSpieler, ausWahl, baueFigur, bewege, entsorge, figurenNahe, lande, schritte, springe, type Bodentreffer, type Figur } from './welt/figur2';
+import { hinaus } from './welt/hindernis';
 import { FILTER_KAMERA, SCHMAL } from './welt/bauer';
 import { SICHT } from './welt/sicht';
 import { stand } from './kern/stand';
@@ -88,6 +89,15 @@ export class Spieler {
     return y + halb > fuss + 1.4 && y - halb < fuss + 1.9;
   };
   private sprungMerker = 0;
+  /** Sitzt gerade auf einem Platz in der Welt; jede Bewegung steht wieder auf */
+  sitz: { x: number; y: number; z: number; n: number; hoehe: number; seit: number } | null = null;
+  /** Rutschpartie: von einem Punkt zum nächsten, danach steht die Figur am Ende */
+  private fahrt: { p: THREE.Vector3[]; t: number; dauer: number; n: number } | null = null;
+  private davor: P3 = [0, 0, 0];
+  /** y = Boden, hoehe = Sitzfläche darüber, n = Blickrichtung */
+  setzeDich(x: number, y: number, z: number, n: number, hoehe: number, beine = hoehe) { const p = this.position; this.davor = [p.x, p.y, p.z]; this.tempo.set(0, 0, 0); this.sitz = { x, y: y + hoehe + 0.03 - SITZ, z, n, hoehe: beine, seit: 0 }; }
+  stehAuf() { if (!this.sitz) return; const a = this.aktAbstand; this.sitz = null; this.versetze(this.davor); this.aktAbstand = a; }
+  rutsche(p: THREE.Vector3[], dauer: number) { const a = p[0], b = p[p.length - 1]; this.fahrt = { p, t: 0, dauer, n: Math.atan2(b.x - a.x, b.z - a.z) + Math.PI }; }
   private gesprungen = false;
   // feste Schritte: Ort vor und nach dem letzten Schritt, Rest der Zeit, Richtung der Figur
   private rest = 0;
@@ -142,7 +152,7 @@ export class Spieler {
 
   /** Sofort an einen Ort setzen. blick = Drehung der Figur (0 = Norden). */
   versetze([x, y, z]: P3, blick?: number) {
-    this.steig = null;
+    this.steig = null; this.sitz = null; this.fahrt = null;
     const m = { x, y: y + HALBE_HOEHE + RADIUS + 0.03, z };
     this.koerper.setTranslation(m, true);
     this.fallen = 0; this.tempo.set(0, 0, 0); this.rest = 0; this.vVor = 0; this.drehrate = 0;
@@ -174,6 +184,20 @@ export class Spieler {
     if (an) wunsch.addScaledVector(vor, e.vor).addScaledVector(rechts, e.seite);
     const s = Math.min(1, wunsch.length());
     if (s > 0.01) wunsch.normalize();
+    if (this.sitz && this.sitz.seit > 0.35 && an && (s > 0.25 || e.springen)) this.stehAuf();
+    if (this.sitz || this.fahrt) {
+      const g = this.figur.gruppe, q = this.sitz, f = this.fahrt; this.geschwindigkeit = 0; this.figur.koerper.rotation.set(0, 0, 0);
+      if (f) {
+        f.t = Math.min(1, f.t + dt / f.dauer); const w = f.t * f.t * (f.p.length - 1), i = Math.min(f.p.length - 2, Math.floor(w));
+        g.position.lerpVectors(f.p[i], f.p[i + 1], w - i); g.rotation.y = f.n; sitze(this.figur, zeit, 0.2);
+        if (f.t >= 1) { const e2 = f.p[f.p.length - 1], a = this.aktAbstand; this.versetze([e2.x, 0.05, e2.z]); this.aktAbstand = a; }
+      } else if (q) {
+        q.seit += dt; const k = 1 - Math.exp(-dt * 9); g.position.x += (q.x - g.position.x) * k; g.position.y += (q.y - g.position.y) * k; g.position.z += (q.z - g.position.z) * k;
+        g.rotation.y += wickel(q.n - g.rotation.y) * k; this.richtung = this.richtungVor = g.rotation.y; sitze(this.figur, zeit, q.hoehe);
+      }
+      if (!this.kameraFrei) this.kameraNachziehen(dt); else SICHT.uSicht.value.w = 0;
+      return;
+    }
     const frei = this.tempoFaktor === 1;
     // Tempo nach der Gangart: bis zum halben Ausschlag Gehen, darüber Trab; dazwischen ein kurzer Übergang, kein Dauerzustand
     // Dicht neben anderen Figuren wird aus dem Trab ein Gehen
@@ -277,6 +301,10 @@ export class Spieler {
       if (hinein < 0) { t.x -= nx * hinein * Math.min(1, l * 2.5); t.z -= nz * hinein * Math.min(1, l * 2.5); }
       ax = nx * Math.min(l, 1) * 1.6 * dt; az = nz * Math.min(l, 1) * 1.6 * dt;
     }
+
+    // Bus im Weg: Die Figur wird an seiner Seite hinausgeschoben
+    const raus = p.y < 3 ? hinaus(p.x, p.z, RADIUS) : null;
+    if (raus) { const l = Math.hypot(raus[0], raus[1]) || 1, nx = raus[0] / l, nz = raus[1] / l, rein = t.x * nx + t.z * nz; if (rein < 0) { t.x -= nx * rein; t.z -= nz * rein; } ax += nx * Math.min(l, 5 * dt); az += nz * Math.min(l, 5 * dt); }
 
     // Schrägen und Treppen: den Schritt gleich entlang des Bodens ansetzen. Sonst frisst der Druck nach unten das Tempo
     // (auf der Treppe blieb nur ein Viertel). Bergauf etwas langsamer, bergab kaum.

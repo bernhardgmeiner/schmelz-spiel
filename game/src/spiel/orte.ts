@@ -85,7 +85,7 @@ export const CHARAKTERE: Charakter[] = [
   { id: 'winkler', name: 'Herr Winkler', rolle: { de: 'Mathe, GWB, Informatik', en: 'Maths, geography, computing' }, bereich: 'klasse', ort: [17.16, BODEN, 34.6], blick: N, aussehen: { haut: 0xf0c4a0, haar: 0x5a3823, frisur: 'undercut', jacke: 0x3f77b5, hose: 0x7a6248, brille: true, groesse: 1.04 } },
   { id: 'sanja', name: 'Coach Sanja', rolle: { de: 'Bewegung und Sport', en: 'Sports' }, bereich: 'turnsaal', ort: [4.4, BODEN, 69.5], blick: N, aussehen: { haut: 0xe8b48e, haar: 0x2a1d18, frisur: 'zopf', jacke: 0xe0633c, hose: 0x22252c } },
   { id: 'ferdl', name: 'Opa Ferdl', rolle: { de: 'Kleingärtner', en: 'Allotment gardener' }, bereich: 'garten', ort: [3, 0, 94.5], blick: N, aussehen: { haut: 0xf0c4a0, haar: 0xe8e8e4, frisur: 'glatze', jacke: 0x5f8f4a, hose: 0x5a6f8c, hut: 'haube', groesse: 0.95 } },
-  { id: 'pokorny', name: 'Dr. Pokorny', rolle: { de: 'Geschichte', en: 'History' }, bereich: 'galerie', ort: [3.2, GALERIE, 10.5], blick: S, aussehen: { haut: 0xc98d62, haar: 0x8f949b, frisur: 'kurz', jacke: 0x7a4a3a, hose: 0x3a3f48, schal: 0xf0b63a } },
+  { id: 'pokorny', name: 'Dr. Pokorny', rolle: { de: 'Geschichte', en: 'History' }, bereich: 'galerie', ort: [3.2, GALERIE, 10.5], blick: S, aussehen: { haut: 0xc98d62, haar: 0x8f949b, frisur: 'undercut', jacke: 0x7a4a3a, hose: 0x3a3f48, schal: 0xf0b63a } },
 ];
 
 /** Wo Frau Brandl im Lauf der Geschichte steht: Vorplatz, nach vier Siegeln Atrium, am Ende bei der Kapsel. */

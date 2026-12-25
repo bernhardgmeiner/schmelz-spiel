@@ -12,6 +12,7 @@ import type { Himmel } from './himmel';
 import { ladeBild, ladeKarte, Maske, type Karte, type P2 } from './karte';
 import { gemeinsam, LAMPEN } from './stoffe';
 import { HARTPLATZ, STADION } from './masse';
+import { merke } from './stellen';
 import { korb, sportplatz, sportplatzBaeume } from './sportplatz';
 import { christbaum, blumen } from './schmuck';
 import { linienNetz } from './linien';
@@ -60,6 +61,7 @@ export async function baueUmgebung(b: Bauer, physik: RAPIER.World, himmel: Himme
   });
   gruppe.add(lagen.fertig());
   const liste = sportplatzBaeume(baumliste(karte), zeit), baeume = new Baeume(renderer, physik, liste, zeit), gras = new Gras(maske, zeit, liste);
+  for (const [x, z] of liste) if (x > -140 && x < 60 && z > -60 && z < 125) merke('baum', x, 0, z, 1.4);
   gemeinsam.uMaske.value = maske.textur();
   gruppe.add(baeume.gruppe, gras.gruppe); huegel(gruppe, winter);
   return { gruppe, update: (p) => { baeume.update(p); gras.update(p); } };
@@ -73,6 +75,10 @@ function baumliste(k: Karte): Baum[] {
     if (Math.abs(x) < 15.5 && z > -23 && z < 0) return false; // Vorplatz
     if (Math.abs(x - sx) < 45 && z < -34 && z > -216) return Math.hypot(Math.max(0, Math.abs(x - sx) - 0), Math.max(0, -80 - z > 0 && z > -170 ? 0 : z > -80 ? z + 80 : -170 - z)) > 47;
     if (Math.abs(x - HARTPLATZ.x) < HARTPLATZ.b / 2 + 0.2 && Math.abs(z - HARTPLATZ.z) < HARTPLATZ.l / 2 + 0.5) return false;
+    for (let i = 1; i < HAUPTSTRASSE.length; i++) { // auf der Fahrbahn steht kein Baum
+      const [ax, az] = HAUPTSTRASSE[i - 1], [ex, ez] = HAUPTSTRASSE[i], l2 = (ex - ax) ** 2 + (ez - az) ** 2, t = Math.max(0, Math.min(1, ((x - ax) * (ex - ax) + (z - az) * (ez - az)) / l2));
+      if (Math.hypot(x - ax - t * (ex - ax), z - az - t * (ez - az)) < 4.9) return false;
+    }
     return !(x > 47 && x < 54 && z > -30 && z < 120 && Math.abs(x - 51) < 1.6);
   };
   return k.baeume.filter(([x, z]) => frei(x, z)).map(([x, z, h, a]) => [x, z, Math.max(3.2, Math.min(h, 21)), a]);
@@ -130,7 +136,9 @@ function vorplatz(b: Bauer, l: Lagen, winter: boolean) {
     if (i % 3 !== 2) rad(x + 0.2, -3.45, [0xe0633c, 0x3f77b5, 0x2f9c95, 0xf0b63a][i % 4]);
   }
   b.kollision(-12.2, NICHT_DRAUF / 2, -3.45, 5.6, NICHT_DRAUF, 1.4, undefined, true);
+  for (const x of [-14.4, -13.4, -11.5, -10.6]) merke('rad', x, 0, -3.4, 0.9);
   // Bänke
+  for (const [x, z, d] of [[-10, -12, Math.PI], [10, -9.5, Math.PI], [-6.4, -16.6, -Math.PI / 2], [6.4, -16.6, Math.PI / 2]]) merke('sitz', x, 0, z, 0.6, d, 0.5);
   for (const [x, z, d] of [[-10, -12, 0], [10, -9.5, 0], [-6.4, -16.6, Math.PI / 2], [6.4, -16.6, Math.PI / 2]] as number[][]) {
     b.box(x, 0.42, z, 2, 0.08, 0.5, 0xb07a45, { moebel: true, drehung: d, stoff: 'holz', rund: 0.02 });
     for (const s of [-0.75, 0.75]) b.box(x + Math.cos(d) * s, 0, z - Math.sin(d) * s, 0.1, 0.42, 0.44, 0x5d6b75, { ...deko, drehung: d });
@@ -142,6 +150,8 @@ function vorplatz(b: Bauer, l: Lagen, winter: boolean) {
     blumen(b, s * 12.8, 0.33, -17.2, 4.3, 1.5, 110, winter, s + 9);
     if (winter) { const z = pseudoZufall(s + 50); for (let i = 0; i < 16; i++) { const r = 0.16 + z() * 0.3; l.schnee(s * 12.8 + (z() - 0.5) * (4.7 - 3.6 * r), -17.2 + (z() - 0.5) * Math.max(0.1, 1.9 - 3.6 * r), r, z, 0.345 + (i % 3) * 0.035); } }
   }
+  merke('muell', 9.4, 0, -4.2, 0.9); for (const s of [-1, 1]) merke('beet', s * 11.6, 0, -16.3, 0.6);
+  if (winter) merke('schneemann', -9.6, 0, -15.2, 1.6);
   // Mistkübel, Anschlagtafel
   b.zylinder(9.4, 0, -4.2, 0.25, 0.22, 0.8, 0x59636b, { kollision: true }); b.zylinder(9.4, 0.8, -4.2, 0.27, 0.27, 0.05, 0x2b3238, deko);
   // Schneemann im Winter
@@ -182,6 +192,8 @@ function universitaet(b: Bauer, l: Lagen, gruppe: THREE.Group, winter: boolean) 
   for (let k = 0; k < 4; k++) { b.box(SX + 48.4 + k * 0.9, 0, -125, 0.9, 0.38 * (k + 1), 44, 0xc2beb4, { stoff: 'beton' }); b.box(SX + 48.5 + k * 0.9, 0.38 * (k + 1), -125, 0.42, 0.07, 43, k % 2 ? 0x2f5f9e : 0x3a78b4, { ...deko, rund: 0.02 }); }
   b.box(SX + 52.05, 0, -125, 0.1, 2.6, 44, 0xb4b8b6, { stoff: 'beton' }); // Rückwand mit Brüstung: Von der obersten Stufe fällt niemand hinten hinunter
   for (let z = -146; z <= -104; z += 7) { b.stab([SX + 52.6, 0, z], [SX + 52.6, 4.6, z], 0.16, 0x7d868b, { ...deko, stoff: 'metall' }); b.stab([SX + 52.6, 4.5, z], [SX + 47.4, 4.1, z], 0.12, 0x7d868b, { ...deko, stoff: 'metall' }); } b.box(SX + 50, 4.35, -125, 5.8, 0.1, 45, 0xdfe3e4, { ...deko, kippZ: 0.075, stoff: 'metall' });
+  merke('zielbogen', SX + 31.6, 0, zN - 8, 1.4); for (const z of [-140, -125, -110]) merke('tribuene', SX + 48.2, 0, z, 0.8, Math.PI / 2, 0.45);
+  merke('unitafel', 11, 0, -35.2, 1.6);
   // Zielbogen
   l.rechteck(SX + 37, zN - 8, 10, 0.35, 0xf6f3ea, 'putz', 12);
   for (const x of [31.4, 42.6]) b.box(SX + x, 0, zN - 8, 0.24, 4.2, 0.24, 0x24466e, { rund: 0.03 });
@@ -199,6 +211,7 @@ function universitaet(b: Bauer, l: Lagen, gruppe: THREE.Group, winter: boolean) 
 
 /** Fußballtor mit Netz */
 function tor(b: Bauer, x: number, z: number, s: number, w: number, h: number, f: [number, number], netz: number, tiefe = 1.6) {
+  merke('tor', x, 0, z, 1.2, s > 0 ? 0 : Math.PI, w);
   const n = Math.round(h / 0.4), q = Math.round(w / 0.4);
   for (const e of [-1, 1]) { for (let i = 0; i < n; i++) b.zylinder(x + (e * w) / 2, (i * h) / n, z, 0.055, 0.055, h / n, f[i % 2], { ...deko, seiten: 12, verlauf: false }); b.kollision(x + (e * w) / 2, h / 2, z, 0.14, h, 0.14, undefined, true); b.stab([x + (e * w) / 2, h, z], [x + (e * w) / 2, 0.02, z + s * tiefe], 0.045, 0xd9dcdc, deko); b.stab([x + (e * w) / 2, 0.03, z], [x + (e * w) / 2, 0.03, z + s * tiefe], 0.045, 0xd9dcdc, deko); }
   b.kollision(x, h / 2, z + s * tiefe * 0.62, w, h, tiefe * 0.38, undefined, true); for (const e of [-1, 1]) b.kollision(x + (e * w) / 2, h / 2, z + s * tiefe * 0.4, 0.1, h, tiefe * 0.8, undefined, true); // das Netz hält von hinten, von vorne und an den Seiten
@@ -218,6 +231,7 @@ function sportplaetze(b: Bauer, k: Karte) {
     }
     if (p.art === 'basketball' && x1 < 0) for (const s of [-1, 1]) korb(b, mx, mz + s * 0.1 * (z1 - z0), s);
     if (p.art === 'playground' && x0 > -190 && x1 < 60) { // Rutsche, Schaukel, Sandkiste
+      merke('rutsche', mx - 1.6, 0, mz, 1.2);
       const r = 0xd8482c, g = 0xf0b63a, bl = 0x2f77b5;
       b.box(mx, 1.5, mz, 1.6, 0.1, 1.6, 0xb58a5a, { stoff: 'holz' }); for (const [e, f] of [[-0.75, -0.75], [0.75, -0.75], [-0.75, 0.75], [0.75, 0.75]]) b.box(mx + e, 0, mz + f, 0.12, 3, 0.12, 0x8a5f38, { ...moebel, stoff: 'holz' }); b.box(mx, 3, mz - 0.45, 2, 0.06, 1.15, r, { ...deko, kippX: -0.6 }); b.box(mx, 3, mz + 0.45, 2, 0.06, 1.15, r, { ...deko, kippX: 0.6 });
       b.box(mx + 2.35, 0.75, mz, 3.3, 0.05, 0.6, g, { ...moebel, kippZ: -0.46 }); for (const s of [-0.3, 0.3]) b.box(mx + 2.35, 0.78, mz + s, 3.3, 0.18, 0.04, g, { ...deko, kippZ: -0.46 }); for (let i = 0; i < 5; i++) b.stab([mx - 0.95 - i * 0.02, 0.3 + i * 0.28, mz - 0.4], [mx - 0.95 - i * 0.02, 0.3 + i * 0.28, mz + 0.4], 0.05, bl, deko);
@@ -238,6 +252,9 @@ function schulgarten(b: Bauer, zeit: Jahreszeit) {
     bepflanze(b, x, 0.64, z, art, zeit, Math.round(x * 2 + z));
   };
   [[-10.5, 94, 0], [-10.5, 97.6, 2], [-5.4, 97.6, 1], [10.5, 97.6, 3], [5.4, 97.6, 0], [10.5, 107.5, 2], [5.4, 107.5, 1], [-5.4, 107.5, 3]].forEach(([x, z, a]) => beet(x, z, a));
+  for (const [x, z] of [[-10.5, 94], [-5.4, 97.6], [10.5, 97.6], [5.4, 107.5]]) merke('hochbeet', x, 0, z + 0.7, 0.8);
+  merke('huette', 11.6, 0, 91, 1.2); merke('glashaus', -9.9, 0, 105.5, 1.2); for (let i = 0; i < 3; i++) merke('bienen', 11 + i * 1.7, 0, 103.2, 0.9);
+  merke('teich', -0.2, 0, 100.2, 0.4); merke('teich', 2.1, 0, 102.5, 0.4); merke('tonne', 11.2, 0, 93.4, 1); merke('kompost', 14.8, 0, 96, 0.9); merke('scheuche', -7.8, 0, 110.4, 1.6); merke('gartenzaun', 4, 0, 112.4, 0.9);
   // Gerätehütte
   b.box(13.5, 0, 91, 3.6, 2.3, 3, 0xa9794a, { stoff: 'holz' }); for (let i = 0; i < 12; i++) b.box(11.68, 0.05, 89.62 + i * 0.25, 0.03, 2.2, 0.21, i % 2 ? 0xa57648 : 0xb38554, { ...deko, stoff: 'holz' }); b.box(11.64, 0, 91, 0.06, 1.95, 1, 0x3f7a5c, { ...deko, stoff: 'holz' }); b.kugel(11.6, 1, 91.36, 0.035, 0x22252c);
   b.box(12.55, 2.45, 91, 2.35, 0.12, 3.5, 0xa9523c, { ...deko, kippZ: 0.35 }); b.box(14.45, 2.45, 91, 2.35, 0.12, 3.5, 0xa9523c, { ...deko, kippZ: -0.35 });
@@ -304,6 +321,7 @@ function kleingaerten(b: Bauer, k: Karte, zufall: () => number, winter: boolean)
 
 // ---------- Haltestelle an der Hauptstraße ----------
 function haltestelle(b: Bauer) {
+  merke('haltestelle', -30, 0, 102.6, 1.3); merke('sitz', -30.1, 0, 102.8, 0.7, Math.PI, 0.6);
   const x = -30, z = 103.4, w = -0.26, c = Math.cos(w), s = Math.sin(w), P = (p: number, q: number): [number, number] => [x + p * c + q * s, z - p * s + q * c], box = (p: number, y: number, q: number, bb: number, h: number, t: number, f: number, o: BauOpt = deko) => { const [px, pz] = P(p, q); b.box(px, y, pz, bb, h, t, f, { ...o, drehung: w }); };
   box(0, 0, 0, 6, 0.12, 2.4, 0xb9b4a8, { stoff: 'beton' }); for (const p of [-2, 0, 2]) box(p, 0.12, -0.9, 0.08, 2.4, 0.08, 0x4b535a); box(0, 0.4, -0.92, 4, 1.9, 0.02, 0xcfe4ea, { art: 'glas' }); for (const p of [-2, 2]) box(p, 0.4, -0.3, 0.02, 1.9, 1.2, 0xcfe4ea, { ...deko, art: 'glas' });
   box(0, 2.5, -0.2, 4.6, 0.1, 1.9, 0x4b535a, { ...deko, rund: 0.03 }); box(0, 0.55, -0.6, 2.4, 0.05, 0.4, 0xb07a45, { ...moebel, stoff: 'holz' }); const [mx, mz] = P(3, 0.6); b.zylinder(mx, 0, mz, 0.04, 0.04, 2.8, 0x9aa3a8, { kollision: true }); box(3, 2.3, 0.6, 0.6, 0.55, 0.05, 0xd4312b, { ...deko, rund: 0.02 });
@@ -319,6 +337,7 @@ function huegel(gruppe: THREE.Group, winter: boolean) {
 
 function laternen(b: Bauer, himmel: Himmel) {
   const kugeln: [number, number, number][] = [];
+  for (const [x, z] of [[-5.6, -11], [5.6, -11], [14.6, -10], [-14.6, -10], [5.6, -20.5], [44, 24], [44, 48], [-15, 88.4], [15, 111]]) merke('laterne', x, 0, z, 1.3);
   const hell: number[] = [], l = (x: number, z: number, staerke = 1) => { b.zylinder(x, 0, z, 0.05, 0.09, 3.7, 0x3a4a56, { kollision: true, seiten: 8 }); b.zylinder(x, 3.95, z, 0.26, 0.2, 0.07, 0x3a4a56); kugeln.push([x, 3.8, z]); hell.push(staerke); };
   for (const s of [-1, 1]) { l(s * 5.6, -11); l(s * 14.6, -10); l(s * 5.6, -20.5); }
   for (let x = -120; x <= 130; x += 25) if (Math.abs(x) > 10) l(x, -21.2);

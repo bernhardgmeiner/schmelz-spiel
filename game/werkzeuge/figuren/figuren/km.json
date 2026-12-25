@@ -1,13 +1,14 @@
 {
  "id": "km",
  "ziele": {
-  "expression/units/caucasian/mouth-corner-puller": 0.5,
-  "expression/units/caucasian/eyebrows-left-up": 0.3,
-  "expression/units/caucasian/eyebrows-right-up": 0.3,
-  "expression/units/caucasian/eyebrows-left-extern-up": 0.25,
-  "expression/units/caucasian/eyebrows-right-extern-up": 0.25,
-  "expression/units/caucasian/eyebrows-left-inner-up": 0.3,
-  "expression/units/caucasian/eyebrows-right-inner-up": 0.3
+  "expression/units/caucasian/mouth-corner-puller": 0.45,
+  "expression/units/caucasian/eyebrows-left-up": 0.15,
+  "expression/units/caucasian/eyebrows-right-up": 0.12,
+  "head/head-round": 0.3,
+  "ears/l-ear-wing-incr": 0.4,
+  "ears/r-ear-wing-incr": 0.4,
+  "nose/nose-point-up": 0.2,
+  "asym/asym-mouth-1-l": 0.3
  },
  "schuhe": "shoes04",
  "augen": "brown",
@@ -34,5 +35,11 @@
  "haut": "young_caucasian_male/young_caucasian_male.mhmat",
  "kleid": [
   "male_casualsuit02"
- ]
+ ],
+ "gesicht": {
+  "samen": 37,
+  "sprossen": 0.35,
+  "roete": 1.25,
+  "brauendichte": 1
+ }
 }

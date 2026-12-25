@@ -1,6 +1,7 @@
 // Die Seiten des Spiels: Karte, Kapselbuch, Menü, Einstellungen, Figur, Hilfe, Abschlusscode, Lehrkräfte.
 
 import { ladeKarte, type Karte } from '../welt/karte';
+import { GESAMT } from '../spiel/kleinigkeiten';
 import { STADION, stockwerk } from '../welt/masse';
 import type { Fortschritt } from '../fortschritt';
 import { l, setzeSprache, sprache, t } from '../i18n';
@@ -176,6 +177,7 @@ export function zeigeJournal(sp: Spielsicht, start: Buchseite = sp.geschichte.ak
     }
     if (x === 'funde') {
       seite.append(el('p', 'hilfe', t().fundeStand(stand.fund.length, FUNDE.length)));
+      seite.append(el('p', 'hilfe', l({ de: `Kleinigkeiten ausprobiert: ${stand.klein.length} von ${GESAMT}`, en: `Little things tried: ${stand.klein.length} of ${GESAMT}` })));
       for (const f of FUNDE) {
         if (!stand.fund.includes(f.id)) { seite.append(el('div', 'lexikon zu', symbol('schloss'), el('span', '', t().nichtGefunden))); continue; }
         seite.append(el('div', 'lexikon fund', el('strong', '', l(f.name)), el('p', '', l(f.text))));

@@ -2,8 +2,11 @@
 // Alles entsteht aus Code und wird vom Bauer zu wenigen Netzen verschmolzen.
 
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Bauer, bildflaeche, NICHT_DRAUF, SCHRIFT, type BauOpt } from './bauer';
 import { BODEN, RH } from './masse';
+import { merke } from './stellen';
+import { belege } from './stoffe';
 
 export const F = {
   // Farben im Bereich echter Oberflächen (kein reines Weiß, wenig Sättigung). Das Schulblau ist der einzige Akzent.
@@ -69,6 +72,7 @@ export function tuerblatt(b: Bauer, x: number, y: number, z: number, d: number, 
 
 /** Geschlossene Tür mit Zarge an einer Wand. n = Richtung, in die sie zeigt (Bogenmaß, 0 = +z). */
 export function tuerZu(b: Bauer, haenge: Haenge, x: number, y: number, z: number, n: number, farbe: number = F.GELB, text = '') {
+  merke('tuer', x, y, z, 1.2, n);
   const p = lokal(x, y, z, n);
   for (const [dx, br, dy, h] of [[-0.53, 0.09, 0, 2.2], [0.53, 0.09, 0, 2.2], [0, 1.15, 2.13, 0.09]]) { const [a, , c] = p(dx, 0, 0.03); b.box(a, y + dy, c, br, h, 0.12, F.SCHWARZ, { ...deko, drehung: n, stoff: 'glatt' }); }
   const [ax, , az] = p(0, 0, 0.03); b.box(ax, y, az, 0.98, 2.13, 0.05, farbe, { ...deko, drehung: n, stoff: 'glatt' });
@@ -119,8 +123,29 @@ export function vorhang(b: Bauer, laengs: 'x' | 'z', fest: number, a: number, e:
   b.kollision(laengs === 'x' ? m : fest, y + h / 2, laengs === 'x' ? fest : m, laengs === 'x' ? l : tief * 2, h, laengs === 'x' ? tief * 2 : l, undefined, !haeltKamera);
 }
 
+/**
+ * Vorhang, den man aufziehen kann: ein eigenes Netz, am Ende „fest“ aufgehängt. Offen schiebt es sich dorthin zusammen.
+ * Läuft in x-Richtung. Die Stelle bekommt Netz und Sperre mit, bewegt wird er in spiel/kleinigkeiten.ts.
+ */
+export function vorhangLos(b: Bauer, haenge: Haenge, z: number, fest: number, frei: number, y: number, h: number, farbe: number, tief = 0.09, falten = 6) {
+  const l = Math.abs(frei - fest), s = Math.sign(frei - fest), n = Math.round(l * falten * 6), c = new THREE.Color(farbe), geos: THREE.BufferGeometry[] = [];
+  for (const rueck of [false, true]) {
+    const g = new THREE.PlaneGeometry(l, h, n, 6), p = g.getAttribute('position');
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), u = 0.75 + 0.25 * (0.5 - p.getY(i) / h); p.setZ(i, (Math.sin(x * falten * 6.283) * 0.75 + Math.sin(x * falten * 2.9 + 1.3) * 0.35) * tief * u); }
+    if (rueck) { const ix = g.index!; for (let k = 0; k < ix.count; k += 3) { const a = ix.getX(k); ix.setX(k, ix.getX(k + 1)); ix.setX(k + 1, a); } }
+    g.computeVertexNormals(); g.translate((s * l) / 2, 0, 0); g.deleteAttribute('uv');
+    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(p.count * 3).map((_, i) => [c.r, c.g, c.b][i % 3]), 3)); geos.push(g);
+  }
+  vorhangStoff ??= belege(new THREE.MeshLambertMaterial({ vertexColors: true }), { art: 'beide', stoff: 'gewebe' });
+  const netz = new THREE.Mesh(mergeGeometries(geos), vorhangStoff); haenge(netz, fest, y + h / 2, z);
+  const st = merke('vorhang', (fest + frei) / 2, y, z, 1.4, 0, l); st.netz = netz;
+  netz.userData.sperre = b.kollision((fest + frei) / 2, y + h / 2, z, l, h, tief * 2);
+}
+let vorhangStoff: THREE.MeshLambertMaterial | null = null;
+
 /** Sitzbank an einer Wand: Sitzbrett aus Holz. Hinaufsteigen geht nicht, dafür sorgt eine unsichtbare Sperre. */
 export function bank(b: Bauer, x: number, y: number, z: number, bx: number, bz: number, farbe: number = F.ERLE) {
+  merke('sitz', x, y, z, 0.6, bz > bx ? (x > 0 ? Math.PI / 2 : -Math.PI / 2) : Math.PI, 0.47);
   b.box(x, y + 0.42, z, bx, 0.045, bz, farbe, { ...deko, stoff: 'holz', rund: 0.015 });
   b.kollision(x, y + NICHT_DRAUF / 2, z, bx, NICHT_DRAUF, bz, undefined, true);
 }
@@ -171,6 +196,7 @@ export function raum(b: Bauer, x0: number, x1: number, z0: number, z1: number, o
 // ---------- Möbel ----------
 /** Schulstuhl: Schale aus Holz oder Kunststoff auf Stahlrohr. d = 0: Lehne bei +z. */
 export function stuhl(b: Bauer, x: number, y: number, z: number, d: number, farbe: number = F.ERLE, rohr = 0x3b4a63, h = 0.45) {
+  if (h < 0.6) merke('sitz', x, y, z, 0.6, d, 0.47);
   const p = lokal(x, y, z, d), so: BauOpt = { ...deko, drehung: d, stoff: farbe === F.ERLE || farbe === F.BUCHE ? 'holz' : 'glatt' };
   const [sx, sy, sz] = p(0, h - 0.02, 0), [lx, ly, lz] = p(0, h + 0.2, 0.2);
   b.box(sx, sy, sz, 0.4, 0.025, 0.39, farbe, { ...so, kippX: 0.04, rund: 0.012 });
@@ -197,6 +223,7 @@ export function tisch(b: Bauer, x: number, y: number, z: number, br: number, t: 
 
 /** Blätter als kreuzweise Flächen: sieht auf Augenhöhe echter aus als Kugeln. */
 export function pflanze(b: Bauer, x: number, y: number, z: number, g = 1, topf = 0xb8603f) {
+  merke('pflanze', x, y, z, 0.8 * g);
   b.zylinder(x, y, z, 0.21 * g, 0.155 * g, 0.34 * g, topf, { ...deko, seiten: 18, stoff: 'putz' });
   b.kollisionRund(x, y, z, 0.34 * g, NICHT_DRAUF); // Topf samt Blättern
   b.zylinder(x, y + 0.31 * g, z, 0.19 * g, 0.19 * g, 0.02 * g, 0x3a2a20, { ...deko, stoff: 'erde' });
@@ -214,6 +241,7 @@ export function pflanze(b: Bauer, x: number, y: number, z: number, g = 1, topf =
 }
 
 export function uhr(b: Bauer, x: number, y: number, z: number, d = 0, r = 0.36) {
+  if (y % 4 < 3.35) merke('uhr', x, y, z, 0, d);
   const M = (t: number) => new THREE.Matrix4().makeRotationY(d).multiply(new THREE.Matrix4().makeTranslation(0, 0, t)).premultiply(new THREE.Matrix4().makeTranslation(x, y, z));
   b.form(new THREE.CylinderGeometry(r, r, 0.07, 36).rotateX(Math.PI / 2), M(0), F.SCHWARZ, deko);
   b.form(new THREE.CylinderGeometry(r * 0.92, r * 0.92, 0.02, 36).rotateX(Math.PI / 2), M(0.032), 0xfdfcf6, deko);
@@ -234,6 +262,7 @@ export function uhrZeiger(): { netz: THREE.InstancedMesh; stelle: (stunde: numbe
 
 /** Grüne Kreidetafel auf Pylonen, davor Ablage. n = Blickrichtung der Tafel. */
 export function tafel(b: Bauer, haenge: Haenge, x: number, y: number, z: number, n: number, br: number, inhalt: (g: CanvasRenderingContext2D, w: number, h: number) => void, weiss = false) {
+  merke(weiss ? 'whiteboard' : 'tafel', x, y, z, 1.45, n, br);
   const p = lokal(x, y, z, n), o: BauOpt = { ...deko, drehung: n };
   for (const s of [-1, 1]) { const [a, , c] = p(s * (br / 2 + 0.05), 0, 0.06); b.box(a, y + 0.25, c, 0.09, 2.75, 0.1, F.ALU, { ...o, stoff: 'metall' }); }
   const [mx, , mz] = p(0, 0, 0.08); b.box(mx, y + 0.86, mz, br + 0.02, 1.26, 0.05, F.ALU, o);
@@ -249,6 +278,7 @@ export function tafel(b: Bauer, haenge: Haenge, x: number, y: number, z: number,
 
 /** Projektor mit kurzem Ausleger über der Tafel. */
 export function projektor(b: Bauer, x: number, y: number, z: number, n: number) {
+  merke('projektor', x + Math.sin(n) * 0.62, y - 1.2, z + Math.cos(n) * 0.62, 0, n);
   const p = lokal(x, y, z, n), o: BauOpt = { ...deko, drehung: n };
   b.stab(p(0, 0.12, 0), p(0, 0.12, 0.62), 0.05, F.ALU, deko);
   const [a, , c] = p(0, 0, 0.62); b.box(a, y - 0.06, c, 0.42, 0.14, 0.32, 0xf2f2ee, { ...o, rund: 0.03 });
@@ -256,11 +286,13 @@ export function projektor(b: Bauer, x: number, y: number, z: number, n: number) 
 }
 
 export function lautsprecher(b: Bauer, x: number, y: number, z: number, n: number) {
+  merke('lautsprecher', x, y - 0.9, z, 0, n);
   b.box(x, y, z, 0.24, 0.38, 0.2, 0x24272b, { ...deko, drehung: n, kippX: 0.18 });
 }
 
 /** Waschbecken mit Fliesenspiegel, Spiegel und Seifenspender. n = Richtung in den Raum. */
 export function waschplatz(b: Bauer, x: number, y: number, z: number, n: number) {
+  merke('wasser', x, y, z, 1, n);
   const p = lokal(x, y, z, n), o: BauOpt = { ...deko, drehung: n }, q = (dx: number, dy: number, dz: number, br: number, h: number, t: number, f: number, e: BauOpt = {}) => { const [a, , c] = p(dx, 0, dz); b.box(a, y + dy, c, br, h, t, f, { ...o, ...e }); };
   q(0, 0.7, 0.01, 1.3, 1.45, 0.02, 0xb9c0c2, { stoff: 'fliesen' });
   q(0, 0.78, 0.24, 0.62, 0.1, 0.44, 0xfbfbf8, { rund: 0.04 }); q(0, 0.872, 0.25, 0.48, 0.012, 0.3, 0xd2d8da);
@@ -272,6 +304,7 @@ export function waschplatz(b: Bauer, x: number, y: number, z: number, n: number)
 
 /** Regal mit Büchern. */
 export function regal(b: Bauer, x: number, y: number, z: number, l: number, laengs: 'x' | 'z', beidseitig: boolean, h: number, r: () => number) {
+  for (let i = 0, k = Math.max(1, Math.round(l / 1.8)); i < k; i++) { const p = ((i + 0.5) / k - 0.5) * l; merke('regal', x + (laengs === 'x' ? p : 0), y, z + (laengs === 'x' ? 0 : p), 1.2, 0); }
   const buch = [0x7d3f38, 0x3f5873, 0xb39a5e, 0x47624f, 0x574a63, 0xcfc6b0, 0x2f363f, 0xa0683f, 0x4b6b69, 0x6d3f4b, 0xd8d0bd, 0x5b6469];
   const t = beidseitig ? 0.6 : 0.32, X = laengs === 'x', H: BauOpt = { ...deko, stoff: 'holz' };
   const q = (p: number, yy: number, c: number, lx: number, hh: number, tt: number, f: number, o: BauOpt = deko) => b.box(x + (X ? p : c), yy, z + (X ? c : p), X ? lx : tt, hh, X ? tt : lx, f, o);
@@ -295,6 +328,7 @@ export function regal(b: Bauer, x: number, y: number, z: number, l: number, laen
 
 /** Sessel und Sofas mit weichen Kanten. */
 export function sofa(b: Bauer, x: number, y: number, z: number, d: number, br: number, farbe: number) {
+  merke('sofa', x, y, z, 0.6, d, 0.42);
   const p = lokal(x, y, z, d), dk = new THREE.Color(farbe).multiplyScalar(0.85).getHex(), o: BauOpt = { ...deko, drehung: d, stoff: 'gewebe' }, n = Math.max(1, Math.round(br / 0.75));
   const q = (dx: number, dy: number, dz: number, w: number, h: number, t: number, f: number, e = 0.06) => { const [a, , c] = p(dx, 0, dz); b.box(a, y + dy, c, w, h, t, f, { ...o, rund: e }); };
   q(0, 0.08, 0, br, 0.26, 0.82, dk); q(0, 0.3, 0.34, br, 0.52, 0.2, dk, 0.08);
@@ -305,6 +339,7 @@ export function sofa(b: Bauer, x: number, y: number, z: number, d: number, br: n
 
 /** Bildschirm, Tastatur und Maus. */
 export function computer(b: Bauer, x: number, y: number, z: number, d: number) {
+  merke('computer', x, y, z, 0.3, d);
   const p = lokal(x, y, z, d), o: BauOpt = { ...deko, drehung: d }, q = (dx: number, dy: number, dz: number, w: number, h: number, t: number, f: number, e: BauOpt = {}) => { const [a, , c] = p(dx, 0, dz); b.box(a, y + dy, c, w, h, t, f, { ...o, ...e }); };
   q(0, 0, -0.14, 0.22, 0.015, 0.18, 0x2a2d32); q(0, 0, -0.16, 0.05, 0.2, 0.03, 0x2a2d32); q(0, 0.12, -0.13, 0.54, 0.33, 0.03, 0x1f2226); q(0, 0.137, -0.112, 0.51, 0.295, 0.004, 0x9cc4e4, { art: 'leucht' });
   q(0, 0, 0.12, 0.42, 0.018, 0.14, 0x34383e); q(0.3, 0, 0.12, 0.06, 0.025, 0.1, 0x34383e);
@@ -321,6 +356,7 @@ export function kram(b: Bauer, x: number, y: number, z: number, saat: number) {
 
 /** Schulrucksack am Boden. */
 export function rucksack(b: Bauer, x: number, y: number, z: number, d: number, farbe: number) {
+  merke('rucksack', x, y, z, 0.4, d);
   b.box(x, y, z, 0.3, 0.42, 0.18, farbe, { ...deko, drehung: d, kippX: -0.15, rund: 0.07, stoff: 'gewebe' });
   const p = lokal(x, y, z, d), [a, , c] = p(0, 0, -0.12); b.box(a, y + 0.03, c, 0.22, 0.2, 0.08, new THREE.Color(farbe).multiplyScalar(0.75).getHex(), { ...deko, drehung: d, kippX: -0.15, rund: 0.03, stoff: 'gewebe' });
 }

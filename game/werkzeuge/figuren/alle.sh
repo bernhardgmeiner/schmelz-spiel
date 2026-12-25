@@ -3,7 +3,7 @@
 Q="${SCHMELZ_QUELLEN:-C:/Users/kelle/Projekte/schmelz-quellen}"
 B="$Q/blender/blender-5.3.1-windows-x64/blender.exe"
 cd "$(dirname "$0")" || exit 1
-IDS="${*:-kw km kd ja jm jd ew em aw am}"
+IDS="${*:-kw km kd ja jm jd ew em aw am brandl novak yildiz okafor winkler sanja ferdl pokorny}"
 for id in $IDS; do
   "$B" --background --python bau.py -- figuren/$id.json "${SCHMELZ_BAU:-$Q/figuren/bau}" 2>&1 | grep -E "^\[bau\] (fertig|Netz koerper |Riemen |Atlas:)|Error|Traceback|^  File|rror:" 
 done

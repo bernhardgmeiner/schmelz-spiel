@@ -1,17 +1,16 @@
 {
  "id": "aw",
  "ziele": {
-  "expression/units/caucasian/mouth-corner-puller": 0.5,
-  "expression/units/caucasian/eyebrows-left-up": 0.3,
-  "expression/units/caucasian/eyebrows-right-up": 0.3,
-  "expression/units/caucasian/eyebrows-left-extern-up": 0.25,
-  "expression/units/caucasian/eyebrows-right-extern-up": 0.25,
-  "expression/units/caucasian/eyebrows-left-inner-up": 0.3,
-  "expression/units/caucasian/eyebrows-right-inner-up": 0.3
+  "expression/units/caucasian/mouth-corner-puller": 0.45,
+  "expression/units/caucasian/eyebrows-left-up": 0.15,
+  "expression/units/caucasian/eyebrows-right-up": 0.12,
+  "head/head-oval": 0.3,
+  "nose/nose-point-down": 0.2,
+  "asym/asym-mouth-2-l": 0.3
  },
  "schuhe": "shoes02",
  "augen": "brown",
- "brauen": "eyebrow001",
+ "brauen": "eyebrow002",
  "wimpern": "eyelashes01",
  "art": "w",
  "alter": 62,
@@ -34,5 +33,10 @@
  "haut": "old_caucasian_female/old_caucasian_female.mhmat",
  "kleid": [
   "male_casualsuit02"
- ]
+ ],
+ "gesicht": {
+  "samen": 67,
+  "roete": 1.2,
+  "brauendichte": 0.9
+ }
 }

@@ -1,17 +1,20 @@
 {
  "id": "ja",
  "ziele": {
-  "expression/units/caucasian/mouth-corner-puller": 0.5,
-  "expression/units/caucasian/eyebrows-left-up": 0.3,
-  "expression/units/caucasian/eyebrows-right-up": 0.3,
-  "expression/units/caucasian/eyebrows-left-extern-up": 0.25,
-  "expression/units/caucasian/eyebrows-right-extern-up": 0.25,
-  "expression/units/caucasian/eyebrows-left-inner-up": 0.3,
-  "expression/units/caucasian/eyebrows-right-inner-up": 0.3
+  "expression/units/caucasian/mouth-corner-puller": 0.45,
+  "expression/units/caucasian/eyebrows-left-up": 0.15,
+  "expression/units/caucasian/eyebrows-right-up": 0.12,
+  "head/head-oval": 0.4,
+  "nose/nose-width2-decr": 0.2,
+  "cheek/l-cheek-bones-incr": 0.25,
+  "cheek/r-cheek-bones-incr": 0.25,
+  "mouth/mouth-lowerlip-volume-incr": 0.2,
+  "asym/asym-brown-1-l": 0.3,
+  "asym/asym-mouth-2-r": 0.25
  },
  "schuhe": "shoes05",
  "augen": "brownlight",
- "brauen": "eyebrow001",
+ "brauen": "eyebrow006",
  "wimpern": "eyelashes01",
  "art": "w",
  "alter": 15,
@@ -34,5 +37,11 @@
  "haut": "young_caucasian_female/young_caucasian_female.mhmat",
  "kleid": [
   "female_casualsuit01"
- ]
+ ],
+ "gesicht": {
+  "samen": 43,
+  "sprossen": 0.2,
+  "roete": 1.1,
+  "brauendichte": 1.25
+ }
 }

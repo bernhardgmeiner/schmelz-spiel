@@ -17,6 +17,7 @@ import { beiSprachwechsel, l, setzeSprache, sprache, t } from './i18n';
 import { neuesAbenteuer, setzeSpeicherFehler, speichere, speicherGeht, stand, standFuerQuest, uebernimmTab } from './kern/stand';
 import { klang, setzeInnen, setzeRaum, tonStart } from './kern/ton';
 import { Nachlass } from './spiel/nachlass';
+import { Kleinigkeiten } from './spiel/kleinigkeiten';
 import { Geschichte, SEITEN, type Kapselsicht } from './spiel/geschichte';
 import type { Ding } from './spiel/kapsel';
 import { paketName } from './paketname';
@@ -623,8 +624,10 @@ function inReichweite(pos: THREE.Vector3): Nah | null {
     else if (p.id === 'kapsel') pruefe(p.pos, 2.1, 'kapsel', () => t().kapsel, () => { if (geschichte.aktiv) geschichte.kapsel(); else meldung(t().kapselNurAbenteuer); });
     else pruefe(p.pos, 1.7, p.id, () => t().spielen(l(SPIELNAMEN[p.id])), () => mini.oeffne(p.id));
   }
-  return best;
+  // Die vielen kleinen Dinge treten hinter allem zurück, was zur Geschichte oder zu Aufgaben gehört
+  return best ?? klein?.suche(vx, vz, nahe?.id ?? '') ?? null;
 }
+let klein: Kleinigkeiten | null = null;
 let nahe: Nah | null = null, naheId = '';
 function aktionsKnopf(n: Nah | null) {
   nahe = n;
@@ -666,6 +669,7 @@ function anker(an: boolean, pos: THREE.Vector3) {
     for (const p of punkte) zeige(p.pos, p.id === 'kapsel' ? 1.6 : 1.2, 'spiel', p.id);
     // Fundstücke zeigen sich erst aus der Nähe
     for (const f of funde.offen) zeige(f.pos, 0.3, 'fund', `fund:${f.f.id}`, 3.6);
+    for (const k of klein?.punkte() ?? []) zeige(k.p, k.h, 'klein', k.id, 5);
   }
   // Ohne Touch behält der Knopf immer sein Aussehen in der Welt, sonst blitzt beim Ausblenden die große Form auf.
   // Ist das Ding gerade nicht im Bild, steht er unten in der Mitte.
@@ -910,6 +914,8 @@ function bild(dt: number) {
   const mitte = gestartet && !mini.laeuft ? pos : kamera.position;
   welt!.himmel.update(dt, zeit, mitte, innen);
   welt!.leben.update(dt, zeit, mitte, welt!.zeigt);
+  klein ??= new Kleinigkeiten(szene, welt!, spieler, kamera, $('hud'), () => [...welt!.leben.personen.map((p) => p.f.gruppe.position), ...bewohner.map((b) => b.pos)], () => {});
+  klein.update(dt, pos, gestartet && spielBereit() && !mini.laeuft); klein.zeichne2d(dt, stand.einst.ruhig);
   welt!.sichtbarkeit(kamera.position, gestartet && !mini.laeuft ? pos.y : undefined);
   // Kleine Dinge, die man von hier nicht sieht oder nicht erkennt, kosten sonst je zwei bis zwanzig Zeichenaufrufe
   const nahGenug = (p: THREE.Vector3, w: number) => p.distanceToSquared(kamera.position) < w * w && welt!.offen(p);
@@ -951,7 +957,7 @@ laden().catch((e) => {
   get spieler() { return spieler; }, get stationen() { return stationen; }, get fortschritt() { return fortschritt; }, get geschichte() { return geschichte; },
   get mini() { return mini; }, get stufe() { return stufe; }, get nahe() { return nahe?.id ?? null; }, get physik() { return physik; }, get info() { return renderer.info.render; },
   get welt() { return welt; }, get nach() { return nach; }, renderer, szene, kamera,
-  get kapsel() { return kapsel; }, get bewohner() { return bewohner; },
+  get klein() { return klein; }, get kapsel() { return kapsel; }, get bewohner() { return bewohner; },
   stand, eingabe, oeffne, starte, reise,
   anhalten: (a: boolean) => { angehalten = a; },
   tick: (n: number, dt = 1 / 60) => { for (let i = 0; i < n; i++) bild(dt); },

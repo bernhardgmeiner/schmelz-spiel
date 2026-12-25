@@ -671,3 +671,9 @@ body.an-der-kapsel #hud { opacity: 0; visibility: hidden; }
 /* Großer Text im Querformat: Tipps und Meldungen lassen die Spalte mit dem Sprungknopf frei */
 @media (max-height: 520px) { .touch.grosse-schrift :is(#tipp, #meldungen) { left: calc(82px + var(--links)); } }
 @media (max-height: 520px) { .touch.grosse-schrift #meldungen:has(.streifen) { left: auto; right: calc(118px + var(--rechts, 0px)); top: calc(10px + var(--oben)); } }
+
+/* ---------- Kleinigkeiten ---------- */
+.ankerpunkt.klein { width: 5px; height: 5px; left: -2.5px; top: -2.5px; background: rgba(255,255,255,.85); box-shadow: 0 0 0 1.5px rgba(15,32,48,.4); }
+.ankerpunkt.klein.nah { width: 9px; height: 9px; left: -4.5px; top: -4.5px; }
+.blase { position: absolute; left: 0; top: 0; max-width: min(17rem, 60vw); width: max-content; padding: .4rem .75rem; border-radius: 12px; background: rgba(255,255,255,.96); color: #17324a; font: 600 1rem/1.35 var(--titel); text-align: center; box-shadow: 0 3px 14px rgba(0,0,0,.28); pointer-events: none; will-change: transform; }
+.blase::after { content: ''; position: absolute; left: 50%; bottom: -7px; margin-left: -7px; border: 7px solid transparent; border-top-color: rgba(255,255,255,.96); border-bottom: 0; }

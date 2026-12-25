@@ -8,12 +8,13 @@ import { ABSTURZ, Bauer, bildflaeche, pseudoZufall, schild, SCHRIFT, type BauOpt
 import { baueEingang } from './eingang';
 import { TUER_BREITE, TUER_HOEHE } from './gebaeude';
 import { ATRIUM, BODEN, GALERIE, GRUBE, LOCH, OG2, RH, STUFE } from './masse';
-import { bank, deko, F, LAMPE, licht, lautsprecher, nummernschild, pflanze, rasterleuchte, schriftzug, sofa, stuhl, tisch, tuerblatt, tuerZu, uhr, vorhang, wand, type Haenge, type Oeffnung } from './moebel';
+import { bank, deko, F, LAMPE, licht, lautsprecher, nummernschild, pflanze, rasterleuchte, schriftzug, sofa, stuhl, tisch, tuerblatt, tuerZu, uhr, vorhangLos, wand, type Haenge, type Oeffnung } from './moebel';
 import { baueRaeume } from './raeume';
 import { geschichtsplakat, HISTORIE_ZAHL, pinnwand, plakat, type Plakat } from './plakate';
 import { christbaum } from './schmuck';
 import { turnsaal } from './turnsaal';
 import { jahreszeit } from '../kern/stand';
+import { merke } from './stellen';
 
 const { x0, x1, z0, z1 } = ATRIUM;
 /** Zone → Schilder und Plakate darin */
@@ -79,10 +80,12 @@ function treppe(b: Bauer, x: number, zu: number, zo: number, y0: number, y1: num
 }
 
 function strahler(b: Bauer, x: number, y: number, z: number, d: number) {
+  merke('strahler', x, y - 1, z, 0, d);
   b.zylinder(x, y, z, 0.09, 0.11, 0.26, 0x1c1d20, { ...deko, kippX: 0.9, drehung: d, seiten: 14 });
   b.zylinder(x, y + 0.26, z, 0.015, 0.015, 0.16, 0x1c1d20, { ...deko, seiten: 5 });
 }
 function notausgang(b: Bauer, haenge: Haenge, x: number, y: number, z: number, d: number) {
+  merke('notausgang', x, y - 1.2, z, 0, d);
   const m = bildflaeche(0.42, 0.21, (g, w, h) => { g.fillStyle = '#12924f'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.fillRect(w * 0.62, h * 0.16, w * 0.2, h * 0.68); g.font = `800 ${h * 0.7}px ${SCHRIFT}`; g.textAlign = 'center'; g.fillText('→', w * 0.36, h * 0.72); }, 300);
   const mat = m.material as THREE.MeshLambertMaterial; mat.emissive.setHex(0xffffff); mat.emissiveMap = mat.map; mat.emissiveIntensity = 0.5;
   haenge(m, x, y, z, d); b.box(x - Math.sin(d) * 0.03, y - 0.12, z - Math.cos(d) * 0.03, 0.44, 0.24, 0.045, 0xe8e8e4, { ...deko, drehung: d });
@@ -159,11 +162,16 @@ function atrium(b: Bauer, haenge: Haenge) {
   for (const s of [-1, 1]) for (const z of [12.3, 31.75]) b.box(s * 4.4, BODEN, z, 0.62, RH, 0.62, z < 20 ? F.ROTBRAUN : F.BETON, { stoff: z < 20 ? 'glatt' : 'beton', rund: 0.02 });
   notausgang(b, haenge, -4.4, BODEN + 2.75, 12.64, 0); notausgang(b, haenge, 4.4, BODEN + 2.75, 31.42, Math.PI);
   // Schwarze Bühnenvorhänge zwischen den Säulen am Eingang
-  for (const s of [-1, 1]) { vorhang(b, 'x', 12.25, s > 0 ? 4.75 : -6.4, s > 0 ? 6.4 : -4.75, BODEN + 0.04, RH - 0.1, 0x2d3037, 0.09, 6, true); vorhang(b, 'x', 12.25, s > 0 ? 7.9 : -8.95, s > 0 ? 8.95 : -7.9, BODEN + 0.04, RH - 0.1, 0x2d3037, 0.09, 6, true); b.box(s * 6.85, BODEN + RH - 0.1, 12.25, 4.4, 0.05, 0.08, 0x2a2c30, deko); }
+  for (const s of [-1, 1]) { vorhangLos(b, haenge, 12.25, s * 4.75, s * 6.4, BODEN + 0.04, RH - 0.1, 0x2d3037); vorhangLos(b, haenge, 12.25, s * 8.95, s * 7.9, BODEN + 0.04, RH - 0.1, 0x2d3037); b.box(s * 6.85, BODEN + RH - 0.1, 12.25, 4.4, 0.05, 0.08, 0x2a2c30, deko); }
   uhr(b, 0, 3.42, 14.52, 0, 0.36); uhr(b, 0, 3.42, 14.45, Math.PI, 0.36);
 
   // Buffet: Theke, Rollladen, Regal, Schriftzug
   const bz = 21.6;
+  merke('buffet', x1 - 0.7, BODEN, bz - 0.9, 1.2, -Math.PI / 2); merke('kaffee', x1 - 0.7, BODEN, bz + 1.2, 1.2, -Math.PI / 2);
+  merke('stapel', -13.3, BODEN, 19.2, 0.9); merke('pinnwand', x0, BODEN, 21.6, 1.7); merke('buehne', 0, GRUBE, 21, 0.4);
+  for (const z of [25.2, 27.1]) merke('stehtisch', 12.2, BODEN, z, 0.8);
+  for (const [x, z] of [[-6.62, 21.5], [6.62, 22.6], [-3, 29.12], [4.2, 29.12], [-6.62, 24]]) merke('stufe', x, GRUBE, z, 0.8, Math.abs(x) > 6 ? (x > 0 ? Math.PI / 2 : -Math.PI / 2) : 0, 0.36);
+  if (jahreszeit() === 'winter') merke('christbaum', 12.45, BODEN, 10.3, 1.2);
   b.box(x1 - 0.55, BODEN, bz, 0.7, 1.02, 3.8, 0x9a5d48, { moebel: true, stoff: 'glatt' }); b.box(x1 - 0.55, BODEN + 1.02, bz, 0.86, 0.045, 3.95, 0xe9e4d8, { ...deko, rund: 0.015 });
   for (let i = 0; i < 14; i++) b.box(x1 - 0.05, BODEN + 2.62 - i * 0.045, bz, 0.05, 0.04, 3.62, i % 2 ? 0xb9bfc2 : 0xaab1b5, { ...deko, stoff: 'metall' });
   b.box(x1 - 0.02, BODEN + 1.05, bz, 0.05, 1.0, 3.6, 0x4a3426, { ...deko, stoff: 'holz' });
@@ -195,6 +203,7 @@ function atrium(b: Bauer, haenge: Haenge) {
 }
 
 function tischfussball(b: Bauer, x: number, y: number, z: number) {
+  merke('wuzzler', x, y, z, 0.9);
   b.box(x, y + 0.6, z, 0.78, 0.3, 1.42, 0x6b3f25, { moebel: true, stoff: 'holz', rund: 0.02 }); b.box(x, y + 0.86, z, 0.64, 0.045, 1.28, 0x3f9a55, deko);
   for (const [ex, ez] of [[-0.31, -0.6], [0.31, -0.6], [-0.31, 0.6], [0.31, 0.6]]) b.box(x + ex, y, z + ez, 0.08, 0.6, 0.08, 0x2a2c30, deko);
   for (let k = 0; k < 8; k++) { const q = z - 0.56 + k * 0.16, rot = [0, 1, 3, 5].includes(k); b.stab([x - 0.62, y + 0.96, q], [x + 0.62, y + 0.96, q], 0.018, 0xc4cacc, { ...deko, stoff: 'metall' }); b.stab([x + (k % 2 ? 0.56 : -0.56), y + 0.96, q], [x + (k % 2 ? 0.7 : -0.7), y + 0.96, q], 0.04, 0x1c1d20, deko); for (let i = 0; i < [1, 2, 3, 5, 5, 3, 2, 1][k]; i++) b.box(x + (i - ([1, 2, 3, 5, 5, 3, 2, 1][k] - 1) / 2) * 0.115, y + 0.9, q, 0.028, 0.11, 0.025, rot ? 0xc9362c : 0x2f5f9e, deko); }
@@ -255,6 +264,7 @@ function galerie(b: Bauer, haenge: Haenge) {
   (['leinwand', 'koeper', 'kreuzstich', 'blaudruck'] as Plakat[]).forEach((n, i) => haenge(plakat(n), x0 + 0.03, y + 1.75, 30.4 + (i > 1 ? 4.6 : 0) + (i % 2) * 0.95, W));
 
   plakate(haenge);
+  merke('aussicht', -3.8, y, LOCH.z1, 1.1); merke('aussicht', 3.8, y, LOCH.z1, 1.1); merke('aussicht', LOCH.x, y, 19, 1.1);
   haenge(schild(['Galerie: Geschichte der Schmelz'], 3.6, 0.42, '#17324a'), 0, y + 2.75, z0 + 0.02);
   // Verglaste Regiekabine über dem Eingang
   const kx = 3.2, ka = LOCH.z0, ke = 14.4, km = (ka + ke) / 2, G = 0x8b9398;
@@ -341,6 +351,7 @@ function stock2(b: Bauer, haenge: Haenge) {
   (['fernblau', 'linie', 'raster', 'kippbild'] as Plakat[]).forEach((n, i) => haenge(plakat(n), [-10.5, -4, 4, 10.5][i], y + 1.85, z1 - 0.02, Math.PI));
   for (const [x, z] of [[-11.6, 9.42], [0, 9.42], [11.6, 9.42]]) { bank(b, x, y, z, 1.9, 0.42); for (const k of [-0.8, 0.8]) b.box(x + k, y, z, 0.05, 0.42, 0.36, F.STAHL, deko); }
   // Spinde an der Ostwand
+  for (let i = 0; i < 4; i++) merke('spind', x1 - 0.3, y, 23.2 + i * 0.75, 1.1);
   const sf = [0x3c6590, 0x9aa1a5, 0x55779a]; for (let i = 0; i < 7; i++) { const z = 23 + i * 0.42; b.box(x1 - 0.22, y, z, 0.42, 1.8, 0.4, sf[Math.floor(i / 3) % 3], { ...deko, rund: 0.01 }); b.box(x1 - 0.44, y + 0.98, z + 0.13, 0.02, 0.1, 0.02, F.ALU, deko); for (let k = 0; k < 4; k++) b.box(x1 - 0.434, y + 1.5 + k * 0.05, z, 0.006, 0.012, 0.2, 0x1d2a36, deko); } b.kollision(x1 - 0.22, y + 0.9, 24.26, 0.44, 1.8, 2.95, undefined, true);
   pflanze(b, 13, y, 36.3, 1.4); pflanze(b, -13, y, 36.3, 1.2); pflanze(b, 13, y, 9.7, 1.2); pflanze(b, -9.7, y, 13.4, 1.1);
 }

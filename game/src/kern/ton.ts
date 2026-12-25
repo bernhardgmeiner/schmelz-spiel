@@ -191,6 +191,50 @@ export const klang = {
   },
 };
 
+const nachher = (ms: number, f: () => void) => { setTimeout(f, ms); };
+/** Geräusche für Bus, Tiere und die vielen kleinen Aktionen in der Welt */
+export const laut = {
+  hupe: () => { for (const f of [311, 392]) ton(f, 0.55, { typ: 'sawtooth', laut: 0.055, an: 0.02 }); },
+  hupeKurz: () => { for (const f of [311, 392]) ton(f, 0.16, { typ: 'sawtooth', laut: 0.045, an: 0.015 }); },
+  bremse: () => { ton(1900, 0.7, { typ: 'sawtooth', laut: 0.022, ende: 1300, an: 0.03 }); rauschen(0.8, 0.12, 2400, 2.5); nachher(700, () => rauschen(0.5, 0.09, 3800, 0.6)); },
+  zisch: () => rauschen(0.55, 0.09, 4200, 0.5),
+  miau: () => { ton(620, 0.16, { typ: 'triangle', laut: 0.07, ende: 940, an: 0.03 }); ton(940, 0.34, { typ: 'triangle', laut: 0.06, ab: 0.15, ende: 480, an: 0.02 }); },
+  schnurr: () => { for (let i = 0; i < 16; i++) ton(i % 8 < 4 ? 58 : 50, 0.07, { typ: 'sawtooth', laut: 0.035, ab: i * 0.085, an: 0.02 }); },
+  wuff: () => { for (const ab of [0, 0.28]) ton(280, 0.13, { typ: 'sawtooth', laut: 0.07, ab, ende: 130, an: 0.01 }); },
+  klopf: (n = 3) => { for (let i = 0; i < n; i++) nachher(i * 170, () => { ton(150, 0.07, { typ: 'sine', laut: 0.17, ende: 95, an: 0.003 }); rauschen(0.04, 0.09, 700, 1); }); },
+  wasser: () => { rauschen(1.5, 0.12, 2600, 0.5); rauschen(1.2, 0.07, 900, 0.8); },
+  tropf: () => { for (let i = 0; i < 3; i++) ton(900 + i * 220, 0.09, { typ: 'sine', laut: 0.06, ab: i * 0.24, ende: 1700 }); },
+  rascheln: () => { rauschen(0.28, 0.07, 3600, 0.5); nachher(170, () => rauschen(0.22, 0.05, 2700, 0.5)); },
+  stoff: () => { for (let i = 0; i < 7; i++) nachher(i * 130, () => { rauschen(0.16, 0.05, 1200 + i * 120, 0.6); ton(2100 + (i % 3) * 240, 0.03, { typ: 'triangle', laut: 0.012 }); }); },
+  quietsch: () => { ton(2300, 0.4, { typ: 'sawtooth', laut: 0.025, ende: 3300, an: 0.05 }); ton(2600, 0.25, { typ: 'sawtooth', laut: 0.02, ab: 0.4, ende: 1900 }); },
+  kreide: () => { for (let i = 0; i < 6; i++) nachher(i * 150, () => rauschen(0.09, 0.09, 3100, 1.6)); },
+  fahrradglocke: () => { for (const ab of [0, 0.13, 0.26, 0.55, 0.68]) { ton(2637, 0.3, { typ: 'sine', laut: 0.05, ab }); ton(3951, 0.2, { typ: 'sine', laut: 0.02, ab }); } },
+  tischglocke: () => { ton(2093, 1.3, { typ: 'sine', laut: 0.09 }); ton(4186, 0.6, { typ: 'sine', laut: 0.025 }); },
+  trommel: () => { const b = (ab: number) => ton(130, 0.18, { typ: 'sine', laut: 0.28, ab, ende: 48, an: 0.004 }); b(0); b(0.5); b(0.68); for (const ms of [250, 750]) nachher(ms, () => rauschen(0.14, 0.16, 1900, 0.5)); for (let i = 0; i < 8; i++) nachher(i * 125, () => rauschen(0.04, 0.035, 8000, 1)); nachher(1000, () => rauschen(1.1, 0.13, 6200, 0.4)); },
+  bongo: () => [220, 220, 165, 260, 165].forEach((f, i) => ton(f, 0.16, { typ: 'sine', laut: 0.2, ab: [0, 0.16, 0.32, 0.56, 0.72][i], ende: f * 0.7, an: 0.004 })),
+  gitarre: (akkord = ['E3', 'H3', 'E4', 'G#4', 'H4', 'E5']) => akkord.forEach((n, i) => { ton(frequenz(n), 1.5, { typ: 'triangle', laut: 0.09, ab: i * 0.035, an: 0.004 }); ton(frequenz(n) * 2, 0.6, { typ: 'sine', laut: 0.025, ab: i * 0.035 }); }),
+  egitarre: () => ['E3', 'E3', 'G3', 'A3', 'E3', 'E3', 'B3', 'A3'].forEach((n, i) => { for (const k of [1, 1.498]) ton(frequenz(n) * k, 0.24, { typ: 'sawtooth', laut: 0.038, ab: i * 0.2, an: 0.004 }); }),
+  piep: () => { ton(988, 0.09, { typ: 'square', laut: 0.025 }); ton(1319, 0.14, { typ: 'square', laut: 0.025, ab: 0.1 }); },
+  fehlerton: () => { ton(220, 0.18, { typ: 'square', laut: 0.03 }); ton(165, 0.3, { typ: 'square', laut: 0.03, ab: 0.18 }); },
+  plopp: () => ton(320, 0.12, { typ: 'sine', laut: 0.15, ende: 900, an: 0.004 }),
+  pups: () => { for (let i = 0; i < 9; i++) ton(92 - i * 3, 0.06, { typ: 'sawtooth', laut: 0.07, ab: i * 0.045 }); },
+  klirr: () => [2900, 3700, 4400, 3300].forEach((f, i) => ton(f, 0.35, { typ: 'sine', laut: 0.035, ab: i * 0.05 })),
+  muehle: () => { for (let i = 0; i < 12; i++) nachher(i * 70, () => rauschen(0.08, 0.1, 500 + (i % 3) * 90, 1.4)); nachher(950, () => rauschen(1.2, 0.07, 3500, 0.6)); },
+  drucker: () => { for (let i = 0; i < 5; i++) { nachher(i * 260, () => rauschen(0.2, 0.08, 1500, 1.2)); ton(180 + (i % 2) * 40, 0.2, { typ: 'sawtooth', laut: 0.02, ab: i * 0.26 }); } },
+  tritt: () => { ton(170, 0.12, { typ: 'sine', laut: 0.24, ende: 70, an: 0.003 }); rauschen(0.05, 0.08, 1000, 0.8); },
+  klatsch: () => rauschen(0.09, 0.22, 1700, 0.7),
+  applaus: () => { for (let i = 0; i < 34; i++) nachher(Math.random() * 1500, () => rauschen(0.05, 0.05, 1200 + Math.random() * 1500, 0.8)); },
+  summen: () => { for (let i = 0; i < 5; i++) ton(205 + (i % 2) * 22, 0.32, { typ: 'sawtooth', laut: 0.02, ab: i * 0.24, an: 0.08, ende: 190 + (i % 3) * 24 }); },
+  kraechz: () => { for (const ab of [0, 0.36]) { ton(640, 0.24, { typ: 'sawtooth', laut: 0.045, ab, ende: 420, an: 0.02 }); nachher(ab * 1000, () => rauschen(0.22, 0.05, 1500, 1.2)); } },
+  zwitscher: () => { for (let i = 0; i < 9; i++) ton(3000 + Math.random() * 1500, 0.06, { typ: 'sine', laut: 0.03, ab: i * 0.05, ende: 2600 }); },
+  fluegel: () => { for (let i = 0; i < 8; i++) nachher(i * 55, () => rauschen(0.05, 0.07, 900, 0.8)); },
+  metall: () => { ton(523, 0.7, { typ: 'triangle', laut: 0.07 }); ton(1410, 0.4, { typ: 'sine', laut: 0.04 }); },
+  tuer: () => { rauschen(0.08, 0.12, 500, 1); ton(95, 0.12, { typ: 'sine', laut: 0.16, ende: 60, an: 0.004 }); },
+  schnee: () => rauschen(0.2, 0.12, 2000, 0.4),
+  fanfare: () => ['G4', 'C5', 'E5', 'G5'].forEach((n, i) => ton(frequenz(n), i === 3 ? 0.6 : 0.16, { typ: 'square', laut: 0.03, ab: i * 0.14 })),
+  schwung: () => rauschen(0.35, 0.09, 700, 0.6),
+};
+
 // ---------- Kleine Geräusche im Raum: die Uhr in der Bibliothek ----------
 function raumSchleife() {
   let k = 0;

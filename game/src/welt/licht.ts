@@ -4,10 +4,11 @@
 
 import * as THREE from 'three';
 import { gunzipSync } from 'three/examples/jsm/libs/fflate.module.js';
+import { KARTE } from './masse';
 import { gemeinsam, GITTER } from './stoffe';
 
 const N = GITTER.nx * GITTER.ny * GITTER.nz;
-export const BODENKARTE = [440, 840] as const;
+export const BODENKARTE = [KARTE.b, KARTE.t] as const;
 
 export class Raumlicht {
   private d: Uint8Array | null = null;

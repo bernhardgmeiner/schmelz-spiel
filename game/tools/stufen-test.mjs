@@ -52,11 +52,19 @@ for (const stufe of ['unter', 'ober', '']) {
   }
   speicher.clear();
 }
+// Die neuen Räume seit 3.3 kommen im Code und in der Datei mit
+{
+  const da = ['atrium', 'hartplatz', 'speise', 'klasse1b'], f = new Fortschritt('abenteuer', alle); stand.besucht = [...da];
+  ist('neue Räume im Code', JSON.stringify(liesSpielCode(spielCode('abenteuer', alle, f), 'abenteuer', alle).stand?.besucht), JSON.stringify(da));
+  ist('neue Räume in der Datei', JSON.stringify(liesSpielDatei(spielDatei('abenteuer', f), 'abenteuer', alle).stand?.besucht), JSON.stringify(da));
+  stand.besucht = []; speicher.clear();
+}
 // Ein Code aus Version 3.0 (vor den Stufen): Stationen da, keine Stufe, unklar ob angesehen
 {
   const [alt, ids] = JSON.parse(readFileSync(join(spiel, 'tools/stufen-test-alt.json'), 'utf8')), r = liesSpielCode(alt, 'abenteuer', alle);
   ist('alter Spielcode: Stationen', Object.fromEntries(Object.entries(r.geloest).map(([k, v]) => [k, v.versuche])), ids);
   ist('alter Spielcode: Stufe', r.stand.stufe, '');
+  ist('alter Spielcode: keine neuen Räume', r.stand.besucht.some((x) => ['verteiler', 'speise', 'nachmittag', 'verteilerw', 'klasse1a', 'klasse1b'].includes(x)), false);
   ist('alter Spielcode: Lösung unklar', Object.values(r.geloest).every((x) => x.gezeigt === undefined), true);
   uebernimmStand(r, new Fortschritt('abenteuer', alle)); ist('nach dem Laden: heutige Aufgaben', stand.stufe, '');
 }

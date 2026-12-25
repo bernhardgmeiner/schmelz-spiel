@@ -111,7 +111,7 @@ export const SEITEN: Seite[] = [
     woher: z('Einen Schlüssel zum Musiksaal haben nur zwei Leute. Ich bin die eine.', 'Only two people have a key to the music room. I’m one of them.'),
     spaeter: z('Die andere ist sie. Ich habe es mir gedacht und nie gefragt.', 'The other one is her. I had my suspicions and never asked.'),
     danach: z('Acht Takte. Ich halte mir den Nachmittag frei.', 'Eight bars. I’m keeping my afternoon free.'),
-    spur: z('Frau Okafor im Musiksaal hat einmal etwas im Flügel gefunden.', 'Frau Okafor in the music room once found something inside the piano.') },
+    spur: z('Frau Falkner im Musiksaal hat einmal etwas im Flügel gefunden.', 'Frau Falkner in the music room once found something inside the piano.') },
   { id: 'galerie', figur: 'pokorny', buchstabe: 'E', stelle: 5, kind: 'Renate H.', titel: z('Die Seite von der Galerie', 'The page from the gallery'),
     teile: [
       z('Ich bin die Renate. Von mir ist die Zeitung von heute. Ich habe sie nicht gelesen, nur gefaltet.', 'I’m Renate. Mine’s today’s newspaper. I haven’t read it, I’ve only folded it.'),
@@ -128,7 +128,7 @@ export const SEITEN: Seite[] = [
     woher: z('Der Ordner für 1998 ist leer, aber in Blockschrift beschriftet. Dieselbe Schrift steht auf jedem Sicherungskasten im Haus.', 'The folder for 1998 is empty, but it’s labelled in block capitals. You’ll find the same writing on every fuse box in the building.'),
     spaeter: z('Sie hat den Ordner selbst beschriftet und leer gelassen. Das ist ehrlicher als manche volle Akte.', 'She labelled the folder herself and left it empty. That’s more honest than some of the full ones.'),
     danach: z('Ich schreibe das alles auf. Diesmal kommt es in den Ordner.', 'I’m writing it all down. This time it’s going in the folder.'),
-    spur: z('Dr. Pokorny auf der Galerie im ersten Stock sucht seit Langem nach dem Jahr 1998.', 'Dr. Pokorny up in the first-floor gallery has been looking for the year 1998 for ages.') },
+    spur: z('Dr. Wieland auf der Galerie im ersten Stock sucht seit Langem nach dem Jahr 1998.', 'Dr. Wieland up in the first-floor gallery has been looking for the year 1998 for ages.') },
   { id: 'garten', figur: 'ferdl', buchstabe: 'L', stelle: 6, kind: 'Karl W.', titel: z('Die Seite aus dem Schulgarten', 'The page from the school garden'),
     teile: [
       z('Ich bin der Karl. Ich gebe Sonnenblumenkerne in einem Kuvert dazu.', 'I’m Karl. I’m putting in an envelope of sunflower seeds.'),
@@ -211,7 +211,7 @@ const BRANDL = {
   introTeil: z('Nimm das Buch. Ein Stück vom Deckblatt hast du schon in der Hand. Der Rest steckt in den Stationen hier am Vorplatz.', 'Take the book. You’re already holding a piece of the cover sheet. The rest is in the stations out here on the forecourt.'),
   introSchonGanz: z('Nimm das Buch. Was du da in der Hand hast, gehört hinein.', 'Take the book. What you’ve got in your hand belongs in it.'),
   introFrei: z('Nimm das Buch. Das Deckblatt ist zerrissen, es steckt in den Stationen hier am Vorplatz. Lös eine Aufgabe, dann hast du ein Stück.', 'Take the book. The cover sheet’s been torn up. It’s in the stations out here on the forecourt. Solve a task and you’ll get a piece.'),
-  introGanz: z('Nimm das Buch. Sieben Leute im Haus haben je ein Siegel für das Schloss. Fang bei Ms Novak in der Bibliothek an. Beim Haupteingang hinein, dann links.', 'Take the book. Seven people in the building each have a seal for the lock. Start with Ms Novak in the library. In through the main entrance, then left.'),
+  introGanz: z('Nimm das Buch. Sieben Leute im Haus haben je ein Siegel für das Schloss. Fang bei Ms Novak in der Bibliothek an. Beim Haupteingang hinein, dann links am Buffet vorbei und durch die Glastüren.', 'Take the book. Seven people in the building each have a seal for the lock. Start with Ms Novak in the library. In through the main entrance, then left past the snack bar and through the glass doors.'),
   erstDeckblatt: z('Zuerst das Deckblatt. Es steckt in den Stationen hier am Vorplatz. Wenn du nicht weißt, wohin: Der Wegweiser zeigt es dir.', 'The cover sheet first. It’s in the stations out here on the forecourt. If you’re not sure where to go, the marker will show you.'),
   unterwegs: z('Sieben Leute, sieben Siegel. Bring ihnen ihre Seite, dann geben sie es her. Ich sperre dir jede Tür auf, mehr kann ich nicht tun.', 'Seven people, seven seals. Bring them their page and they’ll hand it over. I’ll unlock any door for you. That’s all I can do.'),
   wartet: z('Geh nur. Ich bleibe hier, bis du alle sieben hast.', 'Off you go. I’ll stay here until you’ve got all seven.'),
@@ -444,7 +444,7 @@ export class Geschichte {
       sagt(z('Zeig her. Das Deckblatt ist wieder ganz.', 'Let’s see. The cover sheet’s in one piece again.')),
       sagt(z('Sieben Kinder, sieben Seiten, sieben Siegel. Ohne Siegel geht das Schloss am Dach nicht auf.', 'Seven children, seven pages, seven seals. Without the seals, the lock on the roof won’t open.')),
       sagt(z('Die Siegel haben heute sieben Leute im Haus. Bring ihnen ihre Seite, dann bekommst du das Siegel.', 'Seven people in the building have the seals now. Bring them their page and they’ll give you the seal.')),
-      sagt(neu ? z('Fang bei Ms Novak in der Bibliothek an. Beim Haupteingang hinein, dann links.', 'Start with Ms Novak in the library. In through the main entrance, then left.')
+      sagt(neu ? z('Fang bei Ms Novak in der Bibliothek an. Beim Haupteingang hinein, dann links am Buffet vorbei und durch die Glastüren.', 'Start with Ms Novak in the library. In through the main entrance, then left past the snack bar and through the glass doors.')
         : z('Mit wem du weitermachst, ist mir gleich. Die Räume stehen hinten am Deckblatt.', 'I don’t mind who you try next. The rooms are on the back of the cover sheet.')),
     ];
   }

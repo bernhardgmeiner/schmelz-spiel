@@ -29,7 +29,7 @@
 - Spielstand mitnehmen: als Code oder Datei auf einem anderen Gerät weiterspielen
 - [Quest-Werkstatt](https://bernhardgmeiner.github.io/schmelz-spiel/werkstatt.html) und Prüfseite für Lehrkräfte
 
-**Erfunden:** Geschichte, Figuren und alle Innenräume. Die Räume sind absichtlich nicht der echte Plan der Schule; Farben, Möbel und Stimmung folgen Fotos aus dem Haus, die selbst nicht im Spiel sind. Das Gebäude außen folgt dem 3D-Modell, die Umgebung offenen Kartendaten.
+**Erfunden:** Geschichte und Figuren. **Innenräume:** Der vordere Teil des Erdgeschoßes (Foyer, Buffet, Verteiler, Speisesaal, Bibliothek) folgt dem veröffentlichten Grundriss von GP Architekten, die Lage der vier Tore dem Einlassplan von 2021. Alle anderen Räume sind nachempfunden; Farben, Möbel und Stimmung folgen Fotos aus dem Haus, die selbst nicht im Spiel sind. Das Gebäude außen folgt dem 3D-Modell, die Umgebung offenen Kartendaten.
 
 ## Lokal starten
 

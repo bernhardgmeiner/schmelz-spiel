@@ -1,6 +1,6 @@
 // Strahlenverfolgung für das Raumlicht (läuft in mehreren Threads, siehe licht.mjs)
 import { parentPort, workerData } from 'node:worker_threads';
-const { pos, farbe, art, knoten, reihe, gitter: G, gueltig, bodenH } = workerData; // SharedArrayBuffer-Sichten
+const { pos, farbe, art, knoten, reihe, gitter: G, gueltig, bodenH, karte: B0 } = workerData; // SharedArrayBuffer-Sichten
 const P = new Float32Array(pos), C = new Float32Array(farbe), A = new Uint8Array(art), K = new Float32Array(knoten), R = new Uint32Array(reihe), V = new Uint8Array(gueltig), H = new Float32Array(bodenH);
 const stapel = new Int32Array(128);
 let hitT = 0, hitI = -1, hitRueck = false;
@@ -37,9 +37,9 @@ const lese = (F, x, y, z, nx, ny, nz, aus) => { // F: 12 Werte je Zelle (Tag rgb
 const LAMPE = [11, 9.3, 7.2], TAG = [2.7, 2.95, 3.15], tmp = new Float32Array(12);
 parentPort.on('message', ({ von, schritt, strahlen, alt, neu, runde, boden }) => {
   if (boden) { // kurze Verdeckung am Boden: weiche Schatten unter Möbeln und an Wänden
-    const B = new Uint8Array(boden), [b, h] = [440, 840];
+    const B = new Uint8Array(boden), [b, h] = [B0.b, B0.t];
     for (let i = von; i < b * h; i += schritt) {
-      const x = -22 + ((i % b) + 0.5) * 0.1, z = (Math.floor(i / b) + 0.5) * 0.1, y = H[i] + 0.012; let s = 0; const n = 72;
+      const x = B0.x0 + ((i % b) + 0.5) * B0.zelle, z = B0.z0 + (Math.floor(i / b) + 0.5) * B0.zelle, y = H[i] + 0.012; let s = 0; const n = 72;
       for (let k = 0; k < n; k++) { const u = (k + Math.random()) / n, p = Math.random() * 6.2832, r = Math.sqrt(u); strahl(x, y, z, r * Math.cos(p) + 1e-7, Math.sqrt(1 - u) + 1e-7, r * Math.sin(p) + 1e-7, 1.5); if (hitI >= 0 && A[hitI] === 0) s += 1 - (hitT / 1.5) ** 1.5; }
       B[i] = 255 * Math.max(0.12, 1 - 0.95 * s / n);
     }

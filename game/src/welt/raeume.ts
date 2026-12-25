@@ -18,35 +18,14 @@ type Z = CanvasRenderingContext2D;
 
 export function baueRaeume(b: Bauer, haenge: Haenge) {
   const in_ = (n: string, f: () => void) => b.in(`innen-${n}`, 'innen', f);
-  in_('bibliothek', () => bibliothek(b, haenge)); in_('klasse', () => klasse(b, haenge));
+  in_('klasse', () => klasse(b, haenge));
   in_('labor', () => labor(b, haenge)); in_('musik', () => musiksaal(b, haenge));
   in_('lehrer', () => lehrerzimmer(b, haenge)); in_('direktion', () => direktion(b, haenge)); in_('sekretariat', () => sekretariat(b, haenge));
   in_('klasse2', () => klasse2B(b, haenge)); in_('klasse3', () => klasse6A(b, haenge));
 }
 
-// ---------- Bibliothek ----------
-function bibliothek(b: Bauer, haenge: Haenge) {
-  const y = BODEN, z0 = 10, z1 = 22.5, r = pseudoZufall(9);
-  raum(b, XI, XA, z0, z1, { boden: 0xc09258, bodenStoff: 'parkett', farben: [0xf6f0df, 0x3f9d95, 0xf6f0df, 0xf6f0df], seite: 1, tueren: [16] });
-  regal(b, 17.4, y, z0 + 0.18, 6.6, 'x', false, 2.4, r);
-  regal(b, 16.6, y, 13.1, 2.5, 'z', true, 1.55, r); regal(b, 19.1, y, 13.1, 2.5, 'z', true, 1.55, r);
-  regal(b, XI + 0.22, y, 20.4, 3.4, 'z', false, 2.4, r); regal(b, XI + 0.22, y, 12.6, 3.6, 'z', false, 2.4, r);
-  merke('leselampe', 17.4, y, 17.4, 1.1); merke('sitzsack', 20.2, y, 21.6, 0.5); merke('sitzsack', 20.3, y, 15.2, 0.5); merke('buecherstapel', 17.3, y, 20.4, 0.5);
-  // Lesetisch mit blauen Stühlen
-  tisch(b, 18.2, y, 17.4, 3.0, 1.2, F.ERLE, F.STAHL);
-  for (let i = 0; i < 4; i++) { stuhl(b, 17.1 + i * 0.74, y, 16.6, S, 0x2f69a8, F.ALU); stuhl(b, 17.1 + i * 0.74, y, 18.2, 0, 0x2f69a8, F.ALU); if (i % 2) kram(b, 17.1 + i * 0.74, y + 0.745, 17.15, i + 3); }
-  for (const x of [17.4, 19]) { b.zylinder(x, y + 0.74, 17.4, 0.09, 0.1, 0.02, 0x1f6b4a, deko); b.stab([x, y + 0.74, 17.4], [x, y + 1.1, 17.4], 0.02, 0xc9a24a, deko); b.box(x, y + 1.08, 17.4, 0.3, 0.09, 0.14, 0x1f7a52, { ...deko, rund: 0.04 }); }
-  sofa(b, 17.4, y, 21.95, 0, 2.2, 0x2f9088);
-  for (const [x, z, f] of [[20.2, 21.6, 0xd96a3a], [19.4, 22.0, 0xe0ac3a], [20.3, 15.2, 0xc94a68]] as number[][]) { b.kugel(x, y + 0.28, z, 0.46, f, { ...deko, sy: 0.66, fein: 3, stoff: 'gewebe' }); b.kugel(x + 0.06, y + 0.5, z + 0.06, 0.28, f, { ...deko, sy: 0.7, fein: 3, stoff: 'gewebe' }); b.kollision(x, y + 0.3, z, 0.75, 0.6, 0.75, undefined, true); }
-  b.box(17.4, y + 0.01, 20.4, 2.6, 0.012, 1.7, 0x9c3b33, { ...deko, stoff: 'gewebe' }); b.zylinder(17.4, y + 0.38, 20.4, 0.42, 0.42, 0.035, F.ERLE, { ...deko, seiten: 30, stoff: 'holz' }); for (let i = 0; i < 3; i++) b.stab([17.4 + Math.cos(i * 2.1) * 0.3, y, 20.4 + Math.sin(i * 2.1) * 0.3], [17.4 + Math.cos(i * 2.1) * 0.15, y + 0.38, 20.4 + Math.sin(i * 2.1) * 0.15], 0.04, F.ERLE, deko);
-  for (let i = 0; i < 4; i++) b.box(17.3, y + 0.415 + i * 0.028, 20.4, 0.24, 0.026, 0.17, [0xa8372f, 0x2f5f96, 0xd9a432, 0x2f7a58][i], { ...deko, drehung: i * 0.4 });
-  pflanze(b, 20.7, y, 10.6, 1.3); pflanze(b, 15.9, y, 22.1, 1.1);
-  haenge(schild(['Lesen · Schmökern · Nachschlagen', 'Lernen · Arbeiten'], 3.6, 0.62, '#3f9d95'), 17.6, y + 2.95, z1 - 0.02, S);
-  haenge(plakat('buch'), 18.95, y + 1.75, z1 - 0.02, S); haenge(plakat('haiku'), 15.4, y + 1.75, z1 - 0.02, S); haenge(plakat('quelle'), 19.8, y + 1.75, z1 - 0.02, S); uhr(b, 20.2, y + 2.85, z1 - 0.05, S, 0.2);
-}
-
 /** Zweiertische in Reihen mit Blick nach vorne (nach Süden zur Tafel) */
-function reihen(b: Bauer, s: number, y: number, zA: number, n: number, ab: number, xs: number[], platte: number, bein: number, sitz: number, rohr: number, kufen: boolean, saat: number, blick = 1) {
+export function reihen(b: Bauer, s: number, y: number, zA: number, n: number, ab: number, xs: number[], platte: number, bein: number, sitz: number, rohr: number, kufen: boolean, saat: number, blick = 1) {
   const taschen = [0x2f5f96, 0xc9502f, 0x22262b, 0x3f8f6a, 0x7f58a8, 0xe0a030];
   for (let i = 0; i < n; i++) xs.forEach((ax, k) => {
     const x = s * ax, z = zA + i * ab; tisch(b, x, y, z, 1.32, 0.55, platte, bein, 0.74, kufen);

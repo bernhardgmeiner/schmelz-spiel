@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import '@fontsource-variable/bricolage-grotesque/index.css';
 import { baueWelt } from './welt';
-import { BODEN } from './welt/masse';
+import { LICHTRAUM } from './welt/erdgeschoss';
+import { BODEN, KARTE } from './welt/masse';
 import { GITTER, schattenFilter } from './welt/stoffe';
 import { istInnen } from './spiel/orte';
 import { stand } from './kern/stand';
@@ -47,9 +48,9 @@ const base64 = (a: ArrayBufferView) => { const u = new Uint8Array(a.buffer, a.by
         }
       }
       // Bodenhöhe im Erdgeschoß, 10-cm-Raster
-      const bodenH = new Array<number>(440 * 840);
-      for (let i = 0; i < bodenH.length; i++) { const x = -22 + ((i % 440) + 0.5) * 0.1, z = (Math.floor(i / 440) + 0.5) * 0.1; const grube = Math.abs(x) < 8 && z > 14 && z < 32; let y = BODEN; if (grube) { const h = p.castRay(new RAPIER.Ray({ x, y: BODEN + 0.05, z }, { x: 0, y: -1, z: 0 }), 3, true, undefined, (0xffff << 16) | 1); if (h) y = BODEN + 0.05 - h.timeOfImpact; } bodenH[i] = y; }
-      return { pos: base64(new Float32Array(pos)), farbe: base64(new Float32Array(farbe)), art: base64(new Uint8Array(art)), gitter: { min: GITTER.min.toArray(), zelle: GITTER.zelle, nx: GITTER.nx, ny: GITTER.ny, nz: GITTER.nz }, bodenH };
+      const bodenH = new Array<number>(KARTE.b * KARTE.t);
+      for (let i = 0; i < bodenH.length; i++) { const x = KARTE.x0 + ((i % KARTE.b) + 0.5) * KARTE.zelle, z = KARTE.z0 + (Math.floor(i / KARTE.b) + 0.5) * KARTE.zelle; const grube = Math.abs(x) < 8 && z > 14 && z < 32; let y = BODEN; if (grube) { const h = p.castRay(new RAPIER.Ray({ x, y: BODEN + 0.05, z }, { x: 0, y: -1, z: 0 }), 3, true, undefined, (0xffff << 16) | 1); if (h) y = BODEN + 0.05 - h.timeOfImpact; } bodenH[i] = y; }
+      return { pos: base64(new Float32Array(pos)), farbe: base64(new Float32Array(farbe)), art: base64(new Uint8Array(art)), gitter: { min: GITTER.min.toArray(), zelle: GITTER.zelle, nx: GITTER.nx, ny: GITTER.ny, nz: GITTER.nz }, bodenH, karte: KARTE, raeume: LICHTRAUM };
     },
   });
   document.title = 'bereit';

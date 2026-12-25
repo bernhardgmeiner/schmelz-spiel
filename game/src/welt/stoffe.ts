@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 import { jahreszeit } from '../kern/stand';
+import { KARTE } from './masse';
 
 /** Nummer = Ebene im Texturstapel. Zweiter Wert: Kachelgröße in Metern. */
 export const STOFFE = {
@@ -122,7 +123,7 @@ async function baueStapel(renderer: THREE.WebGLRenderer): Promise<[THREE.Texture
 
 // ---------- Gemeinsame Werte für alle Materialien ----------
 /** Bereich des Raumlicht-Gitters in Metern */
-export const GITTER = { min: new THREE.Vector3(-22, -1.6, -0.4), zelle: 0.4, nx: 110, ny: 34, nz: 210 };
+export const GITTER = { min: new THREE.Vector3(-34.4, -1.6, -12.8), zelle: 0.4, nx: 172, ny: 34, nz: 242 };
 const leer3d = () => { const t = new THREE.Data3DTexture(new Uint8Array([150, 150, 150, 255]), 1, 1, 1); t.needsUpdate = true; return t; };
 const leer2d = () => { const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); t.needsUpdate = true; return t; };
 export const gemeinsam = {
@@ -260,8 +261,15 @@ void stoffLesen(){
 
 /** Liegt der Punkt im Haus? Gleiche Regel wie imHaus in masse.ts */
 const DRIN = /* glsl */ `
-float drin(vec3 p){ float a=abs(p.x); if(p.y>12.1||p.z<.2||p.z>82.9) return 0.; if(p.y>7.8&&a<8.8&&p.z>12.7&&p.z<31.3) return 0.;
-  if(p.z<9.) return a<7.2&&p.y<4.?1.:0.; if(p.z<44.) return a<21.2&&(p.z<37.2||p.y<4.)?1.:0.; if(p.z<57.) return a<1.6&&p.y<4.?1.:0.; return a<9.9&&p.y<6.6?1.:0.; }`;
+float drin(vec3 p){ float a=abs(p.x), r=0.; bool f=false;
+  if(p.y<4.&&a>11.85){ float z=p.z>21.95?43.9-p.z:p.z; if(z<9.8) f=z<-2.72?z>-12.&&a>14.8&&a<21.6:z<0.?a+z>12.15&&a-z<24.25:z<7.1?a<33.8&&(a-z<24.25||z>.2):a+z<31.5; }
+  if(f) r=1.;
+  else if(p.y>12.1||p.z<.2||p.z>82.9||(p.y>7.8&&a<8.8&&p.z>12.7&&p.z<31.3)) r=0.;
+  else if(p.z<9.) r=a<14.4&&p.y<4.?1.:0.;
+  else if(p.z<44.) r=a<21.2&&(p.z<37.2||p.y<4.)?1.:0.;
+  else if(p.z<57.) r=a<1.6&&p.y<4.?1.:0.;
+  else r=a<9.9&&p.y<6.6?1.:0.;
+  return r; }`;
 
 const KOPF_V = DRIN + /* glsl */ `
 attribute float stoff; varying vec3 vWP; varying vec3 vWN; varying vec2 vS; flat varying float vStoff; varying float vDrin; uniform vec3 uGMin, uGGr;`;
@@ -291,7 +299,7 @@ export function belege<T extends THREE.MeshBasicMaterial | THREE.MeshLambertMate
         ${o.art === 'aussen' ? '' : `${o.art === 'beide' ? 'if(vDrin>.5)' : ''} {
           vec3 nr=gl_FrontFacing?gN:-gN; vec3 li=raumlicht(vWP,nr);
           float ao=1.;
-          ${o.art === 'innen' ? 'if(vWN.y>.9&&vWP.y>-1.3){ vec3 bk=texture(uBoden,(vWP.xz-vec2(-22.,0.))/vec2(44.,84.)).rgb; ao=vWP.y<.45?bk.r:abs(vWP.y-4.3)<.06?bk.g:abs(vWP.y-8.3)<.06?bk.b:1.; }' : ''}
+          ${o.art === 'innen' ? 'if(vWN.y>.9&&vWP.y>-1.3){ vec3 bk=texture(uBoden,(vWP.xz-vec2(' + KARTE.x0.toFixed(1) + ',' + KARTE.z0.toFixed(1) + '))/vec2(' + (KARTE.b * KARTE.zelle).toFixed(1) + ',' + (KARTE.t * KARTE.zelle).toFixed(1) + ')).rgb; ao=vWP.y<.45?bk.r:abs(vWP.y-4.3)<.06?bk.g:abs(vWP.y-8.3)<.06?bk.b:1.; }' : ''}
           #ifdef SPIEGEL
           if(uKontrast>0.) li=pow(li/.95,vec3(1.+uKontrast))*.95;
           #endif

@@ -24,9 +24,24 @@ export const HARTPLATZ = { x: -80.9, z: 33.55, b: 35.2, l: 65.3 };
 /** 0 = Erdgeschoß, 1 = 1. Stock, 2 = 2. Stock und Dachgarten */
 export const stockwerk = (y: number): 0 | 1 | 2 => (y > OG2 - 0.6 ? 2 : y > GALERIE - 0.6 ? 1 : 0);
 export const imDachhof = (x: number, y: number, z: number) => y > OG2 - 0.6 && Math.abs(x) < LOCH.x - 0.1 && z > LOCH.z0 + 0.1 && z < LOCH.z1 - 0.1;
+export type P2 = [number, number];
+/** Vier Verteiler und vier Kreuzarme an den Ecken, nach dem Grundriss von GP Architekten (Osthälfte, r = Abstand zur Außenwand) */
+export const imFluegel = (a: number, z: number, r = 0.22) => {
+  if (z > 21.95) z = 43.9 - z;
+  if (z > 10 - r || a < 11.85) return false;
+  if (z < -2.72) return z > -12.2 + r && a > 14.6 + r && a < 21.8 - r;
+  const d = r * 1.414;
+  if (z < 0) return a + z > 11.88 + d && a - z < 24.52 - d;
+  if (z < 7.3 - r) return a < 34 - r && (a - z < 24.52 - d || z > r);
+  return a + z < 31.8 - d;
+};
+/** Bodenkarte: Raster von 10 cm über dem ganzen Haus samt Kreuzarmen */
+export const KARTE = { x0: -34.4, z0: -12.8, b: 688, t: 976, zelle: 0.1 };
 /** Außenmaße des Hauses, soweit es begehbar ist */
 export const imHaus = (x: number, y: number, z: number) => {
   const a = Math.abs(x);
-  if (y > 12.4 || z < 0.2 || imDachhof(x, y, z)) return false;
+  if (y > 12.4 || imDachhof(x, y, z)) return false;
+  if (y < 4 && imFluegel(a, z)) return true;
+  if (z < 0.2) return false;
   return (a < 22 && z < 44) || (a < 1.5 && z < 57 && y < 4) || (a < 10 && z >= 57 && z < 82.9 && y < 7);
 };

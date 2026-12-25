@@ -8,10 +8,12 @@ import { punkteFuer, type Fortschritt, type Loesung } from './fortschritt';
 import { stand, speichere, type SpielStand } from './kern/stand';
 import { FRISUREN, HAAR, HAUT, HOSE, JACKE, RUCKSACK } from './welt/figur';
 
-// Diese Listen legen den Platz im Code fest: nur hinten ergänzen, nie umsortieren, sonst gelten alte Codes nicht mehr.
+// Diese Listen legen den Platz im Code fest: nichts ergänzen oder umsortieren (Neues kommt ans Ende des Codes), sonst gelten alte Codes nicht mehr.
 const RAEUME = ['bibliothek', 'labor', 'klasse', 'musik', 'galerie', 'garten', 'turnsaal'];
 const LEUTE = ['brandl', 'novak', 'yildiz', 'okafor', 'winkler', 'sanja', 'ferdl', 'pokorny'];
 const BESUCHT = ['vorplatz', 'atrium', 'bibliothek', 'klasse', 'labor', 'musik', 'gang', 'turnsaal', 'garten', 'galerie', 'lehrer', 'direktion', 'sekretariat', 'dach', 'stock2', 'stadion', 'kleingaerten', 'hartplatz'];
+// Seit 3.3, nach dem Architektenplan: steht ganz am Ende des Codes, weil in der Mitte jede Ergänzung alles Folgende verschiebt.
+const BESUCHT_NEU = ['verteiler', 'speise', 'nachmittag', 'verteilerw', 'klasse1a', 'klasse1b'];
 const FUND = ['schilling', 'murmel', 'fahrschein', 'lesezeichen', 'zettel', 'kappe', 'kassette', 'knopf', 'startnummer', 'samen', 'foto', 'schluessel'];
 const TAFEL = ['name', 'exerzierplatz', 'friedhof', 'zukunft', 'nibelungen', 'usz', 'schule', 'rapid', 'bezirk', 'wien', 'marcus', 'bienen'];
 const SPIELE = ['freiwurf', 'lauf', 'klavier'];
@@ -86,6 +88,7 @@ export function spielCode(paket: string, aufgaben: Aufgabe[], f: Fortschritt): s
   s.zahl(STUFEN.indexOf(stand.stufe), 2);
   plaetze.forEach((id, i) => { if (zustand(f, id)) s.zahl(id === liste[i] ? 0 : 1, 1); });
   for (const id of [...plaetze, ...extra.slice(0, 31)]) if (zustand(f, id) === 7) { const g = f.geloest[id].gezeigt; s.zahl(g === undefined ? 0 : g ? 2 : 1, 2); }
+  s.menge(BESUCHT_NEU, stand.besucht);
   while (s.bits.length && !s.bits[s.bits.length - 1]) s.bits.pop();
   while (s.bits.length % 5) s.bits.push(0);
   let text = '';
@@ -126,6 +129,7 @@ export function liesSpielCode(eingabe: string, paket: string, aufgaben: Aufgabe[
   s.stufe = STUFEN[l.zahl(2)] ?? '';
   const plaetze = liste.map((id, i): [string, number] => [zustaende[i] && l.zahl(1) ? zweitfassung(paket, aufgaben, id) ?? '' : id, zustaende[i]]);
   for (const [id, z] of [...plaetze, ...dazu]) { setzeZustand(m, finde(id), z); if (z === 7) { const g = l.zahl(2); if (g && m.geloest[id]) m.geloest[id].gezeigt = g === 2; } }
+  s.besucht.push(...l.menge(BESUCHT_NEU));
   return m;
 }
 
@@ -156,7 +160,7 @@ export function liesSpielDatei(text: string, paket: string, aufgaben: Aufgabe[])
     if (Object.hasOwn(g, a.id)) { const v = Math.max(1, ganz(objekt(g[a.id]).versuche)); m.geloest[a.id] = { punkte: punkteFuer(a.punkte, v), versuche: v }; const z = objekt(g[a.id]).gezeigt; if (typeof z === 'boolean') m.geloest[a.id].gezeigt = z; }
     else if (Object.hasOwn(fe, a.id) && ganz(fe[a.id])) m.fehler[a.id] = ganz(fe[a.id]);
   }
-  s.siegel = menge(r.siegel, RAEUME); s.gesprochen = menge(r.gesprochen, LEUTE); s.spuren = menge(r.spuren, RAEUME); s.besucht = menge(r.besucht, BESUCHT);
+  s.siegel = menge(r.siegel, RAEUME); s.gesprochen = menge(r.gesprochen, LEUTE); s.spuren = menge(r.spuren, RAEUME); s.besucht = menge(r.besucht, [...BESUCHT, ...BESUCHT_NEU]);
   s.fund = menge(r.fund, FUND); s.tafeln = menge(r.tafeln, TAFEL); s.gespielt = menge(r.gespielt, SPIELE);
   s.stufe = leseStufe(r.stufe); s.kapsel = r.kapsel === true; s.wende = r.wende === true;
   s.entscheidung = WEGE.find((w) => w === r.entscheidung) ?? ''; s.beitrag = BEITRAG.find((b) => b === r.beitrag) ?? ''; s.finale = Math.min(9, ganz(r.finale));

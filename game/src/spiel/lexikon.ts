@@ -26,8 +26,8 @@ export const LEXIKON: Eintrag[] = [
     de: 'Das Universitätssportzentrum wurde von 1968 bis 1973 gebaut. Hier werden auch Sportlehrer:innen ausgebildet. Unsere Schule ist also von Sport umgeben.',
     en: 'The University Sports Centre was built between 1968 and 1973. PE teachers are trained here too, so our school is surrounded by sport.' } },
   { id: 'schule', titel: { de: 'Unsere Schule', en: 'Our school' }, quelle: 'Bezirksmuseum 15, Blog', text: {
-    de: 'Das Gymnasium ist seit dem Schuljahr 1972/73 auf der Schmelz. Davor war es in der Langegasse im 8. Bezirk. Die Räume in diesem Spiel sind nachempfunden und nicht der echte Plan.',
-    en: 'The school has been on the Schmelz since the 1972/73 school year. Before that it was in Langegasse in the 8th district. The rooms in this game are inspired by the real ones but don’t show the actual floor plan.' } },
+    de: 'Das Gymnasium ist seit dem Schuljahr 1972/73 auf der Schmelz. Davor war es in der Langegasse im 8. Bezirk. Im Spiel folgt der vordere Teil des Erdgeschoßes einem Architektenplan, die anderen Räume sind nachempfunden.',
+    en: 'The school has been on the Schmelz since the 1972/73 school year. Before that it was in Langegasse in the 8th district. In this game, the front of the ground floor follows an architects’ plan. The other rooms are inspired by the real ones.' } },
   { id: 'rapid', titel: { de: 'Fußball auf der Schmelz', en: 'Football on the Schmelz' }, quelle: 'Wikipedia: Schmelz (Wien)', text: {
     de: 'Der SK Rapid trug laut Überlieferung seine ersten Spiele hier auf der Schmelz aus, lange vor dem Stadion in Hütteldorf.',
     en: 'SK Rapid is said to have played its first matches here on the Schmelz, long before its stadium in Hütteldorf.' } },

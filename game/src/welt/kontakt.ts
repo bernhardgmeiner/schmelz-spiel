@@ -2,10 +2,10 @@
 // Hier entsteht sie beim Laden aus den Umrissen der Möbel und wandert in die freien Farbkanäle derselben Textur (Grün = 1., Blau = 2. Stock).
 
 import type * as THREE from 'three';
-import { GALERIE, OG2, BODEN } from './masse';
+import { GALERIE, KARTE, OG2, BODEN } from './masse';
 import { gemeinsam } from './stoffe';
 
-const B = 440, T = 840, ZELLE = 0.1, X0 = -22;
+const B = KARTE.b, T = KARTE.t, ZELLE = KARTE.zelle, X0 = KARTE.x0, Z0 = KARTE.z0;
 
 /** Weichzeichnen mit laufender Summe, einmal waagrecht und einmal senkrecht */
 function weich(a: Float32Array, r: number): Float32Array {
@@ -23,7 +23,7 @@ function karte(geos: THREE.BufferGeometry[], boden: number): Float32Array {
   for (const g of geos) {
     const { min, max } = g.boundingBox!, unten = min.y - boden, oben = max.y - boden;
     if (oben < 0.03 || unten > 0.95 || unten < -0.6) continue; // Belag, Lampen, Bilder, Teile des Stockwerks darunter
-    const kraft = 1 - 0.62 * Math.max(0, unten) / 0.75, x0 = (min.x - X0) / ZELLE, x1 = (max.x - X0) / ZELLE, z0 = min.z / ZELLE, z1 = max.z / ZELLE;
+    const kraft = 1 - 0.62 * Math.max(0, unten) / 0.75, x0 = (min.x - X0) / ZELLE, x1 = (max.x - X0) / ZELLE, z0 = (min.z - Z0) / ZELLE, z1 = (max.z - Z0) / ZELLE;
     if (kraft <= 0 || (x1 - x0) * (z1 - z0) > 9000) continue;
     for (let z = Math.max(0, Math.floor(z0)); z < Math.min(T, z1); z++) for (let x = Math.max(0, Math.floor(x0)); x < Math.min(B, x1); x++) {
       const f = (Math.min(x1, x + 1) - Math.max(x0, x)) * (Math.min(z1, z + 1) - Math.max(z0, z)) * kraft, i = z * B + x; a[i] = Math.min(1, Math.max(a[i], f) + Math.min(a[i], f) * 0.4);

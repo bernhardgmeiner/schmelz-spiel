@@ -1,13 +1,14 @@
 // Das Innere der Schule: Eingangshalle, Atrium mit Sitzstufen, breiter Rundgang,
 // Galerie im 1. Stock, 2. Stock rund um den Dachgarten. Gestaltung nach Fotos;
-// Lage und Einrichtung der meisten Räume sind für das Spiel erfunden und zeigen
-// bewusst nicht den echten Plan des Hauses.
+// der vordere Teil des Erdgeschoßes folgt dem Grundriss von GP Architekten (erdgeschoss.ts).
+// Hinterer Teil und Stockwerke sind nachempfunden, davon gibt es noch keinen Plan.
 
 import * as THREE from 'three';
 import { ABSTURZ, Bauer, bildflaeche, pseudoZufall, schild, SCHRIFT, type BauOpt } from './bauer';
 import { baueEingang } from './eingang';
-import { TUER_BREITE, TUER_HOEHE } from './gebaeude';
-import { ATRIUM, BODEN, GALERIE, GRUBE, LOCH, OG2, RH, STUFE } from './masse';
+import { baueErdgeschoss, essplatz, rauten } from './erdgeschoss';
+import { boden } from './flucht';
+import { ATRIUM, BODEN, GALERIE, GRUBE, LOCH, OG2, RH, STUFE, type P2 } from './masse';
 import { bank, deko, F, LAMPE, licht, lautsprecher, nummernschild, pflanze, rasterleuchte, schriftzug, sofa, stuhl, tisch, tuerblatt, tuerZu, uhr, vorhangLos, wand, type Haenge, type Oeffnung } from './moebel';
 import { baueRaeume } from './raeume';
 import { geschichtsplakat, HISTORIE_ZAHL, pinnwand, plakat, type Plakat } from './plakate';
@@ -28,7 +29,7 @@ export function baueInnen(b: Bauer, szene: THREE.Scene): Schilder {
     o.position.set(x, y, z); o.rotation.y = drehung; g.add(o); o.updateMatrixWorld(); o.matrixAutoUpdate = false;
   };
   baueEingang(b, haenge);
-  b.in('innen-halle', 'innen', () => halle(b, haenge));
+  baueErdgeschoss(b, haenge);
   b.in('innen-atrium', 'innen', () => atrium(b, haenge));
   b.in('innen-galerie', 'innen', () => galerie(b, haenge));
   b.in('innen-stock2', 'innen', () => stock2(b, haenge));
@@ -91,29 +92,6 @@ function notausgang(b: Bauer, haenge: Haenge, x: number, y: number, z: number, d
   haenge(m, x, y, z, d); b.box(x - Math.sin(d) * 0.03, y - 0.12, z - Math.cos(d) * 0.03, 0.44, 0.24, 0.045, 0xe8e8e4, { ...deko, drehung: d });
 }
 
-// ---------- Eingangshalle ----------
-function halle(b: Bauer, haenge: Haenge) {
-  const hx = 7, a0 = 0.3, a1 = z0;
-  b.box(0, 0, a1 / 2, 2 * hx, BODEN, a1, F.BLAU, { stoff: 'lino' });
-  b.box(0, BODEN, 1.55, 4.8, 0.012, 2.2, 0x33373b, { ...deko, stoff: 'gewebe' }); // Schmutzfangmatte
-  for (const k of [-1, 1]) {
-    wand(b, 'x', a0, k > 0 ? TUER_BREITE / 2 + 0.03 : -hx, k > 0 ? hx : -TUER_BREITE / 2 - 0.03, BODEN, RH, 0.3, F.WEISS, [], F.SOCKEL);
-    wand(b, 'z', k * (hx + 0.15), a0, a1, BODEN, RH, 0.3, F.WEISS, [], F.SOCKEL);
-    tuerZu(b, haenge, k * hx, BODEN, 5.4, k > 0 ? -Math.PI / 2 : Math.PI / 2, F.GELB, k > 0 ? 'Schul-|wart:in' : 'Schul-|ärztin');
-  }
-  b.box(0, TUER_HOEHE - 0.45, a0, TUER_BREITE + 0.1, 0.2, 0.3, F.WEISS, deko);
-  b.box(0, BODEN + RH, (a1 + 0.2) / 2, 2 * hx + 0.6, 0.2, a1 - 0.2, F.DECKE, { stoff: 'raster' });
-  for (const x of [-4.4, 0, 4.4]) for (const z of [2.7, 6.4]) rasterleuchte(b, x, BODEN + RH, z, 2.4, 'x');
-  for (const k of [-1, 1]) {
-    bank(b, k * 6.62, BODEN, 2.3, 0.44, 2.6);
-    for (const z of [1.2, 2.3, 3.4]) { b.stab([k * 6.45, BODEN, z], [k * 6.45, BODEN + 0.42, z], 0.04, F.STAHL, deko); b.stab([k * 6.8, BODEN, z], [k * 6.8, BODEN + 0.42, z], 0.04, F.STAHL, deko); }
-    pflanze(b, k * 6.35, BODEN, 8.2, 1.3);
-  }
-  haenge(schild(['Willkommen', 'Welcome · Bienvenue · Dobrodošli · Hoş geldiniz'], 2.8, 0.9, '#17324a'), -4.7, BODEN + 2.25, a0 + 0.17);
-  haenge(schild(['Sekretariat · Direktion', '1. Stock ↑   Lehrer:innenzimmer 1. Stock ↑'], 2.8, 0.9, '#e0633c'), 4.7, BODEN + 2.25, a0 + 0.17);
-  haenge(plakat('perspektive'), -hx + 0.02, BODEN + 1.85, 7.3, Math.PI / 2); haenge(plakat('farbkreis'), hx - 0.02, BODEN + 1.85, 7.3, -Math.PI / 2);
-}
-
 // ---------- Atrium, Erdgeschoß ----------
 const GRUND = { x: 5.5, z0: 14, z1: 28 }; // blaue Fläche unten
 const TIEFE = 0.9; // Auftritt der Sitzstufen
@@ -122,21 +100,25 @@ const TREPPE_X = 8.05, TREPPE = { zu: 31.4, zo: 25.4, podest: 23.9 };
 function atrium(b: Bauer, haenge: Haenge) {
   const mz = (z0 + z1) / 2, r = pseudoZufall(5);
   // Grube mit Sitzstufen aus hellem Linoleum
-  b.box(0, GRUBE - 0.3, mz, x1 - x0, 0.3, z1 - z0, F.BLAU, { stoff: 'lino' });
-  streue(b, GRUBE, 21, [[-GRUND.x, GRUND.z0, GRUND.x, 19.2], [-GRUND.x, 22.8, GRUND.x, GRUND.z1]], 0.34);
+  b.box(0, GRUBE - 0.3, mz, x1 - x0, 0.3, z1 - z0, 0x2c5f9e, { stoff: 'lino' });
+  streue(b, GRUBE, 21, [[-GRUND.x, GRUND.z0, GRUND.x, 19.2], [-GRUND.x, 22.8, GRUND.x, GRUND.z1]], 0.5, 0xe0d3b0);
+  rauten(b, BODEN, 23, [[-13.4, 9.2, 13.4, 9.9], [-13.4, 10.4, -9.9, 36.6], [9.9, 10.4, 13.4, 36.6], [-9, 33.2, 9, 36.6]], 0.3, 0x3f658c);
   for (let k = 1; k <= 4; k++) {
     const oben = k === 4, h = STUFE * k, y = GRUBE, i = (k - 1) * TIEFE, a = k * TIEFE;
     const ix = GRUND.x + i, ax = oben ? x1 : GRUND.x + a, i0 = GRUND.z0 - i, i1 = GRUND.z1 + i, a0 = oben ? z0 : GRUND.z0 - a, a1 = oben ? z1 : GRUND.z1 + a;
-    const f = oben ? F.BLAU : k === 2 ? 0xdcbb8e : F.STUFE, o: BauOpt = { stoff: 'lino' };
+    const f = oben ? 0xd2b78e : k === 2 ? 0xdcbb8e : F.STUFE, o: BauOpt = { stoff: 'lino' };
     b.box(0, y, (a0 + i0) / 2, 2 * ax, h, i0 - a0, f, o); b.box(0, y, (i1 + a1) / 2, 2 * ax, h, a1 - i1, f, o);
     for (const s of [-1, 1]) b.box((s * (ax + ix)) / 2, y, (i0 + i1) / 2, ax - ix, h, i1 - i0, f, o);
+    // Abgeschrägte Ecken wie im Grundriss: ein Dreieck je Ecke, von Stufe zu Stufe größer, damit der Auftritt gleich breit bleibt
+    const c = 2.4 + 0.527 * (k - 1);
+    for (const s of [-1, 1]) for (const [z, d] of [[i0, 1], [i1, -1]]) ecke(b, s * ix, z, -s * c, d * c, y, h, f);
     // Stirnseiten und Kantenprofil
-    for (const [z, d] of [[i0, 1], [i1, -1]]) { b.box(0, y + h - STUFE, z + d * 0.006, 2 * ix, STUFE - 0.03, 0.012, 0xd9b98c, { ...deko, stoff: 'lino' }); b.box(0, y + h - 0.03, z + d * 0.01, 2 * ix, 0.034, 0.03, 0x9d8a6c, deko); }
-    for (const s of [-1, 1]) { b.box(s * (ix - 0.006), y + h - STUFE, (i0 + i1) / 2, 0.012, STUFE - 0.03, i1 - i0, 0xd9b98c, { ...deko, stoff: 'lino' }); b.box(s * (ix - 0.01), y + h - 0.03, (i0 + i1) / 2, 0.03, 0.034, i1 - i0, 0x9d8a6c, deko); }
+    for (const [z, d] of [[i0, 1], [i1, -1]]) { b.box(0, y + h - STUFE, z + d * 0.006, 2 * (ix - c), STUFE - 0.03, 0.012, 0xd9b98c, { ...deko, stoff: 'lino' }); b.box(0, y + h - 0.03, z + d * 0.01, 2 * (ix - c), 0.034, 0.03, 0x9d8a6c, deko); }
+    for (const s of [-1, 1]) { b.box(s * (ix - 0.006), y + h - STUFE, (i0 + i1) / 2, 0.012, STUFE - 0.03, i1 - i0 - 2 * c, 0xd9b98c, { ...deko, stoff: 'lino' }); b.box(s * (ix - 0.01), y + h - 0.03, (i0 + i1) / 2, 0.03, 0.034, i1 - i0 - 2 * c, 0x9d8a6c, deko); }
     // Unregelmäßige Podeste und blaue Trittpolster
     if (oben) continue;
-    for (const s of [-1, 1]) for (let z = i0 + 1.2 + r() * 1.5; z < i1 - 1.4; z += 2.6 + r() * 2.6) if (r() < 0.8) b.box(s * (ix + 0.42), y + h, z, 0.5, 0.05, 0.5 + r() * 0.5, r() < 0.75 ? 0x3c6590 : F.CREME, { ...deko, stoff: 'gewebe', rund: 0.02 });
-    for (const [z, d] of [[i0, -1], [i1, 1]]) for (let x = -ix + 1 + r() * 1.5; x < ix - 1; x += 2.4 + r() * 2.6) if (r() < 0.8) b.box(x, y + h, z + d * 0.42, 0.5 + r() * 0.5, 0.05, 0.5, r() < 0.75 ? 0x3c6590 : F.CREME, { ...deko, stoff: 'gewebe', rund: 0.02 });
+    for (const s of [-1, 1]) for (let z = i0 + c + 0.5 + r() * 1.2; z < i1 - c - 0.4; z += 2.6 + r() * 2.6) if (r() < 0.8) b.box(s * (ix + 0.42), y + h, z, 0.5, 0.05, 0.5 + r() * 0.5, r() < 0.75 ? 0x3c6590 : F.CREME, { ...deko, stoff: 'gewebe', rund: 0.02 });
+    for (const [z, d] of [[i0, -1], [i1, 1]]) for (let x = -ix + c + 0.4 + r() * 1.2; x < ix - c - 0.4; x += 2.4 + r() * 2.6) if (r() < 0.8) b.box(x, y + h, z + d * 0.42, 0.5 + r() * 0.5, 0.05, 0.5, r() < 0.75 ? 0x3c6590 : F.CREME, { ...deko, stoff: 'gewebe', rund: 0.02 });
   }
   // Kleine Bühne für das Blitzquiz
   b.zylinder(0, GRUBE, 21, 1.55, 1.6, 0.12, F.ERLE, { seiten: 40, stoff: 'parkett' });
@@ -145,14 +127,16 @@ function atrium(b: Bauer, haenge: Haenge) {
   const EGH = RH + 0.38, tuerZ: Oeffnung[] = [[16, 2, 2.4], [30, 2, 2.4]];
   for (const s of [-1, 1]) wand(b, 'z', s * (x1 + 0.15), z0, z1, BODEN, EGH, 0.3, F.WEISS, tuerZ, F.SOCKEL);
   wand(b, 'x', z1 + 0.15, x0 - 0.3, x1 + 0.3, BODEN, EGH, 0.3, F.WEISS, [[-6.2, 2.4, 2.5], [6.2, 2.4, 2.5]], F.SOCKEL);
-  for (const s of [-1, 1]) wand(b, 'x', z0 - 0.15, s > 0 ? 7 : x0, s > 0 ? x1 : -7, BODEN, EGH, 0.3, F.WEISS, [], F.SOCKEL);
   for (const s of [-1, 1]) { for (const z of [16, 30]) b.box(s * (x1 + 0.15), 0, z, 0.3, BODEN, 2, 0x6d7277, { stoff: 'lino' }); b.box(s * 6.2, 0, z1 + 0.15, 2.4, BODEN, 0.3, 0x6d7277, { stoff: 'lino' }); }
   // Offene gelbe Türblätter und Raumschilder
   for (const s of [-1, 1]) for (const z of [16, 30]) for (const k of [-1, 1]) tuerblatt(b, s * (x1 + 0.3), BODEN, z + k * 0.94, s > 0 ? (k > 0 ? -1.25 : 1.25) : Math.PI + (k > 0 ? 1.25 : -1.25), 0.92);
   const tuer = (text: string, nr: string, farbe: string, s: number, z: number) => { haenge(schild([text], 1.9, 0.36, farbe), s * (x1 - 0.02), BODEN + 2.7, z, -s * Math.PI / 2); haenge(nummernschild(nr), s * (x1 - 0.012), BODEN + 1.62, z - 1.35, -s * Math.PI / 2); };
-  tuer('Bibliothek', '14|BIBLIOTHEK', '#2f9c95', 1, 16); tuer('Klassenzimmer', '21|KLASSE', '#3f77b5', 1, 30);
+  tuer('Nachmittag', '14|NACHMITTAG', '#c4574a', 1, 16); tuer('Klassenzimmer', '21|KLASSE', '#3f77b5', 1, 30);
   tuer('Labor', '37|LABOR', '#8a5bb0', -1, 16); tuer('Musiksaal', '52|MUSIKSAAL', '#d94f70', -1, 30);
   haenge(schild(['Turnsaal →'], 1.9, 0.36, '#c98a10'), 6.2, BODEN + 2.78, z1 - 0.02, Math.PI); haenge(schild(['← Turnsaal'], 1.9, 0.36, '#c98a10'), -6.2, BODEN + 2.78, z1 - 0.02, Math.PI);
+
+  // WC zwischen den Räumen, wie im Plan auf beiden Seiten
+  tuerZu(b, haenge, x1, BODEN, 20.6, -Math.PI / 2, 0x9da2a5, 'WC|Mädchen'); tuerZu(b, haenge, x1, BODEN, 23.6, -Math.PI / 2, 0x9da2a5, 'WC|Burschen'); tuerZu(b, haenge, x0, BODEN, 23.25, Math.PI / 2, 0x9da2a5, 'WC');
 
   // Mächtige weiße Betonsäulen, durch beide Geschoße
   for (const s of [-1, 1]) for (const z of [12.3, 23.45, 31.75]) {
@@ -162,24 +146,15 @@ function atrium(b: Bauer, haenge: Haenge) {
   for (const s of [-1, 1]) for (const z of [12.3, 31.75]) b.box(s * 4.4, BODEN, z, 0.62, RH, 0.62, z < 20 ? F.ROTBRAUN : F.BETON, { stoff: z < 20 ? 'glatt' : 'beton', rund: 0.02 });
   notausgang(b, haenge, -4.4, BODEN + 2.75, 12.64, 0); notausgang(b, haenge, 4.4, BODEN + 2.75, 31.42, Math.PI);
   // Schwarze Bühnenvorhänge zwischen den Säulen am Eingang
-  for (const s of [-1, 1]) { vorhangLos(b, haenge, 12.25, s * 4.75, s * 6.4, BODEN + 0.04, RH - 0.1, 0x2d3037); vorhangLos(b, haenge, 12.25, s * 8.95, s * 7.9, BODEN + 0.04, RH - 0.1, 0x2d3037); b.box(s * 6.85, BODEN + RH - 0.1, 12.25, 4.4, 0.05, 0.08, 0x2a2c30, deko); }
+  for (const s of [-1, 1]) { vorhangLos(b, haenge, 12.25, s * 4.75, s * 6.4, BODEN + 0.04, RH - 0.1, 0x2d3037); b.box(s * 5.6, BODEN + RH - 0.1, 12.25, 1.9, 0.05, 0.08, 0x2a2c30, deko); }
   uhr(b, 0, 3.42, 14.52, 0, 0.36); uhr(b, 0, 3.42, 14.45, Math.PI, 0.36);
 
-  // Buffet: Theke, Rollladen, Regal, Schriftzug
-  const bz = 21.6;
-  merke('buffet', x1 - 0.7, BODEN, bz - 0.9, 1.2, -Math.PI / 2); merke('kaffee', x1 - 0.7, BODEN, bz + 1.2, 1.2, -Math.PI / 2);
   merke('stapel', -13.3, BODEN, 19.2, 0.9); merke('pinnwand', x0, BODEN, 21.6, 1.7); merke('buehne', 0, GRUBE, 21, 0.4);
   for (const z of [25.2, 27.1]) merke('stehtisch', 12.2, BODEN, z, 0.8);
-  for (const [x, z] of [[-6.62, 21.5], [6.62, 22.6], [-3, 29.12], [4.2, 29.12], [-6.62, 24]]) merke('stufe', x, GRUBE, z, 0.8, Math.abs(x) > 6 ? (x > 0 ? Math.PI / 2 : -Math.PI / 2) : 0, 0.36);
+  for (const [x, z] of [[-6.62, 21.5], [6.62, 22.6], [-3, 29.12], [-1.2, 29.12], [-6.62, 24]]) merke('stufe', x, GRUBE, z, 0.8, Math.abs(x) > 6 ? (x > 0 ? Math.PI / 2 : -Math.PI / 2) : 0, 0.36);
   if (jahreszeit() === 'winter') merke('christbaum', 12.45, BODEN, 10.3, 1.2);
-  b.box(x1 - 0.55, BODEN, bz, 0.7, 1.02, 3.8, 0x9a5d48, { moebel: true, stoff: 'glatt' }); b.box(x1 - 0.55, BODEN + 1.02, bz, 0.86, 0.045, 3.95, 0xe9e4d8, { ...deko, rund: 0.015 });
-  for (let i = 0; i < 14; i++) b.box(x1 - 0.05, BODEN + 2.62 - i * 0.045, bz, 0.05, 0.04, 3.62, i % 2 ? 0xb9bfc2 : 0xaab1b5, { ...deko, stoff: 'metall' });
-  b.box(x1 - 0.02, BODEN + 1.05, bz, 0.05, 1.0, 3.6, 0x4a3426, { ...deko, stoff: 'holz' });
-  for (let e = 0; e < 2; e++) { b.box(x1 - 0.14, BODEN + 1.32 + e * 0.36, bz, 0.22, 0.02, 3.5, F.ERLE, { ...deko, stoff: 'holz' }); for (let i = 0; i < 22; i++) { const f = [0xd9443a, 0x3f8f6a, 0xf0b63a, 0x3f77b5, 0xf4efe2, 0x8a4a2a][Math.floor(r() * 6)]; if (r() < 0.55) b.zylinder(x1 - 0.14, BODEN + 1.34 + e * 0.36, bz - 1.68 + i * 0.16, 0.032, 0.036, 0.21, f, { ...deko, seiten: 10 }); else b.box(x1 - 0.14, BODEN + 1.34 + e * 0.36, bz - 1.68 + i * 0.16, 0.1, 0.13 + r() * 0.08, 0.11, f, deko); } }
-  b.box(x1 - 0.62, BODEN + 1.065, bz - 1.0, 0.44, 0.02, 0.9, 0xd8dcde, { ...deko, stoff: 'metall' });
-  for (let i = 0; i < 8; i++) b.form(new THREE.TorusGeometry(0.075, 0.035, 8, 14, 4.2), new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(x1 - 0.72 + (i % 2) * 0.2, BODEN + 1.115, bz - 1.33 + Math.floor(i / 2) * 0.22), 0xc98430, deko);
-  b.box(x1 - 0.55, BODEN + 1.065, bz + 1.2, 0.42, 0.42, 0.4, 0x2a2d31, { ...deko, rund: 0.03 }); b.zylinder(x1 - 0.8, BODEN + 1.065, bz + 1.2, 0.04, 0.035, 0.09, 0xfafafa, { ...deko, seiten: 12 });
-  haenge(schriftzug('Buffet', 1.7, 0.5, '#c9502f', '#f4f1e9'), x1 - 0.02, BODEN + 3.05, bz, -Math.PI / 2);
+  // Jausentische mit hellblauen Sesseln wie auf dem Foto vor dem Buffet
+  for (const z of [13, 19.6, 22.4]) essplatz(b, 12.1, z, 1.5, Math.PI / 2, [[-0.4, 1], [0.4, 1], [-0.4, -1], [0.4, -1]]);
   for (const z of [25.2, 27.1]) { b.zylinder(12.2, BODEN + 0.7, z, 0.4, 0.4, 0.03, 0xf3efe4, { ...deko, seiten: 28 }); b.zylinder(12.2, BODEN, z, 0.035, 0.035, 0.7, F.STAHL, deko); b.zylinder(12.2, BODEN, z, 0.25, 0.27, 0.025, F.STAHL, { ...deko, seiten: 20 }); b.kollision(12.2, BODEN + 0.36, z, 0.7, 0.72, 0.7, undefined, true); stuhl(b, 11.55, BODEN, z + 0.1, -Math.PI / 2 + 0.2, F.SCHWARZ, F.ALU); stuhl(b, 12.85, BODEN, z - 0.1, Math.PI / 2, F.SCHWARZ, F.ALU); }
 
   // Westseite: Pinnwand, Tischfußball, gestapelte Sessel, Klapptische
@@ -200,6 +175,13 @@ function atrium(b: Bauer, haenge: Haenge) {
   for (const s of [-1, 1]) treppe(b, s * TREPPE_X, TREPPE.zu, TREPPE.zo, BODEN, GALERIE, 1.36, F.BLAU, 0);
 
   lift(b);
+}
+
+/** Dreieckige Stufenecke: Punkt (x, z) im Winkel, Schenkel dx und dz */
+function ecke(b: Bauer, x: number, z: number, dx: number, dz: number, y: number, h: number, farbe: number) {
+  const p: P2[] = [[x, z], [x + dx, z], [x, z + dz]], l = Math.hypot(dx, dz), d = Math.atan2(-dz, -dx), mx = x + dx / 2, mz = z + dz / 2, nx = Math.sign(dx) * Math.SQRT1_2, nz = Math.sign(dz) * Math.SQRT1_2;
+  boden(b, p, farbe, 'lino', y + h);
+  for (const [t, yy, hh, tief, f] of [[-0.004, y, h - 0.03, 0.02, 0xd9b98c], [0.002, y + h - 0.03, 0.034, 0.03, 0x9d8a6c]]) b.box(mx + nx * t, yy, mz + nz * t, l, hh, tief, f, { ...deko, stoff: 'lino', drehung: d });
 }
 
 function tischfussball(b: Bauer, x: number, y: number, z: number) {
@@ -358,17 +340,9 @@ function stock2(b: Bauer, haenge: Haenge) {
 
 // ---------- Südgang und Verbindung zum Turnsaal ----------
 function suedgang(b: Bauer, haenge: Haenge) {
-  const a0 = 37.3, a1 = 43.7, X = 21, m = (a0 + a1) / 2;
+  const a0 = 37.3, a1 = 43.7, X = 13.9, m = (a0 + a1) / 2;
   b.box(0, 0, m, 2 * X, BODEN, a1 - a0, F.OCKER, { stoff: 'lino' });
   b.box(0, BODEN + RH, m, 2 * X, 0.15, a1 - a0, F.DECKE, { stoff: 'raster' });
-  for (const s of [-1, 1]) {
-    b.box(s * (X + 0.1), BODEN, m, 0.2, RH, a1 - a0, F.WEISS, { stoff: 'putz' }); b.box(s * (X - 0.01), BODEN, m, 0.03, 1.015, a1 - a0, F.SOCKEL, deko); b.box(s * (X - 0.015), BODEN, m, 0.046, 0.097, a1 - a0, 0x34404c, deko);
-    b.box((s * (X + 13.9)) / 2, BODEN, a0 - 0.05, X - 13.9, RH, 0.1, F.WEISS, { stoff: 'putz' }); b.box((s * (X + 13.89)) / 2, BODEN, a0 + 0.01, X - 13.89, 1.02, 0.03, F.SOCKEL, deko); b.box((s * (X + 13.88)) / 2, BODEN, a0 + 0.015, X - 13.88, 0.1, 0.046, 0x34404c, deko); b.box((s * (X + 13.885)) / 2, BODEN + 1.02, a0 + 0.012, X - 13.885, 0.014, 0.036, 0x2f4f72, deko);
-    b.box(s * (X - 0.02), BODEN + 1.02, m, 0.02, 1.95, 4.4, 0xffffff, { ...deko, art: 'fenster' });
-    for (const d of [-2.2, -0.73, 0.73, 2.2]) b.box(s * (X - 0.06), BODEN + 1.0, m + d, 0.1, 2, 0.08, F.WEISS, deko); for (const d of [1, 2.3, 2.95]) b.box(s * (X - 0.06), BODEN + d, m, 0.1, 0.07, 4.5, F.WEISS, deko);
-    b.box(s * (X - 0.14), BODEN + 0.96, m, 0.3, 0.045, 4.7, 0xf6f4ee, { ...deko, rund: 0.012 });
-    pflanze(b, s * 20.4, BODEN, 38, 1.3);
-  }
   wand(b, 'x', a1 + 0.07, -X, X, BODEN, RH, 0.14, F.WEISS, [[0, 2.7, 2.6]], F.SOCKEL);
   // Rückwand der Atriumwand im Gang
   const f = [0x3c6590, 0x9aa1a5, 0x55779a, 0xc3c7c8, 0x2f4f72, 0x868e94]; // Spinde in Blau und Grau
@@ -379,10 +353,9 @@ function suedgang(b: Bauer, haenge: Haenge) {
     }
     b.box(s * 6.64, BODEN, a1 - 0.25, 7.95, 0.08, 0.42, 0x2a2c30, deko); b.kollision(s * 6.64, BODEN + 0.94, a1 - 0.25, 7.95, 1.88, 0.46, undefined, true);
   }
-  for (const x of [-19, -13.5, 13.5, 19]) { bank(b, x, BODEN, a1 - 0.35, 1.9, 0.42); for (const s of [-0.8, 0.8]) b.box(x + s, BODEN, a1 - 0.35, 0.05, 0.42, 0.36, F.STAHL, deko); }
-  for (let x = -18; x <= 18; x += 4.5) rasterleuchte(b, x, BODEN + RH, m, 2.4, 'x');
+  for (const x of [-12.2, 12.2]) { bank(b, x, BODEN, a1 - 0.35, 1.9, 0.42); for (const s of [-0.8, 0.8]) b.box(x + s, BODEN, a1 - 0.35, 0.05, 0.42, 0.36, F.STAHL, deko); }
+  for (let x = -13.5; x <= 13.5; x += 4.5) rasterleuchte(b, x, BODEN + RH, m, 2.4, 'x');
   haenge(schild(['↑ Turnsaal'], 1.9, 0.36, '#c98a10'), 0, BODEN + 2.95, a1 - 0.02, Math.PI);
-  (['wasser', 'planeten', 'herz', 'magnet', 'wurf', 'jahresringe'] as Plakat[]).forEach((n, i) => haenge(plakat(n), [-19.4, -17.5, -15.6, 15.6, 17.5, 19.4][i], BODEN + 1.9, a0 + 0.03));
   // Glasgang zum Turnsaal
   b.box(0, 0, 50.35, 2.9, BODEN, 13.3, F.OCKER, { stoff: 'lino' });
   for (const s of [-1, 1]) {

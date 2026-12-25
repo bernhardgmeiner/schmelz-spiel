@@ -25,11 +25,11 @@ export const SACHEN: { id: string; ding: Ding; text: Record<Weg, Zweisprachig> }
   { id: 'musik', ding: 'noten', text: {
     leise: z('Acht Takte vom Wolfgang. Ich kann Noten lesen, es hat nur nie wer gefragt. Das geht so.', 'Eight bars by Wolfgang. I can read music, it’s just that nobody’s ever asked. It goes like this.'),
     alle: z('Acht Takte. Der Flügel steht zwei Stockwerke tiefer, also summe ich sie euch vor.', 'Eight bars. The piano’s two floors down, so I’ll hum them for you.'),
-    selbst: z('Die Noten vom Wolfgang. So klingt das also. Den Rest soll Frau Okafor machen.', 'Wolfgang’s music. So that’s what it sounds like. Frau Okafor can do the rest.') } },
+    selbst: z('Die Noten vom Wolfgang. So klingt das also. Den Rest soll Frau Falkner machen.', 'Wolfgang’s music. So that’s what it sounds like. Frau Falkner can do the rest.') } },
   { id: 'galerie', ding: 'zeitung', text: {
     leise: z('Die Zeitung der Renate. Vorne steht: am Nachmittag Gewitter. Gestimmt hat es, wir sind beim Zumachen nass geworden.', 'Renate’s newspaper. The front page says: storms in the afternoon. They got that right, we were soaked by the time we’d closed the lid.'),
     alle: z('Eine Zeitung von 1973, ungelesen. Niemand greift sie an, bis ich Handschuhe habe.', 'A newspaper from 1973, unread. Nobody touches it until I’ve got gloves on.'),
-    selbst: z('Die Zeitung der Renate. Die gehört in den Ordner von Dr. Pokorny. Leer ist er ja wegen mir.', 'Renate’s newspaper. That belongs in Dr. Pokorny’s folder. It’s my fault it’s empty, after all.') } },
+    selbst: z('Die Zeitung der Renate. Die gehört in den Ordner von Dr. Wieland. Leer ist er ja wegen mir.', 'Renate’s newspaper. That belongs in Dr. Wieland’s folder. It’s my fault it’s empty, after all.') } },
   { id: 'garten', ding: 'kerne', text: {
     leise: z('Vierzehn Sonnenblumenkerne. Der Karl hat sie abgezählt, damit keiner sagt, er spart.', 'Fourteen sunflower seeds. Karl counted them so nobody could say he was being stingy.'),
     alle: z('Vierzehn Kerne. Zwölf setz ich ein, zwei heb ich auf. Man weiß ja nie.', 'Fourteen seeds. I’ll plant twelve and keep two. You never know.'),

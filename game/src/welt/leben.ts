@@ -15,18 +15,19 @@ export const WEGE: Weg[] = [
   { punkte: [[-4.2, -9], [-4.2, -17.6], [4.2, -17.6], [4.2, -9]], y: 0, tempo: 1.2 },
   { punkte: [[-34, -23.2], [34, -23.2], [34, -23.6], [-34, -23.6]], y: 0, tempo: 1.5 },
   { punkte: [[-11.4, 10.8], [-11.4, 35.2], [-10.8, 35.2], [-10.8, 10.8]], y: BODEN, tempo: 1.2 },
-  { punkte: [[-18, 41.4], [18, 41.4], [18, 39.6], [-18, 39.6]], y: BODEN, tempo: 1.3 },
+  { punkte: [[-17, 41.4], [17, 41.4], [17, 39.6], [-17, 39.6]], y: BODEN, tempo: 1.3 },
   { punkte: [[49.2, 4], [49.2, 76], [48.3, 76], [48.3, 4]], y: 0, tempo: 1.4 },
   { punkte: [[11, 10.8], [-11, 10.8], [-11, 10.2], [11, 10.2]], y: BODEN, tempo: 1.2 },
   { punkte: [[-11.9, 11], [-11.9, 34.6], [-11.4, 34.6], [-11.4, 11]], y: GALERIE, tempo: 1.2 },
   { punkte: [[11.4, 34], [11.4, 11.4], [10.9, 11.4], [10.9, 34]], y: OG2, tempo: 1.2 },
   { punkte: [[-8, 87], [9, 87], [9, 85.8], [-8, 85.8]], y: 0, tempo: 1.2 },
+  { punkte: [[-14, 7], [-20.4, 0.6], [-21, 1.2], [-14.6, 7.6]], y: BODEN, tempo: 1.2 },
 ];
 /** Sitzende und stehende Figuren: x, y, z, Blick, sitzt */
 export const RUHEND: [number, number, number, number, boolean][] = [
   // Sitzplätze auf den Atriumstufen: nahe der Stufenkante (die Stufe ist 0,9 m tief), direkt auf dem Holz
   [-6.62, GRUBE + 0.71, 17.6, -Math.PI / 2, true], [-6.62, GRUBE + 0.71, 18.4, -Math.PI / 2 - 0.25, true], [6.62, GRUBE + 0.71, 20.4, Math.PI / 2, true], [1.8, GRUBE + 0.71, 29.12, 0, true], [2.53, GRUBE + 0.71, 29.13, 0.3, true], [-9.6, BODEN, 21, -Math.PI / 2, false],
-  [-10.4, 0.5, -12.1, 0, true], [18.75, BODEN, 20.9, Math.PI / 2, false], [-6.2, BODEN, 66, 0.5, false], [17, 0.02, -100, -Math.PI / 2, false], [-9.4, GALERIE, 20, -Math.PI / 2, false], [-9.4, GALERIE, 21, -Math.PI / 2 - 0.6, false],
+  [-10.4, 0.5, -12.1, 0, true], [9.95, BODEN, 5.45, Math.PI, false], [16.62, BODEN, -8.7, Math.PI / 2, true], [20.15, BODEN, -7.9, 0, true], [-6.2, BODEN, 66, 0.5, false], [17, 0.02, -100, -Math.PI / 2, false], [-9.4, GALERIE, 20, -Math.PI / 2, false], [-9.4, GALERIE, 21, -Math.PI / 2 - 0.6, false],
 ];
 
 export class Leben {

@@ -8,20 +8,26 @@ import { type Bauer, type BauOpt, pseudoZufall } from './bauer';
 import { LOCH } from './masse';
 import { jahreszeit } from '../kern/stand';
 
-export const TUER_BREITE = 4.94;
+export const TUER_BREITE = 6;
 export const TUER_HOEHE = 4.35;
 
 type P2 = [number, number];
-type Art = 'fenster' | 'eins' | 'schmal' | 'giebel' | 'haupt' | 'hof';
+type Art = 'tor' | 'fenster' | 'eins' | 'schmal' | 'giebel' | 'haupt' | 'hof';
 const deko: BauOpt = { kollision: false };
 const H = 13, ETAGEN = [0.3, 4.3, 8.3], CREME = 0xe9e3d5, FUGE = 0xb4ae9f, WEISS = 0xf4f4f0, GRUEN = 0x2f7a56, SOCKEL = 0x8f8b82, STAHL = 0x8d9599, GELB = 0xd9b55c;
 
 /** Umriss der Osthälfte, vom Eingang im Uhrzeigersinn; die Westhälfte ist gespiegelt. */
-const UMRISS: [P2, Art][] = [
-  [[0, 0], 'haupt'], [[11.85, 0], 'eins'], [[14.6, -2.72], 'schmal'], [[14.6, -12.2], 'giebel'], [[21.8, -12.2], 'fenster'], [[21.8, -2.72], 'eins'], [[24.5, 0], 'fenster'], [[34, 0], 'giebel'],
+export const UMRISS: [P2, Art][] = [
+  [[0, 0], 'haupt'], [[11.85, 0], 'eins'], [[14.6, -2.72], 'schmal'], [[14.6, -12.2], 'giebel'], [[21.8, -12.2], 'fenster'], [[21.8, -2.72], 'tor'], [[24.5, 0], 'fenster'], [[34, 0], 'giebel'],
   [[34, 7.3], 'fenster'], [[24.5, 7.3], 'eins'], [[21.8, 10], 'fenster'], [[21.8, 19.4], 'giebel'], [[22.8, 19.4], 'schmal'], [[22.8, 25], 'giebel'], [[21.8, 25], 'fenster'], [[21.8, 33.9], 'eins'],
-  [[24.5, 36.6], 'fenster'], [[34, 36.6], 'giebel'], [[34, 43.9], 'fenster'], [[24.5, 43.9], 'eins'], [[21.8, 46.6], 'fenster'], [[21.8, 56.8], 'giebel'], [[14.6, 56.8], 'schmal'], [[14.6, 46.6], 'eins'], [[11.85, 43.9], 'hof'], [[0, 43.9], 'hof'],
+  [[24.5, 36.6], 'fenster'], [[34, 36.6], 'giebel'], [[34, 43.9], 'fenster'], [[24.5, 43.9], 'tor'], [[21.8, 46.6], 'fenster'], [[21.8, 56.8], 'giebel'], [[14.6, 56.8], 'schmal'], [[14.6, 46.6], 'eins'], [[11.85, 43.9], 'hof'], [[0, 43.9], 'hof'],
 ];
+
+/** Ausgang in einer schrägen Fassade: Wandecken und Türöffnung entlang der Wand. Osten vorne ist Tor 4 (neben der Stiege Buffet), Westen vorne Tor 1, hinten Tor 3 und Tor 2. */
+export function torMass(nr: number, s: 1 | -1) {
+  const a = UMRISS[nr][0], e = UMRISS[nr + 1][0], schmal = nr === 5 && s > 0;
+  return { a: [a[0] * s, a[1]] as P2, e: [e[0] * s, e[1]] as P2, s0: schmal ? 1.36 : 0.42, s1: schmal ? 3.4 : 3.42, paare: schmal ? 1 : 2 };
+}
 
 /** Ein Wandstück: s läuft entlang der Wand, t nach außen. */
 class Wand {
@@ -50,27 +56,29 @@ class Wand {
 export function baueGebaeude(b: Bauer) {
   const winter = jahreszeit() === 'winter', r = pseudoZufall(4);
   b.in('aussen', 'matt', () => {
-    for (const s of [1, -1]) UMRISS.forEach(([a, art], i) => { const e = UMRISS[i + 1]?.[0]; if (!e || i === UMRISS.length - 1) return; const p: P2 = [a[0] * s, a[1]], q: P2 = [e[0] * s, e[1]]; wand(b, art === 'hof' ? new Wand(b, q, p, -s) : new Wand(b, p, q, s), art, i); });
+    for (const s of [1, -1]) UMRISS.forEach(([a, art], i) => { const e = UMRISS[i + 1]?.[0]; if (!e || i === UMRISS.length - 1) return; const p: P2 = [a[0] * s, a[1]], q: P2 = [e[0] * s, e[1]]; wand(b, art === 'hof' ? new Wand(b, q, p, -s) : new Wand(b, p, q, s), art, i, s); });
     dach(b, winter, r); turnsaaltrakt(b, winter); gang(b); kletterwand(b, r); aussentreppe(b);
   });
 }
 
-function wand(b: Bauer, w: Wand, art: Art, nr: number) {
+function wand(b: Bauer, w: Wand, art: Art, nr: number, seite: number) {
   void b;
   const L = w.l, P = 'putz' as const, ab = art === 'haupt' ? TUER_BREITE / 2 : art === 'hof' ? 1.55 : 0;
   // Kollision und Türöffnung
-  if (ab) { w.sperre(ab, L, 0, H); w.sperre(0, ab, art === 'haupt' ? TUER_HOEHE : 4.8, H); } else w.sperre(0, L, 0, H);
+  const tor = art === 'tor' ? torMass(nr, seite as 1 | -1) : null, TOR_H = 2.9;
+  if (tor) { w.sperre(0, tor.s0, 0, H); w.sperre(tor.s1, L, 0, H); w.sperre(tor.s0, tor.s1, TOR_H, H); } else if (ab) { w.sperre(ab, L, 0, H); w.sperre(0, ab, art === 'haupt' ? TUER_HOEHE : 4.8, H); } else w.sperre(0, L, 0, H);
   const tafel = (s0: number, s1: number, y0: number, y1: number, f = CREME) => { if (s1 - s0 > 0.01 && y1 - y0 > 0.01) w.box((s0 + s1) / 2, y0, -0.09, s1 - s0, y1 - y0, 0.18, f, { stoff: P, verlauf: y0 < 0.6 }); };
   const fuge = (s: number, y0: number, y1: number) => w.box(s, y0, 0.0, 0.034, y1 - y0, 0.006, FUGE, { schatten: false, verlauf: false }), lage = (s0: number, s1: number, y: number) => w.box((s0 + s1) / 2, y - 0.017, 0, s1 - s0, 0.034, 0.006, FUGE, { schatten: false, verlauf: false });
   // Sockel und Dachkante
-  sockel(w, ab, L); attika(w, L, H);
+  if (tor) { sockel(w, 0, tor.s0); sockel(w, tor.s1, L); tafel(0, tor.s0, 0, TOR_H); tafel(tor.s1, L, 0, TOR_H); } else sockel(w, ab, L);
+  attika(w, L, H);
   if (art === 'giebel') {
     tafel(0, L, 0, H); const n = Math.max(1, Math.round(L / 2.4)); for (let i = 1; i < n; i++) fuge((i * L) / n, 0.34, H); for (const y of [4.2, 8.2, 12.2]) lage(0, L, y);
     return;
   }
   const feld = (s0: number, s1: number, klein: boolean, nurOben: boolean) => {
     const n = Math.max(1, Math.round((s1 - s0) / (klein ? 2.2 : 3.1))), t = (s1 - s0) / n, u = klein ? 1.85 : 0.95, o = 2.95, rand = klein ? 0.24 : 0.26;
-    let y = nurOben ? (art === 'haupt' ? TUER_HOEHE : 4.8) : 0;
+    let y = nurOben ? (tor ? TOR_H : art === 'haupt' ? TUER_HOEHE : 4.8) : 0;
     ETAGEN.forEach((f, e) => {
       if (nurOben && !e) return;
       tafel(s0, s1, y, f + u); if (e) lage(s0, s1, f - 0.1); y = f + o;
@@ -87,9 +95,9 @@ function wand(b: Bauer, w: Wand, art: Art, nr: number) {
     });
     tafel(s0, s1, y, H); lage(s0, s1, 12.2);
   };
-  if (ab) { feld(ab, L, false, false); feld(0, ab, false, true); } else feld(0, L, art === 'schmal' || (art === 'eins' && nr % 3 === 0), false);
+  if (ab) { feld(ab, L, false, false); feld(0, ab, false, true); } else if (tor) feld(0, L, false, true); else feld(0, L, art === 'schmal' || (art === 'eins' && nr % 3 === 0), false);
   // Regenrohr an einer Kante
-  if (art === 'eins') w.stab(0.1, 0.1, 0.08, 0.1, H - 0.1, 0.08, 0.1, 0xa3aaad);
+  if (art === 'eins' || tor) w.stab(0.1, 0.1, 0.08, 0.1, H - 0.1, 0.08, 0.1, 0xa3aaad);
 }
 
 /** Fassadensockel aus dunklerem Beton, oben abgeschrägt, mit Schattenfuge zur Wand */

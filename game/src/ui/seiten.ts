@@ -2,6 +2,7 @@
 
 import { ladeKarte, type Karte } from '../welt/karte';
 import { GESAMT } from '../spiel/kleinigkeiten';
+import { UMRISS } from '../welt/gebaeude';
 import { STADION, stockwerk } from '../welt/masse';
 import type { Fortschritt } from '../fortschritt';
 import { l, setzeSprache, sprache, t } from '../i18n';
@@ -50,7 +51,7 @@ export interface Spielsicht {
 
 // ---------- Karte ----------
 type Sicht = 'eg' | 'og1' | 'og2' | 'umgebung';
-const RAHMEN: Record<Sicht, [x: number, z: number, breite: number, hoehe: number]> = { eg: [-27, -27, 54, 142], og1: [-27, 4, 54, 38], og2: [-27, 4, 54, 38], umgebung: [-118, -226, 330, 400] };
+const RAHMEN: Record<Sicht, [x: number, z: number, breite: number, hoehe: number]> = { eg: [-36, -27, 72, 142], og1: [-27, 4, 54, 38], og2: [-27, 4, 54, 38], umgebung: [-118, -226, 330, 400] };
 
 /** Weltkoordinaten (x = Osten, z = Süden) zu Karte. Sonst ist Norden oben; das lange Erdgeschoß liegt im Querformat, dann ist Norden links. */
 let quer = true;
@@ -73,13 +74,13 @@ export function zeigeKarte(sp: Spielsicht) {
   addEventListener('resize', gedreht);
   const ort = sp.ort();
   const hier = stockwerk(ort.y);
-  let sicht: Sicht = hier === 2 ? 'og2' : hier === 1 ? 'og1' : Math.abs(ort.x) < 26 && ort.z > -26 && ort.z < 114 ? 'eg' : 'umgebung';
+  let sicht: Sicht = hier === 2 ? 'og2' : hier === 1 ? 'og1' : Math.abs(ort.x) < 35 && ort.z > -26 && ort.z < 114 ? 'eg' : 'umgebung';
   const reiter = el('div', 'reiter'), bild = el('div', 'karte-bild'), liste = el('div', 'karte-liste');
   reiter.setAttribute('role', 'tablist');
   // Schnellreise gibt es nur zu Orten, an denen man schon war
   const war = (b: Bereich) => stand.besucht.includes(b.id);
   const reise = (b: Bereich) => { if (!war(b)) return; w.schliessen(); sp.reise(b.reise, b.blick); };
-  const inSicht = (b: Bereich) => (sicht === 'umgebung' ? b.stock === 0 : sicht === 'og1' ? b.stock === 1 : sicht === 'og2' ? b.stock === 2 : b.stock === 0 && b.flaeche[0] > -26 && b.flaeche[2] < 26 && b.flaeche[3] - b.flaeche[1] < 60);
+  const inSicht = (b: Bereich) => (sicht === 'umgebung' ? b.stock === 0 : sicht === 'og1' ? b.stock === 1 : sicht === 'og2' ? b.stock === 2 : b.stock === 0 && b.flaeche[0] > -35 && b.flaeche[2] < 35 && b.flaeche[3] - b.flaeche[1] < 60);
   const zeichne = () => {
     quer = breit && sicht === 'eg';
     reiter.replaceChildren(...(['eg', 'og1', 'og2', 'umgebung'] as Sicht[]).map((x) => {
@@ -90,8 +91,9 @@ export function zeigeKarte(sp: Spielsicht) {
     const [x0, z0, bw, bh] = RAHMEN[sicht];
     const [vb, vh] = quer ? [bh, bw] : [bw, bh], vx = quer ? z0 : x0, vy = quer ? -(x0 + bw) : z0;
     const svg = s('svg', { viewBox: `${vx} ${vy} ${vb} ${vh}`, class: 'plan' });
-    const e = quer ? bw / 72 : sicht === 'umgebung' ? (breit ? 3.6 : 4.4) : bh / (sicht === 'eg' ? 105 : 62); // Größeneinheit
+    const e = quer ? bw / 84 : sicht === 'umgebung' ? (breit ? 3.6 : 4.4) : bh / (sicht === 'eg' ? 105 : 62); // Größeneinheit
     const rechteck = (ax: number, az: number, bx: number, bz: number) => ({ x: Math.min(kx(ax, az), kx(bx, bz)), y: Math.min(ky(ax, az), ky(bx, bz)), width: quer ? bz - az : bx - ax, height: quer ? bx - ax : bz - az });
+    const haus = () => { const ost = UMRISS.slice(0, -1).map(([p]) => p), p: [number, number][] = [...ost, [1.5, 43.9], [1.5, 56.1], [26.7, 56.1], [26.7, 83.5]]; return `M${[...p, ...[...p].reverse().map(([x, z]): [number, number] => [-x, z])].map(([x, z]) => `${kx(x, z)} ${ky(x, z)}`).join('L')}Z`; };
     if (sicht === 'umgebung') {
       const land = s('g', { class: 'plan-land' });
       svg.append(land);
@@ -103,13 +105,14 @@ export function zeigeKarte(sp: Spielsicht) {
         land.append(s('path', { d: k.haeuser.map((h) => pfad(h.g)).join(''), fill: '#d8cbb6', stroke: '#b9a98e', 'stroke-width': 0.5 }));
         land.append(s('path', { d: k.huetten.map(([x, z, b, q]) => `M${x - b / 2} ${z - q / 2}h${b}v${q}h${-b}Z`).join(''), fill: '#c9b48f' }));
       }).catch(() => { gelaende = null; });
-      svg.append(s('rect', { ...rechteck(-22, 0, 22, 83), rx: 2, fill: '#e6bb8c', stroke: '#17324a', 'stroke-width': 1 }));
+      svg.append(s('path', { d: haus(), fill: '#e6bb8c', stroke: '#17324a', 'stroke-width': 1 }));
       const { x: ux, gerade, zN, zS } = STADION, ur = 37;
       svg.append(s('path', { d: `M${ux + ur} ${zN}V${zN - gerade}A${ur} ${ur} 0 0 0 ${ux - ur} ${zS}V${zN}A${ur} ${ur} 0 0 0 ${ux + ur} ${zN}Z`, fill: '#a9c98a', stroke: '#c9573c', 'stroke-width': 9, opacity: 0.9 }));
       svg.append(s('text', { x: kx(0, 41), y: ky(0, 41) + e, class: 'plan-text', 'font-size': e * 3.4, 'text-anchor': 'middle' }, l({ de: 'Schule', en: 'School' })));
     }
+    if (sicht === 'eg') svg.append(s('path', { d: haus(), fill: '#fbf3e2', stroke: '#17324a', 'stroke-width': 0.5 }));
     for (const b of BEREICHE.filter(inSicht).sort((p, q) => groesse(q) - groesse(p))) {
-      if (sicht === 'umgebung' && Math.abs(b.reise[0]) < 26 && b.id !== 'garten' && b.id !== 'stadion') continue;
+      if (sicht === 'umgebung' && Math.abs(b.reise[0]) < 35 && b.id !== 'garten' && b.id !== 'stadion') continue;
       const [ax, az, bx, bz] = b.flaeche, g = s('g', { class: war(b) ? 'plan-ort' : 'plan-ort fremd', tabindex: -1 });
       g.append(s('rect', { ...rechteck(ax, az, bx, bz), rx: e * 1.2, fill: b.farbe, 'fill-opacity': b.id === 'dach' ? 0.75 : 0.26, stroke: b.farbe, 'stroke-width': e * 0.5 }));
       const mx = (ax + bx) / 2, mz = b.id === 'galerie' || b.id === 'stock2' ? 34 : b.id === 'gang' ? (quer ? 47 : 41) : (az + bz) / 2;
@@ -127,7 +130,7 @@ export function zeigeKarte(sp: Spielsicht) {
     }
     // Ziel wie der rote Wegweiser: in einem anderen Stock steht es auf dem Plan dort
     const ziel = sp.geschichte.ziel(ort).ort;
-    if (ziel && stockPasst(ziel[1]) && (sicht !== 'umgebung' || Math.abs(ziel[0]) > 26 || ziel[2] < 0 || ziel[2] > 84)) {
+    if (ziel && stockPasst(ziel[1]) && (sicht !== 'umgebung' || Math.abs(ziel[0]) > 35 || ziel[2] < 0 || ziel[2] > 84)) {
       const zx = kx(ziel[0], ziel[2]), zy = ky(ziel[0], ziel[2]);
       svg.append(s('circle', { cx: zx, cy: zy, r: e * 2.1, fill: 'none', stroke: '#e0483b', 'stroke-width': e * 0.7, 'pointer-events': 'none' }), s('circle', { cx: zx, cy: zy, r: e * 0.7, fill: '#e0483b', 'pointer-events': 'none' }));
     }
@@ -146,9 +149,9 @@ export function zeigeKarte(sp: Spielsicht) {
     }));
   };
   const groesse = (b: Bereich) => (b.flaeche[2] - b.flaeche[0]) * (b.flaeche[3] - b.flaeche[1]);
-  const inSichtEg = (b: Bereich) => b.stock === 0 && b.flaeche[0] > -26 && b.flaeche[2] < 26 && b.flaeche[3] - b.flaeche[1] < 60;
+  const inSichtEg = (b: Bereich) => b.stock === 0 && b.flaeche[0] > -35 && b.flaeche[2] < 35 && b.flaeche[3] - b.flaeche[1] < 60;
   zeichne();
-  w.inhalt.append(reiter, el('div', 'karte-reihe', bild, liste), el('p', 'hilfe', l({ de: 'Die Räume sind für das Spiel erfunden und zeigen nicht den echten Plan der Schule.', en: 'The rooms are invented for the game and don’t show the school’s real floor plan.' })));
+  w.inhalt.append(reiter, el('div', 'karte-reihe', bild, liste), el('p', 'hilfe', l({ de: 'Der vordere Teil des Erdgeschoßes ist nach dem Architektenplan gebaut. Alle anderen Räume sind nachempfunden.', en: 'The front of the ground floor follows the architects’ plan. All other rooms are only modelled loosely on the school.' })));
 }
 
 // ---------- Kapselbuch ----------

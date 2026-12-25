@@ -222,7 +222,7 @@ audio.medium { width: 100%; }
 .fenster .reiter button { border-color: transparent; background: var(--papier2); }
 .fenster .reiter button.an { background: var(--tinte); color: #fff; }
 .karte-reihe { display: grid; grid-template-columns: minmax(0, 1fr) 14rem; gap: 1.2rem; }
-.karte-bild { display: grid; place-items: center; background: #e9efdc; border-radius: 12px; padding: .5rem; }
+.karte-bild { display: grid; align-self: start; place-items: center; background: #e9efdc; border-radius: 12px; padding: .5rem; }
 .plan { width: 100%; height: auto; max-height: 62vh; }
 .plan-ort { cursor: pointer; }
 .plan-ort:hover rect { fill-opacity: .55; }

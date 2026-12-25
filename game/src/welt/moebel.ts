@@ -92,11 +92,14 @@ export function nummernschild(text: string, br = 0.42, h = 0.26): THREE.Mesh {
 }
 
 /** Einzelne aufgeklebte Großbuchstaben an der Wand. */
+/** Schrift auf farbigem Grund; ohne Grund (hinter leer) sind nur die Buchstaben zu sehen */
 export function schriftzug(text: string, br: number, h: number, farbe: string, hinter: string): THREE.Mesh {
-  return bildflaeche(br, h, (g, w, hh) => {
-    g.fillStyle = hinter; g.fillRect(0, 0, w, hh); g.fillStyle = farbe; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const m = bildflaeche(br, h, (g, w, hh) => {
+    if (hinter) { g.fillStyle = hinter; g.fillRect(0, 0, w, hh); } g.fillStyle = farbe; g.textAlign = 'center'; g.textBaseline = 'middle';
     let gr = hh * 0.86; do { g.font = `800 ${gr}px ${SCHRIFT}`; gr -= 2; } while (g.measureText(text).width > w * 0.94 && gr > 8); g.fillText(text, w / 2, hh * 0.54);
   }, 200);
+  if (!hinter) (m.material as THREE.Material).alphaTest = 0.5;
+  return m;
 }
 
 /** Lange Rasterleuchte unter der Decke. */
@@ -156,7 +159,7 @@ export function heizkoerper(b: Bauer, x: number, y: number, z: number, l: number
   for (const h of [0.14, 0.62]) b.box(x - (X ? 0 : s * 0.0), y + h, z, X ? l : 0.05, 0.04, X ? 0.05 : l, 0xf3f1ea, deko);
 }
 
-export interface RaumOpt { boden: number; bodenStoff?: 'lino' | 'parkett' | 'glatt'; farben: [aussen: number, sued: number, innen: number, nord: number]; seite: 1 | -1; y?: number; tueren: number[]; tuerBr?: number; vorhang?: number; h?: number }
+export interface RaumOpt { boden: number; bodenStoff?: 'lino' | 'parkett' | 'glatt'; farben: [aussen: number, sued: number, innen: number, nord: number]; seite: 1 | -1; y?: number; tueren: number[]; tuerBr?: number; vorhang?: number; h?: number; /** Durchgänge in der Nordwand */ nord?: Oeffnung[] }
 /**
  * Boden, Decke, Außen- und Querwände, Fensterband, Heizkörper und Lampen eines Raums.
  * Die Gangwand steht schon; hier kommt nur ihre Farbe auf der Raumseite dazu.
@@ -167,7 +170,7 @@ export function raum(b: Bauer, x0: number, x1: number, z0: number, z1: number, o
   const dick = y > 1 ? 0.27 : 0.3; // im Stock endet der Boden knapp über der Decke darunter
   b.box(mx, y - dick, mz, bx, dick, tz, o.boden, { stoff: o.bodenStoff ?? 'lino' });
   b.box(mx, y + h, mz, bx, 0.12, tz, F.DECKE, { stoff: 'raster' });
-  wand(b, 'x', z0 - 0.1, x0, x1, y, h, 0.2, o.farben[3]);
+  wand(b, 'x', z0 - 0.1, x0, x1, y, h, 0.2, o.farben[3], o.nord);
   wand(b, 'x', z1 + 0.1, x0, x1, y, h, 0.2, o.farben[1]);
   // Gangwand, Raumseite: dünne Farbschicht mit Türöffnungen
   wand(b, 'z', gx + s * 0.02, z0, z1, y, h, 0.04, o.farben[2], o.tueren.map((t): Oeffnung => [t, o.tuerBr ?? 1.9, 2.35]));

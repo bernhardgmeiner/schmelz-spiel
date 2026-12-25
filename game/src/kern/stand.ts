@@ -164,7 +164,22 @@ export function standFuerQuest(kennung: string) {
   Object.assign(stand, lade(`${SCHLUESSEL}:${quest}`), { figur, einst });
 }
 
+/** „Nur umschauen“: Der echte Spielstand liegt so lange hier, gespielt wird mit einem leeren. Gespeichert werden nur Figur und Einstellungen. */
+let daheim = '';
+export const imRundgang = () => !!daheim;
+export function rundgang(an: boolean, besucht: string[] = []) {
+  if (an === !!daheim) return;
+  const { figur, einst } = stand;
+  if (an) { daheim = JSON.stringify(stand); Object.assign(stand, neu(), { figur, einst, besucht }); }
+  else { const s = JSON.parse(daheim); daheim = ''; Object.assign(stand, s, { figur, einst }); }
+}
+
 export function speichere() {
+  if (daheim) {
+    const s = JSON.stringify({ ...JSON.parse(daheim), figur: stand.figur, einst: stand.einst });
+    if (s !== daheim) { daheim = s; schreibe(SCHLUESSEL, s); }
+    return;
+  }
   if (!quest) { schreibe(SCHLUESSEL, JSON.stringify(stand)); return; }
   const { figur, einst, ...rest } = stand;
   if (schreibe(`${SCHLUESSEL}:${quest}`, JSON.stringify(rest))) schreibe(SCHLUESSEL, JSON.stringify({ ...lade(), figur, einst }));

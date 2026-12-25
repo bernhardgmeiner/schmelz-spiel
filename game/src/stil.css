@@ -176,6 +176,7 @@ audio.medium { width: 100%; }
 .fenster button.klein { width: 2.75rem; padding: 0; border-color: transparent; }
 .geloest li { border-color: var(--gut); background: #e2f4e9; }
 .zahl input { font: 700 1.5rem var(--titel) !important; width: 11rem; }
+.zahl .einheit { font: 600 1.25rem var(--titel); }
 .bildrahmen { position: relative; cursor: crosshair; width: fit-content; margin: 0 auto; touch-action: manipulation; }
 .bildrahmen img { display: block; max-width: 100%; max-height: 46vh; border-radius: 10px; border: 2px solid var(--linie); }
 .markierung { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border: 4px solid var(--tinte); border-radius: 50%; box-shadow: 0 0 0 3px #fff, inset 0 0 0 3px #fff; pointer-events: none; }
@@ -675,5 +676,59 @@ body.an-der-kapsel #hud { opacity: 0; visibility: hidden; }
 /* ---------- Kleinigkeiten ---------- */
 .ankerpunkt.klein { width: 5px; height: 5px; left: -2.5px; top: -2.5px; background: rgba(255,255,255,.85); box-shadow: 0 0 0 1.5px rgba(15,32,48,.4); }
 .ankerpunkt.klein.nah { width: 9px; height: 9px; left: -4.5px; top: -4.5px; }
-.blase { position: absolute; left: 0; top: 0; max-width: min(17rem, 60vw); width: max-content; padding: .4rem .75rem; border-radius: 12px; background: rgba(255,255,255,.96); color: #17324a; font: 600 1rem/1.35 var(--titel); text-align: center; box-shadow: 0 3px 14px rgba(0,0,0,.28); pointer-events: none; will-change: transform; }
-.blase::after { content: ''; position: absolute; left: 50%; bottom: -7px; margin-left: -7px; border: 7px solid transparent; border-top-color: rgba(255,255,255,.96); border-bottom: 0; }
+/* Nur die Blasen in der Welt (#hud): .blase heißt auch der Satz in den Dialog-Aufgaben */
+#hud .blase { position: absolute; left: 0; top: 0; max-width: min(17rem, 60vw); width: max-content; padding: .4rem .75rem; border-radius: 12px; background: rgba(255,255,255,.96); color: #17324a; font: 600 1rem/1.35 var(--titel); text-align: center; box-shadow: 0 3px 14px rgba(0,0,0,.28); pointer-events: none; will-change: transform; }
+#hud .blase::after { content: ''; position: absolute; left: 50%; bottom: -7px; margin-left: -7px; border: 7px solid transparent; border-top-color: rgba(255,255,255,.96); border-bottom: 0; }
+
+/* ---------- Oberfläche 3.4: Start, Figur, Karte, große Schrift am Handy ---------- */
+#start button.ruhig { flex: 1 1 100%; min-height: 2.75rem; background: none; border-color: var(--feldrand); }
+#start button.ruhig:hover { background: var(--papier2); }
+.credits p { margin: 0; }
+.credits summary { min-height: 2.75rem; align-content: center; cursor: pointer; }
+.orte-wahl { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(11rem, 100%), 1fr)); gap: .4rem; }
+.umschauen #hud-ziel, .umschauen #wegweiser { display: none; }
+/* Ohne Zielzeile links oben: Ortsname und Tipps unter die Knöpfe */
+.touch.umschauen #ortsname { top: calc(66px + var(--oben)); }
+.touch.umschauen :is(#tipp, #meldungen) { top: calc(66px + 2.1rem + var(--oben)); }
+#wegweiser.tief span { top: -2.6rem; }
+.figur-erst .fenster-inhalt h3 { margin: 0 0 .5rem; }
+.figur-erst .fenster-fuss button.still { margin-right: auto; }
+.figur-erst .figur-mehr { margin-top: 0; }
+.plan-ort.fremd { opacity: 1; }
+.plan-ort.fremd rect { opacity: .5; }
+.ort-knopf span { min-width: 0; overflow-wrap: break-word; hyphens: auto; }
+.karte-liste .hilfe { margin: 0 0 .2rem; }
+.fenster-titel { font-size: min(1.6rem, 7.6vw); hyphens: auto; }
+@media (min-width: 761px) and (max-height: 800px) {
+  .start-karte { padding-block: 1rem .4rem; }
+  #start { padding-block: 1rem; }
+  #start h1 { font-size: 3.6rem; }
+  #start-unter { margin-bottom: .5em; }
+  #start-neben { margin-block: .4rem 0; }
+  #start button.still { min-height: 2.4rem; }
+  .credits { margin-top: .2rem; }
+  .credits summary { min-height: 1.8rem; }
+}
+@media (max-width: 760px) {
+  .fenster-titel { font-size: min(1.35rem, 7.2vw); }
+  .fenster-unter { font-size: min(.95rem, 4.6vw); }
+  .reiter { flex-wrap: nowrap; overflow-x: auto; margin-inline: -1.15rem; padding-inline: 1.15rem; scrollbar-width: none; gap: .2rem; }
+  .fenster .reiter button { flex: none; min-height: 44px; padding-inline: .4rem; font-size: min(.9rem, 4.6vw); }
+  .orte-wahl button { font-size: .95rem; padding-inline: .6rem; }
+  .orte-wahl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grosse-schrift .orte-wahl { grid-template-columns: minmax(0, 1fr); }
+  .karte-liste .hilfe { grid-column: 1 / -1; }
+  .seitlich.figur-erst .fenster { max-height: 64vh; }
+  .figur-erst .hilfe { margin: 0; }
+  .figur-erst .fenster-kopf { padding-bottom: 0; }
+  .figur-erst .fenster-inhalt { padding-bottom: .5rem; }
+}
+@media (max-width: 760px), (max-height: 520px) { .figur-erst .wahl { margin-bottom: .75rem; } .fenster .figur-erst .karten.gross button, .figur-erst .fenster .karten.gross button { min-height: 44px; } }
+@media (max-height: 520px) {
+  .karte-fenster .fenster-kopf { position: absolute; right: 0; z-index: 1; } .karte-fenster .fenster-titelbox { display: none; }
+  .karte-fenster .fenster-inhalt { padding-top: .5rem; }
+  .karte-fenster .reiter { margin-bottom: .5rem; padding-right: 3rem; }
+  .karte-fenster .reiter button { min-height: 44px; }
+  .plan { height: auto; max-height: calc(100dvh - 8rem); }
+  .fenster-titel { font-size: 1.15rem; }
+}

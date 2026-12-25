@@ -13,7 +13,7 @@ import { stufenFrage, stufenZeile } from './stufe';
 import { istQuestPaket } from '../aufgaben/quest';
 import { alle } from '../aufgaben/speicher';
 import { liesSpielCode, liesSpielDatei, spielCode, spielDatei, type Mitgebracht, type Mitnahmefehler } from '../mitnehmen';
-import { jahreszeit, speichere, stand, type Einstellungen } from '../kern/stand';
+import { imRundgang, jahreszeit, speichere, stand, type Einstellungen } from '../kern/stand';
 import { lautstaerke, spieleNoten } from '../kern/ton';
 import { beiStimmen, kannVorlesen } from '../kern/vorlesen';
 import { ALTERSSTUFEN, FRISUREN, GESCHLECHTER, HAAR, HAUT, HOSE, JACKE, RUCKSACK, STARTFRISUR, koerperFuer, koerperWahl, type Altersstufe, type Geschlecht, type Wahl } from '../welt/figur2';
@@ -47,11 +47,13 @@ export interface Spielsicht {
   /** ersetzt den Spielstand durch einen mitgebrachten und lädt neu */
   uebernimm: (m: Mitgebracht) => void;
   foto: () => void;
+  /** aus „Nur umschauen“ zurück ins Spiel */
+  mitAufgaben: () => void;
 }
 
 // ---------- Karte ----------
 type Sicht = 'eg' | 'og1' | 'og2' | 'umgebung';
-const RAHMEN: Record<Sicht, [x: number, z: number, breite: number, hoehe: number]> = { eg: [-36, -27, 72, 142], og1: [-27, 4, 54, 38], og2: [-27, 4, 54, 38], umgebung: [-118, -226, 330, 400] };
+const RAHMEN: Record<Sicht, [x: number, z: number, breite: number, hoehe: number]> = { eg: [-36, -27, 72, 142], og1: [-36, -14, 72, 60], og2: [-36, -14, 72, 60], umgebung: [-118, -226, 330, 400] };
 
 /** Weltkoordinaten (x = Osten, z = Süden) zu Karte. Sonst ist Norden oben; das lange Erdgeschoß liegt im Querformat, dann ist Norden links. */
 let quer = true;
@@ -70,7 +72,7 @@ export function zeigeKarte(sp: Spielsicht) {
   const istBreit = () => innerWidth > 760 || innerWidth > innerHeight;
   let breit = istBreit();
   const gedreht = () => { breit = istBreit(); zeichne(); };
-  const w = oeffneFenster({ titel: t().karte, unter: t().karteHilfe, klasse: 'weit karte-fenster', beiZu: () => removeEventListener('resize', gedreht) });
+  const w = oeffneFenster({ titel: t().karte, klasse: 'weit karte-fenster', taste: 'KeyM', beiZu: () => removeEventListener('resize', gedreht) });
   addEventListener('resize', gedreht);
   const ort = sp.ort();
   const hier = stockwerk(ort.y);
@@ -91,9 +93,12 @@ export function zeigeKarte(sp: Spielsicht) {
     const [x0, z0, bw, bh] = RAHMEN[sicht];
     const [vb, vh] = quer ? [bh, bw] : [bw, bh], vx = quer ? z0 : x0, vy = quer ? -(x0 + bw) : z0;
     const svg = s('svg', { viewBox: `${vx} ${vy} ${vb} ${vh}`, class: 'plan' });
-    const e = quer ? bw / 84 : sicht === 'umgebung' ? (breit ? 3.6 : 4.4) : bh / (sicht === 'eg' ? 105 : 62); // Größeneinheit
+    // Der Plan ist je nach Ansicht und Gerät verschieden groß, Schrift und Zeichen sind am Bildschirm immer gleich groß
+    bild.replaceChildren(svg);
+    const cs = getComputedStyle(svg), px = parseFloat(cs.width) || 600, py = parseFloat(cs.height) || 400, massstab = Math.min(px / vb, py / vh);
+    const schrift = (Math.min(innerWidth, innerHeight) < 600 ? 11.5 : 14) * Math.min(1.35, Math.max(1, stand.einst.schrift)) / massstab, e = schrift / 3; // e = Größeneinheit
     const rechteck = (ax: number, az: number, bx: number, bz: number) => ({ x: Math.min(kx(ax, az), kx(bx, bz)), y: Math.min(ky(ax, az), ky(bx, bz)), width: quer ? bz - az : bx - ax, height: quer ? bx - ax : bz - az });
-    const haus = () => { const ost = UMRISS.slice(0, -1).map(([p]) => p), p: [number, number][] = [...ost, [1.5, 43.9], [1.5, 56.1], [26.7, 56.1], [26.7, 83.5]]; return `M${[...p, ...[...p].reverse().map(([x, z]): [number, number] => [-x, z])].map(([x, z]) => `${kx(x, z)} ${ky(x, z)}`).join('L')}Z`; };
+    const haus = (turnsaal = true) => { const ost = UMRISS.slice(0, -1).map(([p]) => p), p: [number, number][] = turnsaal ? [...ost, [1.5, 43.9], [1.5, 56.1], [26.7, 56.1], [26.7, 83.5]] : ost; return `M${[...p, ...[...p].reverse().map(([x, z]): [number, number] => [-x, z])].map(([x, z]) => `${kx(x, z)} ${ky(x, z)}`).join('L')}Z`; };
     if (sicht === 'umgebung') {
       const land = s('g', { class: 'plan-land' });
       svg.append(land);
@@ -108,18 +113,34 @@ export function zeigeKarte(sp: Spielsicht) {
       svg.append(s('path', { d: haus(), fill: '#e6bb8c', stroke: '#17324a', 'stroke-width': 1 }));
       const { x: ux, gerade, zN, zS } = STADION, ur = 37;
       svg.append(s('path', { d: `M${ux + ur} ${zN}V${zN - gerade}A${ur} ${ur} 0 0 0 ${ux - ur} ${zS}V${zN}A${ur} ${ur} 0 0 0 ${ux + ur} ${zN}Z`, fill: '#a9c98a', stroke: '#c9573c', 'stroke-width': 9, opacity: 0.9 }));
-      svg.append(s('text', { x: kx(0, 41), y: ky(0, 41) + e, class: 'plan-text', 'font-size': e * 3.4, 'text-anchor': 'middle' }, l({ de: 'Schule', en: 'School' })));
+      svg.append(s('text', { x: kx(0, 41), y: ky(0, 41) + e, class: 'plan-text', 'font-size': schrift, 'text-anchor': 'middle' }, l({ de: 'Schule', en: 'School' })));
     }
-    if (sicht === 'eg') svg.append(s('path', { d: haus(), fill: '#fbf3e2', stroke: '#17324a', 'stroke-width': 0.5 }));
+    if (sicht !== 'umgebung') svg.append(s('path', { d: haus(sicht === 'eg'), fill: '#fbf3e2', stroke: '#17324a', 'stroke-width': 1.6 / massstab }));
+    // Name im Raum: weicht dem eigenen Standort und dem Ziel aus und fällt weg, wenn er breiter ist als der Raum. In der Liste daneben stehen alle.
+    const ziel = sp.geschichte.ziel(ort).ort, zeichen: number[][] = [[ort.x, ort.y, ort.z], ...(ziel ? [ziel] : [])].filter((p) => stockwerk(p[1]) === (sicht === 'og2' ? 2 : sicht === 'og1' ? 1 : 0)).map((p) => [kx(p[0], p[2]), ky(p[0], p[2])]);
+    const beschrifte = (text: SVGTextElement, breite: number, hoehe: number, daneben?: () => [number, number, 'start' | 'end']) => {
+      const lang = text.getComputedTextLength(), x = Number(text.getAttribute('x')), y = Number(text.getAttribute('y'));
+      if (sicht !== 'umgebung' && lang > breite * 1.04) {
+        if (!daneben) { text.remove(); return; }
+        const [nx, ny, anker] = daneben(); text.setAttribute('x', String(nx)); text.setAttribute('y', String(ny)); text.setAttribute('text-anchor', anker); svg.append(text); return;
+      }
+      const stoert = (cy: number) => zeichen.some(([a, b]) => Math.abs(a - x) < lang / 2 + e * 2 && Math.abs(b - cy + e) < e * 3.4);
+      const platz = [0, 1, -1, 1.6, -1.6].map((k) => y + e + k * e * 3.6).find((cy) => !stoert(cy) && Math.abs(cy - y) < hoehe / 2 - e);
+      text.setAttribute('y', String(platz ?? y + e));
+    };
     for (const b of BEREICHE.filter(inSicht).sort((p, q) => groesse(q) - groesse(p))) {
       if (sicht === 'umgebung' && Math.abs(b.reise[0]) < 35 && b.id !== 'garten' && b.id !== 'stadion') continue;
       const [ax, az, bx, bz] = b.flaeche, g = s('g', { class: war(b) ? 'plan-ort' : 'plan-ort fremd', tabindex: -1 });
       g.append(s('rect', { ...rechteck(ax, az, bx, bz), rx: e * 1.2, fill: b.farbe, 'fill-opacity': b.id === 'dach' ? 0.75 : 0.26, stroke: b.farbe, 'stroke-width': e * 0.5 }));
       const mx = (ax + bx) / 2, mz = b.id === 'galerie' || b.id === 'stock2' ? 34 : b.id === 'gang' ? (quer ? 47 : 41) : (az + bz) / 2;
-      const cx = kx(mx, mz), cy = ky(mx, mz);
-      g.append(s('text', { x: cx, y: cy, class: 'plan-text', 'font-size': sicht === 'og1' ? Math.min(e * 3, 13 / l(b.kurz).length) : e * 3, 'text-anchor': 'middle' }, l(b.kurz)));
+      const name = s('text', { x: kx(mx, mz), y: ky(mx, mz), class: 'plan-text', 'font-size': schrift, 'text-anchor': 'middle' }, l(b.kurz));
+      g.append(name);
       g.addEventListener('click', () => reise(b));
       svg.append(g);
+      const f = rechteck(ax, az, bx, bz), rand = vx + vb - e;
+      // Neben den Räumen oben und der Bibliothek ist Platz für den Namen
+      const neben = (): [number, number, 'start' | 'end'] => (quer ? [f.x + f.width + e, f.y + f.height / 2 + e, 'start'] : b.stock ? (f.x + f.width + e + name.getComputedTextLength() < rand ? [f.x + f.width + e, f.y + f.height / 2 + e, 'start'] : [rand, f.y + f.height / 2 + e, 'end']) : [rand, f.y + f.height + schrift, 'end']);
+      beschrifte(name, f.width, f.height, b.stock === 1 || b.id === 'bibliothek' ? neben : undefined);
     }
     const stockPasst = (y: number) => stockwerk(y) === (sicht === 'og2' ? 2 : sicht === 'og1' ? 1 : 0);
     for (const st of sp.stationen) {
@@ -129,7 +150,6 @@ export function zeigeKarte(sp: Spielsicht) {
       svg.append(s('path', { d: `M${x} ${y - r}L${x + r} ${y}L${x} ${y + r}L${x - r} ${y}Z`, fill: sp.fortschritt.istGeloest(st.aufgabe.id) ? 'none' : '#fdf8ee', stroke: '#17324a', 'stroke-width': e * 0.25, 'pointer-events': 'none' }));
     }
     // Ziel wie der rote Wegweiser: in einem anderen Stock steht es auf dem Plan dort
-    const ziel = sp.geschichte.ziel(ort).ort;
     if (ziel && stockPasst(ziel[1]) && (sicht !== 'umgebung' || Math.abs(ziel[0]) > 35 || ziel[2] < 0 || ziel[2] > 84)) {
       const zx = kx(ziel[0], ziel[2]), zy = ky(ziel[0], ziel[2]);
       svg.append(s('circle', { cx: zx, cy: zy, r: e * 2.1, fill: 'none', stroke: '#e0483b', 'stroke-width': e * 0.7, 'pointer-events': 'none' }), s('circle', { cx: zx, cy: zy, r: e * 0.7, fill: '#e0483b', 'pointer-events': 'none' }));
@@ -139,9 +159,8 @@ export function zeigeKarte(sp: Spielsicht) {
       const grad = (quer ? -90 : 0) - (ort.blick * 180) / Math.PI;
       svg.append(s('path', { d: `M0 ${-e * 2.4}L${e * 1.7} ${e * 1.8}L0 ${e * 0.9}L${-e * 1.7} ${e * 1.8}Z`, fill: '#17324a', stroke: '#fdf8ee', 'stroke-width': e * 0.45, transform: `translate(${kx(ort.x, ort.z)} ${ky(ort.x, ort.z)}) rotate(${grad})`, 'pointer-events': 'none' }));
     }
-    svg.append(s('text', { x: vx + vb - e * 2, y: vy + e * 4.5, class: 'plan-text', 'font-size': e * 3, 'text-anchor': 'end' }, l(quer ? { de: '← Norden', en: '← North' } : { de: '↑ Norden', en: '↑ North' })));
-    bild.replaceChildren(svg);
-    liste.replaceChildren(...BEREICHE.filter((b) => (sicht === 'umgebung' ? !inSichtEg(b) && b.stock === 0 : inSicht(b))).map((b) => {
+    svg.append(s('text', { x: vx + vb - e * 2, y: vy + e * 4.5, class: 'plan-text', 'font-size': schrift, 'text-anchor': 'end' }, l(quer ? { de: '← Norden', en: '← North' } : { de: '↑ Norden', en: '↑ North' })));
+    liste.replaceChildren(el('p', 'hilfe', t().karteHilfe), ...BEREICHE.filter((b) => (sicht === 'umgebung' ? !inSichtEg(b) && b.stock === 0 : inSicht(b))).map((b) => {
       const k = knopf(l(b.name), 'ort-knopf', () => reise(b));
       k.style.setProperty('--farbe', b.farbe); k.disabled = !war(b);
       if (!war(b)) k.title = t().nochNichtDort;
@@ -150,18 +169,18 @@ export function zeigeKarte(sp: Spielsicht) {
   };
   const groesse = (b: Bereich) => (b.flaeche[2] - b.flaeche[0]) * (b.flaeche[3] - b.flaeche[1]);
   const inSichtEg = (b: Bereich) => b.stock === 0 && b.flaeche[0] > -35 && b.flaeche[2] < 35 && b.flaeche[3] - b.flaeche[1] < 60;
-  zeichne();
   w.inhalt.append(reiter, el('div', 'karte-reihe', bild, liste), el('p', 'hilfe', l({ de: 'Der vordere Teil des Erdgeschoßes ist nach dem Architektenplan gebaut. Alle anderen Räume sind nachempfunden.', en: 'The front of the ground floor follows the architects’ plan. All other rooms are only modelled loosely on the school.' })));
+  zeichne();
 }
 
 // ---------- Kapselbuch ----------
 type Buchseite = 'buch' | 'lexikon' | 'funde' | 'stand';
 export const buchName = (sp: Spielsicht) => (sp.geschichte.aktiv ? t().buch : t().notizen);
-export function zeigeJournal(sp: Spielsicht, start: Buchseite = sp.geschichte.aktiv ? 'buch' : 'stand') {
-  const w = oeffneFenster({ titel: buchName(sp), klasse: 'weit' });
+export function zeigeJournal(sp: Spielsicht, start: Buchseite = sp.geschichte.aktiv ? 'buch' : imRundgang() ? 'lexikon' : 'stand') {
+  const w = oeffneFenster({ titel: buchName(sp), klasse: 'weit', taste: 'KeyJ' });
   const reiter = el('div', 'reiter'), seite = el('div', 'journal-seite');
   reiter.setAttribute('role', 'tablist');
-  const seiten = (sp.geschichte.aktiv ? ['buch', 'lexikon', 'funde', 'stand'] : ['lexikon', 'funde', 'stand']) as Buchseite[];
+  const seiten = (sp.geschichte.aktiv ? ['buch', 'lexikon', 'funde', 'stand'] : imRundgang() ? ['lexikon', 'funde'] : ['lexikon', 'funde', 'stand']) as Buchseite[];
   const zeige = (x: Buchseite, fokus = false) => {
     reiter.replaceChildren(...seiten.map((n) => {
       const b = knopf(t()[n], n === x ? 'an' : '', () => zeige(n, true));
@@ -278,7 +297,7 @@ export const figurOffen = () => !(stand.figur as Wahl).gefragt && !(stand.figur 
 export const stufeOffen = (sp: Spielsicht) => sp.stufen && !stand.stufe && !stand.einfuehrung;
 
 /** Figureneditor. Mit erst öffnet er sich als kurze Frage vor dem ersten Start: nur Geschlecht und Alter,
- *  der Rest lässt sich aufklappen; „Überspringen“ und Schließen starten das Spiel mit einer neutralen Figur. */
+ *  der Rest lässt sich aufklappen. Wer nichts wählt, startet mit einer neutralen Figur. */
 export function zeigeFigur(sp: Spielsicht, erst?: () => void) {
   sp.figurKamera(true);
   const f = stand.figur as Wahl;
@@ -328,8 +347,8 @@ export function zeigeFigur(sp: Spielsicht, erst?: () => void) {
   const selbst = () => f.selbst ?? (f.frisur !== 'kurz');
   const start = () => { const k = kw(); if (!selbst() && k.g) { f.frisur = STARTFRISUR[k.g][k.a]; f.selbst = false; } (frisuren as HTMLElement & { male?: () => void }).male?.(); };
   const koerper = [
-    karten<Geschlecht>(l({ de: 'Geschlecht', en: 'Gender' }), GESCHLECHTER.map(([id, name]) => [id, l(name)]), () => kw().g, (g) => { f.koerper = koerperFuer(g, kw().a); f.ohne = false; start(); }, 'gross'),
-    karten<Altersstufe>(l({ de: 'Alter', en: 'Age' }), ALTERSSTUFEN.map(([id, name]) => [id, l(name)]), () => kw().a, (a) => { f.ohne = kw().g === null; f.koerper = koerperFuer(kw().g ?? 'd', a); start(); }, 'gross'),
+    karten<Geschlecht>(l({ de: 'Geschlecht', en: 'Gender' }), GESCHLECHTER.map(([id, name]) => [id, l(name)]), () => kw().g, (g) => { f.koerper = koerperFuer(g, kw().a); f.ohne = false; start(); (koerper[1] as HTMLElement & { male?: () => void }).male?.(); }, 'gross'),
+    karten<Altersstufe>(l({ de: 'Alter', en: 'Age' }), ALTERSSTUFEN.map(([id, name]) => [id, l(name)]), () => (f.koerper ? kw().a : null), (a) => { f.ohne = kw().g === null; f.koerper = koerperFuer(kw().g ?? 'd', a); start(); }, 'gross'),
   ];
   // Wer nur das Alter umstellt, hat damit kein Geschlecht gewählt: Die neutrale Figur gibt es in beiden Größen (f.ohne merkt sich das).
   const frisuren = karten(x.frisur, FRISUREN.map((h): [string, string] => [h, l(FRISURNAMEN[h])]), () => f.frisur, (h) => { f.frisur = h; f.selbst = true; });
@@ -347,16 +366,13 @@ export function zeigeFigur(sp: Spielsicht, erst?: () => void) {
     const auf = knopf(l({ de: 'Aussehen anpassen', en: 'Change the look' }), 'still', () => { mehr.hidden = !mehr.hidden; auf.setAttribute('aria-expanded', String(!mehr.hidden)); if (!mehr.hidden) (mehr.querySelector('button') as HTMLElement | null)?.focus(); }, 'figur');
     auf.setAttribute('aria-expanded', 'false');
     w.inhalt.append(
-      ...(mitStufe ? [stufenFrage(), el('p', 'hilfe', t().stufenOhne)] : []),
-      el('p', 'figur-vorspann', l({ de: 'Wie soll deine Figur aussehen? Alle Frisuren und alle Kleider passen zu jeder Figur.', en: 'What should your character look like? Every hairstyle and all clothes go with every character.' })),
+      ...(mitStufe ? [stufenFrage(), el('h3', '', l({ de: 'Deine Figur', en: 'Your character' }))] : []),
       ...koerper,
-      el('p', 'hilfe', l({ de: 'Ohne Auswahl bekommst du eine neutrale Figur. Ändern kannst du alles später im Menü unter „Figur“. Die Wahl bleibt auf diesem Gerät.', en: 'If you do not choose, you get a neutral character. You can change everything later in the menu under “Character”. Your choice stays on this device.' })),
-      auf, mehr);
-    w.fuss.append(
-      knopf(l({ de: 'Überspringen', en: 'Skip' }), '', w.schliessen),
+      el('p', 'hilfe', mitStufe ? t().stufenOhne : l({ de: 'Im Menü kannst du alles später ändern.', en: 'You can change everything later in the menu.' })), mehr);
+    w.fuss.append(auf,
       knopf(l({ de: 'Los geht’s', en: 'Let’s go' }), 'haupt', w.schliessen));
     // Zuerst die Frage nach der Schulstufe, sonst das Gewählte. Ist noch nichts gewählt, liest die Sprachausgabe das Fenster vor.
-    requestAnimationFrame(() => ((w.inhalt.querySelector('button[aria-pressed="true"]') ?? (mitStufe ? w.inhalt.querySelector('button') : w.wurzel.querySelector('.fenster'))) as HTMLElement | null)?.focus({ preventScroll: true }));
+    requestAnimationFrame(() => ((mitStufe ? w.inhalt.querySelector('button') : w.inhalt.querySelector('button[aria-pressed="true"]') ?? w.wurzel.querySelector('.fenster')) as HTMLElement | null)?.focus({ preventScroll: true }));
     return;
   }
   w.inhalt.append(...koerper, ...aussehen);
@@ -377,8 +393,8 @@ export function zeigeHilfe(sp: Spielsicht) {
   w.inhalt.append(
     el('dl', 'tasten-liste', ...(sp.touch() ? touch : pc).flatMap(([a, b]) => [el('dt', '', a), el('dd', '', b)])),
     el('h3', '', l({ de: 'So funktioniert es', en: 'How it works' })),
-    el('p', '', !sp.geschichte.aktiv ? t().hilfeFrei : sp.geschichte.eigenes ? t().hilfeQuest : t().hilfeGeschichte),
-    el('p', '', t().hilfePunkte),
+    el('p', '', imRundgang() ? t().hilfeUmschauen : !sp.geschichte.aktiv ? t().hilfeFrei : sp.geschichte.eigenes ? t().hilfeQuest : t().hilfeGeschichte),
+    ...(imRundgang() ? [] : [el('p', '', t().hilfePunkte)]),
     el('p', 'hilfe', t().hilfeDaten),
   );
   w.fuss.append(knopf(t().fertig, 'haupt', w.schliessen));
@@ -448,14 +464,15 @@ export function zeigeMitnehmen(sp: Spielsicht) {
 export function zeigeMenue(sp: Spielsicht) {
   const w = oeffneFenster({ titel: t().menue, klasse: 'schmal' });
   const punkt = (name: string, sym: Symbolname, f: () => void) => knopf(name, 'menuepunkt', () => { w.schliessen(); f(); }, sym);
-  const x = t();
+  const x = t(), frei = imRundgang();
+  requestAnimationFrame(() => (w.inhalt.querySelector('.menuepunkt') as HTMLElement | null)?.focus({ preventScroll: true }));
   w.inhalt.append(
     el('div', 'menue-liste',
-      punkt(x.weiterspielen, 'raute', () => {}), punkt(buchName(sp), 'journal', () => zeigeJournal(sp)), punkt(x.karte, 'karte', () => zeigeKarte(sp)),
+      punkt(frei ? x.umschauenWeiter : x.weiterspielen, 'raute', () => {}), ...(frei ? [punkt(x.mitAufgaben, 'haken', sp.mitAufgaben)] : []), punkt(buchName(sp), 'journal', () => zeigeJournal(sp)), punkt(x.karte, 'karte', () => zeigeKarte(sp)),
       punkt(x.figur, 'figur', () => zeigeFigur(sp)), punkt(x.foto, 'foto', sp.foto), punkt(x.einstellungen, 'regler', () => zeigeEinstellungen(sp)),
-      punkt(x.abschluss, 'code', () => zeigeCode(sp)), punkt(x.mitnehmen, 'mitnehmen', () => zeigeMitnehmen(sp)), punkt(x.hilfe, 'hilfe', () => zeigeHilfe(sp)),
+      ...(frei ? [] : [punkt(x.abschluss, 'code', () => zeigeCode(sp)), punkt(x.mitnehmen, 'mitnehmen', () => zeigeMitnehmen(sp))]), punkt(x.hilfe, 'hilfe', () => zeigeHilfe(sp)),
       punkt(x.sprache, 'sprache', () => setzeSprache(sprache() === 'de' ? 'en' : 'de')),
-      punkt(x.neustart, 'neu', () => frage(x.neustart, sp.paket === 'abenteuer' || istQuestPaket(sp.paket) ? x.neustartFrage : x.neustartPaket(paketName(sp.paket)), x.neustart, sp.neustart))),
+      ...(frei ? [] : [punkt(x.neustart, 'neu', () => frage(x.neustart, sp.paket === 'abenteuer' || istQuestPaket(sp.paket) ? x.neustartFrage : x.neustartPaket(paketName(sp.paket)), x.neustart, sp.neustart))])),
   );
 }
 

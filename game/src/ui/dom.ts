@@ -59,7 +59,7 @@ export interface Fenster {
   fuss: HTMLElement;
   schliessen: () => void;
 }
-const stapel: { schliessen: () => void; wurzel: HTMLElement; zubar: boolean }[] = [];
+const stapel: { schliessen: () => void; wurzel: HTMLElement; zubar: boolean; taste?: string }[] = [];
 let beiWechsel: (offen: boolean) => void = () => {};
 export const setzeFensterWechsel = (f: (offen: boolean) => void) => { beiWechsel = f; };
 export const fensterOffen = () => stapel.length > 0;
@@ -72,6 +72,15 @@ document.addEventListener('keydown', (e) => {
   // Eine gehaltene Taste löst keinen Knopf aus, der gerade erst unter ihr aufgegangen ist
   if (e.repeat && (e.key === 'Enter' || e.key === ' ') && e.target instanceof HTMLButtonElement) { e.preventDefault(); return; }
   if (e.key === 'Escape' && f.zubar) { e.stopPropagation(); e.preventDefault(); f.schliessen(); return; }
+  // Dieselbe Taste, die Karte oder Buch geöffnet hat, schließt sie auch
+  if (f.taste && e.code === f.taste && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) { e.stopPropagation(); e.preventDefault(); f.schliessen(); return; }
+  // Menülisten (Menü, Lift): mit den Pfeilen oder W und S durchgehen
+  const liste = f.wurzel.querySelector('.menue-liste'), d = e.key === 'ArrowDown' || e.code === 'KeyS' ? 1 : e.key === 'ArrowUp' || e.code === 'KeyW' ? -1 : 0;
+  if (liste && d && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    const k = [...liste.querySelectorAll<HTMLElement>('button:not(:disabled)')], i = k.indexOf(document.activeElement as HTMLElement);
+    e.preventDefault(); k[i < 0 ? (d > 0 ? 0 : k.length - 1) : (i + d + k.length) % k.length]?.focus();
+    return;
+  }
   if (e.key !== 'Tab') return;
   const ziele = [...f.wurzel.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], summary, audio[controls], video[controls], [tabindex="0"]')]
     .filter((x) => !(x as HTMLButtonElement).disabled && x.offsetParent !== null && (x.tagName === 'SUMMARY' || !x.closest('details:not([open])')));
@@ -82,7 +91,7 @@ document.addEventListener('keydown', (e) => {
   else if (!e.shiftKey && jetzt === letzte) { erste.focus(); e.preventDefault(); }
 }, true);
 
-export function oeffneFenster(o: { titel: string; unter?: string; klasse?: string; beiZu?: () => void; zubar?: boolean; /** false hält das Fenster offen, zum Beispiel für eine Rückfrage */ vorZu?: () => boolean }): Fenster {
+export function oeffneFenster(o: { titel: string; unter?: string; klasse?: string; beiZu?: () => void; zubar?: boolean; /** Taste, die das Fenster auch wieder schließt, z. B. „KeyM“ */ taste?: string; /** false hält das Fenster offen, zum Beispiel für eine Rückfrage */ vorZu?: () => boolean }): Fenster {
   const zurueck = document.activeElement as HTMLElement | null;
   const hinter = el('div', `fenster-hintergrund ${o.klasse ?? ''}`);
   const f = el('div', 'fenster');
@@ -109,10 +118,14 @@ export function oeffneFenster(o: { titel: string; unter?: string; klasse?: strin
   }
   f.append(kopf, inhalt, fuss);
   hinter.append(f);
+  // Der Klick, dessen Druck noch der Welt oder dem Fenster davor galt, löst hier nichts aus
+  const auf = performance.now(); let gedrueckt = false;
+  hinter.addEventListener('pointerdown', () => { gedrueckt = true; }, true);
+  hinter.addEventListener('click', (e) => { if (!gedrueckt && e.detail > 0 && performance.now() - auf < 450) { e.preventDefault(); e.stopPropagation(); } }, true);
   // Ein Klick daneben nimmt dem Fenster nicht den Fokus
   hinter.addEventListener('mousedown', (e) => { if (e.target === hinter) e.preventDefault(); });
   document.body.append(hinter);
-  stapel.push({ schliessen, wurzel: f, zubar: o.zubar !== false });
+  stapel.push({ schliessen, wurzel: f, zubar: o.zubar !== false, taste: o.taste });
   beiWechsel(true);
   klang.oeffnen();
   requestAnimationFrame(() => { if (offen && !f.contains(document.activeElement)) f.focus({ preventScroll: true }); });

@@ -252,7 +252,7 @@ function seite(pan: number): AudioNode | null { if (!ctx) return null; const p =
  * Sprechen ohne Wörter: eine Stimmlippenquelle durch drei wandernde Resonanzen (Vokale), in Silben und Sätze mit Pausen geteilt.
  * Nichts davon ist aufgenommen, und zu verstehen ist auch nichts.
  */
-function murmle(sr: number, dauer: number, f0: number, rohr: number): Float32Array {
+function* murmle(sr: number, dauer: number, f0: number, rohr: number): Generator<undefined, Float32Array> {
   const n = Math.floor(sr * dauer), d = new Float32Array(n), VOKALE = [[730, 1150, 2500], [480, 1850, 2500], [310, 2200, 2900], [470, 860, 2400], [330, 780, 2300], [560, 1400, 2450]], z = Math.random;
   const y1 = [0, 0, 0], y2 = [0, 0, 0], a1 = [0, 0, 0], a2 = [0, 0, 0], g = [0, 0, 0], akt = [...VOKALE[0]], staerke = [1, 0.55, 0.22]; let i = Math.floor(sr * (0.1 + z() * 0.5)), ph = 0, laut = 0;
   while (i < n - sr * 0.3) {
@@ -267,6 +267,7 @@ function murmle(sr: number, dauer: number, f0: number, rohr: number): Float32Arr
         for (let j = 0; j < 3; j++) { const y = g[j] * q + a1[j] * y1[j] + a2[j] * y2[j]; y2[j] = y1[j]; y1[j] = y; o += y; }
         d[i] = o * Math.max(0, laut);
       }
+      yield; // nach jeder Silbe darf das Bild dazwischen
     }
     i += Math.floor(sr * (0.25 + z() * z() * 1.3)); laut = 0;
   }
@@ -289,7 +290,13 @@ function baueStimmen() {
   };
   const eine = (i: number) => {
     if (i === ARTEN.length) { fertig(); return; }
-    const [dauer, f0, rohr] = ARTEN[i], d = murmle(SR, dauer, f0, rohr), b = c.createBuffer(1, d.length, SR); b.copyToChannel(d, 0); puffer.push(b); setTimeout(eine, 160, i + 1);
+    const [dauer, f0, rohr] = ARTEN[i], m = murmle(SR, dauer, f0, rohr);
+    const weiter = () => {
+      const t = performance.now(); let s = m.next(); while (!s.done && performance.now() - t < 3) s = m.next();
+      if (!s.done) { setTimeout(weiter, 30); return; }
+      const d = s.value, b = c.createBuffer(1, d.length, SR); b.copyToChannel(d, 0); puffer.push(b); setTimeout(eine, 60, i + 1);
+    };
+    weiter();
   };
   setTimeout(eine, 900, 0);
 }

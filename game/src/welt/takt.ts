@@ -207,7 +207,7 @@ export class Takt {
     return false;
   }
   private setze(s: Statist, p: Platz) {
-    s.platz = p; p.wer = s; s.gang = null; s.frisch = 45; s.f.blick = undefined; rede(s.f, false);
+    s.platz = p; p.wer = s; s.gang = null; s.frisch = 45; s.f.blick = undefined; rede(s.f, false); if (p.tun === 'lehrt') p.gruppe.uhr = 0.6;
     s.f.gruppe.position.set(p.x, p.sitz ? p.y + p.sitz - SITZ : p.y, p.z); s.f.gruppe.rotation.y = p.n;
     haltung(s.f, p.sitz || p.tun === 'ball' || p.tun === 'lehrt' ? 'stehen' : (['arme', 'stehen', 'handy'] as const)[(p.rang + s.nr) % 3]);
   }

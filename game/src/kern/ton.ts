@@ -1,6 +1,7 @@
-// Alle Klänge entstehen live im Browser (Web Audio), es werden keine Dateien geladen.
+// Schritte, Ball, Krähen und Stimmengewirr sind echte Aufnahmen (CC0, Quellen in public/ton/QUELLEN.md) und laden erst nach dem Start.
+// Töne der Oberfläche, Musik und die übrigen kleinen Geräusche entstehen im Browser (Web Audio).
 
-import { stand } from './stand';
+import { jahreszeit, stand } from './stand';
 
 let ctx: AudioContext | null = null;
 let effekte: GainNode;
@@ -56,7 +57,8 @@ export function tonStart() {
   lautstaerke();
   raumSchleife();
   vogelSchleife();
-  baueStimmen();
+  for (const n of ['lino', 'parkett', 'stein', 'schnee', 'ball']) void probe(n);
+  void baueStimmen(); mischeBetten();
 }
 
 export function lautstaerke() {
@@ -65,7 +67,41 @@ export function lautstaerke() {
   musik.gain.setTargetAtTime(stand.einst.musik * 0.6, ctx.currentTime, 0.2);
 }
 
-export function setzeInnen(i: boolean) { if (i !== innen) { innen = i; mischeRaum(); } }
+// ---------- Aufnahmen ----------
+const PROBEN = new Map<string, Promise<AudioBuffer | null>>(), FERTIG = new Map<string, AudioBuffer>();
+/** Lädt eine Aufnahme einmal. null, wenn sie nicht ankommt: Dann bleibt es beim erzeugten Klang oder still. */
+function probe(n: string): Promise<AudioBuffer | null> {
+  let p = PROBEN.get(n);
+  if (!p) { p = fetch(`${import.meta.env.BASE_URL}ton/${n}.mp3`).then((a) => { if (!a.ok) throw new Error(n); return a.arrayBuffer(); }).then((d) => ctx!.decodeAudioData(d)).then((b) => { FERTIG.set(n, b); return b; }).catch(() => null); PROBEN.set(n, p); }
+  return p;
+}
+/** Die Schleifen haben am Ende ihre erste halbe Sekunde noch einmal: So bleibt die Naht auch bei verschobenem Dateianfang unhörbar */
+function schleife(c: AudioContext, b: AudioBuffer) { const s = c.createBufferSource(); s.buffer = b; s.loop = true; s.loopStart = 0.2; s.loopEnd = 0.2 + Math.floor(b.duration - 0.45); return s; }
+const zuletzt = new Map<string, number>();
+/** Spielt eine von mehreren kurzen Aufnahmen (Plätze zu 0,5 s), nie zweimal dieselbe hintereinander */
+function einzeln(n: string, laut: number, ziel: AudioNode = effekte, tempo = 0.97 + Math.random() * 0.06): boolean {
+  const b = FERTIG.get(n); if (!ctx || !b) return false;
+  const m = Math.floor(b.duration / 0.5), alt = zuletzt.get(n) ?? -1; let k = Math.floor(Math.random() * m); if (k === alt) k = (k + 1) % m; zuletzt.set(n, k);
+  const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.playbackRate.value = tempo; g.gain.value = laut * (0.88 + Math.random() * 0.24); s.connect(g); g.connect(ziel); s.start(0, k * 0.5, 0.49); return true;
+}
+/** Klangbetten: ferne Stimmen im Haus, Schulhof in der Pause, Krähen über dem Park. Jedes lädt erst, wenn man es braucht. */
+const BETTEN = new Map<string, GainNode | null>();
+let betrieb: 'stunde' | 'pause' | 'aus' = 'aus', bettLaut = 1;
+function mischeBetten() {
+  if (!ctx) return;
+  const kalt = jahreszeit() === 'winter' || jahreszeit() === 'herbst', soll: Record<string, number> = {
+    fern: innen && betrieb === 'stunde' ? 0.16 * bettLaut : 0, hof: !innen && betrieb === 'pause' ? 0.14 * bettLaut : 0, kraehen: !innen && kalt && stand.einst.zeit !== 'nacht' ? 0.22 * bettLaut : 0,
+  };
+  for (const [n, v] of Object.entries(soll)) {
+    const g = BETTEN.get(n); if (g) { g.gain.setTargetAtTime(v, ctx.currentTime, 0.8); continue; }
+    if (g === null || !v) continue; BETTEN.set(n, null);
+    void probe(n).then((b) => { if (!b || !ctx) return; const s = schleife(ctx, b), z = ctx.createGain(); z.gain.value = 0; s.connect(z); z.connect(umgebung); s.start(0, Math.random() * (b.duration - 1)); BETTEN.set(n, z); mischeBetten(); });
+  }
+}
+/** Was in der Schule gerade los ist; alles = leiser bei offenen Fenstern */
+export function setzeBetrieb(p: 'stunde' | 'pause' | 'aus', alles: number) { if (p !== betrieb || alles !== bettLaut) { betrieb = p; bettLaut = alles; mischeBetten(); } }
+
+export function setzeInnen(i: boolean) { if (i !== innen) { innen = i; mischeRaum(); mischeBetten(); } }
 function mischeRaum() {
   if (!ctx) return;
   const t0 = ctx.currentTime;
@@ -169,6 +205,7 @@ export const klang = {
   /** Tippgeräusch für Untertitel, Tonhöhe je Person */
   wort: (hoehe = 1) => ton(210 * hoehe, 0.035, { typ: 'sine', laut: 0.02, an: 0.004 }),
   schritt: (auf: Untergrund = 'lino', staerke = 1) => {
+    const datei = { lino: 'lino', holz: 'parkett', stein: 'stein', gras: jahreszeit() === 'winter' ? 'schnee' : '' }[auf]; if (datei && einzeln(datei, 0.42 * staerke)) return;
     const [f, q, laut, dauer, tief] = ({ lino: [1150, 0.9, 0.07, 0.06, 105], holz: [620, 1.4, 0.11, 0.08, 82], stein: [1900, 0.6, 0.05, 0.06, 90], gras: [3200, 0.4, 0.035, 0.12, 0] } as const)[auf];
     const v = 0.88 + Math.random() * 0.24;
     rauschen(dauer, laut * staerke, f * v, q);
@@ -194,6 +231,8 @@ export const klang = {
   },
 };
 
+/** Eine Aufnahme von vorne bis hinten */
+function einzelnGanz(n: string, laut: number) { const b = FERTIG.get(n); if (!ctx || !b) return; const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; g.gain.value = laut; s.connect(g); g.connect(effekte); s.start(); }
 const nachher = (ms: number, f: () => void) => { setTimeout(f, ms); };
 /** Geräusche für Bus, Tiere und die vielen kleinen Aktionen in der Welt */
 export const laut = {
@@ -228,7 +267,7 @@ export const laut = {
   klatsch: () => rauschen(0.09, 0.22, 1700, 0.7),
   applaus: () => { for (let i = 0; i < 34; i++) nachher(Math.random() * 1500, () => rauschen(0.05, 0.05, 1200 + Math.random() * 1500, 0.8)); },
   summen: () => { for (let i = 0; i < 5; i++) ton(205 + (i % 2) * 22, 0.32, { typ: 'sawtooth', laut: 0.02, ab: i * 0.24, an: 0.08, ende: 190 + (i % 3) * 24 }); },
-  kraechz: () => { for (const ab of [0, 0.36]) { ton(640, 0.24, { typ: 'sawtooth', laut: 0.045, ab, ende: 420, an: 0.02 }); nachher(ab * 1000, () => rauschen(0.22, 0.05, 1500, 1.2)); } },
+  kraechz: () => { if (FERTIG.has('kraehe')) { einzelnGanz('kraehe', 0.35); return; } void probe('kraehe'); for (const ab of [0, 0.36]) { ton(640, 0.24, { typ: 'sawtooth', laut: 0.045, ab, ende: 420, an: 0.02 }); nachher(ab * 1000, () => rauschen(0.22, 0.05, 1500, 1.2)); } },
   zwitscher: () => { for (let i = 0; i < 9; i++) ton(3000 + Math.random() * 1500, 0.06, { typ: 'sine', laut: 0.03, ab: i * 0.05, ende: 2600 }); },
   fluegel: () => { for (let i = 0; i < 8; i++) nachher(i * 55, () => rauschen(0.05, 0.07, 900, 0.8)); },
   metall: () => { ton(523, 0.7, { typ: 'triangle', laut: 0.07 }); ton(1410, 0.4, { typ: 'sine', laut: 0.04 }); },
@@ -237,7 +276,7 @@ export const laut = {
   fanfare: () => ['G4', 'C5', 'E5', 'G5'].forEach((n, i) => ton(frequenz(n), i === 3 ? 0.6 : 0.16, { typ: 'square', laut: 0.03, ab: i * 0.14 })),
   schwung: () => rauschen(0.35, 0.09, 700, 0.6),
   /** Ball springt auf: dumpfer Schlag mit kurzem Nachklang aus der Richtung pan (-1 links bis 1 rechts) */
-  prall: (staerke = 1, pan = 0) => { const z = seite(pan); if (z) { ton(138, 0.13, { typ: 'sine', laut: 0.2 * staerke, ende: 74, an: 0.003, ziel: z }); ton(415, 0.05, { typ: 'triangle', laut: 0.03 * staerke, ende: 300, an: 0.002, ziel: z }); } },
+  prall: (staerke = 1, pan = 0) => { const z = seite(pan); if (z && !einzeln('ball', 0.9 * staerke, z)) { ton(138, 0.13, { typ: 'sine', laut: 0.2 * staerke, ende: 74, an: 0.003, ziel: z }); ton(415, 0.05, { typ: 'triangle', laut: 0.03 * staerke, ende: 300, an: 0.002, ziel: z }); } },
 };
 
 // ---------- Menschen: Stimmengewirr und fremde Schritte ----------
@@ -248,57 +287,16 @@ const sprecher: Sprecher[] = [];
 let gemurmel: { g: GainNode; p: StereoPannerNode } | null = null;
 function seite(pan: number): AudioNode | null { if (!ctx) return null; const p = ctx.createStereoPanner(); p.pan.value = pan; p.connect(effekte); return p; }
 
-/**
- * Sprechen ohne Wörter: eine Stimmlippenquelle durch drei wandernde Resonanzen (Vokale), in Silben und Sätze mit Pausen geteilt.
- * Nichts davon ist aufgenommen, und zu verstehen ist auch nichts.
- */
-function* murmle(sr: number, dauer: number, f0: number, rohr: number): Generator<undefined, Float32Array> {
-  const n = Math.floor(sr * dauer), d = new Float32Array(n), VOKALE = [[730, 1150, 2500], [480, 1850, 2500], [310, 2200, 2900], [470, 860, 2400], [330, 780, 2300], [560, 1400, 2450]], z = Math.random;
-  const y1 = [0, 0, 0], y2 = [0, 0, 0], a1 = [0, 0, 0], a2 = [0, 0, 0], g = [0, 0, 0], akt = [...VOKALE[0]], staerke = [1, 0.55, 0.22]; let i = Math.floor(sr * (0.1 + z() * 0.5)), ph = 0, laut = 0;
-  while (i < n - sr * 0.3) {
-    const silben = 4 + Math.floor(z() * 9), hoch = f0 * (0.94 + z() * 0.16);
-    for (let s = 0; s < silben && i < n - sr * 0.25; s++) {
-      const L = Math.floor(sr * (0.11 + z() * 0.1) * (s === silben - 1 ? 1.5 : 1)), v = VOKALE[Math.floor(z() * 6)], betont = z() < 0.35 ? 1 : 0.62, ton0 = hoch * (1.1 - (0.24 * s) / silben) * (betont > 0.9 ? 1.09 : 1), zisch = z() < 0.3 ? Math.floor(sr * 0.035) : 0;
-      for (let k = 0; k < L && i < n; k++, i++) {
-        if (k % 32 === 0) for (let j = 0; j < 3; j++) { akt[j] += (v[j] * rohr - akt[j]) * 0.16; const r = Math.exp((-Math.PI * (70 + j * 45)) / sr); a1[j] = 2 * r * Math.cos((2 * Math.PI * akt[j]) / sr); a2[j] = -r * r; g[j] = (1 - r) * staerke[j]; }
-        const t = k / L; laut += ((zisch && k < zisch ? 0.12 : Math.sin(Math.PI * Math.min(1, t * 1.15 + 0.08)) * betont) - laut) * 0.004;
-        ph += (ton0 * (1 + 0.012 * Math.sin(i * 0.0016))) / sr; if (ph > 1) ph -= 1;
-        const q = (ph < 0.6 ? Math.sin((ph / 0.6) * Math.PI) ** 2 - 0.5 : -0.5) * 0.8 + (z() - 0.5) * 0.12 + (zisch && k < zisch ? (z() - 0.5) * 0.5 : 0); let o = 0;
-        for (let j = 0; j < 3; j++) { const y = g[j] * q + a1[j] * y1[j] + a2[j] * y2[j]; y2[j] = y1[j]; y1[j] = y; o += y; }
-        d[i] = o * Math.max(0, laut);
-      }
-      yield; // nach jeder Silbe darf das Bild dazwischen
-    }
-    i += Math.floor(sr * (0.25 + z() * z() * 1.3)); laut = 0;
+/** Echte Stimmen aus Schulgang und Speisesaal (CC0), gefiltert: Man hört, dass geredet wird, aber nicht was. Alles beginnt stumm. */
+async function baueStimmen() {
+  const c = ctx!, [nah, weit] = await Promise.all([probe('speise'), probe('gang')]); if (!nah || !weit) return;
+  const quelle = (b: AudioBuffer, ziel: AudioNode) => { const s = schleife(c, b); s.connect(ziel); s.start(0, Math.random() * (b.duration - 1)); };
+  for (let i = 0; i < 4; i++) {
+    const g = c.createGain(), f = c.createBiquadFilter(), p = c.createStereoPanner(); g.gain.value = 0; f.type = 'lowpass'; f.frequency.value = 1700; f.Q.value = 0.4;
+    f.connect(g); g.connect(p); p.connect(umgebung); quelle(nah, f); sprecher.push({ id: -1, tief: false, g, f, p, stillSeit: -9 });
   }
-  let m = 0; for (let k = 0; k < n; k++) m = Math.max(m, Math.abs(d[k])); if (m > 0) for (let k = 0; k < n; k++) d[k] *= 0.8 / m;
-  return d;
-}
-/** Rechnet die Stimmen nach dem Start häppchenweise und hängt sie an ihre Regler. Alles beginnt stumm. */
-function baueStimmen() {
-  const c = ctx!, SR = 22050, puffer: AudioBuffer[] = [], ARTEN: [number, number, number][] = [[7.3, 258, 1.16], [8.9, 226, 1.1], [6.7, 281, 1.2], [9.7, 205, 1.05], [10.3, 138, 0.93]];
-  const quelle = (b: AudioBuffer, ziel: AudioNode, tempo: number) => { const s = c.createBufferSource(); s.buffer = b; s.loop = true; s.playbackRate.value = tempo; s.connect(ziel); s.start(0, Math.random() * b.duration); };
-  const fertig = () => {
-    for (let i = 0; i < 5; i++) {
-      const tief = i === 4, g = c.createGain(), f = c.createBiquadFilter(), p = c.createStereoPanner(); g.gain.value = 0; f.type = 'lowpass'; f.frequency.value = 1700; f.Q.value = 0.4;
-      f.connect(g); g.connect(p); p.connect(umgebung); quelle(puffer[tief ? 4 : i], f, 1); if (!tief) quelle(puffer[(i + 1) % 4], f, 0.94); // zu zweit klingt es nach einem Gespräch
-      sprecher.push({ id: -1, tief, g, f, p, stillSeit: -9 });
-    }
-    // Weiter weg verschwimmt alles zu einem Gemurmel
-    const g = c.createGain(), f = c.createBiquadFilter(), p = c.createStereoPanner(); g.gain.value = 0; f.type = 'lowpass'; f.frequency.value = 760; f.Q.value = 0.3; f.connect(g); g.connect(p); p.connect(umgebung);
-    for (let i = 0; i < 4; i++) { quelle(puffer[i], f, 0.88); quelle(puffer[i], f, 1.07); } gemurmel = { g, p };
-  };
-  const eine = (i: number) => {
-    if (i === ARTEN.length) { fertig(); return; }
-    const [dauer, f0, rohr] = ARTEN[i], m = murmle(SR, dauer, f0, rohr);
-    const weiter = () => {
-      const t = performance.now(); let s = m.next(); while (!s.done && performance.now() - t < 3) s = m.next();
-      if (!s.done) { setTimeout(weiter, 30); return; }
-      const d = s.value, b = c.createBuffer(1, d.length, SR); b.copyToChannel(d, 0); puffer.push(b); setTimeout(eine, 60, i + 1);
-    };
-    weiter();
-  };
-  setTimeout(eine, 900, 0);
+  const g = c.createGain(), f = c.createBiquadFilter(), p = c.createStereoPanner(); g.gain.value = 0; f.type = 'lowpass'; f.frequency.value = 2400; f.Q.value = 0.3; f.connect(g); g.connect(p); p.connect(umgebung);
+  quelle(weit, f); gemurmel = { g, p };
 }
 /** Wer gerade wo spricht; viele = 0 bis 1, wie voll es rundherum ist; alles = Gesamtregler (leiser bei offenen Fenstern). Etwa fünfmal in der Sekunde rufen. */
 export function setzeStimmen(liste: Stimme[], viele: number, panViele: number, alles = 1) {
@@ -313,11 +311,12 @@ export function setzeStimmen(liste: Stimme[], viele: number, panViele: number, a
   }
   gemurmel.g.gain.setTargetAtTime(viele * alles * GEMURMEL, t0, 0.6); gemurmel.p.pan.setTargetAtTime(panViele, t0, 0.4);
 }
-const STIMME = 0.18, GEMURMEL = 0.12;
+const STIMME = 0.42, GEMURMEL = 0.4;
 let trittPuffer: AudioBuffer | null = null;
 /** Schritt einer anderen Person */
 export function fremderSchritt(imHaus: boolean, staerke: number, pan: number) {
   if (!ctx || staerke < 0.03) return;
+  if (FERTIG.has(imHaus ? 'lino' : 'stein')) { einzeln(imHaus ? 'lino' : 'stein', 0.4 * staerke, seite(pan)!); return; }
   if (!trittPuffer) { const n = Math.floor(ctx.sampleRate * 0.07); trittPuffer = ctx.createBuffer(1, n, ctx.sampleRate); const d = trittPuffer.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2; }
   const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), z = seite(pan)!; s.buffer = trittPuffer; s.playbackRate.value = 0.85 + Math.random() * 0.3; f.type = 'bandpass'; f.frequency.value = imHaus ? 980 : 1700; f.Q.value = 0.8; g.gain.value = 0.075 * staerke; s.connect(f); f.connect(g); g.connect(z); s.start();
 }

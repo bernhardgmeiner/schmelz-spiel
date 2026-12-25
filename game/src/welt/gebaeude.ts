@@ -160,9 +160,9 @@ function gang(b: Bauer) {
   }
 }
 
-/** Türkise Kletterwand mit Griffen und blauer Matte am Westgiebel */
+/** Türkise Boulderwand mit Griffen und blauer Matte am hinteren Westgiebel (Richtung Sportplatz, laut Bernhard 26.12.2026) */
 function kletterwand(b: Bauer, r: () => number) {
-  const x = -34, z = 3.65; b.box(x - 0.09, 0.32, z, 0.18, 3.85, 6.7, 0x4a909a, { stoff: 'beton', verlauf: false });
+  const x = -34, z = 40.25; b.box(x - 0.09, 0.32, z, 0.18, 3.85, 6.7, 0x4a909a, { stoff: 'beton', verlauf: false });
   for (let i = 1; i < 5; i++) b.box(x - 0.185, 0.32, z - 3.35 + i * 1.34, 0.01, 3.85, 0.02, 0x1f7f8a, { ...deko, schatten: false }); b.box(x - 0.185, 2.2, z, 0.01, 0.02, 6.7, 0x1f7f8a, { ...deko, schatten: false });
   const F = [0xe0483b, 0xf6c92f, 0x4fa35f, 0xf3ede0, 0xe0633c, 0x6a57a8, 0xf4a9b8];
   for (let i = 0; i < 120; i++) b.kugel(x - 0.2, 0.7 + r() * 3.3, z - 3.15 + r() * 6.3, 0.05 + r() * 0.05, F[Math.floor(r() * 7)], { ...deko, sx: 0.75, sy: 0.7 + r() * 0.5, sz: 0.8 + r() * 0.7, fein: 0 });

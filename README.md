@@ -70,9 +70,9 @@ grg15-spiel-handoff/            Originalmodell, Texturen, Vorschaubilder
 
 ## Credits
 
-Schriften: Bricolage Grotesque und Atkinson Hyperlegible (SIL Open Font License), im Spiel enthalten. Musik und Geräusche erzeugt das Spiel selbst.
+Schriften: Bricolage Grotesque und Atkinson Hyperlegible (SIL Open Font License), im Spiel enthalten. Schritte, Stimmengewirr, Ball und Krähen sind CC0-Aufnahmen von freesound.org (Liste in `game/public/ton/QUELLEN.md`), Musik und kleine Geräusche erzeugt das Spiel selbst.
 
-Materialien: [Poly Haven](https://polyhaven.com) und [ambientCG](https://ambientcg.com). Figuren: [MakeHuman](http://www.makehumancommunity.org), gebaut mit Blender und MPFB. Bewegungen: Universal Animation Library von [Quaternius](https://quaternius.com). Alles CC0.
+Materialien und Topfpflanzen: [Poly Haven](https://polyhaven.com) und [ambientCG](https://ambientcg.com). Figuren: [MakeHuman](http://www.makehumancommunity.org), gebaut mit Blender und MPFB. Bewegungen: Universal Animation Library von [Quaternius](https://quaternius.com). Alles CC0.
 
 Kartendaten: © OpenStreetMap-Mitwirkende (ODbL), Datenquelle: Stadt Wien – data.wien.gv.at, basemap.at (CC BY 4.0).
 

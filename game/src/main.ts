@@ -343,8 +343,8 @@ function startTexte() {
   $('start-vorspann').textContent = abenteuer ? t().vorspann : `${t().paket}: ${paketName(paket)}. ${t().vorspannFrei}`;
   $('start-quellen').firstElementChild!.textContent = t().erfunden; $('start-quellen').querySelector('summary')!.textContent = t().startQuellen;
   $('start-credits').textContent = l({
-    de: 'Karten: © OpenStreetMap-Mitwirkende (ODbL), Stadt Wien, data.wien.gv.at, basemap.at (CC BY 4.0). Gebäudeform nach einem Modell aus dem 3D Warehouse, Erdgeschoß vorne nach einem Grundriss von GP Architekten. Materialien: Poly Haven, ambientCG. Figuren: MakeHuman, Bewegungen: Quaternius (CC0). Der Raumplan, die Geschichte, die Zeitkapsel und alle Personen sind erfunden.',
-    en: 'Maps: © OpenStreetMap contributors (ODbL), City of Vienna, data.wien.gv.at, basemap.at (CC BY 4.0). Building shape based on a 3D Warehouse model, front of the ground floor based on a plan by GP Architekten. Materials: Poly Haven, ambientCG. Characters: MakeHuman, animations: Quaternius (CC0). The floor plan, the story, the time capsule and all characters are made up.',
+    de: 'Karten: © OpenStreetMap-Mitwirkende (ODbL), Stadt Wien, data.wien.gv.at, basemap.at (CC BY 4.0). Gebäudeform nach einem Modell aus dem 3D Warehouse, Erdgeschoß vorne nach einem Grundriss von GP Architekten. Materialien: Poly Haven, ambientCG. Figuren: MakeHuman, Bewegungen: Quaternius (CC0). Tonaufnahmen: freesound.org (CC0). Der Raumplan, die Geschichte, die Zeitkapsel und alle Personen sind erfunden.',
+    en: 'Maps: © OpenStreetMap contributors (ODbL), City of Vienna, data.wien.gv.at, basemap.at (CC BY 4.0). Building shape based on a 3D Warehouse model, front of the ground floor based on a plan by GP Architekten. Materials: Poly Haven, ambientCG. Characters: MakeHuman, animations: Quaternius (CC0). Sound recordings: freesound.org (CC0). The floor plan, the story, the time capsule and all characters are made up.',
   });
   $('mini-ende').textContent = t().abbrechen;
   questStart.texte(quest);

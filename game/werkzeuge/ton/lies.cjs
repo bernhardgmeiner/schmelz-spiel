@@ -1,0 +1,4 @@
+const {spawnSync}=require('child_process');const F=require('ffmpeg-static');
+exports.F=F;exports.pcm=(f,sr=44100,extra=[])=>{const r=spawnSync(F,['-v','error','-i',f,...extra,'-ac','1','-ar',sr,'-f','f32le','-'],{maxBuffer:1e9});return new Float32Array(r.stdout.buffer.slice(r.stdout.byteOffset,r.stdout.byteOffset+r.stdout.length))};
+exports.db=x=>20*Math.log10(Math.max(1e-6,x));exports.rms=(d,a,b)=>{let s=0;for(let i=a;i<b;i++)s+=d[i]*d[i];return Math.sqrt(s/(b-a))};
+exports.stoesse=(d,sr,schwelle=4,ab=.22)=>{const h=Math.floor(sr*.005),e=[];for(let i=0;i+h<d.length;i+=h)e.push(exports.rms(d,i,i+h));const o=[];let l=-9;const med=[...e].sort((a,b)=>a-b)[e.length>>1];for(let i=4;i<e.length;i++){const v=(e[i-1]+e[i-2]+e[i-3]+e[i-4])/4;const t=i*.005;if(e[i]>v*schwelle&&e[i]>med*5&&t-l>ab){let p=0;for(let k=i;k<Math.min(e.length,i+20);k++)p=Math.max(p,e[k]);o.push([+t.toFixed(3),+exports.db(p).toFixed(1)]);l=t}}return{med:exports.db(med),o}};

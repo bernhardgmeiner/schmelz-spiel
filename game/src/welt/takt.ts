@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { raumBei } from '.';
 import { stunde, jahreszeit } from '../kern/stand';
-import { laut, setzeStimmen, fremderSchritt, type Stimme } from '../kern/ton';
+import { laut, setzeBetrieb, setzeStimmen, fremderSchritt, type Stimme } from '../kern/ton';
 import { CHARAKTERE, FUNDE, PLAETZE, PUNKTE } from '../spiel/orte';
 import { pseudoZufall } from './bauer';
 import { baueFigur, bewege, FRISUREN, HAAR, HAUT, haltung, HOSE, JACKE, rede, schritte, SITZ, sitze, winke, zeige, type Figur, type Wurf } from './figur2';
@@ -318,7 +318,7 @@ export class Takt {
     });
     this.gemurmelPan += ((leute ? pan / leute : 0) - this.gemurmelPan) * 0.3;
     // Bei offenem Fenster (Aufgabe, Gespräch) wird es im Hintergrund deutlich leiser
-    setzeStimmen(L, Math.min(1, leute / 14) * (this.phase === 'pause' ? 1 : 0.45), this.gemurmelPan * 0.5, frei ? 1 : 0.35);
+    setzeStimmen(L, Math.min(1, leute / 14) * (this.phase === 'pause' ? 1 : 0.45), this.gemurmelPan * 0.5, frei ? 1 : 0.35); setzeBetrieb(this.phase, frei ? 1 : 0.35);
   }
   /** Schritte der zwei nächsten Gehenden */
   private tritt(pos: THREE.Vector3) {

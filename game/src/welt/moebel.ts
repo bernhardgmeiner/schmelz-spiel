@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { Bauer, bildflaeche, NICHT_DRAUF, SCHRIFT, type BauOpt } from './bauer';
 import { BODEN, RH } from './masse';
 import { merke } from './stellen';
+import { ortZahl, stelleScan } from './scans';
 import { belege } from './stoffe';
 
 export const F = {
@@ -227,6 +228,7 @@ export function tisch(b: Bauer, x: number, y: number, z: number, br: number, t: 
 /** Blätter als kreuzweise Flächen: sieht auf Augenhöhe echter aus als Kugeln. */
 export function pflanze(b: Bauer, x: number, y: number, z: number, g = 1, topf = 0xb8603f) {
   merke('pflanze', x, y, z, 0.8 * g);
+  const q = ortZahl(x, y, z), gross = q < 0.5; if (stelleScan(b, gross ? 'potted_plant_01' : 'potted_plant_02', x, y, z, (gross ? 1.22 : 1.02) * g, q * 25, deko)) { b.kollisionRund(x, y, z, 0.34 * g, NICHT_DRAUF); return; }
   b.zylinder(x, y, z, 0.21 * g, 0.155 * g, 0.34 * g, topf, { ...deko, seiten: 18, stoff: 'putz' });
   b.kollisionRund(x, y, z, 0.34 * g, NICHT_DRAUF); // Topf samt Blättern
   b.zylinder(x, y + 0.31 * g, z, 0.19 * g, 0.19 * g, 0.02 * g, 0x3a2a20, { ...deko, stoff: 'erde' });

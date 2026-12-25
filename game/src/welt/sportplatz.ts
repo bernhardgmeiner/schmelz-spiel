@@ -159,8 +159,6 @@ function moebel(b: Bauer) {
   const kuebel = (x: number, z: number, f: number, g = 1) => { b.box(x, 0.06, z, 0.5 * g, 0.86 * g, 0.55 * g, f, { ...M, rund: 0.05 }); b.box(x, 0.06 + 0.86 * g, z, 0.56 * g, 0.08, 0.62 * g, f, { ...deko, rund: 0.03 }); };
   kuebel(O0 + 4.4, 30.6, 0xd9c21e); kuebel(O0 + 1.2, S0 - 1.2, 0xd9c21e); kuebel(W0 - 1.8, 22.6, 0xd9c21e); kuebel(W0 - 1.6, 58.6, 0x2f5a46, 1.3); kuebel(O0 + 2.6, S0 - 4.4, 0x35514a, 1.3);
   for (const [x, z] of [[W0 + 0.5, 59.2], [W0 + 0.9, 60.4]]) { b.zylinder(x, 0.02, z, 0.02, 0.14, 0.36, 0xd23c2c, deko); b.box(x, 0, z, 0.34, 0.025, 0.34, 0xd23c2c, deko); }
-  // Türkis gestrichene Wand hinter den Sträuchern
-  b.box(-55, 0, 40.4, 2.6, 2.5, 4.6, 0x3f9fae, { stoff: 'putz' }); b.box(-55, 2.5, 40.4, 2.9, 0.1, 4.9, 0x8f9493, deko);
   // Oranges Klettergerüst jenseits des Wegs
   const kx = -133, kz = 8, OR = 0xd9822b;
   for (let i = 0; i <= 4; i++) for (const k of [0, 1.8]) { const h = i % 2 ? 2.5 : 3; b.stab([kx, 0, kz + i * 1.7].map((v, j) => v + (j ? 0 : k)), [kx + k, h, kz + i * 1.7], 0.08, OR, deko); b.kollision(kx + k, h / 2, kz + i * 1.7, 0.1, h, 0.1, undefined, true); }

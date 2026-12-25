@@ -23,6 +23,11 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Weißes Papier verschwindet auf heller Wand, es braucht Schattenrand oder farbigen Karton.
 - Fehler an Gesichtern zuerst an den Eckpunkten und Gewichten suchen, dann an den Farben.
 
+- Scans (Poly Haven, CC0) passen ohne eigene Bilder ins Raumlicht, wenn ihre Farbe in die Eckpunkte wandert (`werkzeuge/scans/pflanzen.mjs`). Vorher auf fremde Schrift und Markennamen schauen.
+- Töne: Aufnahmen statt erzeugtem Rauschen (`werkzeuge/ton/bau.cjs`). Pegel und Nähte messen, anhören muss ein Mensch.
+- Laut Bernhard (26.12.2026): Die Boulderwand hängt am hinteren Westgiebel, die türkise Blechhütte am Sportplatz gibt es nicht mehr.
+- Regeln für Grafik, Ton und Spielgefühl: github.com/Serion89/gamedev, vor allem die Liste „Hard eye“.
+
 ## Führung, Spielstand, Oberfläche
 - Der Zielpfeil folgt einem Wegenetz (`spiel/wege.ts`). Luftlinie zeigt durch Wände.
 - Nach dem Aufbau zuerst die Weltmatrix aktualisieren: Kollisionskörper versteckter Figuren standen sonst am Nullpunkt, mitten im Haupteingang.

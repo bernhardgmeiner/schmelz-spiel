@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { Bauer, pseudoZufall, SCHRIFT, type BauOpt } from './bauer';
 import { deko, F, type Haenge } from './moebel';
 import { merke } from './stellen';
+import { ortZahl, stelleScan } from './scans';
 import { belege } from './stoffe';
 
 const { PI, sin, cos } = Math;
@@ -237,6 +238,7 @@ export function klassenregal(b: Bauer, x: number, y: number, z: number, n: numbe
 }
 /** Kleine Pflanze im Topf für Fensterbänke, ohne Sperre */
 export function topfpflanze(b: Bauer, x: number, y: number, z: number, saat: number, g = 1) {
+  if (stelleScan(b, 'potted_plant_04', x, y, z, (0.22 + (saat % 3) * 0.035) * g, ortZahl(x, y, z) * 6.28, deko)) return;
   const r = pseudoZufall(saat * 23 + 1), topf = [0x9a6148, 0xb9b2a2, 0x5f6b70][saat % 3]; b.zylinder(x, y, z, 0.068 * g, 0.05 * g, 0.11 * g, topf, { ...deko, seiten: 14, stoff: 'putz' }); b.zylinder(x, y + 0.1 * g, z, 0.06 * g, 0.06 * g, 0.006, 0x3a2a20, { ...deko, seiten: 12 });
   for (let i = 0; i < 12; i++) { const w = i * 2.4 + r(), l = (0.12 + r() * 0.13) * g, q: number[] = [x + cos(w) * l * 0.55, y + 0.1 * g + l * (0.55 + r() * 0.5), z + sin(w) * l * 0.55]; b.stab([x, y + 0.1 * g, z], q, 0.006, 0x4d6a40, { ...deko, seiten: 3 }); b.kugel(q[0], q[1], q[2], 0.036 * g * (0.8 + r() * 0.5), [0x3f6b40, 0x55794a, 0x335a38][i % 3], { ...deko, fein: 0, sy: 0.35 }); }
 }

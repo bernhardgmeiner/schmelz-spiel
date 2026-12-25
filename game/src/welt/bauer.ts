@@ -25,6 +25,8 @@ export interface BauOpt {
   kippZ?: number;
   /** Kantenradius in Metern: weiche Kanten statt scharfer Klötze */
   rund?: number;
+  /** Farbe je Eckpunkt (linear, drei Werte), statt der einen Farbe */
+  farben?: Float32Array;
   /** unten etwas dunkler (nur draußen) */
   verlauf?: boolean;
   /** Tropfkante für Regenläufer (nur draußen): Höhe der Kante und Breite des Teils im Verhältnis zum Fensterblech darüber (0 = überall) */
@@ -253,7 +255,8 @@ export class Bauer {
     if (matt || art === 'innen') zaehme(c);
     for (let i = 0; i < n; i++) {
       const f = verlauf ? 0.8 + 0.2 * Math.min(1, (pos.getY(i) - bb.min.y) / Math.min(hoehe, 1.6)) : 1;
-      farben[i * 3] = c.r * f; farben[i * 3 + 1] = c.g * f; farben[i * 3 + 2] = c.b * f;
+      const e = opt.farben; if (e) { farben[i * 3] = e[i * 3] * f; farben[i * 3 + 1] = e[i * 3 + 1] * f; farben[i * 3 + 2] = e[i * 3 + 2] * f; }
+      else { farben[i * 3] = c.r * f; farben[i * 3 + 1] = c.g * f; farben[i * 3 + 2] = c.b * f; }
     }
     g.setAttribute('color', new THREE.BufferAttribute(farben, 3));
     if (matt || art === 'innen') {

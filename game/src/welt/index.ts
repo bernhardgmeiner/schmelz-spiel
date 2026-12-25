@@ -1,6 +1,7 @@
 // Setzt die Spielwelt zusammen und zeigt immer nur, was man von hier aus sehen kann.
 
 import * as THREE from 'three';
+import { ladeScans } from './scans';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { Bauer, FERN, RAEUME, ZELLE } from './bauer';
 import { baueDachhof } from './dachhof';
@@ -85,11 +86,11 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
   const bauer = new Bauer(szene, physik);
   const himmel = new Himmel(szene, bauer, renderer);
   // Raumlicht, Karte und Luftbild laden nebenher, gebaut wird sofort
-  const lichtDa = raumlicht.lade((a) => { licht = a; zeigeStand(); }), draussenDa = ladeDraussen();
+  const lichtDa = raumlicht.lade((a) => { licht = a; zeigeStand(); }), draussenDa = ladeDraussen(), scansDa = ladeScans();
   const pause = () => new Promise((r) => setTimeout(r, 0)); // der Ladebalken soll sich bewegen
   laden(0.1); await pause();
   baueGebaeude(bauer);
-  laden(0.25); await pause();
+  laden(0.25); await scansDa; await pause();
   const schilder = baueInnen(bauer, szene);
   let oberlicht!: THREE.Mesh;
   bauer.in('dachhof', 'matt', () => { oberlicht = baueDachhof(bauer, himmel); });

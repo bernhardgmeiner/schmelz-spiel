@@ -56,6 +56,7 @@ export function tonStart() {
   lautstaerke();
   raumSchleife();
   vogelSchleife();
+  baueStimmen();
 }
 
 export function lautstaerke() {
@@ -184,6 +185,8 @@ export const klang = {
   foto: () => { rauschen(0.05, 0.2, 3000); setTimeout(() => rauschen(0.08, 0.14, 1800), 70); },
   /** Schulglocke */
   gong: () => ['E5', 'C5', 'D5', 'G4'].forEach((n, i) => glocke(n, i * 0.55, 0.11, 1.7)),
+  /** Läuten zur Stunde und zur Pause: zwei leise Töne. Die Schulglocke der Geschichte (gong) bleibt etwas Eigenes. */
+  laeuten: () => { glocke('E5', 0, 0.05, 1.5); glocke('C5', 0.62, 0.05, 2); },
   /** Ein paar ruhige Akkorde nach einem Siegel, sonst spielt keine Musik. */
   nachklang: () => {
     if (!ctx || stand.einst.musik <= 0) return;
@@ -233,7 +236,84 @@ export const laut = {
   schnee: () => rauschen(0.2, 0.12, 2000, 0.4),
   fanfare: () => ['G4', 'C5', 'E5', 'G5'].forEach((n, i) => ton(frequenz(n), i === 3 ? 0.6 : 0.16, { typ: 'square', laut: 0.03, ab: i * 0.14 })),
   schwung: () => rauschen(0.35, 0.09, 700, 0.6),
+  /** Ball springt auf: dumpfer Schlag mit kurzem Nachklang aus der Richtung pan (-1 links bis 1 rechts) */
+  prall: (staerke = 1, pan = 0) => { const z = seite(pan); if (z) { ton(138, 0.13, { typ: 'sine', laut: 0.2 * staerke, ende: 74, an: 0.003, ziel: z }); ton(415, 0.05, { typ: 'triangle', laut: 0.03 * staerke, ende: 300, an: 0.002, ziel: z }); } },
 };
+
+// ---------- Menschen: Stimmengewirr und fremde Schritte ----------
+/** Eine Stimme aus einer Richtung: id = wer oder welche Gruppe, dumpf = hinter Wand oder Tür, tief = Erwachsene:r */
+export interface Stimme { id: number; pan: number; laut: number; dumpf: boolean; tief: boolean }
+interface Sprecher { id: number; tief: boolean; g: GainNode; f: BiquadFilterNode; p: StereoPannerNode; stillSeit: number }
+const sprecher: Sprecher[] = [];
+let gemurmel: { g: GainNode; p: StereoPannerNode } | null = null;
+function seite(pan: number): AudioNode | null { if (!ctx) return null; const p = ctx.createStereoPanner(); p.pan.value = pan; p.connect(effekte); return p; }
+
+/**
+ * Sprechen ohne Wörter: eine Stimmlippenquelle durch drei wandernde Resonanzen (Vokale), in Silben und Sätze mit Pausen geteilt.
+ * Nichts davon ist aufgenommen, und zu verstehen ist auch nichts.
+ */
+function murmle(sr: number, dauer: number, f0: number, rohr: number): Float32Array {
+  const n = Math.floor(sr * dauer), d = new Float32Array(n), VOKALE = [[730, 1150, 2500], [480, 1850, 2500], [310, 2200, 2900], [470, 860, 2400], [330, 780, 2300], [560, 1400, 2450]], z = Math.random;
+  const y1 = [0, 0, 0], y2 = [0, 0, 0], a1 = [0, 0, 0], a2 = [0, 0, 0], g = [0, 0, 0], akt = [...VOKALE[0]], staerke = [1, 0.55, 0.22]; let i = Math.floor(sr * (0.1 + z() * 0.5)), ph = 0, laut = 0;
+  while (i < n - sr * 0.3) {
+    const silben = 4 + Math.floor(z() * 9), hoch = f0 * (0.94 + z() * 0.16);
+    for (let s = 0; s < silben && i < n - sr * 0.25; s++) {
+      const L = Math.floor(sr * (0.11 + z() * 0.1) * (s === silben - 1 ? 1.5 : 1)), v = VOKALE[Math.floor(z() * 6)], betont = z() < 0.35 ? 1 : 0.62, ton0 = hoch * (1.1 - (0.24 * s) / silben) * (betont > 0.9 ? 1.09 : 1), zisch = z() < 0.3 ? Math.floor(sr * 0.035) : 0;
+      for (let k = 0; k < L && i < n; k++, i++) {
+        if (k % 32 === 0) for (let j = 0; j < 3; j++) { akt[j] += (v[j] * rohr - akt[j]) * 0.16; const r = Math.exp((-Math.PI * (70 + j * 45)) / sr); a1[j] = 2 * r * Math.cos((2 * Math.PI * akt[j]) / sr); a2[j] = -r * r; g[j] = (1 - r) * staerke[j]; }
+        const t = k / L; laut += ((zisch && k < zisch ? 0.12 : Math.sin(Math.PI * Math.min(1, t * 1.15 + 0.08)) * betont) - laut) * 0.004;
+        ph += (ton0 * (1 + 0.012 * Math.sin(i * 0.0016))) / sr; if (ph > 1) ph -= 1;
+        const q = (ph < 0.6 ? Math.sin((ph / 0.6) * Math.PI) ** 2 - 0.5 : -0.5) * 0.8 + (z() - 0.5) * 0.12 + (zisch && k < zisch ? (z() - 0.5) * 0.5 : 0); let o = 0;
+        for (let j = 0; j < 3; j++) { const y = g[j] * q + a1[j] * y1[j] + a2[j] * y2[j]; y2[j] = y1[j]; y1[j] = y; o += y; }
+        d[i] = o * Math.max(0, laut);
+      }
+    }
+    i += Math.floor(sr * (0.25 + z() * z() * 1.3)); laut = 0;
+  }
+  let m = 0; for (let k = 0; k < n; k++) m = Math.max(m, Math.abs(d[k])); if (m > 0) for (let k = 0; k < n; k++) d[k] *= 0.8 / m;
+  return d;
+}
+/** Rechnet die Stimmen nach dem Start häppchenweise und hängt sie an ihre Regler. Alles beginnt stumm. */
+function baueStimmen() {
+  const c = ctx!, SR = 22050, puffer: AudioBuffer[] = [], ARTEN: [number, number, number][] = [[7.3, 258, 1.16], [8.9, 226, 1.1], [6.7, 281, 1.2], [9.7, 205, 1.05], [10.3, 138, 0.93]];
+  const quelle = (b: AudioBuffer, ziel: AudioNode, tempo: number) => { const s = c.createBufferSource(); s.buffer = b; s.loop = true; s.playbackRate.value = tempo; s.connect(ziel); s.start(0, Math.random() * b.duration); };
+  const fertig = () => {
+    for (let i = 0; i < 5; i++) {
+      const tief = i === 4, g = c.createGain(), f = c.createBiquadFilter(), p = c.createStereoPanner(); g.gain.value = 0; f.type = 'lowpass'; f.frequency.value = 1700; f.Q.value = 0.4;
+      f.connect(g); g.connect(p); p.connect(umgebung); quelle(puffer[tief ? 4 : i], f, 1); if (!tief) quelle(puffer[(i + 1) % 4], f, 0.94); // zu zweit klingt es nach einem Gespräch
+      sprecher.push({ id: -1, tief, g, f, p, stillSeit: -9 });
+    }
+    // Weiter weg verschwimmt alles zu einem Gemurmel
+    const g = c.createGain(), f = c.createBiquadFilter(), p = c.createStereoPanner(); g.gain.value = 0; f.type = 'lowpass'; f.frequency.value = 760; f.Q.value = 0.3; f.connect(g); g.connect(p); p.connect(umgebung);
+    for (let i = 0; i < 4; i++) { quelle(puffer[i], f, 0.88); quelle(puffer[i], f, 1.07); } gemurmel = { g, p };
+  };
+  const eine = (i: number) => {
+    if (i === ARTEN.length) { fertig(); return; }
+    const [dauer, f0, rohr] = ARTEN[i], d = murmle(SR, dauer, f0, rohr), b = c.createBuffer(1, d.length, SR); b.copyToChannel(d, 0); puffer.push(b); setTimeout(eine, 160, i + 1);
+  };
+  setTimeout(eine, 900, 0);
+}
+/** Wer gerade wo spricht; viele = 0 bis 1, wie voll es rundherum ist; alles = Gesamtregler (leiser bei offenen Fenstern). Etwa fünfmal in der Sekunde rufen. */
+export function setzeStimmen(liste: Stimme[], viele: number, panViele: number, alles = 1) {
+  if (!ctx || !gemurmel) return;
+  const t0 = ctx.currentTime;
+  for (const s of sprecher) { const l = liste.find((x) => x.id === s.id && x.id !== -1 && x.tief === s.tief); if (l) continue; if (s.id !== -1) { s.id = -1; s.stillSeit = t0; } s.g.gain.setTargetAtTime(0, t0, 0.25); }
+  for (const l of liste) {
+    if (l.id === -1) continue;
+    const s = sprecher.find((x) => x.id === l.id && x.tief === l.tief) ?? sprecher.find((x) => x.id === -1 && x.tief === l.tief && t0 - x.stillSeit > 0.8); if (!s) continue;
+    const neu = s.id !== l.id; s.id = l.id; if (neu) { s.p.pan.setValueAtTime(l.pan, t0); s.f.frequency.setValueAtTime(l.dumpf ? 520 : 1700, t0); }
+    s.p.pan.setTargetAtTime(l.pan, t0, 0.12); s.f.frequency.setTargetAtTime(l.dumpf ? 520 : 1700, t0, 0.3); s.g.gain.setTargetAtTime(l.laut * alles * STIMME, t0, 0.3);
+  }
+  gemurmel.g.gain.setTargetAtTime(viele * alles * GEMURMEL, t0, 0.6); gemurmel.p.pan.setTargetAtTime(panViele, t0, 0.4);
+}
+const STIMME = 0.18, GEMURMEL = 0.12;
+let trittPuffer: AudioBuffer | null = null;
+/** Schritt einer anderen Person */
+export function fremderSchritt(imHaus: boolean, staerke: number, pan: number) {
+  if (!ctx || staerke < 0.03) return;
+  if (!trittPuffer) { const n = Math.floor(ctx.sampleRate * 0.07); trittPuffer = ctx.createBuffer(1, n, ctx.sampleRate); const d = trittPuffer.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2; }
+  const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), z = seite(pan)!; s.buffer = trittPuffer; s.playbackRate.value = 0.85 + Math.random() * 0.3; f.type = 'bandpass'; f.frequency.value = imHaus ? 980 : 1700; f.Q.value = 0.8; g.gain.value = 0.075 * staerke; s.connect(f); f.connect(g); g.connect(z); s.start();
+}
 
 // ---------- Kleine Geräusche im Raum: die Uhr in der Bibliothek ----------
 function raumSchleife() {

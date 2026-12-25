@@ -72,6 +72,8 @@ export class Eingabe {
       for (const n of ['pointerup', 'pointercancel', 'pointerleave']) k.addEventListener(n, () => f(false));
     };
     knopf('aktion', (an) => { this.knopfHalten = an; if (an) this.beiAktion(); });
+    // Die Aufgabe geht schon beim Berühren auf. Ohne das hier träfe der nachgereichte Klick den Knopf, der dann unter dem Finger liegt („Prüfen“).
+    for (const id of ['aktion', 'sprung']) document.getElementById(id)!.addEventListener('touchend', (e) => { if (e.cancelable) e.preventDefault(); });
     // mit der Tastatur ausgelöst (Enter oder Leertaste auf dem Knopf)
     document.getElementById('aktion')!.addEventListener('click', (e) => { if (e.detail === 0 && this.aktiv) this.beiAktion(); });
     knopf('sprung', (an) => { this.sprungKnopf = an; if (an) this.sprungWunsch = true; });

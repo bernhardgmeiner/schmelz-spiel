@@ -29,6 +29,15 @@ for (const a of alle) {
   if (/\.\w+$/.test(a.medien)) ist(`${a.id}: Bild oder Ton da`, existsSync(join(spiel, 'public/medien', a.medien)), true);
   if (a.stufe) ist(`${a.id}: nur im Abenteuer oder Fassung von früher`, a.pakete.length === 1 || alle.find((x) => x.ort === a.ort) === a, true);
 }
+// Englische Fassung: jede deutsche Aufgabe hat eine, und ihre Lösung zeigt auf dieselbe Antwort wie im Deutschen
+for (const a of aufgaben.filter((x) => x.sprache === 'de')) {
+  const e = m.aufgaben_daten.inSprache(a, 'en'), n = (s) => s.split(/_{3,}/).length;
+  ist(`${a.id}: englisch vollständig`, !!(a.en?.titel && a.en.frage && a.en.hinweis && a.en.wissen), true);
+  ist(`${a.id}: gleich viele Antworten`, [e.antworten.length, e.richtig.length, n(e.frage), e.id, e.punkte], [a.antworten.length, a.richtig.length, n(a.frage), a.id, a.punkte]);
+  if (a.antworten.length && a.richtig.length) ist(`${a.id}: gleiche Lösung`, e.richtig.map((r) => e.antworten.indexOf(r)), a.richtig.map((r) => a.antworten.indexOf(r)));
+  if (a.antworten.length) ist(`${a.id}: alles ist richtig wählbar`, e.richtig.every((r) => e.antworten.includes(r)) && new Set(e.antworten).size === e.antworten.length, true);
+  if (/\.\w+$/.test(e.medien)) ist(`${a.id}: englisches Bild da`, existsSync(join(spiel, 'public/medien', e.medien)), true);
+}
 ist('gleiche Plätze', plaetze(wahl('unter')), plaetze(wahl('ober')));
 ist('gleiche Plätze ohne Stufe', plaetze(wahl('')), plaetze(wahl('ober')));
 ist('jeder Platz einmal', new Set(plaetze(wahl('unter'))).size, wahl('unter').length);

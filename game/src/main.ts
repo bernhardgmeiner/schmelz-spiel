@@ -14,7 +14,7 @@ import { Eingabe } from './eingabe';
 import { Fortschritt, type Abzeichen } from './fortschritt';
 import { liesSpielCode, spielCode, uebernimmStand } from './mitnehmen';
 import { beiSprachwechsel, l, setzeSprache, sprache, t } from './i18n';
-import { neuesAbenteuer, setzeSpeicherFehler, speichere, speicherGeht, stand, standFuerQuest, uebernimmTab } from './kern/stand';
+import { imRundgang, neuesAbenteuer, rundgang, setzeSpeicherFehler, speichere, speicherGeht, stand, standFuerQuest, uebernimmTab } from './kern/stand';
 import { klang, setzeInnen, setzeRaum, tonStart } from './kern/ton';
 import { Nachlass } from './spiel/nachlass';
 import { auftragHier, auftragStand, auftragTat } from './spiel/auftraege';
@@ -24,7 +24,7 @@ import type { Ding } from './spiel/kapsel';
 import { paketName } from './paketname';
 import { questFertig, questStart, questLaden, type GeladeneQuest } from './spiel/quest';
 import { Minispiele, SPIELNAMEN } from './spiel/minispiele';
-import { BEREICHE, bereichBei, BRANDL_ORTE, istInnen, PUNKTE, type Charakter, type P3 } from './spiel/orte';
+import { BEREICHE, bereichBei, BRANDL_ORTE, istInnen, PUNKTE, type Bereich, type Charakter, type P3 } from './spiel/orte';
 import { animiere, animiereCharaktere, baueCharaktere, bauePunkte, baueStationen, baueTafeln, DACHRUNDE, Funde, Kapsel, setzeStatus, stelleFigur, tauscheAufgaben, verteile, type Bewohner, type Punkt, type Station } from './spiel/stationen';
 import { verteileQuest } from './spiel/verteilen';
 import { Wegsuche, type Wegstueck } from './spiel/wege';
@@ -32,6 +32,7 @@ import { Spieler } from './spieler';
 import { el, fensterOffen, knopf, meldung, oeffneFenster, setzeFensterWechsel, symbol } from './ui/dom';
 import { Fotomodus } from './ui/foto';
 import { setzeGespraechKamera } from './ui/gespraech';
+import { plaudere, waehleOrt } from './ui/rundgang';
 import { figurOffen, stufeOffen, zeigeCode, zeigeEinstellungen, zeigeFigur, zeigeHilfe, zeigeJournal, zeigeKarte, zeigeLehrkraefte, zeigeMenue, zeigeMitnehmen, zeigeTafel, type Spielsicht } from './ui/seiten';
 import { FILTER_KAMERA } from './welt/bauer';
 import { baueWelt, type Welt } from './welt';
@@ -258,7 +259,7 @@ const sicht: Spielsicht = {
   get paket() { return paket; },
   get pakete() { return pakete; }, get aufgaben() { return aufgaben; }, get fortschritt() { return fortschritt; },
   get geschichte() { return geschichte; }, get stationen() { return stationen; },
-  get alleAufgaben() { return alleAufgaben; }, get stufen() { return !quest && paket === 'abenteuer' && hatStufen(alleAufgaben); },
+  get alleAufgaben() { return alleAufgaben; }, get stufen() { return !imRundgang() && !quest && paket === 'abenteuer' && hatStufen(alleAufgaben); },
   neueStufe: () => wechsleStufe(),
   touch: () => eingabe.touch,
   ort: () => { const p = spieler.position; return { x: p.x, y: p.y, z: p.z, blick: spieler.figur.gruppe.rotation.y }; },
@@ -279,6 +280,7 @@ const sicht: Spielsicht = {
     location.reload();
   },
   foto: () => starteFoto(),
+  mitAufgaben: () => mitAufgaben(),
 };
 let figurAnsicht = false;
 
@@ -296,6 +298,7 @@ function wechsleStufe() {
 const abzeichenDa = new Set<string>();
 /** Abzeichen, die seit dem letzten Aufruf dazugekommen sind */
 function neueAbzeichen(): Abzeichen[] {
+  if (imRundgang()) return [];
   const neu = fortschritt.abzeichen().filter((a) => a.da && !abzeichenDa.has(a.id));
   neu.forEach((a) => abzeichenDa.add(a.id));
   return neu;
@@ -305,7 +308,7 @@ function lesbarkeit() {
   document.documentElement.style.fontSize = `${stand.einst.schrift * 100}%`;
   document.body.classList.toggle('ruhig', stand.einst.ruhig);
   document.body.classList.toggle('kontrast', stand.einst.kontrast);
-  document.body.classList.toggle('stick-links', stand.einst.stick === 'links');
+  document.body.classList.toggle('stick-links', stand.einst.stick === 'links'); dispatchEvent(new Event('griffe'));
   document.body.classList.toggle('grosse-schrift', stand.einst.schrift >= 1.2);
 }
 lesbarkeit();
@@ -335,6 +338,7 @@ function startTexte() {
   document.querySelector('.start-marke')!.textContent = l({ de: 'GRG 15 · Wien', en: 'GRG 15 · Vienna' });
   $('start-unter').textContent = abenteuer ? t().untertitel : t().untertitelFrei;
   $('start-vorspann').textContent = abenteuer ? t().vorspann : `${t().paket}: ${paketName(paket)}. ${t().vorspannFrei}`;
+  $('start-quellen').firstElementChild!.textContent = t().erfunden; $('start-quellen').querySelector('summary')!.textContent = t().startQuellen;
   $('start-credits').textContent = l({
     de: 'Karten: © OpenStreetMap-Mitwirkende (ODbL), Stadt Wien, data.wien.gv.at, basemap.at (CC BY 4.0). Gebäudeform nach einem Modell aus dem 3D Warehouse, Erdgeschoß vorne nach einem Grundriss von GP Architekten. Materialien: Poly Haven, ambientCG. Figuren: MakeHuman, Bewegungen: Quaternius (CC0). Der Raumplan, die Geschichte, die Zeitkapsel und alle Personen sind erfunden.',
     en: 'Maps: © OpenStreetMap contributors (ODbL), City of Vienna, data.wien.gv.at, basemap.at (CC BY 4.0). Building shape based on a 3D Warehouse model, front of the ground floor based on a plan by GP Architekten. Materials: Poly Haven, ambientCG. Characters: MakeHuman, animations: Quaternius (CC0). The floor plan, the story, the time capsule and all characters are made up.',
@@ -344,6 +348,7 @@ function startTexte() {
 }
 startTexte();
 $('start-meldung').textContent = t().laden;
+setTimeout(() => { const m = $('start-meldung'); if (m.textContent === t().laden) m.textContent = `${t().laden} ${t().ladenLang}`; }, 8000);
 
 let startBereit = false;
 function baueStart() {
@@ -353,7 +358,7 @@ function baueStart() {
   const ohne = !aufgaben.length && !quest && paket === 'abenteuer';
   // Vor dem ersten Start einmal nach der Figur fragen (überspringbar); danach steht sie im Menü unter „Figur“
   const los = ohne ? knopf(t().neuLaden, 'haupt gross', () => location.reload(), 'neu') : knopf(schon ? t().weiterspielen : t().start, 'haupt gross', () => (figurOffen() || stufeOffen(sicht) ? zeigeFigur(sicht, starte) : starte()));
-  $('start-knoepfe').replaceChildren(los, knopf(t().figur, '', () => zeigeFigur(sicht), 'figur'));
+  $('start-knoepfe').replaceChildren(los, knopf(t().figur, '', () => zeigeFigur(sicht), 'figur'), ...(ohne || quest || paket !== 'abenteuer' ? [] : [knopf(t().umschauen, 'ruhig', () => waehleOrt(umschauen), 'karte')]));
   $('start-neben').replaceChildren(
     knopf(t().sprache, 'still', () => setzeSprache(sprache() === 'de' ? 'en' : 'de'), 'sprache'),
     knopf(t().einstellungen, 'still', () => zeigeEinstellungen(sicht), 'regler'),
@@ -391,6 +396,34 @@ function starte() {
   if (!speicherGeht()) warneSpeicher();
 }
 
+// ---------- Nur umschauen: dieselbe Welt ohne Stationen, Ziele und Geschichte. Der Spielstand liegt so lange beiseite (kern/stand.ts). ----------
+let beiseite: { stationen: Station[]; geschichte: Geschichte } | null = null;
+function umschauen(b: Bereich) {
+  if (gestartet) return;
+  const neuHier = !stand.einfuehrung;
+  beiseite = { stationen, geschichte };
+  rundgang(true, BEREICHE.map((x) => x.id));
+  stand.einfuehrung = true; stand.ort = [...b.reise, b.blick];
+  stationen.forEach((s) => { s.gruppe.visible = false; }); stationen = [];
+  geschichte = new Geschichte(false, () => [], () => false, () => {}, regie, null);
+  geschichte.rede = plaudere;
+  wechsle(true);
+  starte();
+  if (neuHier) tippNr = 0;
+}
+function mitAufgaben() {
+  if (!beiseite) return;
+  ({ stationen, geschichte } = beiseite); beiseite = null;
+  rundgang(false); wechsle(false);
+  tippNr = -1; gestartet = false; eingabeRegeln();
+  if (figurOffen() || stufeOffen(sicht)) zeigeFigur(sicht, starte); else starte();
+}
+function wechsle(rund: boolean) {
+  document.body.classList.toggle('umschauen', rund);
+  $('wegweiser').classList.remove('an'); zielText = ''; ortId = ''; naheId = '';
+  buehne(true); funde.zeige(); baueHud();
+}
+
 // ---------- Einführung: drei kurze Tipps ----------
 let tippNr = -1, tippWeg = 0, tippBlick = 0;
 const tippStart = new THREE.Vector3();
@@ -400,6 +433,7 @@ function tipps(dt: number) {
   const T = eingabe.touch
     ? [{ de: 'Mit dem Joystick gehst du', en: 'Use the joystick to walk' }, { de: 'Zieh am Bildschirm, um dich umzusehen', en: 'Drag on the screen to look around' }, { de: 'Tipp aufs Ziel links oben: Weg zeigen', en: 'Tap the goal at the top left: show the way' }]
     : [{ de: 'Gehen mit W A S D, laufen mit Umschalt', en: 'Walk with W A S D, run with Shift' }, { de: 'Zieh mit der Maus oder drück Q und R, um dich umzusehen', en: 'Drag the mouse or press Q and R to look around' }, { de: 'H zeigt dir den Weg', en: 'Press H to see the way' }];
+  if (imRundgang()) T[2] = eingabe.touch ? { de: 'Die Karte rechts oben bringt dich überallhin', en: 'The map at the top right takes you anywhere' } : { de: 'M öffnet die Karte, sie bringt dich überallhin', en: 'Press M for the map, it takes you anywhere' };
   if (tippNr === 2 && tippWeg > 7) { tippNr = -1; return; }
   if (tippNr === 0 && tippWeg === 0) tippStart.copy(spieler.position);
   tippWeg += dt;
@@ -417,7 +451,7 @@ function baueHud() {
     b.onclick = () => { klang.klick(); b.blur(); f(); };
     return b;
   };
-  $('hud-knoepfe').replaceChildren(...(eingabe.touch ? [rund(t().buch, 'journal', 'J', () => taste('KeyJ'))] : []), rund(t().menue, 'menue', 'Esc', () => taste('Escape')));
+  $('hud-knoepfe').replaceChildren(...(imRundgang() ? [rund(t().karte, 'karte', 'M', () => taste('KeyM'))] : eingabe.touch ? [rund(t().buch, 'journal', 'J', () => taste('KeyJ'))] : []), rund(t().menue, 'menue', 'Esc', () => taste('Escape')));
   $('sprung').replaceChildren(symbol('sprung'));
   $('hud-ziel').onclick = () => { if (spielBereit()) { klang.klick(); zeigeWeg(); } };
 }
@@ -444,6 +478,18 @@ function wegAn(dt: number): boolean {
   return stand.einst.hilfe === 'immer' || (stand.einst.hilfe === 'bedarf' && (wegZeit > 0 || !fortschritt.anzahlGeloest || (geschichte.aktiv && !stand.siegel.length && !geschichte.ganz('vorplatz'))));
 }
 let ruheIn = 5;
+
+// Am Touchgerät liegen unten Joystick und Knöpfe: Der Pfeil bleibt darüber, im Querformat nur an den Seiten
+let griffe: { oben: number; links: number; rechts: number } | null = null;
+for (const e of ['resize', 'griffe']) addEventListener(e, () => { griffe = null; });
+function freiVonGriffen(px: number, py: number): number {
+  if (!griffe) {
+    const r = [$('stick'), $('sprung')].map((e) => e.getBoundingClientRect()).filter((x) => x.width).sort((a, b) => a.left - b.left);
+    if (r.length < 2) return py;
+    griffe = { oben: Math.min(r[0].top, r[1].top) - 34, links: innerWidth > innerHeight ? r[0].right + 34 : innerWidth, rechts: r[1].left - 34 };
+  }
+  return px < griffe.links || px > griffe.rechts ? Math.min(py, griffe.oben) : py;
+}
 
 let ziel: ReturnType<Geschichte['ziel']> | null = null, zielNeu = 0, zielText = '', zielStation: Station | null = null, stueck: Wegstueck | null = null;
 /** Freie Gehstrecke: sechs Strahlen in Körperbreite, von der Bank bis zum Kopf. Vor dem Ziel selbst (Pult, Person) enden sie früher. */
@@ -492,7 +538,9 @@ function zielAnzeige(dt: number, pos: THREE.Vector3) {
     const f = Math.max(Math.abs(x) / rx, y > 0 ? y / ryo : y / ryu, 1e-3);
     if (f > 1 || hinten) { x /= f; y /= f; }
   }
-  w.style.transform = `translate(${((x + 1) / 2) * innerWidth}px, ${((1 - y) / 2) * innerHeight}px)`;
+  const px = ((x + 1) / 2) * innerWidth, py0 = ((1 - y) / 2) * innerHeight, py = eingabe.touch ? freiVonGriffen(px, py0) : py0;
+  w.style.transform = `translate(${px}px, ${py}px)`;
+  w.classList.toggle('tief', py > innerHeight * 0.45);
   w.style.setProperty('--dreh', `${rand ? (Math.atan2(x, y) * 180) / Math.PI : 180}deg`);
   w.lastElementChild!.textContent = (art && d < 14 ? `${art === 'lift' ? l({ de: 'Lift', en: 'Lift' }) : l({ de: 'Treppe', en: 'Stairs' })} · ` : '') + `${Math.round(weg)} m`;
   w.classList.toggle('nah', amZiel && d < 3);
@@ -968,7 +1016,7 @@ function bild(dt: number) {
     if (frei) { ortAnzeige(pos); merkeOrt(dt, pos); }
     aktionsKnopf(frei ? inReichweite(pos) : null);
     anker(frei, pos);
-    zielAnzeige(dt, pos);
+    if (!imRundgang()) zielAnzeige(dt, pos);
     minikarte(dt, pos);
     tipps(dt);
   }

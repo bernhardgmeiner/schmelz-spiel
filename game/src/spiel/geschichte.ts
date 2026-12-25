@@ -2,7 +2,8 @@
 // ein Kapselbuch mit sieben herausgerissenen Seiten, sieben Siegel.
 // Alles hier ist frei erfunden: die Kapsel, das Buch, die Kinder von 1973 und alle Personen.
 
-import { fachName, l, t } from '../i18n';
+import { inSprache } from '../aufgaben/daten';
+import { fachName, l, sprache, t } from '../i18n';
 import { el, knopf, meldung, oeffneFenster, papierstreifen } from '../ui/dom';
 import { sagt, sprich, type Antwort, type Schritt } from '../ui/gespraech';
 import { klang } from '../kern/ton';
@@ -354,7 +355,7 @@ export class Geschichte {
   ziel(pos: { x: number; y: number; z: number }, hier = ''): { text: string; unter: string; ort: P3 | null } {
     if (!this.aktiv) {
       const offen = this.stationen().filter((s) => !this.istGeloest(s.aufgabe.id)).sort((a, b) => a.pos.distanceTo(pos as never) - b.pos.distanceTo(pos as never))[0];
-      return offen ? { text: offen.aufgabe.titel || fachName(offen.aufgabe.fach) || t().station, unter: bereichName(offen.bereich), ort: offen.pos.toArray() as P3 } : { text: t().alleGeloest, unter: '', ort: null };
+      return offen ? { text: inSprache(offen.aufgabe, sprache()).titel || fachName(offen.aufgabe.fach) || t().station, unter: bereichName(offen.bereich), ort: offen.pos.toArray() as P3 } : { text: t().alleGeloest, unter: '', ort: null };
     }
     const brandl = figur('brandl'), x = t();
     if (!stand.gesprochen.includes('brandl')) return { text: x.reden(brandl.name), unter: bereichName('vorplatz'), ort: brandl.ort };

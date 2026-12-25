@@ -14,7 +14,7 @@ import { gemeinsam, LAMPEN } from './stoffe';
 import { HARTPLATZ, STADION } from './masse';
 import { merke } from './stellen';
 import { korb, sportplatz, sportplatzBaeume } from './sportplatz';
-import { christbaum, blumen } from './schmuck';
+import { lichterkette, blumen, schneemann } from './schmuck';
 import { linienNetz } from './linien';
 import { bepflanze, staude, topfpflanze } from './pflanzen';
 import type { Jahreszeit } from './jahr';
@@ -57,15 +57,24 @@ export async function baueUmgebung(b: Bauer, physik: RAPIER.World, himmel: Himme
   b.in('aussen', 'matt', () => {
     LAMPEN.length = 0; vorplatz(b, lagen, winter); universitaet(b, lagen, gruppe, winter); sportplatz(b, lagen, gruppe, zeit); sportplaetze(b, karte);
     schulgarten(b, zeit); kleingaerten(b, karte, zufall, winter); haltestelle(b); laternen(b, himmel);
-    if (winter) christbaum(b, 11.5, 0, -14.5, 1.15);
+    if (winter) { lichterkette(b, CHRISTBAUM); b.kollisionRund(CHRISTBAUM[0], 0, CHRISTBAUM[1], 1.55, 5); }
   });
+  if (winter) for (const g of FUSSSPUREN) lagen.fussspur(g, zufall);
   gruppe.add(lagen.fertig());
-  const liste = sportplatzBaeume(baumliste(karte), zeit), baeume = new Baeume(renderer, physik, liste, zeit), gras = new Gras(maske, zeit, liste);
+  const liste = sportplatzBaeume(baumliste(karte), zeit).concat(winter ? [CHRISTBAUM] : []), baeume = new Baeume(renderer, physik, liste, zeit), gras = new Gras(maske, zeit, liste);
   for (const [x, z] of liste) if (x > -140 && x < 60 && z > -60 && z < 125) merke('baum', x, 0, z, 1.4);
   gemeinsam.uMaske.value = maske.textur();
   gruppe.add(baeume.gruppe, gras.gruppe); huegel(gruppe, winter);
   return { gruppe, update: (p) => { baeume.update(p); gras.update(p); } };
 }
+
+/** Wo jemand quer durch den Schnee gegangen ist */
+const FUSSSPUREN: P2[][] = [
+  [[-6, -72], [-12, -84], [-9, -101], [-22, -120], [-19, -150]], [[-30, -78], [-20, -90], [-13, -99], [2, -112]], [[8, -84], [-4, -92], [-16, -96], [-34, -112]],
+  [[1.5, -24.5], [4, -31], [2.5, -38], [6, -45]], [[-16.5, -19.5], [-19, -15], [-23, -12.5]], [[17, -21], [20, -15.5], [25, -12]], [[-24, -26], [-30, -33], [-29, -42]], [[27, 57], [30, 66], [29, 78]],
+];
+/** Der Christbaum am Vorplatz ist eine echte Tanne mit Lichterkette */
+const CHRISTBAUM: [number, number, number, number] = [11.5, -14.5, 6.2, 1];
 
 // ---------- Bäume aus Kataster und Luftbild ----------
 function baumliste(k: Karte): Baum[] {
@@ -106,8 +115,9 @@ function wegeUndPlaetze(l: Lagen, m: Maske, k: Karte, winter: boolean) {
   }
   // Zufahrt vor dem Haus, Vorplatz mit Pflaster und Rautenband
   l.rechteck(0, -10, 31, 19, s(0x9f9a90), 'pflaster', 7); l.rechteck(0, -21, 9, 4, s(0x9f9a90), 'pflaster', 7); m.rechteck(-15.5, -23, 15.5, 0);
-  // Leitstreifen aus dunkleren Steinen zum Eingang (statt bunter Rauten)
-  l.rechteck(0, -12.2, 0.6, 17.4, s(0x7f7a72), 'pflaster', 8);
+  // Taktile Leitlinie zum Eingang: helle Platten mit Rillen
+  l.rechteck(0, -12.2, 0.3, 17.4, winter ? 0xd2cfc6 : 0xc9c6bd, 'beton', 8);
+  for (const x of [-0.09, -0.03, 0.03, 0.09]) l.rechteck(x, -12.2, 0.018, 17.4, 0x827e76, 'beton', 9);
   l.band([[-160, -23.5], [54, -23.5]], 3.4, s(WEG), 'kies', 4); m.band([[-160, -23.5], [54, -23.5]], 3.6);
   // Schulgarten
   l.rechteck(0, 86.6, 13, 5, s(0x9f9a90), 'pflaster', 7); m.rechteck(-6.5, 84, 6.5, 89.2);
@@ -156,12 +166,7 @@ function vorplatz(b: Bauer, l: Lagen, winter: boolean) {
   b.zylinder(9.4, 0, -4.2, 0.25, 0.22, 0.8, 0x59636b, { kollision: true }); b.zylinder(9.4, 0.8, -4.2, 0.27, 0.27, 0.05, 0x2b3238, deko);
   // Schneemann im Winter
   if (winter) {
-    b.kugel(-9.6, 0.5, -15.2, 0.62, 0xffffff, { fein: 2 }); b.kugel(-9.6, 1.3, -15.2, 0.44, 0xffffff, { fein: 2 }); b.kugel(-9.6, 1.93, -15.2, 0.31, 0xffffff, { fein: 2 });
-    b.zylinder(-9.6, 1.98, -15.47, 0.005, 0.045, 0.3, 0xe88a3a, { kippX: -Math.PI / 2 });
-    for (const s of [-0.1, 0.1]) b.kugel(-9.6 + s, 2.02, -15.48, 0.035, 0x22252c);
-    for (const y of [1.15, 1.35, 1.52]) b.kugel(-9.6, y, -15.62 + Math.abs(y - 1.3) * 0.3, 0.035, 0x22252c);
-    b.zylinder(-9.6, 2.17, -15.2, 0.33, 0.33, 0.04, 0x22252c); b.zylinder(-9.6, 2.2, -15.2, 0.2, 0.22, 0.32, 0x22252c);
-    b.kollision(-9.6, 1, -15.2, 1, 2, 1, undefined, true);
+    schneemann(b, -9.6, -15.2); b.kollision(-9.6, 0.75, -15.2, 0.8, 1.5, 0.8, undefined, true);
   }
 }
 
@@ -173,7 +178,7 @@ function universitaet(b: Bauer, l: Lagen, gruppe: THREE.Group, winter: boolean) 
   // Im Winter ist die Bahn geräumt und nass, also dunkler, mit Restschnee vor allem an den Rändern
   l.flaeche(ring(R), winter ? 0x87594d : TARTAN, 'tartan', 8);
   if (winter) { const z = pseudoZufall(77); for (let i = 0; i < 320; i++) { const u = z() < 0.62 ? (z() < 0.5 ? z() * 0.16 : 1 - z() * 0.16) : z(), [x, y] = bahnPunkt(R - 10 * u, z()); l.schnee(x, y, 0.25 + z() * z() * 1.0, z); } }
-  l.flaeche(ring(R - 10), winter ? 0xe6edf0 : 0x5f8c3c, winter ? 'putz' : 'gras', 9);
+  l.flaeche(ring(R - 10), winter ? 0xe6edf0 : 0x5f8c3c, winter ? 'schnee' : 'gras', 9);
   const fz = (zN + zS) / 2, fl = 100, fb = 58;
   if (!winter) for (let k = 0; k < 10; k += 2) l.rechteck(SX, fz - fl / 2 + (k + 0.5) * 10, fb, 10, 0x6d9a46, 'gras', 10);
   // Bahn- und Feldlinien in einer Textur; im Winter liegt das Feld unter Schnee, dann sind nur die Bahnen zu sehen
@@ -248,7 +253,7 @@ function schulgarten(b: Bauer, zeit: Jahreszeit) {
     b.box(x, 0, z, 3.36, 0.6, 1.36, 0x7a5a38, { ...deko, stoff: 'holz' }); for (const s of [-1, 1]) { b.box(x, 0.46, z + s * 0.69, 3.42, 0.24, 0.05, 0xa87f52, { ...deko, stoff: 'holz' }); b.box(x + s * 1.69, 0.46, z, 0.05, 0.24, 1.36, 0xa87f52, { ...deko, stoff: 'holz' }); } b.kollision(x, NICHT_DRAUF / 2, z, 3.4, NICHT_DRAUF, 1.4, undefined, true);
     for (let k = 0; k < 3; k++) b.box(x, 0.06 + k * 0.2, z, 3.46, 0.12, 1.46, k % 2 ? 0xa87f52 : 0xb58c5e, { ...deko, stoff: 'holz' });
     for (const [p, q] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.box(x + p * 1.7, 0, z + q * 0.7, 0.1, 0.72, 0.1, 0x8f6b43, { ...deko, stoff: 'holz' });
-    b.box(x, 0.6, z, 3.34, 0.05, 1.34, winter ? 0xe9eef2 : 0x4a3524, { ...flach, stoff: winter ? 'putz' : 'erde' });
+    b.box(x, 0.6, z, 3.34, 0.05, 1.34, winter ? 0xe9eef2 : 0x4a3524, { ...flach, stoff: winter ? 'schnee' : 'erde' });
     bepflanze(b, x, 0.64, z, art, zeit, Math.round(x * 2 + z));
   };
   [[-10.5, 94, 0], [-10.5, 97.6, 2], [-5.4, 97.6, 1], [10.5, 97.6, 3], [5.4, 97.6, 0], [10.5, 107.5, 2], [5.4, 107.5, 1], [-5.4, 107.5, 3]].forEach(([x, z, a]) => beet(x, z, a));

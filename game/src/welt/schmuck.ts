@@ -40,13 +40,38 @@ export function christbaum(b: Bauer, x: number, y: number, z: number, g: number)
     const lage = new THREE.BufferGeometry(); lage.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); lage.computeVertexNormals();
     b.form(lage, new THREE.Matrix4().makeTranslation(x, y0, z), [0x24583a, 0x2b6442, 0x1f4f34][i % 3], { kollision: false });
   }
-  const kf = [0xe0483b, 0xf6c92f, 0x4f9fe0, 0xf6efe0, 0xe07ab0];
+  const kf = [0xa8382e, 0xe8c36a, 0xf3e6c8, 0xb8453a, 0xe2b657]; // Rot, Gold und Creme
   for (let i = 0; i < 34; i++) {
     const t = i / 34, w = i * 2.4, r = (1.68 - t * 1.42) * g;
-    b.kugel(x + Math.cos(w) * r, y + (0.85 + t * 3.8) * g, z + Math.sin(w) * r, 0.085 * g, kf[i % 5], { art: 'leucht', kollision: false });
+    b.kugel(x + Math.cos(w) * r, y + (0.85 + t * 3.8) * g, z + Math.sin(w) * r, 0.06 * g, kf[i % 5], { art: 'leucht', kollision: false });
   }
   const stern = new THREE.OctahedronGeometry(0.28 * g, 0);
   b.form(stern, new THREE.Matrix4().makeTranslation(x, y + 5.3 * g, z), 0xffe07a, licht);
+}
+
+/** Lichterkette um eine Tanne (Baum aus baeume.ts: x, z, Höhe): kleine warmweiße Lämpchen, die in den Zweigen sitzen, dazu ein schlichter Stern */
+export function lichterkette(b: Bauer, [x, z, h]: readonly number[]) {
+  const n = 150, g = new THREE.OctahedronGeometry(0.03, 0), r = pseudoZufall(12);
+  for (let i = 0; i < n; i++) {
+    const t = (i + 0.5) / n, k = 1 - Math.sqrt(1 - t * 0.985), y = h * (0.13 + 0.79 * k), w = i * 0.62 + r() * 0.2, q = h * (0.232 * (1 - k) + 0.016) * (0.9 + r() * 0.12); // unten mehr Lampen als oben, wie der Umfang
+    b.form(g, new THREE.Matrix4().makeTranslation(x + Math.cos(w) * q, y - r() * 0.05, z + Math.sin(w) * q), [0xffe3ae, 0xffdc9c, 0xffeac2][i % 3], licht);
+  }
+  b.form(new THREE.OctahedronGeometry(0.11, 0), new THREE.Matrix4().makeScale(0.8, 1.5, 0.8).setPosition(x, h * 1.02, z), 0xffe6b0, licht);
+}
+
+/** Schneemann, wie ihn eine Klasse in der großen Pause baut: kniehohe, unrunde Kugeln, Karotte, Kohlen, zwei Äste */
+export function schneemann(b: Bauer, x: number, z: number) {
+  const r = pseudoZufall(8), kugel = (y: number, q: number) => {
+    const g = new THREE.SphereGeometry(q, 30, 22), p = g.getAttribute('position'), a = r() * 9, v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const u = v.clone().divideScalar(q), f = 1 + 0.035 * Math.sin(u.x * 3.1 + a) * Math.cos(u.z * 2.7 + a * 2) + 0.018 * Math.sin(u.y * 7 + a) * Math.sin(u.x * 6.3 - a) + 0.012 * Math.sin(u.z * 13 + u.y * 11); v.multiplyScalar(f); if (v.y < -q * 0.86) v.y = -q * 0.86; p.setXYZ(i, v.x, v.y, v.z); }
+    g.computeVertexNormals(); b.form(g, new THREE.Matrix4().makeRotationY(a).setPosition(x + (r() - 0.5) * 0.04, y, z), 0xf4f6f8, { ...deko, stoff: 'putz' });
+  };
+  kugel(0.35, 0.42); kugel(0.93, 0.3); kugel(1.33, 0.21);
+  const v = z - 0.2, kohle = 0x2b2a2c;
+  b.stab([x, 1.33, v + 0.01], [x + 0.015, 1.31, v - 0.07], 0.035, 0xc9722f, deko); b.stab([x + 0.015, 1.31, v - 0.07], [x + 0.02, 1.3, v - 0.13], 0.018, 0xc9722f, deko);
+  for (const s of [-0.075, 0.07]) b.kugel(x + s, 1.4, z - 0.185, 0.02, kohle, deko);
+  for (const [y, q] of [[0.82, 0.283], [0.94, 0.302], [1.05, 0.277]]) b.kugel(x + 0.01, y, z - q, 0.022, kohle, deko);
+  for (const s of [-1, 1]) { b.stab([x + s * 0.24, 0.98, z], [x + s * 0.62, 1.2, z - 0.06], 0.022, 0x4a3b30, { ...deko, seiten: 5 }); b.stab([x + s * 0.5, 1.13, z - 0.04], [x + s * 0.58, 1.31, z - 0.02], 0.013, 0x4a3b30, { ...deko, seiten: 4 }); }
 }
 
 export function periodensystem(): THREE.Mesh {

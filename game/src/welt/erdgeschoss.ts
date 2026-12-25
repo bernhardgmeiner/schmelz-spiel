@@ -5,10 +5,11 @@
 
 import * as THREE from 'three';
 import { Bauer, pseudoZufall, schild, SCHRIFT, type BauOpt } from './bauer';
+import { garderobe, papierkorb, stapel, TASCHEN, topfpflanze } from './bewohnt';
 import { boden, decke, fensterwand, Flucht, glastueren, mauer, prisma, quadrat, scheibe, schienen, LEISTE, RAHMEN } from './flucht';
 import { torMass, TUER_BREITE, TUER_HOEHE } from './gebaeude';
 import { BODEN, RAUM_X, RH, type P2 } from './masse';
-import { bank, computer, deko, F, kram, moebel, nummernschild, pflanze, raum, regal, rucksack, schriftzug, sofa, stuhl, tafel, tisch, tuerblatt, tuerZu, uhr, type Haenge } from './moebel';
+import { bank, buchruecken, computer, deko, F, kram, moebel, nummernschild, pflanze, raum, regal, rucksack, schriftzug, sofa, stuhl, tafel, tisch, tuerblatt, tuerZu, uhr, type Haenge } from './moebel';
 import { plakat, type Plakat } from './plakate';
 import { reihen } from './raeume';
 import { oesterreichkarte, weltkarte } from './schmuck';
@@ -259,8 +260,12 @@ function stahlregal(b: Bauer, x: number, z: number, l: number, nr: number, r: ()
     const y = Y + 0.08 + e * 0.37; b.box(x, y, z, t - 0.02, 0.022, l - 0.06, HE, ME); b.box(x, y + 0.02, z, 0.02, 0.09, l - 0.06, HE, ME);
     for (const s of [-1, 1]) for (let p = -l / 2 + 0.06; p < l / 2 - 0.1;) {
       if (r() < 0.16) { p += 0.12 + r() * 0.3; continue; }
-      const c = buch[Math.floor(r() * buch.length)], n = 3 + Math.floor(r() * 5), hh = 0.2 + r() * 0.08, br = 0.024 + r() * 0.028;
-      for (let k = 0; k < n && p < l / 2 - 0.09; k++, p += br) if (Math.abs(p + br / 2) > 0.04) b.box(x + s * 0.14, y + 0.022, z + p + br / 2, 0.17 + r() * 0.03, hh + (r() - 0.5) * 0.012, br - 0.003, c);
+      const c = buch[Math.floor(r() * buch.length)], reihe = r() < 0.16, n = reihe ? 5 : 1 + Math.floor(r() * 2), h0 = 0.19 + r() * 0.085, b0 = 0.015 + r() * 0.026; let br = b0;
+      for (let k = 0; k < n && p < l / 2 - 0.09; k++, p += br) { // einzelne Bände, jeder anders, dazwischen selten eine gleiche Reihe
+        br = reihe ? b0 : b0 * (0.72 + r() * 0.56); const h1 = reihe ? h0 : h0 + (r() - 0.5) * 0.04, tt = 0.165 + r() * 0.035, f = new THREE.Color(c).multiplyScalar(reihe ? 0.95 + r() * 0.1 : 0.72 + r() * 0.5).getHex(), a1 = r(), a2 = r();
+        if (Math.abs(p + br / 2) > 0.04) { b.box(x + s * 0.14, y + 0.022, z + p + br / 2, tt, h1, br - 0.002, f); buchruecken(b, x, y + 0.022, z + p + br / 2, false, s, s * 0.14, tt, br, h1, a1, a2); }
+      }
+      if (r() < 0.28 && p < l / 2 - 0.22 && Math.abs(p + 0.06) > 0.1) { b.box(x + s * 0.14, y + 0.02, z + p + 0.045, 0.17, 0.21, 0.022, c, { ...deko, kippX: -0.28 }); p += 0.11; }
     }
   }
   b.box(x, Y + 1.62, z + l / 2 + 0.004, 0.2, 0.14, 0.008, [0x2f9c95, 0xc9502f, 0x3f77b5, 0xd9a432, 0x6a9a4a][nr], deko);
@@ -299,13 +304,13 @@ function verteilerWest(b: Bauer, haenge: Haenge) {
   const auf = (f: Flucht, n: Plakat, s = f.l / 2) => { const [x, z] = f.p(s, 0.03); haenge(plakat(n), x, Y + 1.85, z, f.blick); };
   auf(sued, 'planeten'); auf(k1, 'magnet', 1.2); auf(k1, 'wurf', 2.6); auf(k4, 'licht', 1.3); auf(k4, 'spiegel', 2.6); auf(k5, 'wien'); void k2; void k3;
   // Garderobe an der langen Schräge
-  { const g = k3; g.box(1.9, Y + 1.55, 0.03, 2.8, 0.12, 0.03, F.ERLE, { ...deko, stoff: 'holz' }); for (let i = 0; i < 9; i++) g.box(0.65 + i * 0.31, Y + 1.5, 0.07, 0.03, 0.08, 0.08, F.STAHL, deko); [0x3f658c, 0xb8443a, 0x4a7a58, 0xd9a432, 0x5a5560].forEach((f, i) => g.box(0.65 + i * 0.62, Y + 0.85, 0.12, 0.4, 0.68, 0.14, f, { ...deko, stoff: 'gewebe', rund: 0.05 })); const [x, z] = g.p(1.9, 0.24); b.box(x, Y + 0.4, z, 2.6, 0.04, 0.34, F.ERLE, { ...deko, drehung: g.dreh, stoff: 'holz' }); for (const q of [-1.1, 0, 1.1]) g.box(1.9 + q, Y, 0.24, 0.04, 0.4, 0.3, F.STAHL, deko); b.kollision(x, Y + 0.3, z, 2.6, 0.6, 0.4, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), g.dreh), true); }
+  { const g = k3; const [hx, hz] = g.p(1.9, 0); garderobe(b, hx, Y, hz, g.blick, { saat: 8, l: 2.8, voll: 0.68, rost: false }); const [x, z] = g.p(1.9, 0.24); b.box(x, Y + 0.4, z, 2.6, 0.04, 0.34, F.ERLE, { ...deko, drehung: g.dreh, stoff: 'holz' }); for (const q of [-1.1, 0, 1.1]) g.box(1.9 + q, Y, 0.24, 0.04, 0.4, 0.3, F.STAHL, deko); b.kollision(x, Y + 0.3, z, 2.6, 0.6, 0.4, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), g.dreh), true); }
   for (const [x, z] of [[15.6, 5.8], [17.4, 3.2], [19.4, 1.2], [21.6, -0.8], [19.2, 4.8], [13.6, 7.2]]) scheibe(b, -x, z);
   pflanze(b, -20.6, Y, 4.6, 1.2);
   tor(b, haenge, 5, -1);
 }
 function klasseWest(b: Bauer, haenge: Haenge) {
-  const m: P2 = [-28, 3.6], GX = -33.58, WF2 = 0xe9e2c6, taschen = [0x2f5f96, 0xc9502f, 0x22262b, 0x3f8f6a];
+  const m: P2 = [-28, 3.6], GX = -33.58, WF2 = 0xe9e2c6;
   boden(b, spiegle(KLASSEW, -1), 0x8d9499); decke(b, spiegle(KLASSEW, -1), F.DECKE, Y + RH, 'raster');
   fensterwand(b, [-24.5, 0], [-34, 0], m, 3, { farbe: WF2, heiz: true }); fensterwand(b, [-34, 7.3], [-24.5, 7.3], m, 3, { farbe: WF2 }); fensterwand(b, [-34, 0], [-34, 7.3], m, 0, { farbe: WF2 });
   mauer(new Flucht(b, [-24.4, 0.1], [-21.9, 2.6], m), { t: 0.02, dicke: 0.03, farbe: WF2 }); mauer(new Flucht(b, [-21.95, 4], [-24.6, 6.7], m), { t: 0.02, dicke: 0.24, farbe: WF2 }); b.box(-21.95, Y, 2.55, 0.1, RH, 0.2, WF2, { stoff: 'putz' });
@@ -313,8 +318,9 @@ function klasseWest(b: Bauer, haenge: Haenge) {
   tisch(b, -32.1, Y, 1.7, 0.7, 1.4, 0xf4f3ee, 0x3d4247); stuhl(b, -32.8, Y, 1.7, -W, F.SCHWARZ, F.ALU); computer(b, -32.1, Y + 0.74, 1.5, -W);
   for (let i = 0; i < 4; i++) for (const [k, z] of [1.45, 3.65, 5.85].entries()) {
     const x = -30.4 + i * 1.55; tisch(b, x, Y, z, 1.3, 0.55, F.BUCHE, 0xb8443a, 0.74, false, W);
-    for (const q of [-0.33, 0.33]) { const n = (i * 5 + k * 3 + (q > 0 ? 1 : 0)) % 7; stuhl(b, x + 0.52 + (n % 3) * 0.05, Y, z + q, W + (n - 3) * 0.05, F.BUCHE, 0xb8443a); if (n < 5) kram(b, x, Y + 0.745, z + q, n + 4); if (n === 2) rucksack(b, x + 0.3, Y, z + q * 2.2, n, taschen[(i + k) % 4]); }
+    for (const q of [-0.33, 0.33]) { const n = (i * 5 + k * 3 + (q > 0 ? 1 : 0)) % 7; stuhl(b, x + 0.52 + [0, 0.05, 0.13, 0.02, 0.09, 0.2, 0.03][n], Y, z + q, W + [-0.1, 0.07, -0.3, 0.05, 0.14, 0.42, -0.07][n], F.BUCHE, 0xb8443a); if (n < 5) kram(b, x, Y + 0.745, z + q, n + 4); if (n === 2) rucksack(b, x + 0.12, Y, z + Math.sign(q) * 0.72, q > 0 ? S : 0.1, TASCHEN[(i * 2 + k) % 6]); }
   }
+  stapel(b, -32.1, Y + 0.745, 2.15, 10, 6, true); papierkorb(b, -33.3, Y, 2.85, 0x3d444b, 10); for (const [x, i] of [[-31.9, 1], [-27.2, 5], [-26.8, 2]]) topfpflanze(b, x, Y + 0.925, 7.1, i, 1);
   haenge(plakat('pythagoras'), GX + 0.02, Y + 1.8, 0.95, W); haenge(plakat('zelle'), GX + 0.02, Y + 1.8, 6.4, W);
   for (const x of [-31.5, -28.6, -25.7]) for (const z of [2.2, 5.1]) scheibe(b, x, z, 0.36);
 }
@@ -329,6 +335,7 @@ function klasseNord(b: Bauer, haenge: Haenge) {
   haenge(oesterreichkarte(1.7, 0.96), -20.75, Y + 1.85, GZ + 0.02); haenge(weltkarte(1.5, 0.85), -15.75, Y + 1.85, GZ + 0.02);
   for (const x of [-16.7, -19.7]) for (const z of [-10, -7.2, -4.4]) scheibe(b, x, z, 0.36);
   pflanze(b, -21, Y, -11.3, 1.1);
+  stapel(b, -15.75, Y + 0.745, -10.45, 12, 4, true); papierkorb(b, -20.3, Y, -11.45, 0x3d444b, 9);
 }
 
 // ---------- Verteiler hinten: Tor 2 (Westen) und Tor 3 (Osten) ----------

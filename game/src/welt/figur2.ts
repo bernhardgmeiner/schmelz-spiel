@@ -93,10 +93,12 @@ let spielerFigur: Figur | null = null;
 export function setzeFigurenStufe(n: number) { aus = n <= 0; if (!aus && wartend.size) lade(); }
 /** Dateien schon holen, während die Welt gebaut wird */
 export function figurenVorladen() { if (!aus && stand.einst.qualitaet !== 'niedrig') void lade(); }
-/** Wartet, bis alle Figuren eingesetzt sind, höchstens ms. So werden ihre Grafikprogramme mit den übrigen gebündelt übersetzt. */
+/** Die eigenen Köpfe der Lehrkräfte sind im Haus und kommen erst nach dem Start; nur Frau Brandl steht gleich da */
+const spaeter = (id: string) => id !== 'brandl' && !!verzeichnis?.koerper[id]?.eigen;
+/** Wartet, bis alle Figuren vom Anfang eingesetzt sind, höchstens ms. So werden ihre Grafikprogramme mit den übrigen gebündelt übersetzt. */
 export async function figurenEingesetzt(ms: number) {
   const ende = performance.now() + ms;
-  while (!aus && wartend.size && performance.now() < ende) await new Promise((r) => setTimeout(r, 30));
+  while (!aus && (!verzeichnis || [...wartend].some((f) => !spaeter(waehle(f.opt)))) && wartend.size && performance.now() < ende) await new Promise((r) => setTimeout(r, 30));
 }
 export const figurenBereit = () => !!verzeichnis && !!bewegung;
 
@@ -134,7 +136,13 @@ function material(karte: THREE.Texture, haar: boolean, seite: THREE.Side = haar 
   m.color.setScalar(1 / GRUND);
   return haar ? m : haut(m);
 }
-const bild = (name: string) => new THREE.TextureLoader().loadAsync(BASIS + name);
+const HANDY = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+/** Am Touchgerät werden breite Bilder (Gesichter, 2048) auf die Hälfte verkleinert: 18 Köpfe brauchten sonst rund 200 MB Grafikspeicher */
+const bild = async (name: string) => {
+  const t = await new THREE.TextureLoader().loadAsync(BASIS + name), i = t.image as HTMLImageElement;
+  if (HANDY && i.width > 1500) { const c = document.createElement('canvas'); c.width = i.width / 2; c.height = i.height / 2; const g = c.getContext('2d')!; g.imageSmoothingQuality = 'high'; g.drawImage(i, 0, 0, c.width, c.height); t.image = c; t.needsUpdate = true; }
+  return t;
+};
 
 function lade(): Promise<void> {
   if (geladen) return geladen;
@@ -144,7 +152,7 @@ function lade(): Promise<void> {
     rohClips = g.animations; haarMat = material(h, true); haarInnen = material(h, true, THREE.BackSide); haarAussen = material(h, true, THREE.FrontSide); haarMat.forceSinglePass = true; bewegung = b; verzeichnis = v;
     // Körper nacheinander holen, damit das Spiel dazwischen flüssig bleibt
     const gebraucht = [...new Set([...wartend].map((f) => waehle(f.opt)))], rest = Object.keys(v.koerper).filter((id) => !gebraucht.includes(id));
-    for (const id of [...gebraucht, ...rest]) {
+    for (const id of [...gebraucht.filter((x) => !spaeter(x)), ...gebraucht.filter(spaeter), ...rest]) {
       try {
         const [datei, karte] = await Promise.all([gltf.loadAsync(`${BASIS}${id}.glb`), bild(`${id}.webp`)]);
         koerper[id] = baueKoerper(id, v.koerper[id], datei.scene, karte);

@@ -13,9 +13,9 @@ export const SICHT = {
 /** Figuren, die sich bewegen, mit ihrem Ort im letzten Bild: für die zeitliche Glättung */
 export const gehende = new Map<THREE.Object3D, THREE.Vector3>();
 
-/** saeule: Stämme und Masten verschwinden in ganzer Höhe, sonst hinge das obere Stück in der Luft */
+/** saeule: Stämme und Masten verschwinden in ganzer Höhe, sonst hinge das obere Stück in der Luft. Bei ihnen ist der Übergang schmal: Ein halb gerasterter Mast über die ganze Bildhöhe sieht wie ein Grafikfehler aus */
 const glsl = (saeule: boolean) => /* glsl */ `{ vec3 sz=vWP-cameraPosition; ${saeule ? 'sz.y=0.;' : ''} float sd=length(sz), sw=1.-smoothstep(.8,1.7,sd);
-  if(uSicht.w>0.&&sd<12.){ vec3 sf=uSicht.xyz-cameraPosition; ${saeule ? 'sf.y=0.;' : ''} float sl=max(length(sf),.01), st=dot(sz,sf)/sl; vec3 sq=sz-sf*(st/sl); if(sq.y<0.) sq.y=min(sq.y+1.2*st/sl,0.); sw=max(sw,(1.-smoothstep(${saeule ? '.6,1.' : '.4,.85'},length(sq)))*(1.-smoothstep(sl-.8,sl-.35,st))); }
+  if(uSicht.w>0.&&sd<12.){ vec3 sf=uSicht.xyz-cameraPosition; ${saeule ? 'sf.y=0.;' : ''} float sl=max(length(sf),.01), st=dot(sz,sf)/sl; vec3 sq=sz-sf*(st/sl); if(sq.y<0.) sq.y=min(sq.y+1.2*st/sl,0.); sw=max(sw,(1.-smoothstep(${saeule ? '.6,1.' : '.4,.85'},length(sq)))*(1.-smoothstep(sl-.8,sl-.35,st))); }${saeule ? '\n  sw=smoothstep(.22,.42,sw);' : ''}
   if(sw>.002&&sw>fract(52.9829189*fract(dot(gl_FragCoord.xy+uSichtPh*vec2(5.588,3.167),vec2(.06711056,.00583715))))) discard; }
 `;
 

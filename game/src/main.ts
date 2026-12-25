@@ -38,7 +38,7 @@ import { baueWelt, type Welt } from './welt';
 import { DACH_Y, stockwerk } from './welt/masse';
 import { bildketteMoeglich, bildtonEinrichten, Nach } from './welt/nach';
 import { SICHT } from './welt/sicht';
-import { augenhoehe, figurenEingesetzt, figurenVorladen, raeumeSicht, setzeFigurenStufe } from './welt/figur2';
+import { augenhoehe, blickZu, figurenEingesetzt, figurenVorladen, raeumeSicht, setzeFigurenStufe, winke } from './welt/figur2';
 import { matrizen } from './welt/matrizen';
 import { programmeFertig, schattenFilter } from './welt/stoffe';
 
@@ -702,13 +702,23 @@ async function oeffne(s: Station) {
   inspekt = null; spieler.kameraFrei = false; spieler.figur.gruppe.visible = true;
   if (!erg.geloest || vorher) return;
   fortschritt.loese(s.aufgabe, erg.versuche, erg.gezeigt);
-  setzeStatus(s, true);
+  setzeStatus(s, true); freutSich(s);
   geschichte.pruefeSeiten();
   if (fortschritt.anzahlGeloest === aufgaben.length) {
     if (quest && !geschichte.aktiv) questFertig(quest, () => zeigeCode(sicht));
     else meldung(quest && !stand.beitrag ? t().alleGeloestWeiter : t().alleGeloest, '', 'code');
   }
   hud();
+}
+
+/** Nach einer Lösung schaut die nächste Person im selben Raum kurz herüber und winkt */
+function freutSich(s: Station) {
+  const p = spieler.position, nah = [...welt!.leben.personen.map((x) => ({ f: x.f, halt: () => x.halt(2.6) })), ...bewohner.map((b) => ({ f: b.f, halt: () => {} })), ...stationen.filter((x) => x.figur && x !== s).map((x) => ({ f: x.figur!, halt: () => {} }))]
+    .map((x) => ({ ...x, d: x.f.gruppe.position.distanceTo(p) }))
+    .filter((x) => x.d < 6 && x.f.gruppe.visible && Math.abs(x.f.gruppe.position.y - p.y) < 1 && frei(new THREE.Vector3(p.x, p.y + 1.5, p.z), x.f.gruppe.position.clone().setY(p.y + 1.5))).sort((a, b) => a.d - b.d)[0];
+  const f = s.figur ?? nah?.f; if (!f) return;
+  if (!s.figur) nah.halt();
+  blickZu(f, new THREE.Vector3(p.x, p.y + 1.5, p.z)); setTimeout(() => { winke(f, 1.6); }, 350); setTimeout(() => blickZu(f, null), 3200);
 }
 
 function liesTafel(id: string) {

@@ -12,7 +12,7 @@ import { klang, klavier, laut, tonStart } from '../kern/ton';
 import { el, knopf, oeffneFenster, symbol } from '../ui/dom';
 import { BODEN, FREIWURF_Z, STADION } from '../welt/masse';
 import { KORB } from '../welt/turnsaal';
-import { augenhoehe, blickZu, type Wurf } from '../welt/figur2';
+import { augenhoehe, baueFigur, bewege, blickZu, entsorge, type Wurf } from '../welt/figur2';
 import { bahnPunkt } from '../welt/umgebung';
 import { PUNKTE, type Zweisprachig } from './orte';
 
@@ -27,8 +27,8 @@ const ANLEITUNG: Record<string, { pc: Zweisprachig; touch: Zweisprachig }> = {
     touch: { de: 'Zehn Würfe von fünf Plätzen. Halte den Aktionsknopf, bis der Balken im grünen Feld ist, dann lass los. Der Freiwurf zählt 1, aus dem Feld 2, von hinter der roten Linie 3. Wer genau in die Mitte trifft, bekommt einen Punkt dazu.', en: 'Ten shots from five spots. Hold the action button until the bar is in the green zone, then let go. A free throw scores 1, a shot from the field 2, from behind the red line 3. Hit the exact middle for an extra point.' },
   },
   lauf: {
-    pc: { de: 'Eine Runde durch alle Tore. Halte E oder die Leertaste für einen Sprint. Die Ausdauer erholt sich, wenn du loslässt.', en: 'One lap through all the gates. Hold E or space to sprint. Your stamina recovers when you let go.' },
-    touch: { de: 'Eine Runde durch alle Tore. Halte den Aktionsknopf für einen Sprint. Die Ausdauer erholt sich, wenn du loslässt.', en: 'One lap through all the gates. Hold the action button to sprint. Your stamina recovers when you let go.' },
+    pc: { de: 'Eine Runde durch alle Tore. Halte E oder die Leertaste für einen Sprint. Die Ausdauer erholt sich, wenn du loslässt. Auf der Bahn läuft eine Schrittmacherin mit: zuerst in 52 Sekunden, danach in deiner Bestzeit.', en: 'One lap through all the gates. Hold E or space to sprint. Your stamina recovers when you let go. A pacemaker runs with you: first in 52 seconds, after that in your best time.' },
+    touch: { de: 'Eine Runde durch alle Tore. Halte den Aktionsknopf für einen Sprint. Die Ausdauer erholt sich, wenn du loslässt. Auf der Bahn läuft eine Schrittmacherin mit: zuerst in 52 Sekunden, danach in deiner Bestzeit.', en: 'One lap through all the gates. Hold the action button to sprint. Your stamina recovers when you let go. A pacemaker runs with you: first in 52 seconds, after that in your best time.' },
   },
   klavier: {
     pc: { de: 'Hör zu und spiel die Töne nach. Jede Runde kommt einer dazu. Die Zifferntasten 1 bis 8 funktionieren auch.', en: 'Listen and play the notes back. Each round adds one. The number keys 1 to 8 work too.' },
@@ -51,6 +51,11 @@ export interface Umfeld {
   /** Nach jedem Durchgang. Gibt die neuen Abzeichen zurück, sie stehen dann im Ergebnis. */
   nachher: () => Abzeichen[];
 }
+
+/** Stufen der Uni-Runde in Sekunden, die erste gibt das Abzeichen */
+const STUFEN: [ab: number, name: Zweisprachig][] = [[ABZEICHEN_AB.lauf, { de: 'Gold', en: 'Gold' }], [50, { de: 'Silber', en: 'Silver' }], [56, { de: 'Bronze', en: 'Bronze' }]];
+/** Tempo der Schrittmacherin, solange es keine eigene Bestzeit gibt */
+const ERSTE_ZEIT = 52;
 
 /** Ein Minispiel in der Welt. ende() räumt auf. */
 interface Lauf { update: (dt: number, zeit: number) => number | null; ende: () => void }
@@ -121,8 +126,12 @@ export class Minispiele {
     const w = oeffneFenster({ titel: rekord ? t().rekord : l(SPIELNAMEN[id]), unter: rekord ? l(SPIELNAMEN[id]) : undefined, klasse: 'schmal' });
     w.inhalt.append(el('p', 'ergebnis-zahl', wertText(id, wert)));
     if (stand.best[id] !== undefined) w.inhalt.append(el('p', 'bestwert', `${t().bestwert}: ${wertText(id, stand.best[id])}`));
+    if (id === 'lauf') {
+      const i = STUFEN.findIndex(([ab]) => wert < ab), naechste = STUFEN[(i < 0 ? STUFEN.length : i) - 1];
+      w.inhalt.append(el('p', 'bestwert', [i < 0 ? '' : `${l(STUFEN[i][1])}.`, naechste ? l({ de: `${naechste[1].de} gibt es unter ${naechste[0]} Sekunden.`, en: `${naechste[1].en} is for times under ${naechste[0]} seconds.` }) : ''].filter(Boolean).join(' ')));
+    }
     if (neu.length) w.inhalt.append(el('h3', '', t().abzeichenNeu(neu.length)), el('div', 'abzeichen', ...neu.map((a) => el('div', 'da', symbol(a.symbol), el('span', '', l(a.name))))));
-    else if (HOCH[id] ? (stand.best[id] ?? 0) < ABZEICHEN_AB[id] : (stand.best[id] ?? Infinity) >= ABZEICHEN_AB[id]) w.inhalt.append(el('p', 'bestwert', t().abzeichenAb(id, ABZEICHEN_AB[id])));
+    else if (id !== 'lauf' && HOCH[id] ? (stand.best[id] ?? 0) < ABZEICHEN_AB[id] : (stand.best[id] ?? Infinity) >= ABZEICHEN_AB[id]) w.inhalt.append(el('p', 'bestwert', t().abzeichenAb(id, ABZEICHEN_AB[id])));
     // Wer beim Zieleinlauf noch die Leertaste oder den Knopf drückt, soll das Ergebnis nicht gleich wegklicken
     const seit = performance.now(), erst = (f: () => void) => () => { if (performance.now() - seit > 500) f(); };
     const nochmal = knopf(t().nochmal, '', erst(() => { w.schliessen(); this.starte(id); }), 'neu');
@@ -281,11 +290,26 @@ function stadion({ szene, spieler, eingabe }: Umfeld): Lauf {
   spieler.versetze(PUNKTE.lauf, 0);
   spieler.steuerbar = false;
   let start = 3.2, zeitlauf = 0, n = 0, ausdauer = 1, letzte = 4;
+  // Schrittmacherin auf der Bahn daneben: läuft die eigene Bestzeit Tor für Tor nach, sonst gleichmäßig
+  const best = stand.best.lauf, passt = stand.tore.length === TORE && best !== undefined && Math.abs(stand.tore[TORE - 1] - best) < 0.11;
+  const ganz = best ?? ERSTE_ZEIT, s0 = (STADION.zN - PUNKTE.lauf[2]) / umfang, weg = (i: number) => (i < 0 ? s0 : anfang + (i + 1) / TORE), lang = weg(TORE - 1);
+  const soll = Array.from({ length: TORE }, (_, i) => (passt ? stand.tore[i] : (ganz * (weg(i) - s0)) / (lang - s0)));
+  const zeiten: number[] = [], SPUR = R + 1.7;
+  const sie = baueFigur({ haut: 0xe3b48f, haar: 0x3b2a20, frisur: 'zopf', jacke: 0x9c3f38, hose: 0x2b3138, art: 'w', alter: 17 }, 0.6);
+  let phase = 0, vorherS = s0, abstand = '', abstandBis = 0;
+  const setzeSie = (s: number, zeit: number, dt: number) => {
+    const [x, z] = bahnPunkt(SPUR, s), [a, b] = bahnPunkt(SPUR, s + 0.002), v = ((s - vorherS) * umfang) / Math.max(dt, 1e-3); vorherS = s;
+    sie.gruppe.position.set(x, spieler.position.y, z); sie.gruppe.rotation.y = Math.atan2(a - x, b - z) + Math.PI;
+    phase += v * dt * 2.2; bewege(sie, phase, Math.min(1, v / 4), zeit);
+  };
+  /** Ort zur Zeit t; nach dem letzten Tor läuft sie noch aus */
+  const ortBei = (z: number) => { const i = soll.findIndex((x) => x > z); if (i < 0) return lang + Math.min(0.02, ((z - soll[TORE - 1]) * 4) / umfang); const v = i ? soll[i - 1] : 0; return weg(i - 1) + ((z - v) / Math.max(0.01, soll[i] - v)) * (weg(i) - weg(i - 1)); };
+  szene.add(sie.gruppe);
   return {
     update(dt, zeit) {
       faerbe(tore, n, zeit);
       if (start > 0) {
-        start -= dt;
+        start -= dt; setzeSie(s0, zeit, dt);
         const z = Math.ceil(start);
         if (z !== letzte && z > 0 && z < 4) { letzte = z; klang.tick(); }
         zahl().textContent = z > 0 ? String(z) : l({ de: 'Los', en: 'Go' });
@@ -294,7 +318,7 @@ function stadion({ szene, spieler, eingabe }: Umfeld): Lauf {
         if (start <= 0) { klang.start(); spieler.steuerbar = true; }
         return null;
       }
-      zeitlauf += dt;
+      zeitlauf += dt; setzeSie(ortBei(zeitlauf), zeit, dt);
       const sprint = eingabe.haltenOhneMaus && ausdauer > 0.02;
       // Im Stand kostet der Sprint nichts
       ausdauer = THREE.MathUtils.clamp(ausdauer + (sprint && spieler.geschwindigkeit > 0.5 ? -0.2 : 0.085) * dt, 0, 1);
@@ -302,13 +326,17 @@ function stadion({ szene, spieler, eingabe }: Umfeld): Lauf {
       spieler.tempoFaktor = sprint ? 1.62 : 1.18;
       const p = spieler.position, ziel = tore[n].position;
       spieler.kameraZiel = ziel;
-      if (Math.hypot(p.x - ziel.x, p.z - ziel.z) < 3.4) { n++; klang.tor(); if (n >= TORE) return Math.round(zeitlauf * 10) / 10; }
+      if (Math.hypot(p.x - ziel.x, p.z - ziel.z) < 3.4) {
+        zeiten.push(Math.round(zeitlauf * 100) / 100); const d = zeitlauf - soll[n]; n++; klang.tor();
+        abstand = l({ de: `${Math.abs(d).toFixed(1).replace('.', ',')} s ${d < 0 ? 'Vorsprung' : 'Rückstand'}`, en: `${Math.abs(d).toFixed(1)} s ${d < 0 ? 'ahead' : 'behind'}` }); abstandBis = zeitlauf + 1.8;
+        if (n >= TORE) { const w = Math.round(zeitlauf * 10) / 10; if (w < (stand.best.lauf ?? Infinity)) stand.tore = zeiten; return w; } // gespeichert wird mit der Bestzeit
+      }
       zahl().textContent = wertText('lauf', zeitlauf);
-      unten().textContent = l({ de: `Tor ${n + 1} von ${TORE}`, en: `Gate ${n + 1} of ${TORE}` });
+      unten().textContent = zeitlauf < abstandBis ? abstand : l({ de: `Tor ${n + 1} von ${TORE}`, en: `Gate ${n + 1} of ${TORE}` });
       zeigeBalken(ausdauer);
       return null;
     },
-    ende() { spieler.kameraZiel = null; entferne(tore); },
+    ende() { spieler.kameraZiel = null; entferne(tore); entsorge(sie); sie.gruppe.removeFromParent(); },
   };
 }
 

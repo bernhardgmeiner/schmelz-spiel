@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { ABSTURZ, Bauer, bildflaeche, pseudoZufall, schild, SCHRIFT, type BauOpt } from './bauer';
+import { ARBEITEN, garderobe, korktafel, loescher, papierkorb, stapel, streuzettel, UNTERRICHT, zettel, ZETTEL } from './bewohnt';
 import { baueEingang } from './eingang';
 import { baueErdgeschoss, essplatz, rauten } from './erdgeschoss';
 import { boden } from './flucht';
@@ -329,13 +330,36 @@ function stock2(b: Bauer, haenge: Haenge) {
   for (const s of [-1, 1]) haenge(schild(['Dachgarten'], 1.1, 0.26, '#7a9a3a'), s * HOFTUER.x, y + 3.15, LOCH.z1 + 0.25, 0);
   for (const s of [-1, 1]) for (const z of [13.5, 18.5, 23.5, 28.5, 33.5]) rasterleuchte(b, s * 11.7, y + H, z, 1.8, 'z');
   for (const z of [10.8, 33.2]) for (const x of [-6.5, 0, 6.5]) rasterleuchte(b, x, y + H, z, 1.8, 'x');
-  (['kaltwarm', 'parkett', 'licht', 'punkte', 'spiegel', 'schrift'] as Plakat[]).forEach((n, i) => haenge(plakat(n), -8 + i * 3.2, y + 1.85, z0 + 0.02));
+  (['kaltwarm', 'parkett', 'licht', 'punkte', 'spiegel', 'schrift'] as Plakat[]).forEach((n, i) => haenge(plakat(n), -8 + i * 3.2, y + [1.85, 1.79, 1.9, 1.82, 1.88, 1.8][i], z0 + 0.02));
   (['fernblau', 'linie', 'raster', 'kippbild'] as Plakat[]).forEach((n, i) => haenge(plakat(n), [-10.5, -4, 4, 10.5][i], y + 1.85, z1 - 0.02, Math.PI));
   for (const [x, z] of [[-11.6, 9.42], [0, 9.42], [11.6, 9.42]]) { bank(b, x, y, z, 1.9, 0.42); for (const k of [-0.8, 0.8]) b.box(x + k, y, z, 0.05, 0.42, 0.36, F.STAHL, deko); }
   // Spinde an der Ostwand
   for (let i = 0; i < 4; i++) merke('spind', x1 - 0.3, y, 23.2 + i * 0.75, 1.1);
   const sf = [0x3c6590, 0x9aa1a5, 0x55779a]; for (let i = 0; i < 7; i++) { const z = 23 + i * 0.42; b.box(x1 - 0.22, y, z, 0.42, 1.8, 0.4, sf[Math.floor(i / 3) % 3], { ...deko, rund: 0.01 }); b.box(x1 - 0.44, y + 0.98, z + 0.13, 0.02, 0.1, 0.02, F.ALU, deko); for (let k = 0; k < 4; k++) b.box(x1 - 0.434, y + 1.5 + k * 0.05, z, 0.006, 0.012, 0.2, 0x1d2a36, deko); } b.kollision(x1 - 0.22, y + 0.9, 24.26, 0.44, 1.8, 2.95, undefined, true);
   pflanze(b, 13, y, 36.3, 1.4); pflanze(b, -13, y, 36.3, 1.2); pflanze(b, 13, y, 9.7, 1.2); pflanze(b, -9.7, y, 13.4, 1.1);
+  bewohnt2(b, haenge, y);
+}
+/** Der 2. Stock an einem Schultag: Garderoben, Aushänge und Arbeiten an den langen Wänden. Türen im Westen bei z = 11,6 19 24,5 30 35, im Osten bei 16 21,5 27 33 */
+function bewohnt2(b: Bauer, haenge: Haenge, y: number) {
+  const W = Math.PI / 2, O = -W;
+  // Westgang
+  garderobe(b, x0, y, 14.1, W, { saat: 1, l: 2.8 }); streuzettel(haenge, x0, y + 1.72, 16.75, W, 0.85, 1.05, [0, 1, 9, 11], 1);
+  korktafel(b, haenge, x0, y + 1.74, 21.2, W, 1.9, 1.1, [8, 0, 12, 10, 19, 1, 21, 9], 7); zettel(haenge, x0, y + 1.6, 22.75, W, [[17, 0, 0, 0.04, 0.8]]);
+  garderobe(b, x0, y, 26.75, W, { saat: 2, l: 2.5, voll: 0.5 });
+  haenge(plakat('notruf'), x0 + 0.02, y + 1.78, 31.95, W); loescher(b, haenge, x0, y, 31.15, W); streuzettel(haenge, x0, y + 1.7, 33.15, W, 0.8, 0.75, [2, 11, 1], 3);
+  notausgang(b, haenge, x0 + 0.06, y + 2.72, 21.9, W); // zeigt nach Norden zum Kopf der Stiege
+  // Ostgang
+  garderobe(b, x1, y, 12.7, O, { saat: 5, l: 2.8, voll: 0.7 });
+  streuzettel(haenge, x1, y + 1.78, 18.7, O, 2.6, 1.05, ARBEITEN, 4, 1.35); uhr(b, x1 - 0.05, y + 2.82, 18.7, O, 0.2);
+  garderobe(b, x1, y, 29.6, O, { saat: 6, l: 2.5, voll: 0.45 }); streuzettel(haenge, x1, y + 1.7, 31.65, O, 0.9, 0.75, [0, 12, 2, 1], 9);
+  loescher(b, haenge, x1, y, 34.75, O);
+  // Auf den Spinden bleibt immer etwas liegen
+  b.box(x1 - 0.22, y + 1.8, 23.35, 0.3, 0.2, 0.42, 0x8f7c5e, { ...deko, stoff: 'gewebe', drehung: 0.12 }); stapel(b, x1 - 0.2, y + 1.8, 24.2, 6, 17); b.kugel(x1 - 0.22, y + 1.91, 25.1, 0.11, 0x8c5a3c, { ...deko, fein: 2 });
+  // Nord- und Südgang: Zwischen den gerahmten Bildern hängen Zettel und Unterrichtsblätter
+  streuzettel(haenge, -6.4, y + 1.72, z0, 0, 0.62, 0.75, UNTERRICHT, 2); streuzettel(haenge, 6.4, y + 1.76, z0, 0, 0.62, 1.05, ARBEITEN, 12); zettel(haenge, -11.6, y + 1.66, z0, 0, [[12, -0.2, 0.04, 0.02, 1.6], [19, 0.24, -0.03, -0.03, 1.25]]);
+  korktafel(b, haenge, 11.3, y + 1.74, z0, 0, 1.6, 1.05, ZETTEL, 13);
+  streuzettel(haenge, -7.3, y + 1.74, z1, Math.PI, 2.2, 0.75, [3, 22, 4, 20, 14], 15, 1.3); streuzettel(haenge, 7.3, y + 1.72, z1, Math.PI, 1.6, 1.05, UNTERRICHT, 16);
+  papierkorb(b, x0 + 0.24, y, 17.5, 0x4a5158, 3); papierkorb(b, x1 - 0.24, y, 20.5, 0x4a5158, 6); papierkorb(b, 1.35, y, z0 + 0.3, 0x4a5158, 8);
 }
 
 // ---------- Südgang und Verbindung zum Turnsaal ----------
@@ -354,6 +378,10 @@ function suedgang(b: Bauer, haenge: Haenge) {
     b.box(s * 6.64, BODEN, a1 - 0.25, 7.95, 0.08, 0.42, 0x2a2c30, deko); b.kollision(s * 6.64, BODEN + 0.94, a1 - 0.25, 7.95, 1.88, 0.46, undefined, true);
   }
   for (const x of [-12.2, 12.2]) { bank(b, x, BODEN, a1 - 0.35, 1.9, 0.42); for (const s of [-0.8, 0.8]) b.box(x + s, BODEN, a1 - 0.35, 0.05, 0.42, 0.36, F.STAHL, deko); }
+  // Lange Wand gegenüber den Spinden, zwischen den Durchgängen zum Atrium
+  korktafel(b, haenge, 10.4, BODEN + 1.74, a0, 0, 2.2, 1.1, ZETTEL, 51); streuzettel(haenge, 12.6, BODEN + 1.72, a0, 0, 0.7, 0.75, [21, 19, 12], 52, 1.2);
+  streuzettel(haenge, -10.6, BODEN + 1.78, a0, 0, 2.7, 1.1, ARBEITEN, 53, 1.4); loescher(b, haenge, -8.3, BODEN, a0, 0); loescher(b, haenge, 8.3, BODEN, a0, 0); streuzettel(haenge, 3.9, BODEN + 1.72, a0, 0, 1.6, 0.75, UNTERRICHT, 54, 1.1);
+  for (const [x, i] of [[-4.6, 1], [5.5, 2], [-9.3, 3]]) stapel(b, x, BODEN + 1.88, a1 - 0.25, 3 + i, 60 + i); b.box(9.2, BODEN + 1.88, a1 - 0.26, 0.5, 0.24, 0.34, 0x8f7c5e, { ...deko, stoff: 'gewebe', drehung: -0.08 }); b.kugel(-6.4, BODEN + 1.99, a1 - 0.24, 0.11, 0x8c5a3c, { ...deko, fein: 2 });
   for (let x = -13.5; x <= 13.5; x += 4.5) rasterleuchte(b, x, BODEN + RH, m, 2.4, 'x');
   haenge(schild(['↑ Turnsaal'], 1.9, 0.36, '#c98a10'), 0, BODEN + 2.95, a1 - 0.02, Math.PI);
   // Glasgang zum Turnsaal

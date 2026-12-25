@@ -263,6 +263,14 @@ export function uhrZeiger(): { netz: THREE.InstancedMesh; stelle: (stunde: numbe
   } };
 }
 
+/** Eine benutzte Tafel: Schlieren vom Schwamm in Bögen, Reste alter Schrift, unten Kreidestaub */
+function wischspuren(g: CanvasRenderingContext2D, w: number, h: number, saat: number) {
+  const r = (i: number) => { const s = Math.sin((saat + 1) * 12.9898 + i * 78.233) * 43758.5453; return s - Math.floor(s); };
+  g.save(); g.lineCap = 'round';
+  g.font = `500 ${h * 0.1}px ${SCHRIFT}`; g.fillStyle = 'rgba(255,255,255,.055)'; ['12 · 7 = 84', 'Wer fehlt heute?', '→ Seite 41'].forEach((t, i) => g.fillText(t, w * (0.08 + r(i) * 0.6), h * (0.28 + i * 0.25)));
+  for (let i = 0; i < 9; i++) { const x = r(i + 3) * w, y = h * (0.15 + r(i + 20) * 0.75), l = w * (0.12 + r(i + 40) * 0.16), b = h * (0.08 + r(i + 60) * 0.05); for (let k = 0; k < 7; k++) { g.strokeStyle = `rgba(226,236,226,${0.018 + r(i * 9 + k) * 0.03})`; g.lineWidth = b * (0.05 + r(i * 7 + k) * 0.12); g.beginPath(); g.moveTo(x - l, y + b * (k / 7 - 0.5)); g.quadraticCurveTo(x, y - h * 0.09 + b * (k / 7 - 0.5), x + l, y + b * (k / 7 - 0.4)); g.stroke(); } }
+  const v = g.createLinearGradient(0, h * 0.86, 0, h); v.addColorStop(0, 'rgba(230,236,228,0)'); v.addColorStop(1, 'rgba(230,236,228,.13)'); g.fillStyle = v; g.fillRect(0, h * 0.86, w, h * 0.14); g.restore();
+}
 /** Grüne Kreidetafel auf Pylonen, davor Ablage. n = Blickrichtung der Tafel. */
 export function tafel(b: Bauer, haenge: Haenge, x: number, y: number, z: number, n: number, br: number, inhalt: (g: CanvasRenderingContext2D, w: number, h: number) => void, weiss = false) {
   merke(weiss ? 'whiteboard' : 'tafel', x, y, z, 1.45, n, br);
@@ -270,11 +278,12 @@ export function tafel(b: Bauer, haenge: Haenge, x: number, y: number, z: number,
   for (const s of [-1, 1]) { const [a, , c] = p(s * (br / 2 + 0.05), 0, 0.06); b.box(a, y + 0.25, c, 0.09, 2.75, 0.1, F.ALU, { ...o, stoff: 'metall' }); }
   const [mx, , mz] = p(0, 0, 0.08); b.box(mx, y + 0.86, mz, br + 0.02, 1.26, 0.05, F.ALU, o);
   const [ax, , az] = p(0, 0, 0.16); b.box(ax, y + 0.84, az, br, 0.03, 0.12, F.ALU, { ...o, stoff: 'metall' });
-  const [kx, , kz] = p(-br * 0.3, 0, 0.16); b.box(kx, y + 0.87, kz, 0.14, 0.05, 0.06, 0xe9c94a, o); for (let i = 0; i < 4; i++) { const [cx, , cz] = p(br * 0.1 + i * 0.12, 0, 0.16); b.box(cx, y + 0.87, cz, 0.08, 0.012, 0.012, [0xffffff, 0xf4e08a, 0xf2a4a4, 0xffffff][i], o); }
+  const [kx, , kz] = p(-br * 0.3, 0, 0.16); b.box(kx, y + 0.87, kz, 0.14, 0.05, 0.07, 0xb7a565, { ...o, rund: 0.012, stoff: 'putz' }); if (!weiss) { const [lx, , lz] = p(-br * 0.3 - 0.3, 0, 0.175); b.box(lx, y + 0.76, lz, 0.2, 0.115, 0.115, 0x8d9790, { ...o, rund: 0.02, stoff: 'gewebe' }); } for (let i = 0; i < 4; i++) { const [cx, , cz] = p(br * 0.1 + i * 0.12, 0, 0.16); b.box(cx, y + 0.87, cz, 0.08, 0.012, 0.012, [0xe9e6dc, 0xd9cb92, 0xcfa39b, 0xe9e6dc][i], { ...o, drehung: n + [0.2, -0.5, 0.1, 0.9][i] }); }
   const [tx, , tz] = p(0, 0, 0.112);
   haenge(bildflaeche(br - 0.06, 1.18, (g, w, h) => {
     g.fillStyle = weiss ? '#f7f9f9' : '#285c46'; g.fillRect(0, 0, w, h);
-    if (!weiss) for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(255,255,255,${0.012 + (i % 5) * 0.006})`; g.save(); g.translate(((i * 197) % 100) / 100 * w, ((i * 83) % 100) / 100 * h); g.rotate(((i % 7) - 3) * 0.12); g.fillRect(-w * 0.16, -h * 0.045, w * 0.32, h * 0.09); g.restore(); }
+    if (!weiss) wischspuren(g, w, h, Math.abs(Math.round(x * 7 + z * 3)));
+    if (!weiss) for (let i = 0; i < 12; i++) { g.fillStyle = `rgba(255,255,255,${0.012 + (i % 5) * 0.006})`; g.save(); g.translate(((i * 197) % 100) / 100 * w, ((i * 83) % 100) / 100 * h); g.rotate(((i % 7) - 3) * 0.12); g.fillRect(-w * 0.16, -h * 0.045, w * 0.32, h * 0.09); g.restore(); }
     g.save(); inhalt(g, w, h); g.restore();
   }), tx, y + 1.49, tz, n);
 }
@@ -305,6 +314,13 @@ export function waschplatz(b: Bauer, x: number, y: number, z: number, n: number)
   q(0.62, 0, 0.3, 0.26, 0.36, 0.26, 0x3a4048);
 }
 
+/** Titelstreifen auf dem Buchrücken: an jedem zweiten Band, schmal und in Papierfarbe oder Dunkel. tt = Tiefe des Bands, s = Seite (0 = von beiden Seiten zu sehen) */
+export function buchruecken(b: Bauer, x: number, y: number, z: number, laengsX: boolean, s: number, c: number, tt: number, br: number, hh: number, a: number, e: number) {
+  if (a > 0.55 || br < 0.016) return;
+  const w = br - 0.006, h = e < 0.5 ? 0.022 : 0.05 + e * 0.03, dy = hh * (e < 0.5 ? 0.72 : 0.42), f = a < 0.36 ? 0xd2c9b2 : 0x23262a;
+  for (const k of s ? [s] : [-1, 1]) { const d = c + k * (tt / 2 + 0.0012); b.form(STREIFEN, new THREE.Matrix4().compose(new THREE.Vector3(x + (laengsX ? 0 : d), y + dy, z + (laengsX ? d : 0)), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), laengsX ? (k > 0 ? 0 : Math.PI) : (k * Math.PI) / 2), new THREE.Vector3(w, h, 1)), f, deko); }
+}
+const STREIFEN = new THREE.PlaneGeometry(1, 1);
 /** Regal mit Büchern. */
 export function regal(b: Bauer, x: number, y: number, z: number, l: number, laengs: 'x' | 'z', beidseitig: boolean, h: number, r: () => number) {
   for (let i = 0, k = Math.max(1, Math.round(l / 1.8)); i < k; i++) { const p = ((i + 0.5) / k - 0.5) * l; merke('regal', x + (laengs === 'x' ? p : 0), y, z + (laengs === 'x' ? 0 : p), 1.2, 0); }
@@ -321,10 +337,12 @@ export function regal(b: Bauer, x: number, y: number, z: number, l: number, laen
     if (i === f) break;
     for (const s of beidseitig ? [-1, 1] : [0]) for (let p = -l / 2 + 0.04; p < l / 2 - 0.08;) {
       if (r() < 0.07) { p += 0.1 + r() * 0.22; continue; }
-      const c = buch[Math.floor(r() * buch.length)], n = 2 + Math.floor(r() * 4), hh = 0.19 + r() * 0.1, br = 0.022 + r() * 0.03; // Reihen gleicher Bände
+      const c = buch[Math.floor(r() * buch.length)], n = r() < 0.18 ? 4 : 1 + Math.floor(r() * 2), h0 = 0.18 + r() * 0.1, b0 = 0.016 + r() * 0.026, reihe = n === 4; // meist einzelne Bände, ab und zu eine Reihe
       for (let k = 0; k < n && p < l / 2 - 0.07; k++) {
+        const hh = reihe ? h0 : h0 + (r() - 0.5) * 0.04, br = reihe ? b0 : b0 * (0.75 + r() * 0.5), ton = new THREE.Color(c).multiplyScalar(reihe ? 0.95 + r() * 0.1 : 0.72 + r() * 0.5).getHex();
         const pf = -l / 2 + (Math.round((p + br / 2 + l / 2) / (l / seg)) * l) / seg; if (p < pf + 0.017 && p + br > pf - 0.017) { p = pf + 0.018; if (p > l / 2 - 0.07) break; } // nicht durch die Zwischenwand
-        q(p + br / 2, yy + 0.025, s * 0.15, br - 0.003, hh + (r() - 0.5) * 0.012, 0.18 + r() * 0.02, c); p += br; }
+        const tt = 0.17 + r() * 0.03; q(p + br / 2, yy + 0.025, s * 0.15, br - 0.002, hh, tt, ton); buchruecken(b, x + (X ? p + br / 2 : 0), yy + 0.025, z + (X ? 0 : p + br / 2), X, s, s * 0.15, tt, br, hh, r(), r()); p += br; }
+      if (r() < 0.3 && p < l / 2 - 0.2 && Math.abs(((p + 0.06 + l / 2) / (l / seg)) % 1 - 0.5) < 0.36) { q(p + 0.045, yy + 0.022, s * 0.15, 0.022, 0.215, 0.18, c, { ...deko, [X ? 'kippZ' : 'kippX']: X ? 0.28 : -0.28 }); p += 0.1; } // der letzte lehnt schräg
     }
   }
 }
@@ -350,8 +368,10 @@ export function computer(b: Bauer, x: number, y: number, z: number, d: number) {
 
 /** Zettel und Bücher auf einem Tisch. */
 export function kram(b: Bauer, x: number, y: number, z: number, saat: number) {
-  const f = [0xd4483b, 0x3f77b5, 0xf0b63a, 0x3f8f6a, 0x8a5bb0], w = ((saat * 37) % 100) / 100 - 0.5;
-  b.box(x, y, z, 0.21, 0.004, 0.297, 0xfdfdfa, { ...deko, drehung: w });
+  const f = [0x94463c, 0x4a6680, 0xb39a5a, 0x50705f, 0x665a78], w = ((saat * 37) % 100) / 100 - 0.5;
+  if (saat % 4 === 1) for (const s of [-1, 1]) { b.box(x + s * 0.102 * Math.cos(w), y, z - s * 0.102 * Math.sin(w), 0.2, 0.007, 0.28, 0xece8dc, { ...deko, drehung: w, kippZ: s * 0.02 }); for (let i = 0; i < 6; i++) { const u = -0.1 + i * 0.034, c = s * 0.102; if (s < 0 || i < 3) b.box(x + c * Math.cos(w) + u * Math.sin(w), y + 0.0075, z - c * Math.sin(w) + u * Math.cos(w), 0.15, 0.001, 0.003, 0x6a7c96, { ...deko, drehung: w }); } } // aufgeschlagenes Heft
+  else b.box(x, y, z, 0.21, 0.004, 0.297, 0xefece2, { ...deko, drehung: w });
+  if (saat % 5 === 2) { b.zylinder(x - 0.23, y, z - 0.14, 0.032, 0.034, 0.17, [0x5d7079, 0x7c8a80, 0x3b4550][saat % 3], { ...deko, seiten: 14, stoff: 'metall' }); b.zylinder(x - 0.23, y + 0.17, z - 0.14, 0.02, 0.026, 0.035, 0x24272b, { ...deko, seiten: 12 }); } // Trinkflasche
   if (saat % 2) b.box(x + 0.27, y, z - 0.03, 0.18, 0.022, 0.25, f[saat % 5], { ...deko, drehung: -w * 1.4 });
   if (saat % 3 === 0) { b.box(x - 0.25, y, z + 0.05, 0.2, 0.045, 0.07, f[(saat + 2) % 5], { ...deko, drehung: w * 2, stoff: 'gewebe', rund: 0.018 }); }
   b.stab([x - 0.03, y + 0.01, z + 0.12], [x + 0.1, y + 0.01, z + 0.05], 0.008, f[(saat + 1) % 5], { ...deko, seiten: 5 });
@@ -360,6 +380,12 @@ export function kram(b: Bauer, x: number, y: number, z: number, saat: number) {
 /** Schulrucksack am Boden. */
 export function rucksack(b: Bauer, x: number, y: number, z: number, d: number, farbe: number) {
   merke('rucksack', x, y, z, 0.4, d);
-  b.box(x, y, z, 0.3, 0.42, 0.18, farbe, { ...deko, drehung: d, kippX: -0.15, rund: 0.07, stoff: 'gewebe' });
-  const p = lokal(x, y, z, d), [a, , c] = p(0, 0, -0.12); b.box(a, y + 0.03, c, 0.22, 0.2, 0.08, new THREE.Color(farbe).multiplyScalar(0.75).getHex(), { ...deko, drehung: d, kippX: -0.15, rund: 0.03, stoff: 'gewebe' });
+  // Lehnt mit dem Rücken (+z) an etwas. Alle Teile kippen gemeinsam um die hintere Unterkante.
+  const K = 0.14, dunkel = new THREE.Color(farbe).multiplyScalar(0.72).getHex(), GURT = 0x17191c, p = lokal(x, y, z, d), kc = Math.cos(K), ks = Math.sin(K);
+  const o = (dx: number, dy: number, dz: number) => p(dx, dy * kc - (dz - 0.09) * ks, dy * ks + (dz - 0.09) * kc + 0.09);
+  const q = (dx: number, dy: number, dz: number, br: number, h: number, t: number, f: number, rund: number) => { const [a, m, c] = o(dx, dy + h / 2, dz); b.box(a, m - h / 2, c, br, h, t, f, { ...deko, drehung: d, kippX: K, rund, stoff: 'gewebe' }); };
+  q(0, 0, 0, 0.29, 0.34, 0.16, farbe, 0.045); q(0, 0.27, 0.005, 0.27, 0.13, 0.145, farbe, 0.06); // Korpus, schmaler Deckel
+  q(0, 0.035, -0.095, 0.235, 0.17, 0.05, dunkel, 0.02); q(0, 0.175, -0.121, 0.19, 0.008, 0.006, GURT, 0); q(0, 0.245, -0.082, 0.24, 0.008, 0.006, GURT, 0); // Fronttasche und Zippverschlüsse
+  for (const s of [-1, 1]) { b.stab(o(s * 0.08, 0.35, 0.075), o(s * 0.1, 0.2, 0.115), 0.026, GURT, { ...deko, stoff: 'gewebe' }); b.stab(o(s * 0.1, 0.2, 0.115), o(s * 0.115, 0.04, 0.085), 0.02, GURT, { ...deko, stoff: 'gewebe' }); q(s * 0.15, 0.03, 0, 0.03, 0.13, 0.1, dunkel, 0.013); }
+  b.stab(o(-0.035, 0.385, 0.05), o(-0.022, 0.425, 0.055), 0.012, GURT, deko); b.stab(o(-0.022, 0.425, 0.055), o(0.022, 0.425, 0.055), 0.012, GURT, deko); b.stab(o(0.022, 0.425, 0.055), o(0.035, 0.385, 0.05), 0.012, GURT, deko);
 }

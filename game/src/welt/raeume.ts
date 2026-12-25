@@ -8,6 +8,7 @@ import { computer, deko, F, kram, lautsprecher, licht, moebel, pflanze, projekto
 import { plakat, type Plakat } from './plakate';
 import { merke } from './stellen';
 import { oesterreichkarte, periodensystem, weltkarte } from './schmuck';
+import { ARBEITEN, garderobe, jackeAmSessel, klassenregal, korktafel, papierkorb, stapel, streuzettel, TASCHEN, topfpflanze, UNTERRICHT, zettel, ZETTEL } from './bewohnt';
 
 /** Lichte Breite der Räume mit nur einem Türflügel, passend zur Öffnung in der Gangwand */
 const EIN = 1.2;
@@ -26,10 +27,11 @@ export function baueRaeume(b: Bauer, haenge: Haenge) {
 
 /** Zweiertische in Reihen mit Blick nach vorne (nach Süden zur Tafel) */
 export function reihen(b: Bauer, s: number, y: number, zA: number, n: number, ab: number, xs: number[], platte: number, bein: number, sitz: number, rohr: number, kufen: boolean, saat: number, blick = 1) {
-  const taschen = [0x2f5f96, 0xc9502f, 0x22262b, 0x3f8f6a, 0x7f58a8, 0xe0a030];
+  // Benutzte Plätze: Die Sessel stehen verschieden weit weg und verdreht, manche mit Jacke über der Lehne
+  const dreh = [-0.1, 0.07, -0.34, 0.05, 0.16, 0.46, -0.07], weg = [0, 0.05, 0.17, 0.02, 0.09, 0.24, 0.03];
   for (let i = 0; i < n; i++) xs.forEach((ax, k) => {
     const x = s * ax, z = zA + i * ab; tisch(b, x, y, z, 1.32, 0.55, platte, bein, 0.74, kufen);
-    for (const q of [-0.34, 0.34]) { const m = (i * 5 + k * 3 + (q > 0 ? 1 : 0) + saat) % 7; stuhl(b, x + q, y, z - blick * (0.5 + (m % 3) * 0.05), (blick > 0 ? S : 0) + (m - 3) * 0.06, sitz, rohr); if (m < 5) kram(b, x + q, y + 0.745, z, m + saat); if (m === 2 || m === 5) rucksack(b, x + q * 2.35, y, z - blick * 0.25, m, taschen[(i + k + m) % 6]); }
+    for (const q of [-0.34, 0.34]) { const m = (i * 5 + k * 3 + (q > 0 ? 1 : 0) + saat) % 7; const sz = z - blick * (0.5 + weg[m]), sd = (blick > 0 ? S : 0) + dreh[m]; stuhl(b, x + q, y, sz, sd, sitz, rohr); if (m < 5) kram(b, x + q, y + 0.745, z, m + saat + i * 3); if (m === 3 && (i + k + saat) % 2) jackeAmSessel(b, x + q, y, sz, sd, i + k * 2); if (m === 2 || m === 5) rucksack(b, x + Math.sign(q) * 0.72, y, z - blick * 0.16, Math.sign(q) * O + (m - 3) * 0.08, TASCHEN[(i * 2 + k + m) % 6]); }
   });
 }
 
@@ -51,6 +53,12 @@ function klasse(b: Bauer, haenge: Haenge) {
   reihen(b, 1, y, 26.5, 4, 1.62, [16.05, 18.85], 0xf4f3ee, 0x2f62a8, F.SCHWARZ, F.ALU, false, 1);
   haenge(weltkarte(2.3, 1.3), XI + 0.045, y + 1.95, 26.7, W); haenge(plakat('massstab'), 16, y + 1.75, z0 + 0.02); haenge(plakat('pythagoras'), 17, y + 1.75, z0 + 0.02); haenge(oesterreichkarte(1.9, 1.08), 19.3, y + 1.85, z0 + 0.02);
   b.box(16.6, y, z0 + 0.24, 2.4, 0.9, 0.42, F.BUCHE, { moebel: true, stoff: 'holz' }); for (let i = 1; i < 4; i++) b.box(15.4 + i * 0.6, y + 0.04, z0 + 0.455, 0.012, 0.82, 0.01, 0x7a5a34, deko); pflanze(b, 20.6, y, 36.0, 1.1);
+  // Auf dem Kasten: Ablage, Hefte, Wörterbücher. Neben der Tür die Korktafel der Klasse
+  for (let k = 0; k < 3; k++) { b.box(15.7, y + 0.9 + k * 0.075, z0 + 0.24, 0.26, 0.012, 0.32, 0x3b4148, deko); for (const s of [-1, 1]) b.box(15.7 + s * 0.125, y + 0.9 + k * 0.075, z0 + 0.24, 0.01, 0.055, 0.32, 0x3b4148, deko); if (k < 2) b.box(15.7, y + 0.912 + k * 0.075, z0 + 0.25, 0.21, 0.02, 0.297, 0xdcd8cb, { ...deko, drehung: 0.05 - k * 0.09 }); }
+  stapel(b, 16.12, y + 0.9, z0 + 0.25, 14, 2, true); stapel(b, 16.42, y + 0.9, z0 + 0.22, 8, 5, true); stapel(b, 17.45, y + 0.9, z0 + 0.24, 4, 9);
+  korktafel(b, haenge, XI + 0.045, y + 1.7, 33.1, W, 1.5, 1.0, ZETTEL, 21); zettel(haenge, XI + 0.045, y + 1.62, 28.55, W, [[2, 0, 0.12, 0.02, 1.35], [17, 0.24, -0.2, -0.06, 0.6]]);
+  stapel(b, 19.05 + 0.32, y + 0.745, 34.72, 11, 14, true); papierkorb(b, 14.35, y, 32.05, 0x3d444b, 2);
+  for (const [z, i] of [[25.5, 1], [26.3, 2], [31.8, 3]]) topfpflanze(b, XA - 0.13, y + 0.925, z, i, 1.05);
 }
 
 // ---------- Labor ----------
@@ -85,6 +93,8 @@ function labor(b: Bauer, haenge: Haenge) {
   b.zylinder(-20.7, y + 0.5, 10.3, 0.08, 0.08, 0.46, 0xc9281e, { ...deko, seiten: 18, rund: 0 }); b.zylinder(-20.7, y + 0.96, 10.3, 0.02, 0.05, 0.08, 0x1c1d20, deko);
   skelett(b, -20.35, y, 21.7);
   waschplatz(b, -XI - 0.05, y, 12.2, O);
+  garderobe(b, -XI - 0.045, y, 13.45, O, { saat: 4, l: 0.95, voll: 0.95, kittel: true, rost: false });
+  streuzettel(haenge, -20.1, y + 1.72, z1 - 0.02, S, 0.8, 1.05, [13, 23, 6, 14, 15], 8); papierkorb(b, -14.4, y, 17.45, 0x5a6066, 5);
   haenge(periodensystem(), -XI - 0.045, y + 1.95, 20.0, O); haenge(plakat('ph'), -16.4, y + 1.8, z1 - 0.02, S); haenge(plakat('zelle'), -18.4, y + 1.8, z1 - 0.02, S); haenge(plakat('sicher'), -17.4, y + 1.8, z1 - 0.02, S);
 }
 
@@ -175,6 +185,7 @@ function lehrerzimmer(b: Bauer, haenge: Haenge) {
   computer(b, 18.15, y + 0.745, 20.4, O);
   // Fächer mit Zetteln
   merke('postfach', 17, y, z0 + 0.3, 1.3); merke('kaffeemaschine', 16.2, y, z1 - 0.4, 1.1); merke('tassen', 17.2, y, z1 - 0.4, 1); merke('kuehlschrank', 20.2, y, z1 - 0.5, 1.2);
+  b.kollision(17.0, y + 0.85 + 0.675, z0 + 0.17, 4.2, 1.35, 0.32, undefined, true); // ohne diese Sperre steckt die Kamera im Fächerregal
   b.box(17.0, y + 0.85, z0 + 0.17, 4.2, 1.35, 0.32, F.ERLE, { ...deko, stoff: 'holz' }); b.box(17.0, y, z0 + 0.2, 4.2, 0.85, 0.4, 0xe9e5da, moebel);
   for (let i = 0; i < 12; i++) for (let k = 0; k < 6; k++) { const x = 15.08 + i * 0.35, q = y + 0.9 + k * 0.215; b.box(x, q, z0 + 0.335, 0.31, 0.185, 0.01, 0x3a2c1e, deko); if (r() < 0.75) b.box(x, q + 0.004, z0 + 0.335, 0.24, 0.02 + r() * 0.07, 0.02, [0xfdfdfa, 0xf4e6b8, 0xdfeaf2][Math.floor(r() * 3)], deko); }
   // Kaffee-Ecke
@@ -241,6 +252,8 @@ function klasse2B(b: Bauer, haenge: Haenge) {
   merke('fernseher', 20.4, y, z1 - 0.6, 1.9); merke('girlande', 17.5, y, 14.8, 1.9);
   b.box(20.5, y + 2.3, z1 - 0.4, 0.66, 0.5, 0.5, 0x202226, { ...deko, rund: 0.04, drehung: 0.35 }); b.box(20.41, y + 2.36, z1 - 0.665, 0.5, 0.38, 0.02, 0x3a4a52, { ...deko, drehung: 0.35 }); b.box(20.6, y + 2.24, z1 - 0.25, 0.5, 0.04, 0.5, F.STAHL, deko);
   waschplatz(b, XI + 0.05, y, 21.6, W); pflanze(b, 20.6, y, 10.6, 1.2); lautsprecher(b, 15.5, y + 2.7, z1 - 0.18, S);
+  klassenregal(b, 17.5, y, z0 + 0.005, 0, 4.0, 5); korktafel(b, haenge, XI + 0.045, y + 1.72, 18.75, W, 1.7, 1.05, [9, 2, 1, 21, 19, 8, 10], 33); uhr(b, 20.0, y + 2.75, z0 + 0.05, 0, 0.18);
+  stapel(b, 19.9, y + 0.745, 20.85, 13, 3, true); papierkorb(b, 14.4, y, 17.35, 0x4a5a66, 4); for (const [z, i] of [[13.2, 4], [16.6, 5], [16.95, 0]]) topfpflanze(b, XA - 0.13, y + 0.925, z, i, 1);
 }
 
 // ---------- 2. Stock: Klasse 6A, orange, gelbe Trennwände ----------
@@ -257,5 +270,8 @@ function klasse6A(b: Bauer, haenge: Haenge) {
   for (let i = 0; i < 5; i++) for (const x of [-16.2, -19.0]) { const z = 26.4 + i * 1.5; b.box(x, y + 0.74, z, 0.018, 0.36, 0.5, (i + (x > -17 ? 0 : 1)) % 2 ? 0xf2a93a : 0xf4cf3a, deko); b.box(x, y + 0.69, z - 0.2, 0.05, 0.1, 0.05, 0xc9281e, deko); b.box(x, y + 0.69, z + 0.2, 0.05, 0.1, 0.05, 0xc9281e, deko); }
   tisch(b, -19.6, y, 34.8, 1.4, 0.7, F.BUCHE); stuhl(b, -19.6, y, 35.5, 0, F.ERLE, F.STAHL); computer(b, -19.4, y + 0.745, 34.85, S);
   haenge(oesterreichkarte(2.1, 1.2), -XI - 0.045, y + 1.95, 26.6, O); haenge(plakat('gruss'), -19.3, y + 1.8, z0 + 0.02); haenge(plakat('argument'), -16, y + 1.8, z0 + 0.02); haenge(plakat('debate'), -17.1, y + 1.8, z0 + 0.02); haenge(plakat('wien'), -18.2, y + 1.8, z0 + 0.02);
-  waschplatz(b, -XI - 0.05, y, 34.9, O); pflanze(b, -20.6, y, 24.6, 1.2); void moebel; void schriftzug;
+  waschplatz(b, -XI - 0.05, y, 34.9, O); pflanze(b, -20.6, y, 24.6, 1.2);
+  klassenregal(b, -17.4, y, z0 + 0.005, 0, 4.0, 11); korktafel(b, haenge, -XI - 0.045, y + 1.72, 32.7, O, 1.6, 1.05, [12, 11, 0, 8, 2, 19, 7], 41); streuzettel(haenge, -14.75, y + 1.7, z0 + 0.02, 0, 0.8, 1.1, UNTERRICHT, 6);
+  stapel(b, -20.0, y + 0.745, 34.75, 12, 8, true); papierkorb(b, -14.4, y, 31.45, 0x3d444b, 7); for (const [z, i] of [[27.4, 2], [33.2, 6]]) topfpflanze(b, -XA + 0.13, y + 0.925, z, i, 1.1);
+  void ARBEITEN; void moebel; void schriftzug;
 }

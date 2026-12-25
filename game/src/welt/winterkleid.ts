@@ -9,10 +9,12 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 export interface Leib { raum: THREE.Matrix4; namen: string[]; auge: number; schaedel: { x: number; oben: number; vorn: number; hinten: number }; hals: { z: number; lagen: number[][] } }
 type Ton = [number, number, number];
 /** Lagen des Schals: Höhe unter den Augen, Dicke, Neigung nach vorn */
-const LAGEN = [[-0.177, 0.03, 0.27], [-0.15, 0.026, 0.18]], ECKEN = 24;
+const LAGEN = [[-0.177, 0.025, 0.27], [-0.152, 0.021, 0.18]], ECKEN = 24;
 
-const HAUBEN = [0xa83a2c, 0x2f5f7f, 0xc9973a, 0x3c6e50, 0x6b4a86, 0x7c828a, 0x27303c];
+const HAUBEN = [0x6e3a33, 0x34495c, 0x8a7448, 0x45594a, 0x4f4358, 0x6a6e73, 0x2b323a]; // gedeckte Wolle, keine Signalfarben
 export const haubenfarbe = (samen: number) => HAUBEN[(Math.imul(Math.floor(samen), 2654435761) >>> 12) % HAUBEN.length];
+/** Eine selbst gewählte Schalfarbe bleibt erkennbar, leuchtet aber nicht */
+export const gedaempft = (hex: number) => { const c = new THREE.Color(hex), h = { h: 0, s: 0, l: 0 }; c.getHSL(h); return c.setHSL(h.h, Math.min(h.s, 0.42), THREE.MathUtils.clamp(h.l, 0.05, 0.24)).getHex(); };
 export const alsTon = (hex: number): Ton => { const c = new THREE.Color(hex); return [c.r * 255, c.g * 255, c.b * 255]; };
 
 /** Maße des Schädels über der Stirn, für die Haube */
@@ -40,7 +42,7 @@ export function leib(g: THREE.BufferGeometry, raum: THREE.Matrix4, namen: string
   return { raum, namen, auge, schaedel: s, hals: { z, lagen } };
 }
 /** Unterkante der Haube: vorn auf der Stirn, hinten tiefer */
-const kante = (l: Leib, z: number) => { const s = l.schaedel, m = (s.vorn + s.hinten) / 2; return l.auge + 0.05 + 0.3 * (z - m); };
+const kante = (l: Leib, z: number) => { const s = l.schaedel, m = (s.vorn + s.hinten) / 2; return l.auge + 0.038 + 0.3 * (z - m); };
 
 /** Macht aus dem gefärbten Körper die Winterfassung. bereich(i) nennt den Stoff des Eckpunkts, die Farben stehen schon in color. */
 export function winterjacke(g: THREE.BufferGeometry, l: Leib, bereich: (i: number) => string, jacke: Ton) {
@@ -69,7 +71,7 @@ export function haareUnterHaube(g: THREE.BufferGeometry, l: Leib) {
 
 /** Gestrickte Haube mit umgeschlagenem Rand. uv = Stelle der Textur mit schlichtem Stoff. Passt in dieselbe Geometrie wie der Körper. */
 export function haube(l: Leib, farbe: Ton, uv: [number, number], fern: boolean): THREE.BufferGeometry {
-  const s = l.schaedel, N = fern ? 12 : 36, mz = (s.vorn + s.hinten) / 2, X = s.x + 0.013, Z = (s.vorn - s.hinten) / 2 + 0.013, y0 = l.auge + 0.05, H = s.oben + 0.022 - y0;
+  const s = l.schaedel, N = fern ? 12 : 36, mz = (s.vorn + s.hinten) / 2, X = s.x + 0.013, Z = (s.vorn - s.hinten) / 2 + 0.013, y0 = l.auge + 0.038, H = s.oben + 0.022 - y0;
   // Reihen: Zuschlag zum Umfang, Höhe über der Kante; danach die Kuppel
   const reihen: [number, number][] = [[-0.012, -0.006], [0.006, -0.009], [0.011, 0], [0.011, 0.034], [0.003, 0.042]], K = fern ? 4 : 8, w0 = Math.asin(0.05 / H);
   const pos: number[] = [], c: number[] = [], ix: number[] = [], R = reihen.length + K;
@@ -89,7 +91,7 @@ export function schal(l: Leib, farbe: Ton, uv: [number, number], fern: boolean, 
   LAGEN.forEach(([y, dick, neig], lage) => {
     const pos: number[] = [], c: number[] = [], ix: number[] = [];
     for (let r = 0; r <= M; r++) for (let i = 0; i <= N; i++) {
-      const t = (i / N) * Math.PI * 2, a = (r / M) * Math.PI * 2, d = dick * (1 + 0.1 * Math.sin(t * 5 + y * 90)), q = h.lagen[lage][Math.round((i / N) * ECKEN) % ECKEN] * (offen ? 1 - 0.3 * Math.max(0, -Math.cos(t)) : 1) + d * 0.45 + Math.cos(a) * d * 0.75, z = Math.cos(t) * q;
+      const t = (i / N) * Math.PI * 2, a = (r / M) * Math.PI * 2, d = dick * (1 + 0.1 * Math.sin(t * 5 + y * 90)), q = h.lagen[lage][Math.round((i / N) * ECKEN) % ECKEN] * (offen ? 1 - 0.3 * Math.max(0, -Math.cos(t)) : 1) + d * 0.4 + Math.cos(a) * d * 0.75, z = Math.cos(t) * q;
       pos.push(Math.sin(t) * q, l.auge + y + Math.sin(a) * d - neig * z, h.z + z);
       const f = (r % 2 ? 0.86 : 1) * (0.94 + 0.06 * Math.sin(t * 9)); c.push(farbe[0] * f, farbe[1] * f, farbe[2] * f);
       if (r && i) { const b = r * (N + 1) + i, e = b - N - 1; ix.push(e - 1, e, b, e - 1, b, b - 1); }

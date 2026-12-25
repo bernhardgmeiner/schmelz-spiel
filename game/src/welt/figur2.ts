@@ -13,7 +13,7 @@ import { belege } from './stoffe';
 import { haut } from './haut';
 import { gehende } from './sicht';
 import { imHaus } from './masse';
-import { alsTon, haareUnterHaube, haube, haubenfarbe, leib, schal, dazu as anfuegen, winterjacke, type Leib } from './winterkleid';
+import { alsTon, haareUnterHaube, haube, gedaempft, haubenfarbe, leib, schal, dazu as anfuegen, winterjacke, type Leib } from './winterkleid';
 import { jahreszeit, stand } from '../kern/stand';
 
 export { HAUT, HAAR, JACKE, HOSE, RUCKSACK, FRISUREN, HUETE, SITZ } from './figur';
@@ -92,13 +92,19 @@ let spielerFigur: Figur | null = null;
 /** Stufe 0 = niedrig: Baukastenfiguren behalten. Darf jederzeit gerufen werden. */
 export function setzeFigurenStufe(n: number) { aus = n <= 0; if (!aus && wartend.size) lade(); }
 /** Dateien schon holen, während die Welt gebaut wird */
-export function figurenVorladen() { if (!aus && stand.einst.qualitaet !== 'niedrig') void lade(); }
+export function figurenVorladen() { if (!aus && stand.einst.qualitaet !== 'niedrig') { mitStart = true; void lade(); } }
+/** Beim Start: Vor dem ersten Bild kommen nur die Körper, die man dort sieht. Alle anderen folgen, wenn das Spiel läuft, die nächsten zuerst. */
+let mitStart = false, weltSteht = () => {};
+const weltDa = new Promise<void>((r) => { weltSteht = r; });
+const ortA = new THREE.Vector3(), ortB = new THREE.Vector3();
+const abstandZu = (f: Figur) => (!spielerFigur || f === spielerFigur ? 0 : f.gruppe.getWorldPosition(ortA).distanceTo(spielerFigur.gruppe.getWorldPosition(ortB)));
+const zumStart = (f: Figur) => { const id = waehle(f.opt); return f === spielerFigur || id === 'brandl' || (!spaeter(id) && abstandZu(f) <= 25); };
 /** Die eigenen Köpfe der Lehrkräfte sind im Haus und kommen erst nach dem Start; nur Frau Brandl steht gleich da */
 const spaeter = (id: string) => id !== 'brandl' && !!verzeichnis?.koerper[id]?.eigen;
 /** Wartet, bis alle Figuren vom Anfang eingesetzt sind, höchstens ms. So werden ihre Grafikprogramme mit den übrigen gebündelt übersetzt. */
 export async function figurenEingesetzt(ms: number) {
-  const ende = performance.now() + ms;
-  while (!aus && (!verzeichnis || [...wartend].some((f) => !spaeter(waehle(f.opt)))) && wartend.size && performance.now() < ende) await new Promise((r) => setTimeout(r, 30));
+  const ende = performance.now() + ms; weltSteht();
+  while (!aus && (!verzeichnis || [...wartend].some(zumStart)) && wartend.size && performance.now() < ende) await new Promise((r) => setTimeout(r, 30));
 }
 export const figurenBereit = () => !!verzeichnis && !!bewegung;
 
@@ -150,9 +156,14 @@ function lade(): Promise<void> {
   geladen = (async () => {
     const [v, b, g, h] = await Promise.all([fetch(BASIS + 'figuren.json').then((r) => r.json()), fetch(BASIS + 'bewegung.json').then((r) => r.json()), gltf.loadAsync(BASIS + 'bewegung.glb'), bild('haare.webp')]);
     rohClips = g.animations; haarMat = material(h, true); haarInnen = material(h, true, THREE.BackSide); haarAussen = material(h, true, THREE.FrontSide); haarMat.forceSinglePass = true; bewegung = b; verzeichnis = v;
-    // Körper nacheinander holen, damit das Spiel dazwischen flüssig bleibt
-    const gebraucht = [...new Set([...wartend].map((f) => waehle(f.opt)))], rest = Object.keys(v.koerper).filter((id) => !gebraucht.includes(id));
-    for (const id of [...gebraucht.filter((x) => !spaeter(x)), ...gebraucht.filter(spaeter), ...rest]) {
+    // Körper nacheinander holen, damit das Spiel dazwischen flüssig bleibt. Erst die Welt, dann wer vor einem steht, dann der Rest nach Entfernung.
+    if (mitStart) await weltDa;
+    const offen = new Set(Object.keys(v.koerper));
+    while (offen.size && !aus) {
+      const weit = new Map<string, number>(); let start = false;
+      for (const f of wartend) { const w = waehle(f.opt), z = zumStart(f), d = abstandZu(f) - (z ? 1e4 : 0); if (!offen.has(w)) continue; start ||= z; weit.set(w, Math.min(weit.get(w) ?? 1e9, d)); }
+      if (mitStart && !start && !document.body.classList.contains('geladen')) { await new Promise((r) => setTimeout(r, 250)); continue; }
+      const id = [...offen].reduce((a, b) => ((weit.get(b) ?? 1e9) < (weit.get(a) ?? 1e9) ? b : a)); offen.delete(id);
       try {
         const [datei, karte] = await Promise.all([gltf.loadAsync(`${BASIS}${id}.glb`), bild(`${id}.webp`)]);
         koerper[id] = baueKoerper(id, v.koerper[id], datei.scene, karte);
@@ -192,6 +203,9 @@ function baueKoerper(id: string, info: KoerperInfo, szene: THREE.Group, karte: T
   wurzel.updateMatrixWorld(true);
   const knoechel = wurzel.getObjectByName('foot_l')?.matrixWorld.elements[13] ?? 0.08;
   const ki = skelett.bones.findIndex((x) => x.name === 'Head'), raum = new THREE.Matrix4().multiplyMatrices(skelett.bones[ki].matrixWorld, skelett.boneInverses[ki]);
+  // Der Rucksack stand hinten ab: an den Rücken schieben. Die Riemen vorn bleiben, dazwischen geht es fließend über.
+  const heran = new THREE.Vector3(), zurueck = raum.clone().invert();
+  for (const n of ['rucksack', 'rucksack_fern']) { const a = G(n).getAttribute('position'); for (let i = 0; i < a.count; i++) { heran.fromBufferAttribute(a, i).applyMatrix4(raum); heran.z += 0.026 * THREE.MathUtils.smoothstep(-heran.z, 0.03, 0.13); heran.applyMatrix4(zurueck); a.setXYZ(i, heran.x, heran.y, heran.z); } }
   return { id, info, leib: leib(G('koerper'), raum, skelett.bones.map((x) => x.name), info.auge), schopf: new Map(), nah: G('koerper'), fern: G('koerper_fern'), mitSack: eins([G('koerper'), G('rucksack')]), mitSackFern: eins([G('koerper_fern'), G('rucksack_fern')]), haare, kittel: netze.kittel ? [G('kittel'), G('kittel_fern')] : null, kittelTuch: netze.kittel_tuch ? [G('kittel_tuch'), G('kittel_tuch_fern')] : null, wurzel, namen: skelett.bones.map((x) => x.name), invers: skelett.boneInverses, bind, mat: material(karte, false), clips, sitzY, knoechel, mund, kieferAb };
 }
 
@@ -243,7 +257,7 @@ function senkeLider(basis: THREE.BufferGeometry, k: Koerper) {
   basis.setAttribute('position', p);
 }
 /** haar = Haarnetz über diesem Körper (färbt die Kopfhaut), warm = Winterkleidung */
-function faerbe(basis: THREE.BufferGeometry, k: Koerper | null, o: FigurOpt, haar?: [THREE.BufferGeometry, string], warm = false): THREE.BufferGeometry {
+function faerbe(basis: THREE.BufferGeometry, k: Koerper | null, o: FigurOpt, haar?: [THREE.BufferGeometry, string], warm = false, tuch?: Koerper): THREE.BufferGeometry {
   if (k) senkeLider(basis, k);
   let g = new THREE.BufferGeometry(); const uv = basis.getAttribute('uv'), n = uv.count, c = new Uint8Array(n * 3);
   for (const name of Object.keys(basis.attributes)) g.setAttribute(name, basis.attributes[name]);
@@ -264,6 +278,7 @@ function faerbe(basis: THREE.BufferGeometry, k: Koerper | null, o: FigurOpt, haa
     const t = ton('haar');
     if (o.frisur === 'tuch') { farbe.set(o.haar); const hsl = { h: 0, s: 0, l: 0 }; farbe.getHSL(hsl); farbe.setHSL(hsl.h, Math.min(hsl.s, 0.3), THREE.MathUtils.clamp(hsl.l, 0.18, 0.36)); t[0] = farbe.r * 255; t[1] = farbe.g * 255; t[2] = farbe.b * 255; } // Tuch: gedeckter Ton
     for (let i = 0; i < n; i++) c.set(t, i * 3);
+    if (tuch && o.frisur === 'tuch') falten(basis, tuch, c);
   } else {
     const ber = k.info.bereiche.map((b) => ({ r: b.rahmen, t: ton(b.name) })), weiss = ton('fest');
     let zuletzt = ber[0];
@@ -293,7 +308,7 @@ function faerbe(basis: THREE.BufferGeometry, k: Koerper | null, o: FigurOpt, haa
     const samen = o.haut + o.jacke * 3 + o.haar * 7 + o.hose, r = (ber.find((b) => b.name === 'riemen') ?? ber.find((b) => b.name === 'rucksack') ?? ber[0]).rahmen;
     const fleck: [number, number] = [(r[0] + r[2]) / 2, 1 - (r[1] + r[3]) / 2], teile: THREE.BufferGeometry[] = [];
     winterjacke(g, k.leib, wo, ton('jacke'));
-    if (o.frisur !== 'tuch') { teile.push(schal(k.leib, alsTon(o.schal ?? haubenfarbe(samen + 3)), fleck, n < 4000, o.frisur === 'lang')); if (o.hut === 'haube') teile.push(haube(k.leib, alsTon(haubenfarbe(samen)), fleck, n < 4000)); }
+    if (o.frisur !== 'tuch') { teile.push(schal(k.leib, alsTon(o.schal === undefined ? haubenfarbe(samen + 3) : gedaempft(o.schal)), fleck, n < 4000, o.frisur === 'lang')); if (o.hut === 'haube') teile.push(haube(k.leib, alsTon(haubenfarbe(samen)), fleck, n < 4000)); }
     if (teile.length) { const roh = g; g = anfuegen(g, teile); for (const x of [roh, ...teile]) if (x !== g) x.dispose(); }
   }
   if (k) { // Haarfarbe für Brauen und Bart, dazu die Art der Oberfläche (siehe haut.ts)
@@ -315,6 +330,31 @@ function faerbe(basis: THREE.BufferGeometry, k: Koerper | null, o: FigurOpt, haa
   return g;
 }
 
+/** Das Tuch stand hinten als Spitze vom Rücken ab: dort weich anlegen. Einmal je Körper. */
+function legeAn(h: THREE.BufferGeometry[], k: Koerper) {
+  const v = new THREE.Vector3(), zu = k.leib.raum.clone().invert();
+  for (const g of h) {
+    if (g.userData.liegtAn) continue; g.userData.liegtAn = true; const p = g.getAttribute('position');
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(k.leib.raum); const tief = k.info.auge - 0.17 - v.y, aus = -0.125 - v.z; if (tief < 0 || aus < 0) continue; const f = Math.min(1, tief / 0.04); v.z += aus * 0.72 * f; v.y -= aus * 0.45 * f; v.applyMatrix4(zu); p.setXYZ(i, v.x, v.y, v.z); }
+    p.needsUpdate = true;
+  }
+}
+/** Kopftuch: weiche Faltenzüge vom Kinn zu den Schultern, dunkler unter dem Kinn, ein schmaler Schattenrand rund ums Gesicht */
+function falten(g: THREE.BufferGeometry, k: Koerper, c: Uint8Array) {
+  const p = g.getAttribute('position'), v = new THREE.Vector3(), n = p.count, ix = g.index, P: number[] = [], ss = THREE.MathUtils.smoothstep, auge = k.info.auge;
+  for (let i = 0; i < n; i++) { v.fromBufferAttribute(p, i).applyMatrix4(k.leib.raum); P.push(v.x, v.y, v.z); }
+  // Offene Kanten gehören nur zu einem Dreieck; die am Gesicht bilden den Rand
+  const nr = (i: number) => `${Math.round(P[i * 3] * 2000)},${Math.round(P[i * 3 + 1] * 2000)},${Math.round(P[i * 3 + 2] * 2000)}`, kanten = new Map<string, number[]>(), rand: number[] = [];
+  if (ix) for (let i = 0; i < ix.count; i += 3) for (let e = 0; e < 3; e++) { const a = ix.getX(i + e), b = ix.getX(i + ((e + 1) % 3)), s = [nr(a), nr(b)].sort().join('|'); if (kanten.has(s)) kanten.set(s, []); else kanten.set(s, [a, b]); }
+  for (const w of kanten.values()) for (const i of w) if (P[i * 3 + 1] > auge - 0.16 && P[i * 3 + 2] > 0) rand.push(i);
+  for (let i = 0; i < n; i++) {
+    const x = P[i * 3], y = P[i * 3 + 1] - auge, z = P[i * 3 + 2], w = Math.atan2(x, z), tief = ss(-y, 0.05, 0.2);
+    let f = 0.86 + 0.17 * Math.sin(Math.abs(w) * 7 + y * 34) * (0.4 + 0.6 * tief) + 0.07 * Math.sin(w * 11 - y * 21);
+    f *= 1 - 0.28 * Math.exp(-(((y + 0.15) / 0.035) ** 2)) * ss(z, 0, 0.08); // unter dem Kinn
+    let d = 1; for (const r of rand) d = Math.min(d, Math.hypot(x - P[r * 3], P[i * 3 + 1] - P[r * 3 + 1], z - P[r * 3 + 2]));
+    f *= 1 - 0.36 * (1 - ss(d, 0.004, 0.024)); for (let a = 0; a < 3; a++) c[i * 3 + a] = Math.min(255, c[i * 3 + a] * f);
+  }
+}
 /** Wer im Haus unterwegs ist, teilt sich wenige Grundkörper. Kiefer, Nase, Wangen, Kinn und Stirn fallen darum bei allen etwas anders aus.
  *  Rund um die Augen bleibt alles, wie es ist: dort sitzen Lider und Brille. */
 function gesichtsform(g: THREE.BufferGeometry, k: Koerper, samen: number) {
@@ -355,11 +395,12 @@ function mache(f: Figur, k: Koerper) {
   const n: Neu = {
     k, modell, nah: [], fern: [], mixer: new THREE.AnimationMixer(modell), akt: {}, gew: {}, zeiten: {}, b, zeit: -1, ort: new THREE.Vector3(), tempo: 0, gangV: 0, takt: (f.takt * 0.37) % 1, abstand: 0, gesehen: performance.now(), istFern: false, gier: 0, nick: 0, winkMass: 0, bild: 0, blinzel: -(f.takt * 1.7) % 4, takt0: f.takt % 6.28, augeG: 0, augeN: 0, lider: [], mund: null, sitzQ: {}, sitzAkt: 0, ikY: 0, wechsel: 0, fuss: null, kleid: [], warmesKleid: null, warm: false,
   };
+  if (frisur && h && o.frisur === 'tuch') legeAn(h, k);
   const mitKittel = !!o.kittel && !!k.kittel, mantel = o.frisur === 'tuch' && k.kittelTuch ? k.kittelTuch : k.kittel; // unter dem Kopftuch die Fassung ohne verdeckte Flächen
   const dazu = (g: THREE.BufferGeometry, i: 0 | 1) => (mitKittel ? mergeGeometries([g, mantel![i]], false)! : g);
   const nahG = dazu(sack ? k.mitSack : k.nah, 0), fernG = dazu(sack ? k.mitSackFern : k.fern, 1), art = `${frisur}${sack}${mitKittel}`;
   const naehe = (warm: boolean) => {
-    const g: (THREE.BufferGeometry | null)[] = [faerbe(nahG, k, o, h && o.frisur !== 'tuch' ? [h[0], art + 'n'] : undefined, warm), faerbe(fernG, k, o, h && o.frisur !== 'tuch' ? [h[1], art + 'f'] : undefined, warm), h && faerbe(h[0], null, o), h && faerbe(h[1], null, o)];
+    const g: (THREE.BufferGeometry | null)[] = [faerbe(nahG, k, o, h && o.frisur !== 'tuch' ? [h[0], art + 'n'] : undefined, warm), faerbe(fernG, k, o, h && o.frisur !== 'tuch' ? [h[1], art + 'f'] : undefined, warm), h && faerbe(h[0], null, o, undefined, false, k), h && faerbe(h[1], null, o, undefined, false, k)];
     if (warm && o.hut === 'haube' && o.frisur !== 'tuch') for (const x of g.slice(2)) if (x) haareUnterHaube(x, k.leib);
     return g;
   };
@@ -443,6 +484,7 @@ function baueKiefer(g: THREE.BufferGeometry, mund: [number, number], wurzel: THR
     const ax = Math.abs(v.x);
     if (ax > 0.028 || v.y > my + 0.0015 || v.y < my - 0.05 || v.z < mz - 0.04) continue;
     if (v.y > my - 0.0012 && nor.getY(i) <= 0.05) continue; // an der Spalte: nur die Oberseite der Unterlippe
+    if (v.y > my - 0.003 && nor.getY(i) < -0.5) continue; // Unterseite der Oberlippe: hing sie am Kiefer, zog sie einen Zacken in den offenen Mund
     const w = (1 - stufe(ax, 0.011, 0.027)) * stufe(v.y, my - 0.05, my - 0.018);
     if (w < 0.01) continue;
     const idx = [si.getX(i), si.getY(i), si.getZ(i), si.getW(i)], gew = [sw.getX(i), sw.getY(i), sw.getZ(i), sw.getW(i)];
@@ -494,8 +536,13 @@ function baueMund(n: Neu) {
   halter.position.set(0, k.mund[0] - 0.002, k.mund[1] - 0.0035 - R); halter.applyMatrix4(kopf.matrixWorld.clone().invert());
   const m = new THREE.Mesh(mundGeo, mundMat); m.visible = false; m.castShadow = false; m.scale.setScalar(R / s);
   // obere Zahnreihe als heller Streifen: Die Unterkante der Oberlippe steht dann vor den Zähnen und nicht als Zacken vor dem Dunkel
-  zahnGeo ??= new THREE.SphereGeometry(1.012, 10, 1, Math.PI / 2 - 0.6, 1.2, Math.PI / 2 - 0.17, 0.2);
-  zahnMat ??= new THREE.MeshBasicMaterial({ color: 0x8e887e });
+  if (!zahnGeo) { // zu den Mundwinkeln hin verschwindet die Zahnreihe im Dunkel, statt mit einer Kante zu enden
+    zahnGeo = new THREE.SphereGeometry(1.012, 14, 1, Math.PI / 2 - 0.56, 1.12, Math.PI / 2 - 0.17, 0.2);
+    const p = zahnGeo.getAttribute('position'), c = new Float32Array(p.count * 3), hell = new THREE.Color(0x4a433d), dunkel = new THREE.Color(0x1c0b0c), t = new THREE.Color();
+    for (let i = 0; i < p.count; i++) t.copy(hell).lerp(dunkel, THREE.MathUtils.smoothstep(Math.abs(p.getX(i)), 0.12, 0.46)).toArray(c, i * 3);
+    zahnGeo.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  }
+  zahnMat ??= new THREE.MeshBasicMaterial({ vertexColors: true });
   const zahn = new THREE.Mesh(zahnGeo, zahnMat); zahn.castShadow = false; m.add(zahn);
   halter.add(m); n.b.Head.add(halter); n.mund = m;
 }
@@ -507,7 +554,7 @@ function sprich(f: Figur, n: Neu, zeit: number) {
   const s = n.takt0, satz = THREE.MathUtils.smoothstep(Math.sin(zeit * 1.1 + s) + Math.sin(zeit * 0.37 + s * 2), -0.9, -0.3);
   const auf = satz * (0.5 - 0.5 * Math.cos(zeit * 15.5 + s)) * (0.6 + 0.4 * Math.sin(zeit * 3.1 + s * 3));
   m.visible = true; kiefer.position.copy(n.k.kieferAb!).multiplyScalar(0.0058 * auf);
-  if (m.children[0]) m.children[0].visible = auf > 0.22; // Zähne erst, wenn der Mund wirklich offen ist: im Spalt der geschlossenen Lippen bleibt es dunkel
+  if (m.children[0]) m.children[0].visible = auf > 0.45; // Zähne erst, wenn der Mund wirklich offen ist: im Spalt der geschlossenen Lippen bleibt es dunkel
 }
 
 // ---------------------------------------------------------------- Blinzeln: zwei kleine Lidflächen am Kopfknochen
@@ -557,7 +604,7 @@ async function ruesteAuf() {
     if (aus) return;
     const k = koerper[waehle(f.opt)]; if (!k) continue;
     wartend.delete(f);
-    if (!f.weg) { mache(f, k); if (++i % 3 === 0) await new Promise((r) => setTimeout(r, 0)); }
+    if (!f.weg) { mache(f, k); i++; if (document.body.classList.contains('geladen')) await new Promise((r) => setTimeout(r, 34)); else if (i % 3 === 0) await new Promise((r) => setTimeout(r, 0)); } // im laufenden Spiel nie zwei Figuren in einem Bild
   }
 }
 

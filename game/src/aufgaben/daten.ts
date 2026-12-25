@@ -35,7 +35,14 @@ export interface Aufgabe {
   wissen: string;
   /** freiwillige Spalte, nur im Abenteuer: Fassung für Unter- oder Oberstufe, leer = für beide */
   stufe: Stufe;
+  /** freiwillige Spalte bei Zahlen: steht neben dem Eingabefeld */
+  einheit?: string;
+  /** Fassung für die englische Oberfläche aus den Spalten titel_en, frage_en …; nur ausgefüllte Felder */
+  en?: Partial<Aufgabe>;
 }
+
+/** Die Aufgabe in der Sprache der Oberfläche. Kennung und Punkte bleiben, der Spielstand merkt davon nichts. */
+export const inSprache = (a: Aufgabe, sprache: string): Aufgabe => (sprache === 'en' && a.en ? { ...a, ...a.en, sprache: 'en' } : a);
 
 export interface DialogSchritt {
   dialog: string;
@@ -145,9 +152,18 @@ export function leseAufgaben(zeilen: Zeile[]): { aufgaben: Aufgabe[]; warnungen:
       titel: (z.titel ?? '').trim(),
       wissen: (z.wissen ?? '').trim(),
       stufe: leseStufe(z.stufe),
+      ...((z.einheit ?? '').trim() ? { einheit: z.einheit.trim() } : {}),
+      ...((z.frage_en ?? '').trim() ? { en: leseEnglisch(z) } : {}),
     });
   });
   return { aufgaben, warnungen };
+}
+
+function leseEnglisch(z: Zeile): Partial<Aufgabe> {
+  const en: Partial<Aufgabe> = {};
+  for (const k of ['titel', 'frage', 'hinweis', 'wissen', 'medien', 'einheit'] as const) { const w = (z[`${k}_en`] ?? '').trim(); if (w) en[k] = w; }
+  for (const k of ['antworten', 'richtig'] as const) { const w = liste(z[`${k}_en`]); if (w.length) en[k] = w; }
+  return en;
 }
 
 export async function ladeDialoge(quelle: string): Promise<Map<string, DialogSchritt[]>> {

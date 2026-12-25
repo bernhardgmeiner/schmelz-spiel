@@ -143,6 +143,8 @@ Statt der Datei kann auch ein veröffentlichtes Google Sheet dienen, sein CSV-Li
 | `punkte` | nein | Punkte im ersten Versuch (Standard 10; 2. Versuch: halb, danach ein Viertel) |
 | `quelle` | nein | Quelle und Lizenz von Text und Medien |
 | `stufe` | nein | nur für das Paket `abenteuer`: `unter` (1. bis 4. Klasse), `ober` (5. bis 8. Klasse) oder leer (für beide). Die Spalte darf ganz fehlen |
+| `einheit` | nein | nur beim Typ `zahl`: steht neben dem Eingabefeld, z. B. `cm` oder `km/h` |
+| `titel_en`, `frage_en`, `antworten_en`, `richtig_en`, `hinweis_en`, `wissen_en`, `medien_en`, `einheit_en` | nein | englische Fassung für die englische Oberfläche. Was leer bleibt, erscheint in der ursprünglichen Sprache. Die Antworten stehen in derselben Reihenfolge wie im Deutschen, `richtig_en` muss wörtlich in `antworten_en` vorkommen |
 
 ### Aufgabentypen
 

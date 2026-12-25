@@ -8,7 +8,7 @@ import { klang, spieleNoten } from '../kern/ton';
 import { beiStimmen, kannVorlesen, liesVor, stopp } from '../kern/vorlesen';
 import { el, knopf, oeffneFenster, symbol, type Fenster } from '../ui/dom';
 import { norm, notenNamen, pruefeWahl, pruefeWort, pruefeZahl } from './antwort';
-import { gespraechAus, medienUrl, type Aufgabe, type DialogSchritt } from './daten';
+import { gespraechAus, inSprache, medienUrl, type Aufgabe, type DialogSchritt } from './daten';
 import { leseLoesung, zeigeZahl } from './zahl';
 
 export interface Ergebnis {
@@ -259,6 +259,21 @@ function zuordnen(a: Aufgabe): Pruefer {
   };
 }
 
+/** Die längste Teilfolge, die schon in der richtigen Abfolge steht. Bei gleich langen zählt, wer auch am richtigen Platz ist. */
+function inFolge(ist: string[], soll: string[]): Set<number> {
+  const frei = soll.map(() => true);
+  const nr = ist.map((x, i) => { const k = x === soll[i] ? i : soll.findIndex((y, j) => y === x && frei[j] && ist[j] !== soll[j]); if (k >= 0) frei[k] = false; return k; });
+  const wert: number[] = [], davor: number[] = [];
+  nr.forEach((k, i) => {
+    wert[i] = 0; davor[i] = -1;
+    for (let j = 0; j < i; j++) if (nr[j] < k && wert[j] > wert[i]) { wert[i] = wert[j]; davor[i] = j; }
+    wert[i] += k === i ? 1.01 : 1;
+  });
+  const aus = new Set<number>();
+  for (let i = wert.indexOf(Math.max(...wert)); i >= 0; i = davor[i]) aus.add(i);
+  return aus;
+}
+
 function reihenfolge(a: Aufgabe): Pruefer {
   const box = el('div', 'reihenfolge', hilfe(t().reihenfolgeHilfe));
   const liste = el('ol');
@@ -289,7 +304,13 @@ function reihenfolge(a: Aufgabe): Pruefer {
   box.append(liste);
   return {
     el: box,
-    pruefe: () => { marken = ordnung.map((x, i) => (x === a.antworten[i] ? 'richtig' : 'falsch')); zeichne(); return zusammen(marken as Marke[]); },
+    pruefe: () => {
+      const amPlatz = ordnung.map((x, i) => x === a.antworten[i]), ok = amPlatz.every(Boolean), bleibt = ok ? null : inFolge(ordnung, a.antworten);
+      // Ist nur ein Eintrag verrutscht, sind nicht gleich alle falsch: Gekennzeichnet wird, was man noch verschieben muss
+      marken = ordnung.map((_, i) => (!bleibt || (bleibt.has(i) && amPlatz[i]) ? 'richtig' : bleibt.has(i) ? null : 'falsch'));
+      zeichne();
+      return { ok, genauer: bleibt ? t().nochVerschieben(ordnung.length - bleibt.size) : '' };
+    },
     loese: () => { ordnung = [...a.antworten]; marken = ordnung.map(() => 'richtig'); zeichne(); },
     leere: () => [],
     text: () => ordnung,
@@ -301,15 +322,17 @@ function zahl(a: Aufgabe): Pruefer {
   inp.type = 'text'; inp.inputMode = 'decimal'; inp.autocomplete = 'off';
   // Die Zifferntastatur am iPhone hat kein Minus
   if (/^\s*[-−–]/.test(a.richtig[0] ?? '')) inp.inputMode = 'text';
-  inp.setAttribute('aria-label', a.frage);
-  const box = el('div', 'zahl', inp);
+  inp.setAttribute('aria-label', a.einheit ? `${a.frage} (${a.einheit})` : a.frage);
+  const einheit = a.einheit ? el('span', 'einheit', a.einheit) : null, box = el('div', 'zahl', inp, einheit);
+  let kommaFrei = !!a.einheit; // Kilometer statt Meter: einmal nur ein Hinweis, kein Fehlversuch
   inp.addEventListener('input', () => markiere(box, null, inp));
   return {
     el: box,
     pruefe: () => {
       const u = pruefeZahl(inp.value, a.richtig[0] ?? '0', a.sprache);
-      markiere(box, u === 'richtig' ? 'richtig' : u === 'keine' ? 'fast' : 'falsch', inp);
-      return { ok: u === 'richtig', frei: u === 'keine' ? t().keineZahl : undefined, genauer: u === 'komma' ? t().kommaPruefen : u === 'klein' ? t().zuKlein : u === 'gross' ? t().zuGross : '' };
+      const nurEinheit = u === 'komma' && kommaFrei; if (nurEinheit) kommaFrei = false;
+      markiere(box, u === 'richtig' ? 'richtig' : u === 'keine' || nurEinheit ? 'fast' : 'falsch', inp);
+      return { ok: u === 'richtig', frei: u === 'keine' ? t().keineZahl : nurEinheit ? t().einheitPruefen(a.einheit!) : undefined, genauer: u === 'komma' ? t().kommaPruefen : u === 'klein' ? t().zuKlein : u === 'gross' ? t().zuGross : '' };
     },
     loese: () => { const z = leseLoesung(a.richtig[0] ?? '', a.sprache)?.werte[0]; inp.value = z ? zeigeZahl(z, sprache()) : a.richtig[0] ?? ''; markiere(box, 'richtig', inp); },
     leere: () => leereFelder([inp], () => box),
@@ -419,7 +442,8 @@ function fussGeloest(w: Fenster, a: Aufgabe, lage: Lage, ueben: () => void) {
   zu.focus({ preventScroll: true });
 }
 
-export function zeigeAufgabe(a: Aufgabe, dialoge: Map<string, DialogSchritt[]>, schonGeloest: boolean, lage: Lage = {}): Promise<Ergebnis> {
+export function zeigeAufgabe(aufgabe: Aufgabe, dialoge: Map<string, DialogSchritt[]>, schonGeloest: boolean, lage: Lage = {}): Promise<Ergebnis> {
+  const a = inSprache(aufgabe, sprache());
   if (a.typ === 'dialog') return zeigeDialog(a, a.antworten.length ? gespraechAus(a) : dialoge.get(a.frage) ?? [], schonGeloest, lage);
 
   return new Promise((fertig) => {

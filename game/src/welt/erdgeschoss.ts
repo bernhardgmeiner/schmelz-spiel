@@ -199,7 +199,7 @@ function verteilerOst(b: Bauer, haenge: Haenge) {
   // Leseplatz in der Fensternische
   for (const s of [0.9, 2.3]) { const [x, z] = nische.p(s, 0.28); b.box(x, Y, z, 1.25, 1.1, 0.42, 0xdedcd5, { ...moebel, drehung: nische.dreh, stoff: 'glatt' }); b.box(x, Y + 1.1, z, 1.28, 0.03, 0.45, 0x8d8a85, { ...deko, drehung: nische.dreh }); }
   essplatz(b, 21.55, 7.05, 0.8, Math.PI / 4, [[0, 1], [0, -1]]);
-  essplatz(b, 13.95, -0.85, 0.75, Math.PI / 4, [[0, -1]]);
+  essplatz(b, 14.2, -0.6, 0.75, Math.PI / 4, [[0, -1]]);
   for (const [x, z] of [[15.9, 1.3], [18.2, 0.9], [20.3, 3.4], [18.1, 5.8], [15.7, 5.2], [22, 7.3], [13.6, 7]]) scheibe(b, x, z);
   for (const [x, z] of [[17, 3.2], [19.3, 2.2], [19.4, 5]]) { b.zylinder(x, Y + RH - 0.012, z, 0.13, 0.13, 0.014, 0xd9dbdb, { ...deko, seiten: 20 }); b.zylinder(x, Y + RH - 0.016, z, 0.09, 0.09, 0.006, 0xfff6e4, { ...deko, art: 'leucht', seiten: 16 }); }
   tor(b, haenge, 5, 1);

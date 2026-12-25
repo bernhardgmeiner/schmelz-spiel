@@ -81,7 +81,8 @@ export function fensterwand(b: Bauer, a: P2, e: P2, hin: P2, n: number, o: { u?:
     for (const q of u > 1.5 ? [-br / 2 + 0.04, br / 2 - 0.04] : [-br / 2 + 0.04, 0, br / 2 - 0.04]) w.box(m + q, BODEN + u, 0.3, q ? 0.08 : 0.1, ob - u, 0.09, F.WEISS, M);
     for (const [y, h] of u > 1.5 ? [[u, 0.07], [ob - 0.07, 0.07]] : [[u, 0.07], [ob - 0.07, 0.07], [ob - 0.62, 0.06]]) w.box(m, BODEN + y, 0.3, br, h, 0.09, F.WEISS, M);
     w.box(m, BODEN + u - 0.03, 0.42, br + 0.06, 0.04, 0.16, 0xf1efe8, M);
-    if (o.heiz && u < 1.5) { const [x, z] = w.p(m, 0.52), X = Math.abs(w.tx) > Math.abs(w.tz); heizkoerper(b, x, BODEN, z, Math.min(2.2, br), X ? 'x' : 'z', X ? -Math.sign(w.nz) : -Math.sign(w.nx)); }
+    if (o.heiz && u < 1.5 && Math.min(Math.abs(w.tx), Math.abs(w.tz)) < 0.2) { // an schrägen Wänden ragte er durch die Fassade
+      const [x, z] = w.p(m, 0.52), X = Math.abs(w.tx) > Math.abs(w.tz); heizkoerper(b, x, BODEN, z, Math.min(2.2, br), X ? 'x' : 'z', X ? -Math.sign(w.nz) : -Math.sign(w.nx)); }
   }
   return w;
 }

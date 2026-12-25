@@ -1,0 +1,33 @@
+# Lehren aus dem Bau
+
+Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
+
+## Arbeitsweise
+- Wer etwas baut, beurteilt es nicht selbst. Ein unabhängiger Prüfer sieht Dinge, die niemand mehr bemerkt (3.4: ein Heizkörper und eine Sessellehne ragten seit 3.3 durch die Fassade).
+- Ein Vergleichsbild zählt erst, wenn `git status` die Änderung zeigt. Einmal waren „vorher“ und „nachher“ derselbe Stand.
+- Bei mehreren Umbauten gleichzeitig: je Datei ein Zuständiger, eigene Arbeitskopie, kleine Einschübe in `main.ts`, `i18n.ts` und `stil.css`.
+- `sed -i` stellt CRLF-Dateien auf LF um. Änderungen über ein Skript machen, das Zeilenenden erhält.
+
+## Messen und Prüfen
+- Bildraten am Mini-PC schwanken stark. Alt und neu im selben Browser abwechselnd messen, erst wenn alle Figuren geladen sind; Median und Minimum vergleichen.
+- Prüfskripte brauchen die Umgebungsvariable `URL`.
+- Nach Codeänderungen liefert `import()` im Testbrowser oft eine zweite, alte Kopie des Spielstands. Besser `spiel.stand` verwenden.
+- Ändern sich Möbel, Wände oder Türen: `tools/wege-test.mjs` und das Licht (`tools/licht.mjs`) neu laufen lassen. Währenddessen keine Quelldatei ändern, sonst lädt die Seite neu.
+
+## Welt und Grafik
+- Abnutzung (Regenfahnen, Sockelschmutz, ungleiche Platten, zertretener Schnee) macht mehr aus als feinere Modelle.
+- Winter muss überall Winter sein: Schnee nur auf der Wiese wirkt falsch.
+- Dünne Zweige mit fester Alphaschwelle werden zu Krümeln oder schwarzem Laub. Bedeckung streuen und zeitlich mitteln, dazu ein Ersatzweg ohne zeitliche Glättung.
+- Nach `packe.cjs` immer `klein.cjs` laufen lassen, sonst sind die kleinen Materialbilder veraltet.
+- An schrägen Wänden ragen achsparallele Möbel durch die Mauer. Von außen nachsehen.
+- Weißes Papier verschwindet auf heller Wand, es braucht Schattenrand oder farbigen Karton.
+- Fehler an Gesichtern zuerst an den Eckpunkten und Gewichten suchen, dann an den Farben.
+
+## Führung, Spielstand, Oberfläche
+- Der Zielpfeil folgt einem Wegenetz (`spiel/wege.ts`). Luftlinie zeigt durch Wände.
+- Nach dem Aufbau zuerst die Weltmatrix aktualisieren: Kollisionskörper versteckter Figuren standen sonst am Nullpunkt, mitten im Haupteingang.
+- Im Mitnahme-Code haben alle Werte feste Bitbreiten. Neues nur ganz hinten anhängen.
+- Im Rundgang („Nur umschauen“) ist der Spielstand leer und wird nicht gespeichert.
+- Ein neues Feld in den Fensteroptionen muss auch in den Fensterstapel.
+- Schrift in SVG-Plänen aus der Bildschirmgröße berechnen, nicht aus Karteneinheiten.
+- Vor neuen Schlüsseln in `i18n.ts` nach dem Namen suchen.

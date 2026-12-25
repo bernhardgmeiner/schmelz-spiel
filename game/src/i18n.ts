@@ -231,7 +231,7 @@ const texte = {
     // Schulstufe
     vorStart: 'Before you start', stufenTitel: 'Tasks', stufe: 'School level', stufenFrage: 'Which tasks suit you?',
     unterstufe: 'Lower school', unterstufeAlter: 'years 1 to 4', oberstufe: 'Upper school', oberstufeAlter: 'years 5 to 8',
-    stufenOhne: 'If you don’t choose: lower school and a neutral character. You can change both later in the menu.',
+    stufenOhne: 'No choice: lower school, neutral character. You can change both later in the menu.',
     umschauen: 'Just look around', umschauenWo: 'Where would you like to start?', umschauenText: 'A walk without tasks or goals. The map takes you anywhere, and your saved game stays as it is.', umschauenWeiter: 'Keep looking around', mitAufgaben: 'Play with tasks',
     hilfeUmschauen: 'You’re just looking around: there are no tasks, and your saved game stays unchanged. You can switch to the game with tasks in the menu at any time.',
     ladenLang: 'The first time, about 16 MB are downloaded.', startQuellen: 'Sources and notes',

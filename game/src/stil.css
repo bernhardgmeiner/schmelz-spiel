@@ -686,6 +686,7 @@ body.an-der-kapsel #hud { opacity: 0; visibility: hidden; }
 .credits p { margin: 0; }
 .credits summary { min-height: 2.75rem; align-content: center; cursor: pointer; }
 .orte-wahl { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(11rem, 100%), 1fr)); gap: .4rem; }
+.fenster button.menuepunkt { text-align: left; }
 .umschauen #hud-ziel, .umschauen #wegweiser { display: none; }
 /* Ohne Zielzeile links oben: Ortsname und Tipps unter die Knöpfe */
 .touch.umschauen #ortsname { top: calc(66px + var(--oben)); }
@@ -720,6 +721,7 @@ body.an-der-kapsel #hud { opacity: 0; visibility: hidden; }
   .karte-liste .hilfe { grid-column: 1 / -1; }
   .seitlich.figur-erst .fenster { max-height: 64vh; }
   .figur-erst .hilfe { margin: 0; }
+  .figur-erst .fenster .karten.gross button { padding-inline: .4em; }
   .figur-erst .fenster-kopf { padding-bottom: 0; }
   .figur-erst .fenster-inhalt { padding-bottom: .5rem; }
 }

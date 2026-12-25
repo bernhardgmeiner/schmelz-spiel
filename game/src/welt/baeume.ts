@@ -93,7 +93,7 @@ function krone(art: number, saat: number, kahl = false): THREE.BufferGeometry {
     }
     for (let i = 0; i < 4; i++) pad(new THREE.Vector3(Math.cos(i * 1.6) * 0.045 * Math.min(i, 1), 0.955 + (i ? r() * 0.02 : 0.03), Math.sin(i * 1.6) * 0.045 * Math.min(i, 1)), 0.15, 1.05);
   } else if (art === 1) { // Nadelbaum: hängende Lagen
-    for (let e = 0; e < 9; e++) { const y = 0.16 + e * 0.09, rad = 0.24 * (1 - e / 9.6) + 0.02; for (let i = 0; i < 6; i++) { const w = i * 1.047 + e * 0.5 + r() * 0.3, d = new THREE.Vector3(Math.cos(w), 0, Math.sin(w)), n = new THREE.Vector3(d.x * 0.62, 0.78, d.z * 0.62).normalize(); karte(new THREE.Vector3(d.x * rad * 0.62, y, d.z * rad * 0.62), n, rad * 1.5, rad * 1.45, Math.PI, 0.66 + e * 0.04, new THREE.Vector3(0, y - 0.1, 0)); } }
+    for (let e = 0; e < 13; e++) { const y = 0.16 + 0.75 * (1 - (1 - e / 12) ** 1.45), rad = 0.26 - 0.29 * (y - 0.16); for (let i = 0; i < 6; i++) { const w = i * 1.047 + e * 0.5 + r() * 0.3, d = new THREE.Vector3(Math.cos(w), 0, Math.sin(w)), n = new THREE.Vector3(d.x * 0.62, 0.78, d.z * 0.62).normalize(); karte(new THREE.Vector3(d.x * rad * 0.62, y, d.z * rad * 0.62), n, rad * 1.5, rad * 1.45, Math.PI, 0.66 + e * 0.027, new THREE.Vector3(0, y - 0.1, 0)); } }
     for (let i = 0; i < 3; i++) karte(new THREE.Vector3(0, 0.94, 0), new THREE.Vector3(Math.cos(i * 1.047), 0, Math.sin(i * 1.047)), 0.1, 0.17, 0, 1, new THREE.Vector3(0, 0.8, 0));
   } else {
     const [cy, rx, ry, n] = art === 2 ? [0.62, 0.2, 0.35, 48] : [0.63, 0.34, 0.34, 72], M = new THREE.Vector3(0, cy, 0);
@@ -118,7 +118,7 @@ function stamm(art: number): THREE.BufferGeometry {
     t.push(z.translate(0, l / 2, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())).translate(a.x, a.y, a.z)); };
   const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   if (art === 3) { ast(v(0, 0, 0), v(0.004, 0.6, -0.003), 0.021, 0.013, 10); ast(v(0.004, 0.6, -0.003), v(0, 0.96, 0), 0.013, 0.004, 7); for (const { a, e } of kiefernAeste()) ast(a, e, 0.0035 + e.distanceTo(a) * 0.016, 0.0015, 5); }
-  else if (art === 1) ast(v(0, 0, 0), v(0, 0.95, 0), 0.022, 0.004, 7);
+  else if (art === 1) ast(v(0, 0, 0), v(0, 0.95, 0), 0.019, 0.001, 7);
   else { const d = art === 2 ? 0.013 : 0.019; ast(v(0, 0, 0), v(0.008, 0.34, 0.004), d * 1.25, d * 0.82, 12); ast(v(0.008, 0.34, 0.004), v(-0.01, 0.75, 0), d * 0.8, d * 0.28, 7); for (let i = 0; i < 6; i++) { const w = i * 2.4, y = 0.31 + i * 0.05, l = 0.2 - i * 0.012; ast(v(0, y, 0), v(Math.cos(w) * l, y + 0.2, Math.sin(w) * l), d * 0.42, d * 0.12, 5); } }
   return mergeGeometries(t);
 }

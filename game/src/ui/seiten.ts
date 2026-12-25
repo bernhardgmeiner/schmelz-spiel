@@ -205,11 +205,11 @@ export function zeigeJournal(sp: Spielsicht, start: Buchseite = sp.geschichte.ak
       }
     }
     if (x === 'pausen') {
-      const offen = offeneAuftraege();
+      const offen = offeneAuftraege(), schonDa = raeumeMitDingen().filter((b) => raumStand(b.id)[0] > 0);
       seite.append(el('p', 'hilfe', t().pausenHilfe(stand.auftraege.length)),
-        el('div', 'bestliste', ...offen.map((a) => el('div', '', el('span', '', l(a.text)), el('b', '', auftragStand(a))))),
+        el('div', 'bestliste', ...offen.map((a) => el('div', '', el('span', '', l(a.text)), el('b', '', a.anzahl > 1 ? auftragStand(a) : l({ de: 'offen', en: 'open' }))))),
         el('h3', '', t().ausprobiert),
-        el('div', 'bestliste raeume', ...raeumeMitDingen().map((b) => { const [da, alle] = raumStand(b.id); return el('div', '', el('span', '', l(b.name)), el('b', '', `${da}/${alle}`)); })));
+        schonDa.length ? el('div', 'bestliste raeume', ...schonDa.map((b) => { const [da, alle] = raumStand(b.id); return el('div', '', el('span', '', l(b.name)), el('b', '', `${da}/${alle}`)); })) : el('p', 'hilfe', l({ de: 'Noch nichts. Geh in einen Raum und probier etwas aus.', en: 'Nothing yet. Walk into a room and try something.' })));
     }
     if (x === 'stand') {
       const f = sp.fortschritt;

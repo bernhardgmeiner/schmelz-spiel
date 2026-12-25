@@ -167,6 +167,16 @@ function vorplatz(b: Bauer, l: Lagen, winter: boolean) {
   // Schneemann im Winter
   if (winter) {
     schneemann(b, -9.6, -15.2); b.kollision(-9.6, 0.75, -15.2, 0.8, 1.5, 0.8, undefined, true);
+    // Restschnee: Die Mitte ist geräumt, am Hausfuß, um Beete, Bänke, Baum und Schneemann bleibt er liegen
+    const z = pseudoZufall(431), rest = (x: number, y: number, streu: number, n: number, gr = 0.45) => { for (let i = 0; i < n; i++) { const w = z() * 6.283, d = Math.sqrt(z()) * streu; l.schnee(x + Math.cos(w) * d, y + Math.sin(w) * d, gr * (0.45 + z() * 0.8), z); } };
+    rest(-9.6, -15.2, 1.25, 26, 0.6); rest(CHRISTBAUM[0], CHRISTBAUM[1], 1.7, 26, 0.6);
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 26; i++) rest(s * (4.9 + (i / 25) * 9.6), -1.95 - z() * 0.5, 0.35, 2, 0.4);           // vor den Hecken und am Hausfuß
+      for (let i = 0; i < 40; i++) rest(s * (14.9 - z() * z() * 2.6), -4.5 - (i / 39) * 14, 0.45, 2, 0.6);        // zusammengeschoben an den Seiten
+      for (let i = 0; i < 14; i++) rest(s * (10.2 + (i / 13) * 5), -15.85, 0.25, 1, 0.42);                       // entlang der Beete
+      for (const x of [7.6, 9.5]) rest(s * x, -7.95, 0.7, 5, 0.32);                                               // bei den Pflanztrögen
+      rest(s * 6.4, -17.4, 0.5, 5, 0.32);
+    }
   }
 }
 

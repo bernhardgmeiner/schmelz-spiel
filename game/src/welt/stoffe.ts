@@ -269,10 +269,10 @@ void gebrauch(int i){
   else if(vWN.y>.5){ vec4 b=spur(vS.yx,0.,3.3); f+=(a.r-.5)*.09-.05*b.a; gTex.a*=clamp(1.08+(a.r-.5)*1.3-.35*b.b-.25*b.a,.5,1.4); }
   #else
   if(abs(vWN.y)<.5){
-    f+=(a.r-.5)*(matt?.17:.08);
-    if(matt){ float nass=smoothstep(1.25,-.1,vWP.y+(a.r-.5)*1.3); f*=1.-.17*nass*nass;
+    f+=(a.r-.5)*(matt?.23:.08);
+    if(matt){ float nass=smoothstep(1.25,-.1,vWP.y+(a.r-.5)*1.3); f*=1.-.27*nass*nass;
       #ifdef TRAUFE
-      if(vKante.x<4.&&vKante.x>-.02){ float l=spur(vec2(vS.x,vS.y*.4),0.,3.1).g, m=smoothstep(1.12,.92,abs(vKante.y)); f*=1.-(.13*smoothstep(0.,.34,l-.40-vKante.x*mix(.30,.12,a.r))*smoothstep(3.2,.2,vKante.x)*(.35+a.r)+.05*exp(-vKante.x*5.))*m; }
+      if(vKante.x<4.&&vKante.x>-.02){ float l=spur(vec2(vS.x,vS.y*.4),0.,3.1).g, m=smoothstep(1.12,.92,abs(vKante.y)); f*=1.-(.24*smoothstep(0.,.34,l-.40-vKante.x*mix(.30,.12,a.r))*smoothstep(3.2,.2,vKante.x)*(.35+a.r)+.05*exp(-vKante.x*5.))*m; }
       #endif
     }
   } else if(vWN.y>.5){

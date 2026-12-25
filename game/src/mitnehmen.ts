@@ -185,7 +185,7 @@ export function liesSpielDatei(text: string, paket: string, aufgaben: Aufgabe[])
 
 /** Ersetzt den Stand auf diesem Gerät. Figur und Einstellungen bleiben, wenn die Quelle keine enthält. */
 export function uebernimmStand(m: Mitgebracht, f: Fortschritt) {
-  Object.assign(stand, { siegel: [], gesprochen: [], kapsel: false, tafeln: [], fund: [], wende: false, entscheidung: '', spuren: [], beitrag: '', finale: 0, haltung: '', nachher: [], besucht: [], best: {}, tore: [], gespielt: [], auftraege: [], auftragTeil: {}, stufe: '', ort: null }, m.stand, { einfuehrung: true });
+  Object.assign(stand, { siegel: [], gesprochen: [], kapsel: false, tafeln: [], fund: [], wende: false, entscheidung: '', spuren: [], beitrag: '', finale: 0, haltung: '', nachher: [], besucht: [], best: {}, tore: [], gespielt: [], klein: [], fundFertig: false, auftraege: [], auftragTeil: {}, stufe: '', ort: null }, m.stand, { einfuehrung: true });
   f.ersetze(m.geloest, m.fehler, m.kuerzel);
   speichere();
 }

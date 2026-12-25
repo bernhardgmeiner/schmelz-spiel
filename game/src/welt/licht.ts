@@ -10,6 +10,19 @@ import { gemeinsam, GITTER } from './stoffe';
 const N = GITTER.nx * GITTER.ny * GITTER.nz;
 export const BODENKARTE = [KARTE.b, KARTE.t] as const;
 
+/** Größe der Datei, falls der Server sie nicht nennt */
+const GROESSE = 2_415_064;
+async function liesMit(a: Response, melde: (a: number) => void): Promise<Uint8Array> {
+  if (!a.body) return new Uint8Array(await a.arrayBuffer());
+  // Gepackt übertragen nennt der Server die gepackte Größe, gelesen wird die entpackte
+  const ganz = (!a.headers.get('content-encoding') && Number(a.headers.get('content-length'))) || GROESSE, stuecke: Uint8Array[] = [], l = a.body.getReader();
+  let n = 0;
+  for (;;) { const { done, value } = await l.read(); if (done) break; stuecke.push(value); n += value.length; melde(Math.min(1, n / ganz)); }
+  const roh = new Uint8Array(n); let i = 0;
+  for (const s of stuecke) { roh.set(s, i); i += s.length; }
+  return roh;
+}
+
 export class Raumlicht {
   private d: Uint8Array | null = null;
   private l0 = new Uint8Array(N * 4);
@@ -24,11 +37,12 @@ export class Raumlicht {
     return t;
   }
 
-  async lade() {
+  /** melde: geladener Anteil von 0 bis 1 */
+  async lade(melde: (a: number) => void = () => {}) {
     try {
       const a = await fetch(new URL('licht/raumlicht.bin', document.baseURI).href);
       if (!a.ok) throw new Error(String(a.status));
-      const roh = gunzipSync(new Uint8Array(await a.arrayBuffer()));
+      const roh = gunzipSync(await liesMit(a, melde));
       // Je Ebene stehen Unterschiede zum Nachbarn, das packt besser
       for (let e = 0; e < 12; e++) { let v = 0; for (let i = e * N, z = i + N; i < z; i++) roh[i] = v = (v + roh[i]) & 255; }
       this.d = roh;

@@ -76,12 +76,14 @@ void main(){ vec4 a=texture2D(muster,vUv);
   else { vec4 g=a; if(foto>.5){ vec3 f=texture2D(bild,vUv).rgb; g=vec4(0.,f.rg+(a.gb-.5)*misch,f.b); } gl_FragColor=g; } }`;
 
 /** Zwei Bildstapel im Grafikspeicher: Farbe (Verhältnis zum Mittel, v = sqrt(x / 4)) und Neigung mit Glanz. */
-async function baueStapel(renderer: THREE.WebGLRenderer): Promise<[THREE.Texture, THREE.Texture]> {
+async function baueStapel(renderer: THREE.WebGLRenderer, melde: (a: number) => void): Promise<[THREE.Texture, THREE.Texture]> {
   // Handys und Tablets bekommen die halbe Kantenlänge
   const px = matchMedia('(pointer: coarse)').matches ? 512 : 1024;
   // Bilder abseits des Hauptfadens auspacken (createImageBitmap), sonst hält jedes den Aufbau beim Hochladen auf
   const lader = new THREE.TextureLoader(), wickle = (t: THREE.Texture) => { t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 1; t.needsUpdate = true; return t; };
-  const hol = async (n: string): Promise<THREE.Texture> => {
+  let da = 0;
+  const hol = (n: string) => holBild(n).finally(() => melde(++da / (FOTOS.length * 2)));
+  const holBild = async (n: string): Promise<THREE.Texture> => {
     const adr = `${import.meta.env.BASE_URL}stoffe/${n}.webp`;
     try {
       const a = await fetch(adr); if (!a.ok) throw new Error(String(a.status));
@@ -157,7 +159,8 @@ export function naechsteLampen(p: THREE.Vector3) {
   const grenze = l.length > ziel.length ? ab(l[ziel.length]) : 1e9; // die fernste blendet weich aus
   ziel.forEach((z, i) => { if (l[i]) z.copy(l[i]).setW(l[i].w * THREE.MathUtils.clamp((grenze - ab(l[i])) / 9, 0, 1)); else z.set(0, -99, 0, 0); });
 }
-export async function ladeStoffe(renderer: THREE.WebGLRenderer) { [gemeinsam.uFarbe.value, gemeinsam.uStapel.value] = await baueStapel(renderer); }
+/** melde: geladener Anteil von 0 bis 1 */
+export async function ladeStoffe(renderer: THREE.WebGLRenderer, melde: (a: number) => void = () => {}) { [gemeinsam.uFarbe.value, gemeinsam.uStapel.value] = await baueStapel(renderer, melde); }
 
 /**
  * Weicher Schatten: Proben auf einer Scheibe, die sich je Bildpunkt und je Bild anders dreht. Die zeitliche Glättung

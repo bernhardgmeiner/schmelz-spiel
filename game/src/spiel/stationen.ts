@@ -24,6 +24,7 @@ export interface Station {
   figur?: Figur;
   /** Beschriftet den Schirm neu, wenn die Aufgabe gewechselt hat */
   beschrifte?: () => void;
+  geloest?: boolean;
 }
 
 export function verteile(aufgaben: Aufgabe[]): { zuteilung: [Aufgabe, string][]; warnungen: string[] } {
@@ -70,11 +71,19 @@ const ding = (farbe: number, stoff: 'glatt' | 'holz' | 'metall' = 'glatt') => be
 /** Lernterminal: Bodenplatte, Säule und schräges Tablet in einem Netz */
 const saeuleGeo = (() => { const t = [new THREE.CylinderGeometry(0.23, 0.25, 0.025, 32).translate(0, 0.013, 0), new THREE.CylinderGeometry(0.032, 0.04, 0.96, 18).translate(0, 0.5, 0.05), new THREE.BoxGeometry(0.09, 0.07, 0.1).translate(0, 0.985, 0.05), new THREE.BoxGeometry(0.62, 0.42, 0.028).rotateX(0.95).translate(0, 1.04, 0.02)]; return mergeGeometries(t.map((g) => g.toNonIndexed())); })();
 const schirmGeo = new THREE.PlaneGeometry(0.57, 0.37).rotateY(Math.PI).rotateX(0.95).translate(0, 1.0525, 0.0116);
-function schirmBild(fach: string, farbe: string): THREE.CanvasTexture {
+/** Der Schirm nennt Fach und Aufgabe, nach dem Lösen mit Haken. */
+function schirmBild(fach: string, titel: string, farbe: string, geloest: boolean): THREE.CanvasTexture {
   const c = document.createElement('canvas'); c.width = 512; c.height = 332; const g = c.getContext('2d')!, v = g.createLinearGradient(0, 0, 512, 332);
   v.addColorStop(0, '#1b242d'); v.addColorStop(1, '#0d1319'); g.fillStyle = v; g.fillRect(0, 0, 512, 332);
-  g.fillStyle = farbe; g.fillRect(44, 60, 6, 212); g.fillStyle = '#eef2f4'; g.textAlign = 'left'; let gr = 58; do { g.font = `600 ${gr}px ${SCHRIFT}`; gr -= 3; } while (g.measureText(fach).width > 390 && gr > 18); g.fillText(fach, 76, 104);
-  g.fillStyle = 'rgba(238,242,244,.22)'; for (let i = 0; i < 4; i++) g.fillRect(76, 146 + i * 34, [350, 310, 372, 190][i], 10);
+  g.fillStyle = farbe; g.fillRect(36, 34, 6, 264); g.textAlign = 'left';
+  // Bereichsfarben sind teils dunkel: aufgehellt bleibt die kleine Zeile lesbar
+  g.font = `700 30px ${SCHRIFT}`; g.fillText(fach, 62, 60, 410); g.fillStyle = 'rgba(255,255,255,.45)'; g.fillText(fach, 62, 60, 410);
+  let gr = 60, zeilen: string[]; const breit = 412;
+  do { gr -= 2; g.font = `700 ${gr}px ${SCHRIFT}`; zeilen = ['']; for (const w of titel.split(' ')) { const z = zeilen[zeilen.length - 1], n = z ? z + ' ' + w : w; if (z && g.measureText(n).width > breit) zeilen.push(w); else zeilen[zeilen.length - 1] = n; } } while (gr > 26 && (zeilen.length > 3 || zeilen.some((z) => g.measureText(z).width > breit)));
+  g.fillStyle = geloest ? '#aab4ba' : '#f4f7f8'; zeilen.slice(0, 3).forEach((z, i) => g.fillText(z, 62, 84 + gr * 0.95 + i * gr * 1.14, breit));
+  g.font = `600 28px ${SCHRIFT}`; g.fillStyle = geloest ? '#8fd0a4' : '#aeb9c0';
+  if (geloest) { g.strokeStyle = '#8fd0a4'; g.lineWidth = 6; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(65, 283); g.lineTo(74, 292); g.lineTo(92, 270); g.stroke(); }
+  g.fillText(geloest ? l({ de: 'Gelöst', en: 'Solved' }) : l({ de: 'Aufgabe', en: 'Task' }), geloest ? 106 : 62, 292);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
@@ -94,11 +103,14 @@ export function baueStationen(szene: THREE.Scene, zuteilung: [Aufgabe, string][]
       gruppe.add(f.gruppe);
     } else {
       const saeule = new THREE.Mesh(saeuleGeo, stahl); saeule.castShadow = true;
-      const male = () => schirmBild(fachName(station.aufgabe.fach) || station.aufgabe.titel || 'Station', bereich(ber).farbe), m = new THREE.MeshBasicMaterial({ map: male() });
+      const male = () => { const a = station.aufgabe, fach = fachName(a.fach); return schirmBild(a.titel ? fach : '', a.titel || fach || 'Station', bereich(ber).farbe, !!station.geloest); }, m = new THREE.MeshBasicMaterial({ map: male() });
       beiSprachwechsel(station.beschrifte = () => { m.map?.dispose(); m.map = male(); });
       station.anzeige = new THREE.Mesh(schirmGeo, m); gruppe.add(saeule, station.anzeige); gruppe.rotation.y = blickAuf(pos);
     }
     szene.add(gruppe);
+    // Ferne Stationen sind ausgeblendet und rechnen ihren Ort erst beim ersten Zeigen. Ohne diese Zeile gilt eine Figur bis dahin
+    // als am Nullpunkt stehend, und dort ist der Haupteingang: Man lief in der Türmitte gegen nichts.
+    gruppe.updateMatrixWorld(true);
     return station;
   });
 }
@@ -117,10 +129,11 @@ function blickAuf(p: THREE.Vector3): number {
   return Math.hypot(dx, dz) < 0.5 ? 0 : Math.atan2(-dx, -dz);
 }
 
-/** Erledigte Terminals dimmen ihren Schirm. */
+/** Erledigte Terminals zeigen einen Haken und einen ruhigeren Schirm. */
 export function setzeStatus(s: Station, geloest: boolean) {
   const m = s.anzeige?.material as THREE.MeshBasicMaterial | undefined;
-  m?.color.setScalar(geloest ? 0.32 : 1);
+  m?.color.setScalar(geloest ? 0.62 : 1);
+  if (!!s.geloest !== geloest) { s.geloest = geloest; s.beschrifte?.(); }
 }
 
 export function animiere(stationen: Station[], zeit: number, pos: THREE.Vector3, zeigt: (p: THREE.Vector3) => boolean) {

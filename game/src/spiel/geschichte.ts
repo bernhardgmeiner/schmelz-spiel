@@ -206,7 +206,7 @@ const BRANDL = {
     ] },
   ] as Schritt[],
   /** letzter Satz der Begrüßung, je nachdem, was am Vorplatz steht */
-  introStation: z('Nimm das Buch. Das Deckblatt ist in drei Teile zerrissen. Der erste steckt in der Station gleich neben mir. Lös die Aufgabe, dann hast du ihn.', 'Take the book. The cover sheet’s been torn into three pieces. The first one’s in the station right next to me. Solve the task and it’s yours.'),
+  introStation: z('Nimm das Buch. Das Deckblatt ist in drei Teile zerrissen. Der erste steckt in der Station mit dem Bildschirm, gleich neben mir. Lös die Aufgabe, dann hast du ihn.', 'Take the book. The cover sheet’s been torn into three pieces. The first one’s in the station with the screen, right next to me. Solve the task and it’s yours.'),
   /** wer schon vor dem ersten Gespräch Stationen gelöst hat */
   introTeil: z('Nimm das Buch. Ein Stück vom Deckblatt hast du schon in der Hand. Der Rest steckt in den Stationen hier am Vorplatz.', 'Take the book. You’re already holding a piece of the cover sheet. The rest is in the stations out here on the forecourt.'),
   introSchonGanz: z('Nimm das Buch. Was du da in der Hand hast, gehört hinein.', 'Take the book. What you’ve got in your hand belongs in it.'),

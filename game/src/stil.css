@@ -544,6 +544,7 @@ body.an-der-kapsel #hud { opacity: 0; visibility: hidden; }
 .ankerpunkt.ruft { width: 22px; height: 22px; left: -11px; top: -11px; background: none; box-shadow: none !important; }
 .ankerpunkt.ruft::before { content: ""; position: absolute; inset: 0; background: var(--orange); border-radius: 5px; transform: rotate(45deg); box-shadow: 0 0 0 2px #0f1a26; }
 .ankerpunkt.ruft::after { content: "!"; position: absolute; inset: 0; display: grid; place-items: center; font: 800 15px/1 var(--titel); color: #0f1a26; }
+.ankerpunkt.ruft.ziel::after { content: none; }
 .ankerpunkt.ruft.nah { width: 26px; height: 26px; left: -13px; top: -13px; }
 @media (min-width: 900px) and (min-height: 481px) {
   body:not(.touch):has(#minikarte:not([hidden])) :is(#ortsname, #meldungen) { left: calc(200px + var(--links)); }

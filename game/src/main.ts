@@ -26,6 +26,7 @@ import { Minispiele, SPIELNAMEN } from './spiel/minispiele';
 import { BEREICHE, bereichBei, BRANDL_ORTE, istInnen, PUNKTE, type Charakter, type P3 } from './spiel/orte';
 import { animiere, animiereCharaktere, baueCharaktere, bauePunkte, baueStationen, baueTafeln, DACHRUNDE, Funde, Kapsel, setzeStatus, stelleFigur, tauscheAufgaben, verteile, type Bewohner, type Punkt, type Station } from './spiel/stationen';
 import { verteileQuest } from './spiel/verteilen';
+import { Wegsuche, type Wegstueck } from './spiel/wege';
 import { Spieler } from './spieler';
 import { el, fensterOffen, knopf, meldung, oeffneFenster, setzeFensterWechsel, symbol } from './ui/dom';
 import { Fotomodus } from './ui/foto';
@@ -443,12 +444,23 @@ function wegAn(dt: number): boolean {
 }
 let ruheIn = 5;
 
-let ziel: ReturnType<Geschichte['ziel']> | null = null, zielNeu = 0, zielText = '';
+let ziel: ReturnType<Geschichte['ziel']> | null = null, zielNeu = 0, zielText = '', zielStation: Station | null = null, stueck: Wegstueck | null = null;
+/** Freie Gehstrecke: sechs Strahlen in Körperbreite, von der Bank bis zum Kopf. Vor dem Ziel selbst (Pult, Person) enden sie früher. */
+const wegsuche = new Wegsuche((a, b, zumZiel) => {
+  const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) - (zumZiel ? 1 : 0);
+  if (l < 0.3) return true;
+  const v = new THREE.Vector3(dx, b.y - a.y, dz).normalize(), q = 0.27 / Math.hypot(dx, dz), unten = Math.abs(b.y - a.y) < 0.25 ? 0.45 : 0.85; // in den Sitzstufen über die Kanten hinweg
+  for (const s of [q, -q]) for (const h of [unten, 1.1, 1.55]) if (physik.castRay(new RAPIER.Ray({ x: a.x - dz * s, y: a.y + h, z: a.z + dx * s }, v), l, true, RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC)) return false;
+  return true;
+});
 function zielAnzeige(dt: number, pos: THREE.Vector3) {
   zielNeu -= dt;
   if (zielNeu <= 0) {
     zielNeu = 0.4;
     ziel = geschichte.ziel(pos, ortId);
+    const o = ziel.ort;
+    zielStation = o ? stationen.find((s) => Math.abs(s.pos.x - o[0]) + Math.abs(s.pos.z - o[2]) < 0.1 && Math.abs(s.pos.y - o[1]) < 1) ?? null : null;
+    stueck = o ? wegsuche.suche(pos, o) : null;
     const neu = JSON.stringify([ziel.text, ziel.unter]);
     if (neu !== zielText) {
       zielText = neu;
@@ -459,15 +471,13 @@ function zielAnzeige(dt: number, pos: THREE.Vector3) {
     }
   }
   const w = $('wegweiser');
-  const zeigen = !!ziel?.ort && spielBereit() && wegAn(dt) && !mini.laeuft;
+  const zeigen = !!stueck && spielBereit() && wegAn(dt) && !mini.laeuft;
   w.classList.toggle('an', zeigen);
   if (!zeigen) return;
-  let [zx, zy, zz] = ziel!.ort!;
-  // Liegt das Ziel in einem anderen Stock, zeigt der Pfeil zuerst zum Lift
-  let zumLift = false;
-  if (stockwerk(zy) !== stockwerk(pos.y)) { [zx, zy, zz] = PUNKTE.lift[stockwerk(pos.y)]; zumLift = true; }
-  const d = Math.hypot(zx - pos.x, zy - pos.y, zz - pos.z);
-  const v = new THREE.Vector3(zx, zy + 2.5, zz).applyMatrix4(kamera.matrixWorldInverse);
+  // Der Pfeil zeigt auf die nächste Ecke am Weg (spiel/wege.ts), die Zahl nennt den ganzen Weg
+  const { ort: [zx, zy, zz], amZiel, art } = stueck!;
+  const d = Math.hypot(zx - pos.x, zy - pos.y, zz - pos.z), weg = amZiel ? d : stueck!.lang;
+  const v = new THREE.Vector3(zx, zy + (!amZiel ? 1.6 : zielStation ? (zielStation.figur ? 2 : 1.55) : 2.5), zz).applyMatrix4(kamera.matrixWorldInverse);
   const hinten = v.z > -0.1;
   v.applyMatrix4(kamera.projectionMatrix);
   let x = v.x, y = v.y;
@@ -480,8 +490,8 @@ function zielAnzeige(dt: number, pos: THREE.Vector3) {
   }
   w.style.transform = `translate(${((x + 1) / 2) * innerWidth}px, ${((1 - y) / 2) * innerHeight}px)`;
   w.style.setProperty('--dreh', `${rand ? (Math.atan2(x, y) * 180) / Math.PI : 180}deg`);
-  w.lastElementChild!.textContent = zumLift ? `${l({ de: 'Lift', en: 'Lift' })} · ${Math.round(d)} m` : `${Math.round(d)} m`;
-  w.classList.toggle('nah', d < 3);
+  w.lastElementChild!.textContent = (art && d < 14 ? `${art === 'lift' ? l({ de: 'Lift', en: 'Lift' }) : l({ de: 'Treppe', en: 'Stairs' })} · ` : '') + `${Math.round(weg)} m`;
+  w.classList.toggle('nah', amZiel && d < 3);
   w.classList.toggle('rand', rand);
 }
 
@@ -663,7 +673,7 @@ function anker(an: boolean, pos: THREE.Vector3) {
     e.style.opacity = String(Math.min(1, (weit - d) / (weit * 0.32)));
   };
   if (an) {
-    for (const s of stationen) zeige(s.pos, s.figur ? 1.72 : 1.3, fortschritt.istGeloest(s.aufgabe.id) ? 'fertig' : 'offen', s.aufgabe.id);
+    for (const s of stationen) zeige(s.pos, s.figur ? 1.72 : 1.3, fortschritt.istGeloest(s.aufgabe.id) ? 'fertig' : s === zielStation && geschichte.aktiv ? 'ruft ziel' : 'offen', s.aufgabe.id);
     for (const b of bewohner) zeige(b.pos, 1.85, geschichte.ruft(b.c.id) ? 'ruft' : 'person', b.c.id);
     for (const x of tafeln) zeige(x.pos, 1.2, stand.tafeln.includes(x.id) ? 'fertig' : 'lesen', x.id);
     for (const p of punkte) zeige(p.pos, p.id === 'kapsel' ? 1.6 : 1.2, 'spiel', p.id);
@@ -959,6 +969,7 @@ laden().catch((e) => {
   get welt() { return welt; }, get nach() { return nach; }, renderer, szene, kamera,
   get klein() { return klein; }, get kapsel() { return kapsel; }, get bewohner() { return bewohner; },
   stand, eingabe, oeffne, starte, reise,
+  weg: (p: THREE.Vector3, z: P3) => wegsuche.suche(p, z),
   anhalten: (a: boolean) => { angehalten = a; },
   tick: (n: number, dt = 1 / 60) => { for (let i = 0; i < n; i++) bild(dt); },
 };

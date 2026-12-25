@@ -92,7 +92,7 @@ const texte = {
     untersuchen: 'Untersuchen', ansprechen: 'Ansprechen', aufheben: 'Aufheben', kapsel: 'Zeitkapsel', kapselNurAbenteuer: 'Die Zeitkapsel bleibt hier zu. Sie gehört zur Geschichte „Sieben Seiten“.',
     spielen: (n: string) => `${n} spielen`, beginnen: 'Beginnen',
     // Ziele (ohne Zahlen, die stehen im Kapselbuch)
-    zielErsteSpur: 'Untersuch die Station neben Frau Brandl', zielErsteSpurFrei: 'Untersuch die Station am Vorplatz',
+    zielErsteSpur: 'Untersuch den Bildschirm neben Frau Brandl', zielErsteSpurFrei: 'Untersuch die Station am Vorplatz',
     nochOffen: (n: number) => (n === 1 ? 'Eine Station ist noch offen' : `${n} Stationen sind noch offen`),
     zielBring: (n: string) => `Bring die Seite zu ${herrn(n)}`,
     zielTeile: (was: string, n: number) => `Such die Teile ${was}: ${n} von 3`,
@@ -268,7 +268,7 @@ const texte = {
     haut: 'Skin', haar: 'Hair colour', frisur: 'Hairstyle', jacke: 'Jacket', hose: 'Trousers', rucksack: 'Backpack',
     untersuchen: 'Take a look', ansprechen: 'Talk', aufheben: 'Pick up', kapsel: 'Time capsule', kapselNurAbenteuer: 'The time capsule stays closed here. It belongs to the story “Seven pages”.',
     spielen: (n: string) => `Play ${n}`, beginnen: 'Begin',
-    zielErsteSpur: 'Try the station next to Frau Brandl', zielErsteSpurFrei: 'Try the station on the forecourt',
+    zielErsteSpur: 'Try the screen next to Frau Brandl', zielErsteSpurFrei: 'Try the station on the forecourt',
     nochOffen: (n: number) => (n === 1 ? 'One station left' : `${n} stations left`),
     zielBring: (n: string) => `Take the page to ${n}`,
     zielTeile: (was: string, n: number) => `Find the pieces of ${was}: ${n} of 3`,

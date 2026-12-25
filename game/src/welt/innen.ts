@@ -152,7 +152,7 @@ function atrium(b: Bauer, haenge: Haenge) {
 
   merke('stapel', -13.3, BODEN, 19.2, 0.9); merke('pinnwand', x0, BODEN, 21.6, 1.7); merke('buehne', 0, GRUBE, 21, 0.4);
   for (const z of [25.2, 27.1]) merke('stehtisch', 12.2, BODEN, z, 0.8);
-  for (const [x, z] of [[-6.62, 21.5], [6.62, 22.6], [-3, 29.12], [-1.2, 29.12], [-6.62, 24]]) merke('stufe', x, GRUBE, z, 0.8, Math.abs(x) > 6 ? (x > 0 ? Math.PI / 2 : -Math.PI / 2) : 0, 0.36);
+  for (const [x, z] of [[-6.42, 21.5], [6.42, 22.6], [-3, 28.92], [-1.2, 28.92], [-6.42, 24]]) merke('stufe', x, GRUBE, z, 0.8, Math.abs(x) > 6 ? (x > 0 ? Math.PI / 2 : -Math.PI / 2) : 0, 0.36);
   if (jahreszeit() === 'winter') merke('christbaum', 12.45, BODEN, 10.3, 1.2);
   // Jausentische mit hellblauen Sesseln wie auf dem Foto vor dem Buffet
   for (const z of [13, 19.6, 22.4]) essplatz(b, 12.1, z, 1.5, Math.PI / 2, [[-0.4, 1], [0.4, 1], [-0.4, -1], [0.4, -1]]);

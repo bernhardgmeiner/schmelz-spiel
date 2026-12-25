@@ -237,6 +237,9 @@ async function laden() {
   mini = new Minispiele({ szene, kamera, spieler, eingabe, nachher: () => { const neu = neueAbzeichen(); geschichte.pruefeSeiten(); hud(); return neu; } });
   foto = new Fotomodus(renderer, szene, kamera, spieler, eingabe, () => { document.body.classList.remove('foto-an'); eingabeRegeln(); });
   buehne(true);
+  // Es läutet zur Pause und zur Stunde. Der Hinweis dazu kommt je einmal, danach reicht der Ton
+  const gesagt = new Set<string>();
+  welt.leben.takt.beiWechsel = (p) => { klang.laeuten(); if (!gesagt.has(p)) { gesagt.add(p); if (p === 'pause') meldung(t().pause, t().pauseUnter); else meldung(t().stunde, t().stundeUnter); } };
   setzeStufe(wunschStufe());
   await figurenEingesetzt(6000);
   physik.step();
@@ -997,6 +1000,7 @@ function bild(dt: number) {
   const mitte = gestartet && !mini.laeuft ? pos : kamera.position;
   welt!.himmel.update(dt, zeit, mitte, innen);
   welt!.leben.update(dt, zeit, mitte, welt!.zeigt);
+  if (gestartet) welt!.leben.takt.update(dt, zeit, mitte, kamera, stufe, spielBereit() && !mini.laeuft && !gespraech && !kapselSicht, warten, welt!.zeigt);
   klein ??= new Kleinigkeiten(szene, welt!, spieler, kamera, $('hud'), () => [...welt!.leben.personen.map((p) => p.f.gruppe.position), ...bewohner.map((b) => b.pos)], (art, ding, neu) => { auftragTat(art, ding, ortId, neu); zielNeu = 0; hud(); });
   klein.update(dt, pos, gestartet && spielBereit() && !mini.laeuft); klein.zeichne2d(dt, stand.einst.ruhig);
   welt!.sichtbarkeit(kamera.position, gestartet && !mini.laeuft ? pos.y : undefined);
@@ -1040,7 +1044,7 @@ laden().catch((e) => {
   get spieler() { return spieler; }, get stationen() { return stationen; }, get fortschritt() { return fortschritt; }, get geschichte() { return geschichte; },
   get mini() { return mini; }, get stufe() { return stufe; }, get nahe() { return nahe?.id ?? null; }, get physik() { return physik; }, get info() { return renderer.info.render; },
   get welt() { return welt; }, get nach() { return nach; }, renderer, szene, kamera,
-  get klein() { return klein; }, get kapsel() { return kapsel; }, get bewohner() { return bewohner; },
+  get takt() { return welt?.leben.takt; }, get klein() { return klein; }, get kapsel() { return kapsel; }, get bewohner() { return bewohner; },
   stand, eingabe, oeffne, starte, reise,
   weg: (p: THREE.Vector3, z: P3) => wegsuche.suche(p, z),
   anhalten: (a: boolean) => { angehalten = a; },

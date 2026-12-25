@@ -1,0 +1,335 @@
+// Schultakt: Unterricht und Pause wechseln einander ab. Eine kleine Gruppe von Statist:innen sitzt in der Stunde in den Klassen
+// und ist in der Pause im Atrium, beim Buffet, im Speisesaal und auf dem Hartplatz. Es sind immer dieselben Figuren: Sie wechseln
+// den Platz nur, wenn gerade niemand hinschaut, oder gehen sichtbar aus der Klassentür. Dazu sagt der Takt dem Ton, wo gesprochen wird.
+
+import * as THREE from 'three';
+import { raumBei } from '.';
+import { stunde, jahreszeit } from '../kern/stand';
+import { laut, setzeStimmen, fremderSchritt, type Stimme } from '../kern/ton';
+import { CHARAKTERE, FUNDE, PLAETZE, PUNKTE } from '../spiel/orte';
+import { pseudoZufall } from './bauer';
+import { baueFigur, bewege, FRISUREN, HAAR, HAUT, haltung, HOSE, JACKE, rede, schritte, SITZ, sitze, winke, zeige, type Figur, type Wurf } from './figur2';
+import { BODEN, GALERIE, GRUBE, imHaus, OG2 } from './masse';
+import { STELLEN } from './stellen';
+
+export type Phase = 'stunde' | 'pause' | 'aus';
+/** Dauer in Sekunden. Die erste Stunde ist kürzer, damit man die Pause bald erlebt. */
+const DAUER = { stunde: 240, pause: 90, ersteStunde: 140 };
+/** So viele Figuren sind je Grafikstufe unterwegs: Schüler:innen, Lehrkräfte */
+const MENGE: [number, number][] = [[6, 1], [11, 2], [13, 2]];
+
+type Tun = 'lernt' | 'lehrt' | 'plaudert' | 'steht' | 'ball';
+interface Gruppe { plaetze: Platz[]; redner: number; uhr: number; x: number; y: number; z: number; /** wie laut hier geredet wird */ laut: number }
+export interface Platz {
+  szene: string; wann: 'stunde' | 'pause' | 'immer'; tun: Tun;
+  /** y = Boden, n = Blickrichtung, sitz = Höhe der Sitzfläche über y (0 = steht), beine = Höhe der Sitzfläche über dem Boden für die Füße */
+  x: number; y: number; z: number; n: number; sitz: number; beine: number;
+  erw: boolean; rang: number; gruppe: Gruppe; vorne: THREE.Vector3 | null;
+  /** Weg aus der Klassentür hierher: der erste Punkt liegt im Raum dahinter */
+  weg: [number, number][] | null; wer: Statist | null; wert: number;
+}
+interface Statist { f: Figur; erw: boolean; nr: number; platz: Platz | null; blick: THREE.Vector3; uhr: number; frisch: number; gang: { i: number; heim: boolean } | null; phase: number }
+interface Ballspiel { a: Platz; b: Platz; netz: THREE.Mesh; wurf: [Wurf, Wurf]; t: number; hat: 0 | 1; geprallt: boolean; ort: THREE.Vector3 }
+
+const S = Math.PI, W = S / 2, O = -S / 2, KOPF = 1.45, HALTEN = 1.15, FLUG = 0.64;
+const OFFEN = new Set(['atrium', 'halle', 'galerie', 'gang', 'stock2', 'verteiler', 'verteilerw', 'speise', 'dachhof']);
+
+export class Takt {
+  phase: Phase = 'stunde';
+  /** Alle Plätze, auch für die Prüfung der Sesselhöhen (tools/sitz-pruefung.cjs) */
+  readonly plaetze: Platz[] = [];
+  readonly statisten: Statist[] = [];
+  /** Es läutet: Hier hängen Gong und Hinweis */
+  beiWechsel: (p: Phase) => void = () => {};
+  private fest = false; private rest = DAUER.ersteStunde; private ruhig = 0; private zaehl = 0; private bild = 0; private tonUhr = 0; private wegUhr = 0;
+  private baelle: Ballspiel[] = []; private gruppen: Gruppe[] = [];
+  private letzter = new THREE.Vector3(1e6, 0, 0); private kegel = new THREE.Frustum(); private pm = new THREE.Matrix4(); private kugel = new THREE.Sphere(new THREE.Vector3(), 1.6);
+  private v = new THREE.Vector3(); private gewollt: Platz[] = []; private kamera!: THREE.Camera; private zeigt!: (p: THREE.Vector3) => boolean; private blind = true;
+  private stimmen: Stimme[] = Array.from({ length: 5 }, () => ({ id: -1, pan: 0, laut: 0, dumpf: false, tief: false })); private tritte = new Map<Figur, number>();
+  private gemurmelPan = 0;
+
+  constructor(private eltern: THREE.Group, private andere: { id: string; f: Figur; eilig: boolean }[]) {
+    this.richteEin();
+    const r = pseudoZufall(417), wahl = <T>(a: T[]) => a[Math.floor(r() * a.length)], winter = jahreszeit() === 'winter', [kinder, erwachsene] = MENGE[MENGE.length - 1];
+    for (let i = 0; i < kinder + erwachsene; i++) {
+      const erw = i >= kinder, k = i - kinder;
+      const f = erw ? baueFigur({ haut: HAUT[k], haar: [0x46291a, 0x85898f][k], frisur: ['bob', 'kurz'][k], jacke: [0x5f6f63, 0x4f5f78][k], hose: HOSE[k * 3], alter: [38, 50][k], groesse: 1 }, 0.36)
+        : baueFigur({ haut: wahl(HAUT), haar: wahl(HAAR.slice(0, 5)), frisur: FRISUREN[i % 7], jacke: JACKE[i % JACKE.length], hose: wahl(HOSE), groesse: 0.88 + r() * 0.12, hut: winter && r() < 0.6 ? 'haube' : 'keiner' }, 0.36);
+      f.gruppe.visible = false; f.gruppe.position.y = -50; eltern.add(f.gruppe);
+      this.statisten.push({ f, erw, nr: i, platz: null, blick: new THREE.Vector3(), uhr: r() * 4, frisch: 0, gang: null, phase: r() * 6 });
+    }
+  }
+
+  /**
+   * Eintrag für die Liste der Ansprechbaren in leben.ts. Im Unterricht stört man niemanden: Dann steht dort ein stummer Platzhalter
+   * am selben Ort, der Sessel gilt also weiter als besetzt, aber es gibt nichts zum Ansprechen.
+   */
+  ansprechbar(s: Statist): { id: string; f: Figur; halt: () => void; eilig: boolean } {
+    const stumm = { gruppe: { position: s.f.gruppe.position, visible: false } } as unknown as Figur;
+    return { id: `statist${s.nr}`, get f() { return s.erw || s.gang || s.platz?.tun === 'lernt' || s.platz?.tun === 'ball' ? stumm : s.f; }, halt: () => {}, eilig: false };
+  }
+
+  // ---------- Plätze ----------
+  private gruppe(p: Partial<Platz>[], gemeinsam: Partial<Platz>, lautstaerke = 1): Gruppe {
+    const g: Gruppe = { plaetze: [], redner: 0, uhr: 0, x: 0, y: 0, z: 0, laut: lautstaerke };
+    for (const q of p) {
+      const o: Platz = { szene: '', wann: 'pause', tun: 'plaudert', x: 0, y: BODEN, z: 0, n: 0, sitz: 0, beine: 0.47, erw: false, rang: this.zaehl++, vorne: null, weg: null, wer: null, wert: 0, ...gemeinsam, ...q, gruppe: g };
+      g.plaetze.push(o); this.plaetze.push(o); g.x += o.x / p.length; g.z += o.z / p.length; g.y = o.y;
+    }
+    if (p.length) this.gruppen.push(g); return g;
+  }
+  /** Stehen im Kreis und schauen zur Mitte */
+  private kreis(x: number, z: number, n: number, gemeinsam: Partial<Platz>, r = 0.58, dreh = 0.4) {
+    this.gruppe(Array.from({ length: n }, (_, i) => { const w = dreh + (i / n) * 2 * S; return { x: x + Math.sin(w) * r, z: z + Math.cos(w) * r, n: w }; }), gemeinsam);
+  }
+  /** Freie Sessel in einem Rechteck, gemischt, mit Abstand zu Stationen, Fundstücken und Personen */
+  private sessel(x0: number, x1: number, y: number, z0: number, z1: number, n: number, saat: number): Partial<Platz>[] {
+    const fest = [...Object.values(PLAETZE), ...CHARAKTERE.map((c) => c.ort), ...FUNDE.map((f) => f.ort), PUNKTE.klavier], r = pseudoZufall(saat);
+    return STELLEN.filter((s) => s.art === 'sitz' && s.x > x0 && s.x < x1 && s.z > z0 && s.z < z1 && Math.abs(s.y - y) < 0.3 && !fest.some((p) => Math.abs(p[1] - y) < 1 && Math.hypot(p[0] - s.x, p[2] - s.z) < 0.95)
+      && !this.andere.some((q) => { const o = q.f.gruppe.position; return Math.abs(o.y - y) < 1 && Math.hypot(o.x - s.x, o.z - s.z) < 0.5; })) // dort sitzt schon jemand
+      .map((s) => ({ s, r: r() })).sort((a, b) => a.r - b.r).slice(0, n).map(({ s }) => ({ x: s.x, y: s.y, z: s.z, n: s.n, sitz: s.g, beine: s.g }));
+  }
+  private klasse(szene: string, flaeche: [number, number, number, number, number], n: number, vorne: [number, number], saat: number, lehrkraft?: [number, number, number]) {
+    const v = new THREE.Vector3(vorne[0], flaeche[2] + 1.5, vorne[1]);
+    this.zaehl = 0; this.gruppe(this.sessel(...flaeche, n, saat), { szene, wann: 'stunde', tun: 'lernt', vorne: v }, lehrkraft ? 0 : 0.3);
+    if (lehrkraft) { this.zaehl = 0; this.gruppe([{ x: lehrkraft[0], z: lehrkraft[1], n: lehrkraft[2] }], { szene, y: flaeche[2], wann: 'stunde', tun: 'lehrt', erw: true }); }
+  }
+  /** Sessel, die an einem Tisch stehen, plaudern miteinander */
+  private tische(szene: string, wann: 'stunde' | 'pause', p: Partial<Platz>[], lautstaerke = 1) {
+    const rest = [...p]; this.zaehl = 0;
+    while (rest.length) { const a = rest.shift()!, dabei = [a]; for (let i = rest.length - 1; i >= 0; i--) if (Math.hypot(rest[i].x! - a.x!, rest[i].z! - a.z!) < 1.75) dabei.push(...rest.splice(i, 1)); this.gruppe(dabei, { szene, wann }, lautstaerke); }
+  }
+  private richteEin() {
+    // Unterricht
+    this.klasse('1a', [-21.8, -14.6, BODEN, -10, -2.7], 10, [-18.2, -11.6], 5, [-17.7, -10.8, S]);
+    this.klasse('1b', [-31, -24, BODEN, 0.4, 7], 10, [-33.4, 3.65], 8, [-32.2, 4.5, O]);
+    this.klasse('2b', [14, 21, OG2, 10.5, 19.6], 10, [17.7, 22.3], 3, [16.8, 20.8, 0]);
+    this.klasse('6a', [-21, -14, OG2, 24.5, 33.6], 10, [-17.6, 36.3], 6, [-16.9, 34.5, 0]);
+    this.klasse('klasse', [14, 21, BODEN, 24.5, 32.6], 8, [17.16, 34.6], 4);
+    this.tische('musik', 'stunde', this.sessel(-19, -15.5, BODEN, 26.2, 29, 4, 2), 0.4);
+    const hocker = (x: number, z: number): Partial<Platz> => ({ x, z, n: 0, sitz: 0.6, beine: 0.6 });
+    this.tische('labor', 'stunde', [hocker(-18.85, 14.62), hocker(-17.9, 14.62), hocker(-16.95, 16.92), hocker(-16, 16.92), hocker(-19.8, 19.22)], 0.45);
+    this.tische('atrium', 'stunde', this.sessel(11, 13.2, BODEN, 19, 20.2, 2, 9), 0.6);
+    // Pause: aus den Türen ins Atrium
+    const tuer = (x: number, z: number, ...w: [number, number][]) => { const s = Math.sign(x); return [[s * 14.95, z - 1.6], [s * 14.75, z], [s * 13.2, z], ...w] as [number, number][]; }; // beginnt neben der Tür
+    this.zaehl = 0;
+    this.kreis(12.5, 33.2, 3, { szene: 'atrium', weg: tuer(14, 30, [12.7, 31.7]) }); this.kreis(-12.75, 32.3, 3, { szene: 'atrium', weg: tuer(-14, 30, [-13, 31.2]) }); this.kreis(-12.8, 13.2, 2, { szene: 'atrium', weg: tuer(-14, 16, [-13, 14.4]) }, 0.45);
+    const stufe = (x: number, z: number, n: number): Partial<Platz> => ({ x, z, n, y: GRUBE, sitz: 0.71, beine: 0.35 });
+    this.zaehl = 1; this.gruppe([stufe(6.42, 18.1, W), stufe(6.42, 18.85, W - 0.25)], { szene: 'atrium' }); this.gruppe([stufe(-6.42, 22.7, O), stufe(-6.42, 23.45, O - 0.2)], { szene: 'atrium' });
+    this.zaehl = 2; this.tische('atrium', 'pause', this.sessel(11, 13.4, BODEN, 12, 27.6, 6, 12));
+    this.zaehl = 0; this.gruppe([{ x: 10.35, z: 17.9, n: W }], { szene: 'atrium', tun: 'steht', erw: true });
+    this.zaehl = 0; this.gruppe([{ x: 9.55, z: 7.2, n: 0 }, { x: 8.75, z: 7.22, n: O + 0.2 }, { x: 7.95, z: 7.18, n: O }], { szene: 'buffet' });
+    this.tische('speise', 'pause', this.sessel(15.5, 21.5, BODEN, -11, -2.8, 9, 21));
+    this.tische('verteiler', 'pause', this.sessel(16.5, 19.7, BODEN, 1.9, 5.1, 2, 4));
+    this.kreis(-16.2, 6.4, 2, { szene: 'verteilerw' }, 0.42);
+    this.kreis(10.9, 38.15, 2, { szene: 'gang' }, 0.42, W); this.kreis(-10.9, 38.15, 2, { szene: 'gang' }, 0.42, W);
+    this.kreis(9.75, 22.6, 2, { szene: 'galerie', y: GALERIE }, 0.42, 0.2); this.kreis(-9.75, 29, 2, { szene: 'stock2', y: OG2 }, 0.42, 0.2);
+    for (const [s, f, saat] of [['1a', [-21.8, -14.6, BODEN, -10, -2.7], 5], ['1b', [-31, -24, BODEN, 0.4, 7], 8], ['2b', [14, 21, OG2, 10.5, 19.6], 3], ['6a', [-21, -14, OG2, 24.5, 33.6], 6]] as [string, [number, number, number, number, number], number][]) { this.zaehl = 0; this.gruppe(this.sessel(...f, 2, saat), { szene: s }); }
+    // Ballspiele: im Turnsaal immer, auf dem Hartplatz in der Pause
+    this.ballpaar({ szene: 'turnsaal', wann: 'immer', y: BODEN }, [2.8, 64.4], [6.3, 66.1]);
+    this.zaehl = 2; this.gruppe([{ ...this.sessel(8, 9.2, BODEN, 68, 69, 1, 1)[0] }], { szene: 'turnsaal', wann: 'immer', tun: 'steht' }, 0);
+    this.ballpaar({ szene: 'hartplatz', wann: 'pause', y: 0 }, [-72, 35.4], [-75.6, 37]);
+    this.zaehl = 1; this.kreis(-70.4, 42.6, 3, { szene: 'hartplatz', y: 0 });
+  }
+  private ballpaar(gemeinsam: Partial<Platz>, a: [number, number], b: [number, number]) {
+    const n = Math.atan2(b[0] - a[0], b[1] - a[1]); this.zaehl = 0;
+    const g = this.gruppe([{ x: a[0], z: a[1], n: n + S }, { x: b[0], z: b[1], n }], { ...gemeinsam, tun: 'ball' }, 0.35);
+    const netz = new THREE.Mesh(new THREE.SphereGeometry(0.12, 18, 14), new THREE.MeshLambertMaterial({ color: 0xb8602c })); netz.castShadow = true; netz.visible = false; this.eltern.add(netz);
+    const w = (): Wurf => ({ ball: new THREE.Vector3(), hoch: 0, frei: 0, knie: 0 });
+    this.baelle.push({ a: g.plaetze[0], b: g.plaetze[1], netz, wurf: [w(), w()], t: 0, hat: 0, geprallt: false, ort: netz.position });
+  }
+
+  // ---------- Takt ----------
+  /** Für Tests und die Fehlersuche: sofort in diese Phase, sie bleibt dann stehen */
+  stelle(p: Phase) { this.wechsle(p, false); this.fest = true; this.letzter.set(1e6, 0, 0); }
+  private wechsle(p: Phase, laeuten = true) { this.phase = p; this.rest = p === 'pause' ? DAUER.pause : DAUER.stunde; if (laeuten) this.beiWechsel(p); }
+
+  /**
+   * frei = die Spieler:in geht gerade frei herum: Nur dann läutet es, eine Aufgabe oder ein Gespräch wird nie unterbrochen.
+   * verdeckt = Überblendung: Niemand sieht, wer jetzt den Platz wechselt.
+   */
+  update(dt: number, zeit: number, pos: THREE.Vector3, kamera: THREE.Camera, stufe: number, frei: boolean, verdeckt: boolean, zeigt: (p: THREE.Vector3) => boolean) {
+    this.kamera = kamera; this.zeigt = zeigt; this.bild++;
+    const h = stunde(), schule = h >= 7 && h < 17.5;
+    if (this.fest) { /* bleibt */ } else if (!schule) { if (this.phase !== 'aus') this.wechsle('aus', false); }
+    else if (this.phase === 'aus') this.wechsle('stunde', false);
+    this.wegUhr -= dt; this.ruhig = frei ? this.ruhig + dt : 0;
+    if (!this.fest && this.phase !== 'aus' && (this.rest -= dt) <= 0 && this.ruhig > 2.5) this.wechsle(this.phase === 'stunde' ? 'pause' : 'stunde');
+    const sprung = pos.distanceToSquared(this.letzter) > 16; this.letzter.copy(pos); this.blind = verdeckt || sprung;
+    if (sprung || this.bild % 16 === 0) { this.pm.multiplyMatrices(kamera.projectionMatrix, kamera.matrixWorldInverse); this.kegel.setFromProjectionMatrix(this.pm); this.verteile(pos, stufe); }
+    for (const g of this.gruppen) this.redenLassen(g, dt);
+    for (const s of this.statisten) this.bewege(s, dt, zeit, pos);
+    for (const b of this.baelle) this.spieleBall(b, dt, pos);
+    if ((this.tonUhr -= dt) <= 0) { this.tonUhr = 0.2; this.hoere(pos, frei); }
+    this.tritt(pos);
+  }
+  /** Schaut die Kamera gerade hierher? Im Zweifel ja. */
+  sieht(x: number, y: number, z: number) {
+    if (this.blind || !this.kamera) return false;
+    this.v.set(x, y + 0.1, z); if (!this.zeigt(this.v) || this.v.distanceToSquared(this.kamera.position) > 48 * 48) return false;
+    this.kugel.center.set(x, y + 0.9, z); if (!this.kegel.intersectsSphere(this.kugel)) return false;
+    // Zwischen Atrium und Klassen (Wände bei x = ±14) sieht man nur durch die Türen bei z = 16 und z = 30
+    const k = this.kamera.position, s = Math.sign(x); if (Math.abs(k.y - y - 1.6) > 1.6 || z < 10 || z > 37 || k.z < 10 || k.z > 37 || (Math.abs(x) > 14) === (k.x * s > 14)) return true;
+    const q = k.z + ((z - k.z) * (s * 14 - k.x)) / (x - k.x); return Math.abs(q - 16) < 1.25 || Math.abs(q - 30) < 1.25;
+  }
+
+  /** Verteilt die Figuren auf die Plätze rund um die Spieler:in. Wer im Bild ist, bleibt, wo er ist. */
+  private verteile(pos: THREE.Vector3, stufe: number) {
+    const L = this.gewollt, [kinder, erw] = MENGE[stufe] ?? MENGE[1]; L.length = 0;
+    if (this.phase !== 'aus') for (const p of this.plaetze) {
+      if (p.wann !== 'immer' && p.wann !== this.phase) continue;
+      const d = Math.hypot(p.x - pos.x, p.z - pos.z), dy = Math.abs(p.y - pos.y), weit = p.szene === 'hartplatz' ? 65 : 34;
+      if (d > weit || dy > 5.5) continue;
+      p.wert = d + (dy > 2.2 ? 10 : 0) + p.rang * 1.3 - (p.wer ? 5 : 0); L.push(p);
+    }
+    L.sort((a, b) => a.wert - b.wert);
+    let k = 0, e = 0; for (let i = 0; i < L.length; i++) { const p = L[i]; if (p.erw ? e < erw : k < kinder) { if (p.erw) e++; else k++; } else p.wert = -1; }
+    for (const s of this.statisten) {
+      const p = s.platz; if (!p) continue;
+      if (L.includes(p) && p.wert !== -1 && !s.gang?.heim) continue;
+      const o = s.f.gruppe.position; if (!this.sieht(o.x, p.y, o.z)) { this.raeume(s); continue; }
+      if (p.weg && !s.gang && p.wann !== this.phase) s.gang = { i: p.weg.length - 1, heim: true };
+    }
+    for (const p of L) {
+      if (p.wer || p.wert === -1) continue;
+      if (Math.hypot(p.x - pos.x, p.z - pos.z) < 1.4 && Math.abs(p.y - pos.y) < 2) continue; // da steht oder sitzt schon die Spieler:in
+      let s: Statist | null = null, best = 99; const n = this.statisten.length, heim = Math.floor(Math.abs(p.x * 3 + p.z * 5));
+      for (const q of this.statisten) if (!q.platz && q.erw === p.erw) { const a = (q.nr + heim) % n; if (a < best) { best = a; s = q; } }
+      if (!s) continue;
+      if (!this.sieht(p.x, p.y, p.z)) this.setze(s, p);
+      else if (p.weg && this.wegUhr <= 0 && this.verdeckterStart(p)) { this.wegUhr = 1.5; this.setze(s, p); s.gang = { i: 1, heim: false }; s.f.gruppe.position.set(p.weg[0][0], p.y, p.weg[0][1]); } // einzeln, nicht im Pulk
+    }
+  }
+  /** Neben der Tür, links oder rechts, je nachdem, was man von draußen nicht sieht */
+  private verdeckterStart(p: Platz) {
+    const w = p.weg!, z = w[1][1], o = this.letzter; if (Math.hypot(w[1][0] - o.x, z - o.z) < 4.5) return false; // steht die Spieler:in in der Tür, kommt niemand heraus
+    for (const d of [-1.45, 1.45]) if (!this.sieht(w[0][0], p.y, z + d)) { w[0][1] = z + d; return true; }
+    return false;
+  }
+  private setze(s: Statist, p: Platz) {
+    s.platz = p; p.wer = s; s.gang = null; s.frisch = 45; s.f.blick = undefined; rede(s.f, false);
+    s.f.gruppe.position.set(p.x, p.sitz ? p.y + p.sitz - SITZ : p.y, p.z); s.f.gruppe.rotation.y = p.n;
+    haltung(s.f, p.sitz || p.tun === 'ball' || p.tun === 'lehrt' ? 'stehen' : (['arme', 'stehen', 'handy'] as const)[(p.rang + s.nr) % 3]);
+  }
+  private raeume(s: Statist) {
+    if (s.platz) s.platz.wer = null; s.platz = null; s.gang = null; s.f.wurf = undefined; rede(s.f, false);
+    s.f.gruppe.visible = false; s.f.gruppe.position.y = -50; // weit weg, damit der Sessel wieder frei ist
+  }
+
+  // ---------- Was sie tun ----------
+  private da(p: Platz) { return !!p.wer && !p.wer.gang; }
+  private redenLassen(g: Gruppe, dt: number) {
+    const erste = g.plaetze[0]; if ((erste.tun !== 'plaudert' && erste.tun !== 'lehrt') || (g.uhr -= dt) > 0) return;
+    if (erste.tun === 'lehrt') { // erklärt ein paar Sätze lang, dann kurz Stille. Läuft auch, wenn man es nur durch die Wand hört
+      const f = erste.wer?.f; if (!f) return; rede(f, !f.redet); g.uhr = f.redet ? 5 + Math.random() * 6 : 1.5 + Math.random() * 3; if (f.redet && Math.random() < 0.5) zeige(f); return;
+    }
+    g.uhr = 1.8 + Math.random() * 3; let n = 0; for (const p of g.plaetze) if (this.da(p)) n++;
+    if (g.plaetze[g.redner]?.wer) rede(g.plaetze[g.redner].wer!.f, false);
+    if (n < 2) { g.redner = -1; return; }
+    do g.redner = (g.redner + 1 + Math.floor(Math.random() * g.plaetze.length)) % g.plaetze.length; while (!this.da(g.plaetze[g.redner]));
+    const s = g.plaetze[g.redner].wer!; if (s.f.blick !== null) rede(s.f, true);
+  }
+  private kopf(p: Platz, aus: THREE.Vector3) { return aus.set(p.x, p.y + (p.sitz ? p.sitz + 0.72 : KOPF), p.z); }
+  /** Wohin geschaut wird. Spricht die Spieler:in jemanden an, setzt Kleinigkeiten den Blick; das bleibt dann so lange stehen. */
+  private schaue(s: Statist, p: Platz, dt: number, nah: boolean) {
+    const f = s.f; if (f.blick && f.blick !== s.blick) return;
+    if (p.tun === 'ball') { const b = this.baelle.find((q) => q.a === p || q.b === p)!; f.blick = s.blick; s.blick.copy(b.ort); return; }
+    if ((s.uhr -= dt) > 0) return;
+    s.uhr = 1.6 + Math.random() * 3.6; const z = Math.random();
+    if (nah && z < 0.45) { f.blick = undefined; return; } // kurz zur Spieler:in
+    f.blick = s.blick;
+    if (p.tun === 'lernt') {
+      if (z < 0.55) s.blick.copy(p.vorne!); // nach vorn
+      else s.blick.set(p.x - Math.sin(p.n) * 0.55, p.y + 0.75, p.z - Math.cos(p.n) * 0.55); // ins Heft
+      if (z > 0.985) winke(f, 1.3);
+    } else if (p.tun === 'lehrt') {
+      const w = p.n + (Math.random() - 0.5) * 1.5; s.blick.set(p.x - Math.sin(w) * 4, p.y + 1.15, p.z - Math.cos(w) * 4);
+    } else {
+      const g = p.gruppe, r = g.plaetze[g.redner];
+      if (r && r !== p && r.wer) this.kopf(r, s.blick); else { const q = g.plaetze[(g.plaetze.indexOf(p) + 1) % g.plaetze.length]; if (q !== p && q.wer) this.kopf(q, s.blick); else s.blick.set(p.x - Math.sin(p.n + (z - 0.5)) * 4, p.y + (p.sitz ? 1 : 1.3), p.z - Math.cos(p.n + (z - 0.5)) * 4); }
+    }
+  }
+  private bewege(s: Statist, dt: number, zeit: number, pos: THREE.Vector3) {
+    const p = s.platz, f = s.f; if (!p) return;
+    const o = f.gruppe.position; this.v.set(o.x, p.y + 0.1, o.z);
+    const d2 = this.v.distanceToSquared(this.kamera.position), nah = d2 < 5 * 5;
+    f.gruppe.visible = d2 < (p.szene === 'hartplatz' ? 70 * 70 : 42 * 42) && this.zeigt(this.v);
+    if (s.gang) { this.gehe(s, p, s.gang, dt, zeit, pos); return; }
+    if (s.frisch > 0) s.frisch--; else if (!f.gruppe.visible) return;
+    // Wer sitzt oder steht, braucht aus der Ferne nicht jedes Bild eine neue Haltung
+    else if ((this.bild + s.nr) % (d2 > 9 * 9 ? 3 : 2) && p.tun !== 'ball') return;
+    this.schaue(s, p, dt * (p.tun === 'ball' ? 1 : 2), nah);
+    if (!p.sitz && p.tun !== 'ball') { const w = Math.atan2(Math.sin(p.n - f.gruppe.rotation.y), Math.cos(p.n - f.gruppe.rotation.y)); if (f.blick === s.blick || f.blick === undefined) f.gruppe.rotation.y += w * 0.06; }
+    if (p.sitz) sitze(f, zeit, p.beine); else bewege(f, 0, 0, zeit);
+  }
+  /** Aus der Klasse hinaus zum Platz oder am Ende der Pause wieder zurück */
+  private gehe(s: Statist, p: Platz, g: { i: number; heim: boolean }, dt: number, zeit: number, pos: THREE.Vector3) {
+    const o = s.f.gruppe.position, w = p.weg!, ziel = g.i >= w.length ? null : w[g.i], versatz = ((s.nr % 3) - 1) * 0.18, zx = ziel ? ziel[0] : p.x, zz = ziel ? ziel[1] + (g.i > 0 && g.i < 3 ? versatz : 0) : p.z;
+    const dx = zx - o.x, dz = zz - o.z, d = Math.hypot(dx, dz) || 1e-6, sx = pos.x - o.x, sz = pos.z - o.z;
+    const imWeg = Math.hypot(sx, sz) < 1.1 && sx * dx + sz * dz > 0 && Math.abs(pos.y - p.y) < 1.5; // die Spieler:in steht davor: warten
+    const schritt = imWeg ? 0 : Math.min(d, (1.15 + (s.nr % 4) * 0.06) * dt); o.x += (dx / d) * schritt; o.z += (dz / d) * schritt; s.phase += schritt * 4.4;
+    const w0 = Math.atan2(dx, dz) + S - s.f.gruppe.rotation.y, dreh = Math.atan2(Math.sin(w0), Math.cos(w0)); if (!imWeg) s.f.gruppe.rotation.y += dreh * Math.min(1, dt * 6);
+    s.f.blick = null; bewege(s.f, s.phase, schritt > 0 ? 0.8 : 0, zeit);
+    if (d < 0.12) {
+      if (g.heim) { if (g.i > 0) g.i--; } // drinnen angekommen: verteile() holt sie weg, sobald niemand hinschaut
+      else if (++g.i > w.length) { s.gang = null; s.f.blick = undefined; }
+    }
+  }
+
+  /** Zwei spielen einander den Ball mit einem Aufsetzer zu. */
+  private spieleBall(b: Ballspiel, dt: number, pos: THREE.Vector3) {
+    const A = b.a.wer, B = b.b.wer, an = !!A && !!B && (A.f.gruppe.visible || B.f.gruppe.visible); b.netz.visible = an;
+    if (!an) { b.t = 0; for (const s of [A, B]) if (s?.f.wurf) s.f.wurf = undefined; return; }
+    const paar = [b.a, b.b], von = paar[b.hat], zu = paar[1 - b.hat], fv = von.wer!.f, fz = zu.wer!.f, wv = b.wurf[b.hat], wz = b.wurf[1 - b.hat], l = Math.hypot(zu.x - von.x, zu.z - von.z), ux = (zu.x - von.x) / l, uz = (zu.z - von.z) / l;
+    const vor = 0.36, y0 = von.y + 1.1 * fv.gruppe.scale.y, y1 = zu.y + 1.1 * fz.gruppe.scale.y; b.t += dt;
+    if (b.t < HALTEN) {
+      const druck = THREE.MathUtils.smoothstep(b.t, HALTEN - 0.16, HALTEN) * 0.16; b.ort.set(von.x + ux * (vor + druck), y0 + druck * 0.3, von.z + uz * (vor + druck));
+      fv.wurf = wv; wv.aus = false; wv.frei = 0; wv.ball.copy(b.ort); b.geprallt = false; return;
+    }
+    const u = Math.min(1, (b.t - HALTEN) / FLUG), a = vor + 0.16, w = a + (l - vor - a) * u, P = 0.6, r = 0.12, q = u < P ? u / P : (u - P) / (1 - P);
+    b.ort.set(von.x + ux * w, u < P ? y0 - (y0 - von.y - r) * q * q : zu.y + r + (y1 - zu.y - r) * (1 - (1 - q) * (1 - q)), von.z + uz * w); b.netz.rotation.x += dt * 9;
+    wv.frei = Math.min(1, wv.frei + dt * 9); if (u > 0.5) wv.aus = true;
+    if (u > 0.55) { fz.wurf = wz; wz.aus = false; wz.frei = 0; wz.ball.copy(b.ort); }
+    if (u >= P && !b.geprallt) { b.geprallt = true; const d = b.ort.distanceTo(pos), raum = von.szene === 'turnsaal' ? pos.z > 56 : true; if (d < 26) laut.prall((raum ? 1 : 0.35) * Math.min(1, 4 / Math.max(1, d)), this.richtung(b.ort.x, b.ort.z)); }
+    if (u >= 1) { b.hat = b.hat ? 0 : 1; b.t = -Math.random() * 0.5; }
+  }
+
+  // ---------- Was man davon hört ----------
+  /** -1 links bis 1 rechts, von der Kamera aus */
+  private richtung(x: number, z: number) {
+    const e = this.kamera.matrixWorld.elements, dx = x - e[12], dz = z - e[14], d = Math.hypot(dx, dz) || 1;
+    return THREE.MathUtils.clamp(((dx * e[0] + dz * e[2]) / d) * 0.8, -0.8, 0.8);
+  }
+  private hoere(pos: THREE.Vector3, frei: boolean) {
+    const L = this.stimmen, raum = raumBei(pos.x, pos.y + 0.6, pos.z); let n = 0, leute = 0, pan = 0;
+    for (const s of L) { s.id = -1; s.laut = 0; }
+    this.gruppen.forEach((g, i) => {
+      if (!g.laut) return;
+      const p0 = g.plaetze[0]; let da = 0; for (const p of g.plaetze) if (this.da(p)) da++;
+      if (!da) return;
+      const lehrt = p0.tun === 'lehrt'; if (da < 2 && !lehrt) return;
+      const d = Math.hypot(g.x - pos.x, g.z - pos.z, (g.y - pos.y) * 1.5); if (d > 24) return;
+      const r = raumBei(g.x, g.y + 0.6, g.z), dumpf = r !== raum && !(OFFEN.has(r) && OFFEN.has(raum)), naehe = Math.min(1, 2.4 / Math.max(1, d)) * (1 - d / 24);
+      const st = (lehrt ? (p0.wer!.f.redet ? 1 : 0) : g.laut * (0.7 + da * 0.12)) * naehe * (dumpf ? 0.55 : 1); if (!lehrt && !dumpf) { leute += da * (1 - d / 24); pan += this.richtung(g.x, g.z) * da * (1 - d / 24); }
+      // Die lautesten fünf bekommen eine eigene Stimme
+      let k = n < L.length ? n++ : 0; if (n === L.length && L[k].id !== -1) for (let j = 0; j < L.length; j++) if (L[j].laut < L[k].laut) k = j;
+      if (L[k].id !== -1 && L[k].laut >= st) return;
+      const o = L[k]; o.id = i; o.laut = st; o.pan = this.richtung(g.x, g.z); o.dumpf = dumpf; o.tief = lehrt;
+    });
+    this.gemurmelPan += ((leute ? pan / leute : 0) - this.gemurmelPan) * 0.3;
+    // Bei offenem Fenster (Aufgabe, Gespräch) wird es im Hintergrund deutlich leiser
+    setzeStimmen(L, Math.min(1, leute / 14) * (this.phase === 'pause' ? 1 : 0.45), this.gemurmelPan * 0.5, frei ? 1 : 0.35);
+  }
+  /** Schritte der zwei nächsten Gehenden */
+  private tritt(pos: THREE.Vector3) {
+    let a: Figur | null = null, b: Figur | null = null, da = 9, db = 9;
+    const pruefe = (f: Figur) => { if (!f.gruppe.visible) return; const d = f.gruppe.position.distanceTo(pos); if (d < da) { b = a; db = da; a = f; da = d; } else if (d < db) { b = f; db = d; } };
+    for (const q of this.andere) if (q.eilig) pruefe(q.f);
+    for (const s of this.statisten) if (s.gang) pruefe(s.f);
+    for (const [f, d] of [[a, da], [b, db]] as [Figur | null, number][]) {
+      if (!f) continue; const n = schritte(f), alt = this.tritte.get(f); this.tritte.set(f, n);
+      if (n < 0 || alt === undefined || n !== alt + 1) continue;
+      const o = f.gruppe.position; fremderSchritt(imHaus(o.x, o.y + 0.5, o.z), 0.55 * Math.min(1, 1.8 / Math.max(0.8, d)) * (1 - d / 9.5), this.richtung(o.x, o.z));
+    }
+  }
+}

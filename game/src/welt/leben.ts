@@ -7,6 +7,7 @@ import { belege } from './stoffe';
 import { pseudoZufall } from './bauer';
 import { Busverkehr } from './busverkehr';
 import { BODEN, GALERIE, GRUBE, OG2 } from './masse';
+import { Takt } from './takt';
 import { jahreszeit } from '../kern/stand';
 
 type Weg = { punkte: [number, number][]; y: number; tempo: number };
@@ -23,16 +24,18 @@ export const WEGE: Weg[] = [
   { punkte: [[-8, 87], [9, 87], [9, 85.8], [-8, 85.8]], y: 0, tempo: 1.2 },
   { punkte: [[-14, 7], [-20.4, 0.6], [-21, 1.2], [-14.6, 7.6]], y: BODEN, tempo: 1.2 },
 ];
+/** Wege im Haus mit einer Figur in der Stunde und zweien in der Pause */
+const IM_HAUS = [2, 5, 6, 7, 9];
 /** Sitzende und stehende Figuren: x, y, z, Blick, sitzt */
 export const RUHEND: [number, number, number, number, boolean][] = [
-  // Sitzplätze auf den Atriumstufen: nahe der Stufenkante (die Stufe ist 0,9 m tief), direkt auf dem Holz
-  [-6.62, GRUBE + 0.71, 17.6, -Math.PI / 2, true], [-6.62, GRUBE + 0.71, 18.4, -Math.PI / 2 - 0.25, true], [6.62, GRUBE + 0.71, 20.4, Math.PI / 2, true], [1.8, GRUBE + 0.71, 29.12, 0, true], [2.53, GRUBE + 0.71, 29.13, 0.3, true], [-9.6, BODEN, 21, -Math.PI / 2, false],
-  [-10.4, 0.5, -12.1, 0, true], [9.95, BODEN, 5.45, Math.PI, false], [16.62, BODEN, -8.7, Math.PI / 2, true], [20.15, BODEN, -7.9, 0, true], [-6.2, BODEN, 66, 0.5, false], [17, 0.02, -100, -Math.PI / 2, false], [-9.4, GALERIE, 20, -Math.PI / 2, false], [-9.4, GALERIE, 21, -Math.PI / 2 - 0.6, false],
+  // Sitzplätze auf den Atriumstufen: vorn an der Stufenkante, damit die Unterschenkel davor hängen. y ist bei Sitzenden die Sitzfläche.
+  [-6.42, GRUBE + 0.71, 17.6, -Math.PI / 2, true], [-6.42, GRUBE + 0.71, 18.4, -Math.PI / 2 - 0.25, true], [6.42, GRUBE + 0.71, 20.4, Math.PI / 2, true], [1.8, GRUBE + 0.71, 28.92, 0, true], [2.53, GRUBE + 0.71, 28.93, 0.3, true], [-9.6, BODEN, 21, -Math.PI / 2, false],
+  [-10.4, 0.5, -12.1, 0, true], [9.95, BODEN, 5.45, Math.PI, false], [16.62, BODEN + 0.47, -8.7, Math.PI / 2, true], [20.53, BODEN + 0.47, -7.91, 0, true], [-6.2, BODEN, 66, 0.5, false], [17, 0.02, -100, -Math.PI / 2, false], [-9.4, GALERIE, 20, -Math.PI / 2, false], [-9.4, GALERIE, 21, -Math.PI / 2 - 0.6, false],
 ];
 
 export class Leben {
   /** Gehende: x, z = Ort auf dem Weg (ohne Ausweichen), v = Tempo, seite = Ausweichen zur Innenseite der Runde, mitte = Mittelpunkt der Runde */
-  private gehende: { f: Figur; weg: Weg; i: number; phase: number; pause: number; x: number; z: number; v: number; seite: number; mitte: [number, number]; platz: number; ox: number; oz: number; dir: number; wartet: number }[] = [];
+  private gehende: { f: Figur; weg: Weg; i: number; phase: number; pause: number; x: number; z: number; v: number; seite: number; mitte: [number, number]; platz: number; ox: number; oz: number; dir: number; wartet: number; /** nur in der Pause unterwegs */ zusatz: boolean; da: boolean }[] = [];
   private ruhende: Figur[] = [];
   readonly verkehr: Busverkehr;
   /** Krähen am Boden: picken, fliegen auf, wenn man ihnen zu nahe kommt, und kommen später wieder */
@@ -43,14 +46,17 @@ export class Leben {
   private katze: THREE.Group;
 
   readonly gruppe = new THREE.Group();
+  /** Unterricht und Pause, siehe takt.ts */
+  readonly takt: Takt;
 
   constructor(eltern: THREE.Scene) {
     const szene = this.gruppe; eltern.add(szene);
     const r = pseudoZufall(88);
     const wahl = <T>(a: T[]) => a[Math.floor(r() * a.length)];
-    const person = () => baueFigur({ haut: wahl(HAUT), haar: wahl(HAAR.slice(0, 6)), frisur: wahl(FRISUREN.slice(0, 7)), jacke: wahl(JACKE), hose: wahl(HOSE), rucksack: r() < 0.6 ? wahl(RUCKSACK) : undefined, groesse: 0.88 + r() * 0.14, hut: jahreszeit() === 'winter' && r() < 0.7 ? 'haube' : 'keiner' }, 0.36);
+    const person = (o: Partial<Parameters<typeof baueFigur>[0]> = {}) => baueFigur({ haut: wahl(HAUT), haar: wahl(HAAR.slice(0, 6)), frisur: wahl(FRISUREN.slice(0, 7)), jacke: wahl(JACKE), hose: wahl(HOSE), rucksack: r() < 0.6 ? wahl(RUCKSACK) : undefined, groesse: 0.88 + r() * 0.14, hut: jahreszeit() === 'winter' && r() < 0.7 ? 'haube' : 'keiner', ...o }, 0.36);
     WEGE.forEach((weg, k) => {
-      const n = k === 1 || k === 3 ? 3 : k === 0 || k === 4 ? 2 : 1;
+      // Auf den Gängen im Haus ist in der Pause mehr los als in der Stunde
+      const n = k === 1 || k === 3 ? 3 : k === 0 || k === 4 || IM_HAUS.includes(k) ? 2 : 1;
       for (let j = 0; j < n; j++) {
         const f = person(), i = Math.floor((j / n) * weg.punkte.length);
         f.gruppe.position.set(weg.punkte[i][0], weg.y, weg.punkte[i][1]);
@@ -59,18 +65,18 @@ export class Leben {
         // Platz zur Innenseite: halbe Breite der Runde, höchstens ein guter halber Meter
         const platz = Math.min(0.8, 0.8 * Math.min(...weg.punkte.map((q, a) => { const b = weg.punkte[(a + 1) % weg.punkte.length], l = Math.hypot(b[0] - q[0], b[1] - q[1]) || 1; return Math.abs((b[0] - q[0]) * (mitte[1] - q[1]) - (b[1] - q[1]) * (mitte[0] - q[0])) / l; })));
         const n1 = weg.punkte[(i + 1) % weg.punkte.length]; f.gruppe.rotation.y = Math.atan2(n1[0] - weg.punkte[i][0], n1[1] - weg.punkte[i][1]) + Math.PI;
-        this.gehende.push({ f, weg, i: (i + 1) % weg.punkte.length, phase: r() * 6, pause: 0, x: weg.punkte[i][0], z: weg.punkte[i][1], v: weg.tempo, seite: 0, mitte, platz, ox: 0, oz: 0, dir: 1, wartet: 0 });
+        this.gehende.push({ f, weg, i: (i + 1) % weg.punkte.length, phase: r() * 6, pause: 0, x: weg.punkte[i][0], z: weg.punkte[i][1], v: weg.tempo, seite: 0, mitte, platz, ox: 0, oz: 0, dir: 1, wartet: 0, zusatz: j > 0 && (k === 3 || IM_HAUS.includes(k)), da: true });
       }
     });
     for (const [x, y, z, d, sitzt] of RUHEND) {
-      const f = person();
+      const f = person(x === 9.95 ? { alter: 42, rucksack: undefined, hut: 'keiner', frisur: 'dutt' } : {}); // hinter dem Buffet steht eine Erwachsene
       f.gruppe.position.set(x, sitzt ? y - SITZ : y, z); f.gruppe.rotation.y = d;
       if (sitzt) sitze(f, 0, y < BODEN ? 0.35 : 0.47); else if (this.ruhende.length % 3 !== 2) haltung(f, this.ruhende.length % 3 ? 'handy' : 'arme'); // nicht alle stehen gleich da
       szene.add(f.gruppe); this.ruhende.push(f);
     }
     this.verkehr = new Busverkehr([0, 1].map(() => { const g = bus(); szene.add(g); return g; }));
     for (const [mx, mz] of SCHWAERME) for (let i = 0; i < 4; i++) {
-      const k = kraehe(), hx = mx + (r() - 0.5) * 3.2, hz = mz + (r() - 0.5) * 3.2; k.g.scale.setScalar(0.72); k.g.rotation.y = r() * 6; szene.add(k.g);
+      const k = kraehe(), hx = mx + (r() - 0.5) * 3.2, hz = mz + (r() - 0.5) * 3.2; k.g.rotation.y = r() * 6; szene.add(k.g);
       this.schwarm.push({ ...k, hx, hz, x: hx, z: hz, t: r() * 5, art: 'pickt', ph: r() * 6, vx: 0, vz: 0 });
     }
     for (let i = 0; i < 9; i++) {
@@ -84,12 +90,15 @@ export class Leben {
     }
     this.gehende.forEach((g, i) => this.personen.push({ id: `geh${i}`, f: g.f, halt: (s) => { g.pause = s; g.v = 0; g.wartet = -s; }, eilig: true }));
     this.ruhende.forEach((f, i) => this.personen.push({ id: `ruh${i}`, f, halt: () => {}, eilig: false }));
+    this.takt = new Takt(szene, this.personen); for (const s of this.takt.statisten) this.personen.push(this.takt.ansprechbar(s));
     this.katze = katze(); this.katze.position.set(14.05, 0.03, -7.5); szene.add(this.katze);
   }
 
   update(dt: number, zeit: number, spieler: THREE.Vector3, zeigt: (p: THREE.Vector3) => boolean = () => true) {
     for (const g of this.gehende) {
       const p = g.f.gruppe.position, [zx, zz] = g.weg.punkte[g.i];
+      if (g.zusatz && g.da !== (this.takt.phase === 'pause') && !this.takt.sieht(p.x, p.y, p.z)) g.da = !g.da;
+      if (!g.da) { g.f.gruppe.visible = false; continue; }
       const weit = p.distanceToSquared(spieler) > (g.weg.y > 0.1 ? 40 * 40 : 80 * 80) || !zeigt(p);
       g.f.gruppe.visible = !weit;
       const dx = zx - g.x, dz = zz - g.z, d = Math.hypot(dx, dz) || 1e-6, rx = dx / d, rz = dz / d;
@@ -175,16 +184,16 @@ export class Leben {
         if (d < scheu && spieler.y < 1.5) { const w = Math.atan2(k.z - spieler.z, k.x - spieler.x) + Math.sin(k.ph * 5) * 0.7; k.art = 'fliegt'; k.t = 0; k.vx = Math.cos(w); k.vz = Math.sin(w); auf ??= p; }
         else if (Math.sin(zeit * 0.31 + k.ph * 3) > 0.93) { const w = k.ph * 9 + Math.floor(zeit * 0.31 + k.ph * 3); k.x += Math.cos(w) * dt * 0.5; k.z += Math.sin(w) * dt * 0.5; k.g.rotation.y = Math.atan2(-Math.cos(w), -Math.sin(w)); }
         const pick = Math.max(0, Math.sin(zeit * 2.1 + k.ph * 4)) ** 6;
-        p.set(k.x, 0.13, k.z); k.g.rotation.x = 0.12 - pick * 0.6; fluegel(k, 0.16, 0);
+        p.set(k.x, 0.022, k.z); k.g.rotation.x = -pick * 0.75; falte(k);
       } else if (k.art === 'fliegt') {
-        const s = 2.5 + k.t * 2.6; k.x += k.vx * s * dt; k.z += k.vz * s * dt; p.set(k.x, 0.13 + Math.min(14, k.t * 2.1 + k.t * k.t * 0.7), k.z);
+        const s = 2.5 + k.t * 2.6; k.x += k.vx * s * dt; k.z += k.vz * s * dt; p.set(k.x, Math.min(14, k.t * 2.1 + k.t * k.t * 0.7), k.z);
         k.g.rotation.set(0.35, Math.atan2(-k.vx, -k.vz), 0); fluegel(k, 1, Math.sin(zeit * 21 + k.ph) * 0.95);
         if (k.t > 4.5) { k.art = 'weg'; k.t = 0; }
       } else if (k.art === 'weg') { if (k.t > 16 + k.ph * 2 && Math.hypot(k.hx - spieler.x, k.hz - spieler.z) > 9) { k.art = 'kommt'; k.t = 0; } }
       else {
         // Landeanflug über 2,6 Sekunden
         const a = Math.min(1, k.t / 2.6), w = k.ph * 7, weit = (1 - a) * 13, e = 1 - a; k.x = k.hx + Math.cos(w) * weit; k.z = k.hz + Math.sin(w) * weit;
-        p.set(k.x, 0.13 + e * e * 7, k.z); k.g.rotation.set(-0.25 * a, Math.atan2(Math.cos(w), Math.sin(w)), 0); fluegel(k, 1, Math.sin(zeit * 17 + k.ph) * 0.7);
+        p.set(k.x, e * e * 7, k.z); k.g.rotation.set(-0.25 * a, Math.atan2(Math.cos(w), Math.sin(w)), 0); fluegel(k, 1, Math.sin(zeit * 17 + k.ph) * 0.7);
         if (a >= 1) k.art = 'pickt';
       }
       k.g.visible = k.art !== 'weg' && p.distanceToSquared(spieler) < 55 * 55 && zeigt(p);
@@ -195,7 +204,13 @@ export class Leben {
 
 /** Wo Krähen am Boden nach Futter suchen */
 export const SCHWAERME: [number, number][] = [[8.2, -13.6], [-3, -19.2], [-52, 40], [1.5, 109], [26, -60]];
-function fluegel(k: { fl: THREE.Mesh[] }, auf: number, schlag: number) { for (const i of [0, 1]) { k.fl[i].scale.x = auf; k.fl[i].rotation.z = i ? -schlag : schlag; } }
+function fluegel(k: { fl: THREE.Mesh[] }, auf: number, schlag: number) { for (const i of [0, 1]) { const f = k.fl[i]; f.position.set((i * 2 - 1) * 0.052, 0.228, 0.01); f.scale.set(auf, 1, 1); f.rotation.set(0, 0, i ? -schlag : schlag); } }
+/** Angelegt liegen die Flügel an den Flanken: Spitze nach hinten zum Schwanz, die Hinterkante oben am Rücken */
+const ANGELEGT = [-1, 1].map((s) => {
+  const x = new THREE.Vector3(-0.1, -0.2 * s, 0.97 * s).normalize(), z = new THREE.Vector3(-0.5 * s, 0.86, 0); z.addScaledVector(x, -z.dot(x)).normalize();
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, new THREE.Vector3().crossVectors(z, x), z));
+});
+function falte(k: { fl: THREE.Mesh[] }) { for (const i of [0, 1]) { const f = k.fl[i]; f.position.set((i * 2 - 1) * 0.074, 0.2, -0.075); f.scale.set(0.66, 1, 0.62); f.quaternion.copy(ANGELEGT[i]); } }
 
 /** Einfarbige Ecken: So passen verschieden gefärbte Teile in ein einziges Netz */
 function gefaerbt(g: THREE.BufferGeometry, farbe: number): THREE.BufferGeometry {
@@ -224,16 +239,26 @@ function bus(): THREE.Group {
   return g;
 }
 
+/** Nebelkrähe, wie sie in Wien überall zu sehen ist: grauer Leib, Kopf, Flügel und Schwanz schwarz. Knapp einen halben Meter lang, die Füße stehen auf y = 0. */
 export function kraehe(): { g: THREE.Group; fl: THREE.Mesh[] } {
-  const g = new THREE.Group(), S = 0x2a2f3a, schwarz = new THREE.MeshLambertMaterial({ color: S, side: THREE.DoubleSide });
-  g.add(new THREE.Mesh(mergeGeometries([ // Rumpf, Kopf, Schnabel, Schwanz
-    gefaerbt(new THREE.SphereGeometry(0.16, 10, 8).scale(0.9, 0.85, 1.9), S), gefaerbt(new THREE.SphereGeometry(0.115, 10, 8).translate(0, 0.07, -0.32), S),
-    gefaerbt(new THREE.ConeGeometry(0.035, 0.17, 6).rotateX(-Math.PI / 2).translate(0, 0.05, -0.47), 0x565d69), gefaerbt(new THREE.BoxGeometry(0.16, 0.02, 0.26).translate(0, 0, 0.38), S),
-  ]), new THREE.MeshLambertMaterial({ vertexColors: true })));
+  const g = new THREE.Group(), S = 0x15171c, GRAU = 0x55575c, BEIN = 0x24262b, schwarz = new THREE.MeshLambertMaterial({ color: 0x15171c, side: THREE.DoubleSide }), teile: THREE.BufferGeometry[] = [];
+  const teil = (q: THREE.BufferGeometry, farbe: number) => teile.push(gefaerbt(q, farbe));
+  teil(new THREE.SphereGeometry(0.075, 14, 10).scale(0.88, 0.95, 1.75).rotateX(0.3).translate(0, 0.185, 0.01), GRAU); // Leib, vorn höher
+  teil(new THREE.SphereGeometry(0.046, 12, 9).scale(0.92, 1.5, 0.95).rotateX(-0.62).translate(0, 0.244, -0.1), S); // Hals
+  teil(new THREE.SphereGeometry(0.043, 12, 9).scale(0.92, 0.95, 1.15).translate(0, 0.292, -0.145), S);
+  teil(new THREE.ConeGeometry(0.017, 0.07, 7).scale(0.8, 1, 1.15).rotateX(-Math.PI / 2 - 0.12).translate(0, 0.284, -0.217), 0x1d1f23);
+  for (const s of [-1, 1]) teil(new THREE.SphereGeometry(0.0065, 6, 5).translate(s * 0.036, 0.302, -0.166), 0x34373d);
+  teil(new THREE.BoxGeometry(0.075, 0.014, 0.17).rotateX(0.26).translate(0, 0.137, 0.185), S); // Schwanz
+  for (const s of [-1, 1]) {
+    teil(new THREE.CylinderGeometry(0.021, 0.009, 0.07, 6).translate(s * 0.033, 0.112, 0.015), GRAU);
+    teil(new THREE.CylinderGeometry(0.0055, 0.0055, 0.09, 5).rotateZ(s * 0.06).translate(s * 0.036, 0.047, 0.013), BEIN);
+    teil(new THREE.BoxGeometry(0.03, 0.007, 0.065).translate(s * 0.038, 0.004, 0), BEIN);
+  }
+  const leib = new THREE.Mesh(mergeGeometries(teile), new THREE.MeshLambertMaterial({ vertexColors: true })); leib.castShadow = true; g.add(leib);
   const fl = [-1, 1].map((s) => {
-    const form = new THREE.Shape([[0, -0.16], [0.42, -0.14], [0.78, 0.02], [0.62, 0.1], [0.5, 0.14], [0.28, 0.16], [0, 0.17]].map(([x, y]) => new THREE.Vector2(x * s, -y)));
+    const form = new THREE.Shape([[0, -0.03], [0.035, -0.066], [0.09, -0.08], [0.21, -0.075], [0.4, 0.0], [0.36, 0.05], [0.27, 0.085], [0.14, 0.1], [0.04, 0.1], [0, 0.07]].map(([x, y]) => new THREE.Vector2(x * s, -y)));
     const m = new THREE.Mesh(new THREE.ShapeGeometry(form).rotateX(-Math.PI / 2), schwarz);
-    m.position.set(s * 0.07, 0.05, 0); g.add(m);
+    m.position.set(s * 0.052, 0.228, 0.01); g.add(m);
     return m;
   });
   return { g, fl };

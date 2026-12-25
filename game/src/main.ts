@@ -649,6 +649,8 @@ function aktionsKnopf(n: Nah | null) {
 }
 
 let inspekt: Station | null = null;
+/** Kameraplatz vor einer Figur mit Aufgabe: Abstand und Drehung, einmal beim Öffnen gesucht, damit keine Wand dazwischen ist */
+let iLage: [number, number] | null = null;
 // Kleine Punkte an allem, was man ansprechen kann; der Aktionsknopf sitzt am Ding selbst
 const punktEl: HTMLElement[] = [];
 const vAnker = new THREE.Vector3();
@@ -690,7 +692,7 @@ function anker(an: boolean, pos: THREE.Vector3) {
 
 async function oeffne(s: Station) {
   const vorher = fortschritt.istGeloest(s.aufgabe.id);
-  inspekt = s; spieler.kameraFrei = true; spieler.figur.gruppe.visible = false;
+  inspekt = s; iLage = null; spieler.kameraFrei = true; spieler.figur.gruppe.visible = false;
   const id = s.aufgabe.id;
   const erg = await zeigeAufgabe(s.aufgabe, dialoge, vorher, { fehler: fortschritt.fehlversuche(id), beiFehler: (n) => fortschritt.merkeFehler(id, n), loesung: vorher ? fortschritt.geloest[id] : undefined });
   inspekt = null; spieler.kameraFrei = false; spieler.figur.gruppe.visible = true;
@@ -784,13 +786,22 @@ function freieKamera(dt: number, zeit: number) {
     }
   } else if (inspekt) {
     // Nah an das Ding heran, das Ding steht links, die Aufgabe rechts daneben
-    const s = inspekt, dr = s.figur ? Math.atan2(spieler.position.x - s.pos.x, spieler.position.z - s.pos.z) + Math.PI : s.gruppe.rotation.y;
+    const s = inspekt, hoch = innerWidth < 760 && innerHeight > innerWidth, kopf = s.figur ? 1.5 : 1.08, fov = 40, tanH = Math.tan(THREE.MathUtils.degToRad(fov / 2));
+    const zuMir = s.figur ? Math.atan2(spieler.position.x - s.pos.x, spieler.position.z - s.pos.z) + Math.PI : s.gruppe.rotation.y;
+    if (s.figur && !iLage) {
+      const auge = s.pos.clone().add(new THREE.Vector3(0, kopf, 0));
+      iLage = [1.1, 0];
+      suche: for (const d of [2, 1.5, 1.1]) for (const g of [0, 35, -35, 70, -70, 110, -110]) {
+        const w = zuMir + THREE.MathUtils.degToRad(g), q = hoch ? 0 : d * tanH * kamera.aspect * 0.42;
+        if (frei(auge, new THREE.Vector3(s.pos.x - Math.sin(w) * d - Math.cos(w) * q, s.pos.y + kopf + 0.32, s.pos.z - Math.cos(w) * d + Math.sin(w) * q))) { iLage = [d, w - zuMir]; break suche; }
+      }
+    }
+    const d = s.figur ? iLage![0] : 1.35, dr = zuMir + (s.figur ? iLage![1] : 0);
     const vorn = new THREE.Vector3(-Math.sin(dr), 0, -Math.cos(dr)), quer = new THREE.Vector3(-vorn.z, 0, vorn.x);
-    const hoch = innerWidth < 760 && innerHeight > innerWidth, d = s.figur ? 2.0 : 1.35, kopf = s.figur ? 1.5 : 1.08;
-    const fov = 40; if (Math.abs(kamera.fov - fov) > 0.01) { kamera.fov = fov; kamera.updateProjectionMatrix(); }
-    const halbH = d * Math.tan(THREE.MathUtils.degToRad(fov / 2)), halbB = halbH * kamera.aspect;
+    if (Math.abs(kamera.fov - fov) > 0.01) { kamera.fov = fov; kamera.updateProjectionMatrix(); }
+    const halbH = d * tanH, halbB = halbH * kamera.aspect;
     kZiel.copy(s.pos).addScaledVector(vorn, d).add(new THREE.Vector3(0, kopf + 0.32, 0));
-    kBlick.copy(s.pos).add(new THREE.Vector3(0, kopf - (hoch ? halbH * 0.55 : 0), 0)).addScaledVector(quer, hoch ? 0 : -halbB * 0.42);
+    kBlick.copy(s.pos).add(new THREE.Vector3(0, kopf - (hoch ? halbH * (s.figur ? 0.4 : 0.55) : 0), 0)).addScaledVector(quer, hoch ? 0 : -halbB * 0.42);
     kZiel.addScaledVector(quer, hoch ? 0 : -halbB * 0.42);
     schnell = 6;
   } else if (kapselSicht) {
@@ -933,10 +944,10 @@ function bild(dt: number) {
   for (const x of funde.liste) x.g.visible = !x.weg && nahGenug(x.pos, 30);
   nachlass.update(nahGenug);
   kapsel.gruppe.visible = !!kapselSicht || nahGenug(kapsel.gruppe.position, 45);
-  animiere(stationen, zeit, mitte, welt!.zeigt);
+  animiere(stationen, zeit, inspekt?.figur ? kamera.position : mitte, welt!.zeigt); // wer eine Aufgabe stellt, schaut in die Kamera
   animiereCharaktere(bewohner, zeit, mitte, (id) => geschichte.ruft(id), gespraech?.id ?? null, welt!.zeigt);
   // Niemand steht der Kamera im Bild: wer zu nah davor oder zwischen Kamera und Aufgabe steht, wird für den Moment ausgeblendet
-  raeumeSicht(kamera.position, [spieler.figur, gespraech ? bewohner.find((b) => b.c.id === gespraech!.id)?.f : null], inspekt ? 1.5 : 1.1, inspekt?.pos);
+  raeumeSicht(kamera.position, [spieler.figur, inspekt?.figur, gespraech ? bewohner.find((b) => b.c.id === gespraech!.id)?.f : null], inspekt ? 1.5 : 1.1, inspekt?.pos);
   kapsel.update(dt);
   if (gestartet) {
     const frei = spielBereit() && !mini.laeuft;

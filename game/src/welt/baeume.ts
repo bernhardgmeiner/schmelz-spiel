@@ -58,17 +58,31 @@ function polster(): THREE.CanvasTexture {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
-function bueschel(art: 'laub' | 'nadel'): THREE.CanvasTexture {
-  const S = art === 'laub' ? 512 : 256, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d')!, r = pseudoZufall(art === 'laub' ? 3 : 11);
+function bueschel(): THREE.CanvasTexture {
+  const S = 512, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d')!, r = pseudoZufall(3);
   // Grundfarbe unter den Blättern, damit verkleinerte Bilder keinen dunklen Rand bekommen
   g.fillStyle = 'rgba(150,150,150,0.004)'; g.fillRect(0, 0, S, S);
-  if (art !== 'nadel') { g.strokeStyle = '#6b6b6b'; g.lineCap = 'round'; for (let i = 0; i < 7; i++) { const w = r() * 6.28, l = S * (0.2 + r() * 0.27); let x = S / 2, y = S / 2; g.lineWidth = 2.5; for (let k = 0; k < 4; k++) { const nx = x + Math.cos(w + (r() - 0.5) * 0.9) * l * 0.25, ny = y + Math.sin(w + (r() - 0.5) * 0.9) * l * 0.25; g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke(); x = nx; y = ny; } } }
-  if (art === 'laub') for (let i = 0; i < 620; i++) {
+  { g.strokeStyle = '#6b6b6b'; g.lineCap = 'round'; for (let i = 0; i < 7; i++) { const w = r() * 6.28, l = S * (0.2 + r() * 0.27); let x = S / 2, y = S / 2; g.lineWidth = 2.5; for (let k = 0; k < 4; k++) { const nx = x + Math.cos(w + (r() - 0.5) * 0.9) * l * 0.25, ny = y + Math.sin(w + (r() - 0.5) * 0.9) * l * 0.25; g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke(); x = nx; y = ny; } } }
+  for (let i = 0; i < 620; i++) {
     const w = r() * 6.28, d = Math.pow(r(), 0.62) * S * 0.44 * (0.72 + 0.28 * Math.sin(w * 5 + 1)), x = S / 2 + Math.cos(w) * d, y = S / 2 + Math.sin(w) * d, h = Math.round(58 + (i / 620) * 128 + r() * 62), l = 10 + r() * 8;
     g.save(); g.translate(x, y); g.rotate(r() * 6.28); g.fillStyle = `rgb(${Math.min(255, h * 1.04)},${h},${h * 0.84})`; g.beginPath(); g.moveTo(-l, 0); g.quadraticCurveTo(0, -l * 0.62, l, 0); g.quadraticCurveTo(0, l * 0.62, -l, 0); g.fill(); g.strokeStyle = `rgba(255,255,255,.28)`; g.lineWidth = 1; g.beginPath(); g.moveTo(-l, 0); g.lineTo(l, 0); g.stroke(); g.restore();
   }
-  if (art === 'nadel') for (let i = 0; i < 520; i++) { const x = S * (0.08 + r() * 0.84), y = S * (0.12 + r() * 0.7), h = Math.round(105 + r() * 130); g.strokeStyle = `rgb(${h},${h},${h})`; g.lineWidth = 2.2; const w = 1.57 + (x / S - 0.5) * 1.6 + (r() - 0.5) * 0.7, l = 14 + r() * 16; if (Math.abs(x / S - 0.5) > 0.46 - Math.abs(y / S - 0.45) * 0.4) continue; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(w) * l, y + Math.sin(w) * l); g.stroke(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+
+/** Fichtenzweig von oben: Mitteltrieb mit Seitentrieben, daran dicht kurze Nadeln. Unten ist der Ansatz am Stamm, oben die Spitze. */
+function fichtenzweig(): THREE.CanvasTexture {
+  const S = 512, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d')!, r = pseudoZufall(29);
+  g.fillStyle = 'rgba(110,110,110,0.004)'; g.fillRect(0, 0, S, S); g.lineCap = 'round';
+  const trieb = (x: number, y: number, w: number, l: number, stufe: number) => {
+    const n = Math.max(4, Math.round(l / 3)), hell = 60 + r() * 62, p: [number, number, number][] = [];
+    for (let i = 0; i <= n; i++) { p.push([x, y, w]); w += (r() - 0.5) * 0.05; x += Math.cos(w) * (l / n); y += Math.sin(w) * (l / n); }
+    if (stufe) for (let i = 2; i < n; i += (stufe === 2 ? 11 : 9) * (0.75 + r() * 0.5)) { const u = i / n, q = p[Math.round(i)] ?? p[n], lang = stufe === 2 ? S * 0.5 * Math.sin(Math.min(1, u * 1.5 + 0.16) * 1.57) * (1 - u * 0.86) : l * 0.42 * (1 - u * 0.8); for (const s of [-1, 1]) if (lang > 9 && r() < 0.93) trieb(q[0], q[1], q[2] + s * (0.78 + r() * 0.3), lang * (0.66 + r() * 0.5), stufe - 1); }
+    g.strokeStyle = '#554f4a'; g.lineWidth = stufe === 2 ? 4 : 1.6; g.beginPath(); p.forEach(([a, b], i) => (i ? g.lineTo(a, b) : g.moveTo(a, b))); g.stroke();
+    g.lineWidth = 1.5; for (const [i, [a, b, v]] of p.entries()) for (let k = 0; k < 4; k++) { const s = k % 2 ? 1 : -1, z = v + s * (0.95 - (i / n) * 0.55) * (0.55 + r() * 0.6), nl = (6.5 + r() * 5) * (i > n - 2 ? 0.8 : 1), h = Math.round(hell + (i / n) * 50 + r() * 62); g.strokeStyle = `rgb(${h},${h},${h})`; g.beginPath(); g.moveTo(a, b); g.lineTo(a + Math.cos(z) * nl, b + Math.sin(z) * nl); g.stroke(); }
+  };
+  trieb(S / 2, S - 2, -Math.PI / 2, S * 0.95, 2);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
 /** Krone aus Blattkarten, Baumhöhe = 1 */
@@ -93,9 +107,21 @@ function krone(art: number, saat: number, kahl = false): THREE.BufferGeometry {
       if (l > 0.2) pad(a.clone().lerp(e, 0.85).addScaledVector(q, (r() < 0.5 ? -1 : 1) * l * 0.42), 0.12 + l * 0.16, 0.75 + r() * 0.25);
     }
     for (let i = 0; i < 4; i++) pad(new THREE.Vector3(Math.cos(i * 1.6) * 0.045 * Math.min(i, 1), 0.955 + (i ? r() * 0.02 : 0.03), Math.sin(i * 1.6) * 0.045 * Math.min(i, 1)), 0.15, 1.05);
-  } else if (art === 1) { // Nadelbaum: hängende Lagen
-    for (let e = 0; e < 13; e++) { const y = 0.16 + 0.75 * (1 - (1 - e / 12) ** 1.45), rad = 0.26 - 0.29 * (y - 0.16); for (let i = 0; i < 6; i++) { const w = i * 1.047 + e * 0.5 + r() * 0.3, d = new THREE.Vector3(Math.cos(w), 0, Math.sin(w)), n = new THREE.Vector3(d.x * 0.62, 0.78, d.z * 0.62).normalize(); karte(new THREE.Vector3(d.x * rad * 0.62, y, d.z * rad * 0.62), n, rad * 1.5, rad * 1.45, Math.PI, 0.66 + e * 0.027, new THREE.Vector3(0, y - 0.1, 0)); } }
-    for (let i = 0; i < 3; i++) karte(new THREE.Vector3(0, 0.94, 0), new THREE.Vector3(Math.cos(i * 1.047), 0, Math.sin(i * 1.047)), 0.1, 0.17, 0, 1, new THREE.Vector3(0, 0.8, 0));
+  } else if (art === 1) { // Fichte: Astquirle, unten hängend und an der Spitze wieder aufgerichtet, nach oben immer steiler
+    const Q = 19; for (let e = 0; e < Q; e++) {
+      const o = e / (Q - 1), y = 0.13 + 0.8 * (1 - (1 - o) ** 1.35), weit = 0.265 * (1 - o) ** 0.86 + 0.026, n = Math.round(9 - o * 4);
+      for (let i = 0; i < n; i++) {
+        const w = (i / n) * 6.283 + e * 0.83 + (r() - 0.5) * 0.35, l = weit * (0.82 + r() * 0.3), haengt = 0.42 - o * 0.95 + (r() - 0.5) * 0.12, auf = 0.3 - o * 0.1, d = new THREE.Vector3(Math.cos(w), 0, Math.sin(w)), quer = new THREE.Vector3(-d.z, 0, d.x), hell = 0.78 + r() * 0.3;
+        for (const roll of [0.42, -0.42]) {
+          const c = Math.cos(roll), s = Math.sin(roll), k = pos.length / 3, b = l * 0.36;
+          for (let j = 0; j <= 3; j++) { const u = j / 3, h = y + l * (-haengt * u + auf * u * u);
+            for (const q of [-1, 1]) { const x = q * b; pos.push(d.x * l * u + quer.x * x * c, h + x * s - Math.abs(x) * 0.16, d.z * l * u + quer.z * x * c); const nn = new THREE.Vector3(d.x * 0.45 + quer.x * q * 0.2, 0.47 + 0.27 * u, d.z * 0.45 + quer.z * q * 0.2).normalize(); nor.push(nn.x, nn.y, nn.z); uv.push((q + 1) / 2, u); const he = hell * (0.3 + 0.75 * u); col.push(he, he, he); }
+            if (j) ix.push(k + j * 2 - 2, k + j * 2 - 1, k + j * 2 + 1, k + j * 2 - 2, k + j * 2 + 1, k + j * 2);
+          }
+        }
+      }
+    }
+    for (let i = 0; i < 3; i++) karte(new THREE.Vector3(0, 0.955, 0), new THREE.Vector3(Math.cos(i * 1.047), 0, Math.sin(i * 1.047)), 0.05, 0.1, 0, 1, new THREE.Vector3(0, 0.8, 0));
   } else {
     const [cy, rx, ry, n] = art === 2 ? [0.62, 0.2, 0.35, 48] : [0.63, 0.34, 0.34, 72], M = new THREE.Vector3(0, cy, 0);
     if (kahl) for (let i = 0; i < 26; i++) { // höher und runder, damit die Krone aus der Ferne kein flacher Schirm ist
@@ -173,7 +199,7 @@ function wind(m: THREE.Material, staerke: number, duckt = false, schnee = false,
     if (schnee) s.fragmentShader = `varying float vSchnee;
       float sz(vec3 p){ return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453); }
       float schneeFleck(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(mix(sz(i),sz(i+vec3(1,0,0)),f.x),mix(sz(i+vec3(0,1,0)),sz(i+vec3(1,1,0)),f.x),f.y),mix(mix(sz(i+vec3(0,0,1)),sz(i+vec3(1,0,1)),f.x),mix(sz(i+vec3(0,1,1)),sz(i+1.),f.x),f.y),f.z); }
-` + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.9,.93,.97),smoothstep(.5,.95,vSchnee)*smoothstep(.40,.66,sampledDiffuseColor.r*.62+schneeFleck(vWP*1.3)*.30+schneeFleck(vWP*9.)*.22)*.86);');
+` + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.9,.93,.97),smoothstep(.5,.95,vSchnee)*smoothstep(.40,.66,sampledDiffuseColor.r*.62+schneeFleck(vWP*1.3)*.30+schneeFleck(vWP*9.)*.22)*(gl_FrontFacing?.86:.22));');
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal=normalize(vNormal);').replace('#include <alphatest_fragment>', `${zweige ? STREUEN('diffuseColor.a', '.30') : 'diffuseColor.a=clamp((diffuseColor.a-.42)/max(fwidth(diffuseColor.a),.0001)+.5,0.,1.);'}\n#include <alphatest_fragment>`);
   };
   m.customProgramCacheKey = () => `wind${staerke}${duckt}${schnee}${zweige}`;
@@ -189,7 +215,7 @@ export class Baeume {
     const winter = zeit === 'winter', r = pseudoZufall(5);
     this.farben = liste.map(([, , , a, f]) => new THREE.Color(f ? f : a === 1 ? NADEL[Math.floor(r() * 3)] : a === 2 && zeit === 'herbst' ? 0xe3c04a : LAUB[zeit][Math.floor(r() * (zeit === 'fruehling' ? 6 : 6))]).multiplyScalar(0.92 + r() * 0.2));
     liste.forEach((b, i) => { if (b[3] === 3 && b[4] === undefined) this.farben[i].setHex(KIEFER[i % 3]).multiplyScalar(0.92 + r() * 0.16); });
-    const tex = [winter ? kahlerAst() : bueschel('laub'), bueschel('nadel'), polster()];
+    const tex = [winter ? kahlerAst() : bueschel(), fichtenzweig(), polster()];
     for (let art = 0; art < 4; art++) {
       const mein = liste.map((b, i) => [b, i] as const).filter(([b]) => b[3] === art).map(([, i]) => i), n = Math.max(1, mein.length), max = Math.min(n, 260);
       const map = tex[art === 3 ? 2 : art === 1 ? 1 : 0], kg = krone(art, 7 + art, winter), sg = stamm(art);
@@ -271,7 +297,7 @@ export class Gras {
     }), geo = mergeGeometries(teile), n = geo.getAttribute('normal') as THREE.BufferAttribute; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
     const mat = new THREE.MeshLambertMaterial({ map: t, alphaTest: 0.5, side: THREE.DoubleSide }); wind(mat, 0.12, true);
     this.netz = new THREE.InstancedMesh(geo, mat, 5200); this.netz.setColorAt(0, new THREE.Color()); this.netz.frustumCulled = false; this.netz.receiveShadow = true; this.gruppe.add(this.netz);
-    if (zeit === 'herbst') {
+    if (zeit === 'herbst' || zeit === 'winter') { // im Winter liegt nur noch wenig, braun und eingerollt
       const f = new THREE.Shape(); f.moveTo(-0.075, 0); f.quadraticCurveTo(0, -0.05, 0.075, 0); f.quadraticCurveTo(0, 0.05, -0.075, 0);
       this.laub = new THREE.InstancedMesh(new THREE.ShapeGeometry(f, 4).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), 2600); this.laub.setColorAt(0, new THREE.Color()); this.laub.frustumCulled = false; this.laub.receiveShadow = true; this.gruppe.add(this.laub);
     }
@@ -291,7 +317,7 @@ export class Gras {
     }
     this.netz.count = n; this.netz.instanceMatrix.needsUpdate = true; this.netz.instanceColor!.needsUpdate = true;
     if (this.laub) {
-      for (const [bi, b] of this.baeume.entries()) { if (b[3] === 1 || b[3] === 3 || Math.hypot(b[0] - p.x, b[1] - p.z) > 34) continue; for (let i = 0; i < 70 && l < 2600; i++) { const w = h(i, bi) * 6.28, d = Math.sqrt(h(bi, i + 2)) * b[2] * 0.48; m.compose(o.set(b[0] + Math.cos(w) * d, 0.045 + h(i, 3) * 0.03, b[1] + Math.sin(w) * d), q.setFromEuler(new THREE.Euler((h(i, 5) - 0.5) * 0.5, h(i, 7) * 6.28, (h(i, 9) - 0.5) * 0.5)), g.setScalar(0.8 + h(i, 4) * 0.7)); this.laub.setMatrixAt(l, m); this.laub.setColorAt(l++, f.setHex(LAUB.herbst[(i + bi) % 6])); } }
+      for (const [bi, b] of this.baeume.entries()) { if (b[3] === 1 || b[3] === 3 || Math.hypot(b[0] - p.x, b[1] - p.z) > 34) continue; for (let i = 0; i < (winter ? 16 : 70) && l < 2600; i++) { const w = h(i, bi) * 6.28, d = Math.sqrt(h(bi, i + 2)) * b[2] * 0.48; m.compose(o.set(b[0] + Math.cos(w) * d, (winter ? 0.012 : 0.045) + h(i, 3) * 0.03, b[1] + Math.sin(w) * d), q.setFromEuler(new THREE.Euler((h(i, 5) - 0.5) * 0.5, h(i, 7) * 6.28, (h(i, 9) - 0.5) * 0.5)), g.setScalar((winter ? 0.62 : 1) * (0.8 + h(i, 4) * 0.7))); this.laub.setMatrixAt(l, m); this.laub.setColorAt(l++, f.setHex((winter ? [0x6e4e30, 0x7d5a36, 0x5c4230, 0x8a683e] : LAUB.herbst)[(i + bi) % (winter ? 4 : 6)])); } }
       this.laub.count = l; this.laub.instanceMatrix.needsUpdate = true; this.laub.instanceColor!.needsUpdate = true;
     }
   }

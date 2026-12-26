@@ -7,6 +7,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { Bauer, bildflaeche, NICHT_DRAUF, pseudoZufall, schild, SCHRIFT, type BauOpt } from './bauer';
 import { geraetehuette, glashaus, kompost, laternenmast, lattenzaun, regentonne, TISCHHOEHE, wartehaus } from './geraete';
 import { Baeume, Gras, type Baum } from './baeume';
+import { schneespuren } from './schneespuren';
 import { bodenPhysik, Lagen, wiese } from './boden';
 import { bienenstock, fahrrad, mistkuebel, seerosen, stein, teichwasser, vogelscheuche } from './dinge';
 import { baueHaeuser } from './haeuser';
@@ -69,6 +70,7 @@ export async function baueUmgebung(b: Bauer, physik: RAPIER.World, himmel: Himme
   const liste = sportplatzBaeume(baumliste(karte), zeit).concat(winter ? [CHRISTBAUM] : []), baeume = new Baeume(renderer, physik, liste, zeit), gras = new Gras(maske, zeit, liste);
   for (const [x, z] of liste) if (x > -140 && x < 60 && z > -60 && z < 125) merke('baum', x, 0, z, 1.4);
   gemeinsam.uMaske.value = maske.textur(); aufWiese = (x, z) => maske.frei(x, z);
+  if (winter) gruppe.add(schneespuren(aufWiese, liste));
   gruppe.add(baeume.gruppe, gras.gruppe); huegel(gruppe, winter);
   return { gruppe, update: (p) => { baeume.update(p); gras.update(p); } };
 }

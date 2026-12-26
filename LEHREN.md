@@ -152,3 +152,8 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Ruckler immer in der gebauten Fassung messen. Im Entwicklungsmodus prüft three.js jedes Programm einzeln und verfälscht das Bild.
 - Auf der Zeichenfläche kostet jede neue Schriftgröße etwa 1 ms. Plakate messen und zeichnen in 10 Punkt und strecken die Fläche.
 - Vor Personen geht ein Teil des Tempos zur Seite, sonst bleibt man frontal stehen. Stufen, auf denen jemand sitzt, sind gesperrt.
+
+## Fichten und Schneeflächen (3.23)
+- Nadelbäume brauchen gezeichnete Zweige mit Lücken zwischen den Seitentrieben. Ohne Lücken sehen die Äste im Sommer wie Federn aus; der Schnee verdeckt das im Winter, also immer beide Jahreszeiten ansehen.
+- Schnee nur auf die Oberseite der Zweigflächen (`gl_FrontFacing`), sonst ist der Baum weiß.
+- Alte Spuren (`schneespuren.ts`) sind ein einziges Netz mit vier Abdrücken in einem Bild und kosten einen Zeichenaufruf.

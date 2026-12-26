@@ -125,7 +125,7 @@ function wegeUndPlaetze(l: Lagen, m: Maske, k: Karte, winter: boolean) {
   // Schulgarten
   l.rechteck(0, 86.6, 13, 5, s(0x9f9a90), 'pflaster', 7); m.rechteck(-6.5, 84, 6.5, 89.2);
   // Kieswege zwischen den Beeten, dazwischen Wiese
-  for (const [x, z, br, t] of [[0, 94, 3, 10], [0, 111, 3, 5], [0, 95.8, 30, 1.7], [0, 105.4, 30, 1.7], [-8, 100.6, 1.7, 10], [8, 100.6, 1.7, 10]]) { l.rechteck(x, z, br, t, s(0xcbb387), 'erde', 8); m.rechteck(x - br / 2, z - t / 2, x + br / 2, z + t / 2); }
+  for (const [x, z, br, t] of [[0, 94, 3, 10], [0, 111, 3, 5], [0, 95.8, 30, 1.7], [0, 105.4, 30, 1.7], [-8, 100.6, 1.7, 10], [8, 100.6, 1.7, 10]]) { l.rechteck(x, z, br, t, s(0xcbb387), 'erde', 5); /* unter dem Asphalt: Der Weg beginnt erst an dessen Kante */ m.rechteck(x - br / 2, z - t / 2, x + br / 2, z + t / 2); }
   for (const [x, z] of [[-10.5, 94], [-10.5, 97.6], [-5.4, 97.6], [10.5, 97.6], [5.4, 97.6], [10.5, 107.5], [5.4, 107.5], [-5.4, 107.5]]) m.rechteck(x - 1.8, z - 0.8, x + 1.8, z + 0.8);
   m.rechteck(-15.2, 102, -9.6, 109); m.rechteck(-2.9, 99.8, 2.5, 105.2); m.rechteck(11.5, 89.3, 15.5, 92.7); l.band([[-39, 86], [17, 86], [48, 86]], 2.6, s(WEG), 'kies', 6); m.band([[-39, 86], [48, 86]], 2.8);
 }
@@ -190,7 +190,7 @@ function universitaet(b: Bauer, l: Lagen, gruppe: THREE.Group, winter: boolean) 
   l.band(ring(R + 1.6), 3.2, winter ? 0xd9dfe2 : 0xb0a996, 'beton', 7, 0, true);
   // Im Winter ist die Bahn geräumt und nass, also dunkler, mit Restschnee vor allem an den Rändern
   l.flaeche(ring(R), winter ? 0x87594d : TARTAN, 'tartan', 8);
-  if (winter) { const z = pseudoZufall(77); for (let i = 0; i < 320; i++) { const u = z() < 0.62 ? (z() < 0.5 ? z() * 0.16 : 1 - z() * 0.16) : z(), [x, y] = bahnPunkt(R - 10 * u, z()); l.schnee(x, y, 0.25 + z() * z() * 1.0, z); } }
+  if (winter) { const z = pseudoZufall(77); for (let i = 0; i < 320; i++) { const u = z() < 0.62 ? (z() < 0.5 ? z() * 0.16 : 1 - z() * 0.16) : z(), [x, y] = bahnPunkt(R - 10 * u, z()); l.schnee(x, y, 0.16 + z() ** 3 * 1.2, z, undefined, true); } }
   l.flaeche(ring(R - 10), winter ? 0xe6edf0 : 0x5f8c3c, winter ? 'schnee' : 'gras', 9);
   const fz = (zN + zS) / 2, fl = 100, fb = 58;
   if (!winter) for (let k = 0; k < 10; k += 2) l.rechteck(SX, fz - fl / 2 + (k + 0.5) * 10, fb, 10, 0x6d9a46, 'gras', 10);

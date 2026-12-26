@@ -384,6 +384,13 @@ export function computer(b: Bauer, x: number, y: number, z: number, d: number) {
   merke('computer', x, y, z, 0.3, d);
   const p = lokal(x, y, z, d), o: BauOpt = { ...deko, drehung: d }, q = (dx: number, dy: number, dz: number, w: number, h: number, t: number, f: number, e: BauOpt = {}) => { const [a, , c] = p(dx, 0, dz); b.box(a, y + dy, c, w, h, t, f, { ...o, ...e }); };
   q(0, 0, -0.14, 0.22, 0.015, 0.18, 0x2a2d32); q(0, 0, -0.16, 0.05, 0.2, 0.03, 0x2a2d32); q(0, 0.12, -0.13, 0.54, 0.33, 0.03, 0x1f2226); q(0, 0.137, -0.112, 0.51, 0.295, 0.004, 0x9cc4e4, { art: 'leucht' });
+  { // Arbeitsfläche mit Leiste, Fenster und Text, damit der Schirm nicht leer leuchtet
+    const L: BauOpt = { art: 'leucht' }, s = Math.abs(Math.round(x * 7 + z * 13)) % 3, z1 = -0.1095, z2 = -0.1085; q(0, 0.137, z1, 0.51, 0.014, 0.001, 0x27313c, L); for (let i = 0; i < 6; i++) q(-0.05 + i * 0.02, 0.1405, z2, 0.009, 0.007, 0.001, [0x3f77b5, 0xd9a432, 0x6a9a4a, 0xc9502f, 0xe8e8e4, 0x574a63][i], L);
+    q(s === 1 ? -0.06 : 0.03, 0.168, z1, 0.36, 0.236, 0.001, 0xf4f4f0, L); q(s === 1 ? -0.06 : 0.03, 0.39, z2, 0.36, 0.014, 0.001, 0x2f5f86, L); const m = s === 1 ? -0.06 : 0.03;
+    if (s < 2) for (let i = 0; i < 11; i++) { const w = i === 0 ? 0.13 : i % 5 === 4 ? 0.12 : 0.23 + ((i * 37 + s * 11) % 5) * 0.012; q(m - 0.15 + w / 2, 0.368 - i * 0.0165, z2, w, i ? 0.0045 : 0.009, 0.001, i ? 0x8b9096 : 0x2b3036, L); }
+    else { for (let i = 0; i < 7; i++) q(m - 0.13 + i * 0.043, 0.19, z2, 0.026, 0.03 + ((i * 53) % 7) * 0.02, 0.001, i % 3 === 1 ? 0xd9a432 : 0x3f77b5, L); q(m, 0.187, z2, 0.31, 0.002, 0.001, 0x6b7076, L); }
+  }
+  for (let r = 0; r < 4; r++) q(-0.025, 0.018, 0.075 + r * 0.03, 0.35, 0.003, 0.023, 0x4a4f57); // Tastenreihen
   q(0, 0, 0.12, 0.42, 0.018, 0.14, 0x34383e); q(0.3, 0, 0.12, 0.06, 0.025, 0.1, 0x34383e);
 }
 

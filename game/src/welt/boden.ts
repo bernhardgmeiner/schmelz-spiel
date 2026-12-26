@@ -31,7 +31,11 @@ export class Lagen {
   }
   private flecken: number[][] = [];
   /** Fleck Restschnee auf einer geräumten Fläche: ein Viereck mit einem von vier Bildern, das zum Rand hin körnig ausläuft */
-  schnee(x: number, z: number, r: number, zufall: () => number, y = this.h(13)) { this.flecken.push([x, z, r * 1.6, zufall() * 6.283, 0.8 + zufall() * 0.7, Math.floor(zufall() * 4), 0.9 + zufall() * 0.1, y]); }
+  schnee(x: number, z: number, r: number, zufall: () => number, y = this.h(13), nass = false) {
+    const f = [x, z, r * 1.6, zufall() * 6.283, 0.8 + zufall() * 0.7, Math.floor(zufall() * 4), 0.9 + zufall() * 0.1, y]; this.flecken.push(f);
+    if (nass) this.nasses.push([f[0], f[1], f[2] * 1.22 + 0.12, f[3], f[4], f[5], 0.05, y - 0.001]); // Schmelzwasser: dunkler Saum in der Form des Flecks
+  }
+  private nasses: number[][] = [];
   /** Fußspuren im Schnee entlang einer Linie: kleine schattige Abdrücke, abwechselnd links und rechts */
   fussspur(g: P2[], zufall: () => number, y = this.h(13)) {
     const k = new THREE.CatmullRomCurve3(g.map(([x, z]) => new THREE.Vector3(x, 0, z))), n = Math.round(k.getLength() / 0.62), p = new THREE.Vector3(), t = new THREE.Vector3();
@@ -39,11 +43,12 @@ export class Lagen {
   }
   private schneeNetz(): THREE.Mesh {
     const pos: number[] = [], uv: number[] = [], f: number[] = [], nor: number[] = [];
-    for (const [x, z, r, w, lang, bild, hell, y] of this.flecken) {
+    const nr = this.nasses.length;
+    for (const [j, [x, z, r, w, lang, bild, hell, y]] of [...this.nasses, ...this.flecken].entries()) {
       const c = Math.cos(w), s = Math.sin(w), u0 = (bild % 2) / 2, v0 = Math.floor(bild / 2) / 2;
-      for (const [p, q] of [[-1, -1], [-1, 1], [1, 1], [-1, -1], [1, 1], [1, -1]]) { const a = p * r * lang, b = q * r; pos.push(x + a * c + b * s, y, z - a * s + b * c); uv.push(u0 + (p + 1) / 4, v0 + (q + 1) / 4); f.push(hell, hell, hell); nor.push(0, 1, 0); }
+      for (const [p, q] of [[-1, -1], [-1, 1], [1, 1], [-1, -1], [1, 1], [1, -1]]) { const a = p * r * lang, b = q * r; pos.push(x + a * c + b * s, y, z - a * s + b * c); uv.push(u0 + (p + 1) / 4, v0 + (q + 1) / 4); f.push(hell, hell, hell, j < nr ? 0.42 : 1); nor.push(0, 1, 0); }
     }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(f, 3));
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(f, 4));
     const m = new THREE.Mesh(g, beleuchte(new THREE.MeshLambertMaterial({ map: schneeBild(), vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -9, polygonOffsetUnits: -90 })));
     m.receiveShadow = true; m.renderOrder = 1.1; m.matrixAutoUpdate = false; return m;
   }
@@ -86,7 +91,7 @@ function schneeBild(): THREE.Texture {
     const bild = Math.floor(x / H) + 2 * Math.floor(y / H), u = ((x % H) + 0.5) / H * 2 - 1, v = ((y % H) + 0.5) / H * 2 - 1, o = bild * 17.3;
     const grob = rausch(u * 1.7 + o, v * 1.7 + o) * 0.6 + rausch(u * 4.3 + o, v * 4.3 - o) * 0.28 + rausch(u * 11 - o, v * 11 + o) * 0.12, korn = rausch(u * 34 + o, v * 34) * 0.5 + r() * 0.5;
     const dicke = 0.5 - Math.hypot(u, v) * 0.95 + (grob - 0.3) * 1.15, rand = THREE.MathUtils.smoothstep(1 - Math.max(Math.abs(u), Math.abs(v)), 0.02, 0.2);
-    const a = THREE.MathUtils.smoothstep(dicke + (korn - 0.5) * 0.34, 0, 0.34) * rand, hell = 0.86 + 0.14 * THREE.MathUtils.smoothstep(dicke, 0.05, 0.5) - (1 - grob) * 0.05 + (korn - 0.5) * 0.05, i = (y * S + x) * 4;
+    const a = THREE.MathUtils.smoothstep(dicke + (korn - 0.5) * 0.34, 0, 0.34) * rand, hell = 0.86 + 0.14 * THREE.MathUtils.smoothstep(dicke, 0.05, 0.5) - (1 - grob) * 0.05 + (korn - 0.5) * 0.05 + THREE.MathUtils.clamp((rausch((u - 0.03) * 4.3 + o, (v - 0.03) * 4.3 - o) - rausch((u + 0.03) * 4.3 + o, (v + 0.03) * 4.3 - o)) * 0.3, -0.12, 0.05), i = (y * S + x) * 4;
     d[i] = 232 * hell; d[i + 1] = 239 * hell; d[i + 2] = Math.min(255, 246 * hell); d[i + 3] = 245 * a;
   }
   // Als Rohdaten statt über eine Zeichenfläche: Die vergisst die Farbe durchsichtiger Bildpunkte, und der Rand der Flecken wird schmutzig dunkel

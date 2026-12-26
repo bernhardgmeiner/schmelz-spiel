@@ -58,7 +58,7 @@ function boden(l: Lagen, zeit: Jahreszeit) {
   l.rechteck(HX, HZ, HB, HL, winter ? 0x76534a : 0x80463a, 'tartan', 8);
   if (winter) { // geräumt, aber mit Restschnee: dichter an den Rändern
     const z = pseudoZufall(63);
-    for (let i = 0; i < 420; i++) { const x = (z() - 0.5) * HB, y = (z() - 0.5) * HL, rand = Math.min(HB / 2 - Math.abs(x), HL / 2 - Math.abs(y)); if (rand > 4 && z() > 0.3) continue; l.schnee(HX + x, HZ + y, Math.min(rand + 0.15, 0.2 + z() * z() * 0.95), z); }
+    for (let i = 0; i < 640; i++) { const x = (z() - 0.5) * HB, y = (z() - 0.5) * HL, rand = Math.min(HB / 2 - Math.abs(x), HL / 2 - Math.abs(y)); if (rand > 4 && z() > 0.3) continue; l.schnee(HX + x, HZ + y, Math.min(rand + 0.15, 0.12 + z() ** 3 * 1.15), z, undefined, true); }
   }
   const r = pseudoZufall(41), FUGE = winter ? 0x62453d : 0x612c20;
   // Nähte der Bahnen, dunkler nachgeklebt

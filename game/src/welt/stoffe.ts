@@ -284,7 +284,12 @@ void gebrauch(int i){
   bool matt=i==0||i==1||i==6; vec4 a=spur(vS+vec2(0.,vWP.x*.13+vWP.z*.09),0.,8.7); float f=1.;
   #ifdef SPIEGEL
   if(abs(vWN.y)<.5){ float h=mod(vWP.y-.3,4.); f+=(a.r-.5)*(matt?.10:.05); if(matt&&h<.75){ float s=spur(vS,0.,1.9).b; f*=1.-.20*s*smoothstep(.09,.13,h)*smoothstep(.75,.2,h)-.06*smoothstep(.4,.08,h)*a.r; } }
-  else if(vWN.y>.5){ vec4 b=spur(vS.yx,0.,3.3); f+=(a.r-.5)*.09-.05*b.a; gTex.a*=clamp(1.08+(a.r-.5)*1.3-.35*b.b-.25*b.a,.5,1.4); }
+  else if(vWN.y>.5){
+    if(i==2){ // Linoleum: gegossene Schlieren und Körner, verschweißte Bahnen von zwei Metern, schwarze Absatzstriche
+      float n1=smoothstep(-5.2,-8.,gStufe), korn=texture(uSpur,vec3(vS/.37,0.)).r-.5, zug=texture(uSpur,vec3(vS.x/.55,vS.y/2.3,0.)).r-.5; f+=(korn*.16+zug*.13)*mix(.25,1.,n1);
+      float bahn=vS.x/2., q=abs(fract(bahn)-.5)*2., br=exp2(gStufe); f+=(fract(sin(floor(bahn+.5)*78.23)*437.5)-.5)*.045; float naht=1.-smoothstep(.0018,.0018+br*1.5,abs(q-0.)); f-=naht*.20*min(1.,.0036/max(br,.0036)*1.2); gTex.a*=1.-.5*naht;
+      vec4 ab=texture(uSpur,vec3(vS.yx/1.27+.37,0.)); f-=.30*smoothstep(.60,.80,ab.b)*n1*step(.52,a.r+.1*korn); }
+    vec4 b=spur(vS.yx,0.,3.3); f+=(a.r-.5)*.09-.05*b.a; gTex.a*=clamp(1.08+(a.r-.5)*1.3-.35*b.b-.25*b.a,.5,1.4); }
   #else
   if(abs(vWN.y)<.5){
     f+=(a.r-.5)*(matt?.23:.08);
@@ -518,9 +523,11 @@ export function fensterMaterial(): THREE.MeshBasicMaterial {
         { float t=75./vn, U=u0+vt*t+sa, Y=vWP.y+d.y*t, k=floor(U/19.), g=hz(vec2(k,3.)), H=12.+floor(g*3.)*3.3, w=max(t*.004,.04);
           vec3 f=mix(vec3(.62,.56,.44),vec3(.60,.60,.58),hz(vec2(k,7.))); f=mix(f,vec3(.62,.46,.36),step(.72,hz(vec2(k,11.))));
           vec2 z=vec2(U/2.9,Y/3.3), q=abs(fract(z)-.5); float fe=smoothstep(.24+w*.3,.24-w*.3,q.x)*smoothstep(.29+w*.3,.29-w*.3,q.y)*step(.6,Y)*step(Y,H-.4), an=step(.62,hz(floor(z)+sa))*uNacht;
-          vec3 h=mix(f*licht*1.75,vec3(.20,.24,.28)*licht*2.,fe*.75)+fe*an*vec3(.75,.52,.26);
-          float dach=smoothstep(H-w,H+w,Y); h=mix(h,vec3(.34,.20,.16)*licht*1.9,dach); h=mix(h,him,${jz === 'winter' ? '.14' : '.22'});
-          c=mix(c,h,smoothstep(H+2.8+w,H+2.8-w,Y)); }
+          float rahmen=smoothstep(.31+w*.3,.31-w*.3,q.x)*smoothstep(.36+w*.3,.36-w*.3,q.y)*step(.6,Y)*step(Y,H-.4)-fe, nah=smoothstep(.45,.15,w), sims=smoothstep(.10+w,.10-w,abs(fract(Y/3.3+.02)-.02)*3.3)*.10;
+          f*=(.92+.16*rz(vec2(U*.4,Y*.5)))*(1.+sims+rahmen*.16)*mix(1.,.80,step(Y,3.3))*(1.-.18*smoothstep(H-1.,H,Y)); float kreuz=max(smoothstep(.022+w*.2,.0,q.x),smoothstep(.02+w*.2,.0,abs(q.y-.12)))*nah;
+          vec3 h=mix(f*licht*1.12,mix(vec3(.10,.125,.155)*licht*(.7+.9*hz(floor(z)+3.)),f*licht*1.1,kreuz*.8),fe*.92)+fe*an*vec3(.75,.52,.26);
+          float dach=smoothstep(H-w,H+w,Y); h=mix(h,${jz === 'winter' ? 'mix(vec3(.17,.165,.18),vec3(.62,.66,.72),smoothstep(.38,.62,rz(vec2(U*.35,Y*1.6))+.12*(Y-H)))' : 'vec3(.27,.15,.115)*(.85+.3*rz(vec2(U*3.,Y*5.)))'}*licht*1.3,dach); h=mix(h,him,${jz === 'winter' ? '.14' : '.22'});
+          float kamin=step(abs(fract(U/6.3+hz(vec2(k,2.)))-.5),.055)*step(Y,H+3.9); c=mix(c,vec3(.30,.20,.17)*licht*1.2,kamin*step(H,Y)); c=mix(c,h,smoothstep(H+2.8+w,H+2.8-w,Y)); }
         // Boden bis zu den Häusern
         if(d.y<0.){ float t=-vWP.y/d.y; vec2 p=(vWP+d*t).xz; if(t*vn<75.){ vec3 b=vec3(${boden})*(.75+.5*rz(p*.35))*licht*mix(2.,.8,uNacht); c=mix(b,him,clamp(t*.004,0.,${jz === 'winter' ? '.15' : '.3'})); } }
         // Baumreihe, 38 m

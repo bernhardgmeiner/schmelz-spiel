@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <!-- Bilder, Töne und Videos aus fremden Quests: Ihr Server erfährt nicht, von welcher Seite sie geladen werden -->
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <title>Schmelz: Sieben Seiten</title>
+  <meta name="description" content="Eine Spurensuche im GRG 15 Auf der Schmelz: Schule erkunden, Aufgaben lösen, sieben Seiten finden. Kostenlos, ohne Konto, im Browser. Die Geschichte ist erfunden.">
+  <meta name="theme-color" content="#17324a">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2317324a'/%3E%3Cpath d='M16 5l9 11-9 11-9-11z' fill='%23ffa62b'/%3E%3C/svg%3E">
+  <script type="module" crossorigin src="./assets/main-BUob3J6t.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/datei-Cv40i88b.js">
+  <link rel="modulepreload" crossorigin href="./assets/three-CVGVQEq8.js">
+  <link rel="modulepreload" crossorigin href="./assets/rapier-D3Mqfikn.js">
+  <link rel="modulepreload" crossorigin href="./assets/verteilen-DqpjFV-M.js">
+  <link rel="modulepreload" crossorigin href="./assets/code-DUAVRgmZ.js">
+  <link rel="stylesheet" crossorigin href="./assets/datei-6o890wpj.css">
+</head>
+<body class="im-start">
+  <canvas id="welt" aria-label="Spielwelt"></canvas>
+
+  <div id="hud" hidden>
+    <button id="hud-ziel" type="button">
+      <span class="ziel-raute"></span>
+      <span class="ziel-text"><strong></strong><small></small><em id="hud-neben"></em></span>
+    </button>
+    <nav id="hud-knoepfe"></nav>
+    <canvas id="minikarte" width="320" height="320" aria-hidden="true"></canvas>
+    <div id="ortsname" aria-live="polite"></div>
+    <div id="wegweiser" aria-hidden="true"><i></i><span></span></div>
+  </div>
+
+  <div id="mini" aria-live="off">
+    <span id="mini-titel"></span>
+    <strong id="mini-zahl"></strong>
+    <span id="mini-unten"></span>
+    <div id="mini-balken" hidden><b></b><i></i></div>
+  </div>
+  <button id="mini-ende" type="button"></button>
+
+  <p id="ansage" class="nur-ton" aria-live="polite"></p>
+  <div id="tipp" aria-live="polite" hidden></div>
+  <div id="stick"><div></div></div>
+  <button id="aktion" type="button"><kbd>E</kbd><span></span></button>
+  <button id="sprung" type="button" aria-label="Springen"></button>
+  <button id="hocke" class="griff" type="button"></button>
+  <button id="mehr" class="griff" type="button"></button>
+  <button id="ballknopf" class="griff" type="button"></button>
+  <div id="koennen" role="dialog" hidden></div>
+  <div id="meldungen" role="status" aria-live="polite"></div>
+
+  <div id="foto" hidden></div>
+
+  <main id="start">
+    <div class="start-karte">
+      <p class="start-marke">GRG 15 · Wien</p>
+      <h1>Schmelz</h1>
+      <p id="start-unter"></p>
+      <p id="start-vorspann"></p>
+      <div id="start-quest"></div>
+      <div id="ladebalken" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div></div></div>
+      <p id="start-meldung" aria-live="polite"></p>
+      <p id="start-warnung" role="alert" hidden></p>
+      <div id="start-knoepfe"></div>
+      <div id="start-lehr"></div>
+      <div id="start-neben"></div>
+      <div class="credits" id="start-quellen"><p></p><p>© OpenStreetMap, Stadt Wien, basemap.at</p><details><summary></summary><p id="start-credits"></p></details></div>
+    </div>
+  </main>
+  <div id="blende"></div>
+
+  <noscript>Dieses Spiel braucht JavaScript. / This game needs JavaScript.</noscript>
+</body>
+</html>

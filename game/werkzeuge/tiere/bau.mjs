@@ -107,7 +107,7 @@ const kraeheNetz = (zelle, n) => fuege(male(netz(kraeheF, [-0.075, 0.075, -0.21]
 
 // ---------------------------------------------------------------- Schreiben
 const teile = [], kopfJson = {}; let ort = 0; const schreibe = (a) => { const b = Buffer.from(a.buffer, a.byteOffset, a.byteLength), f = (4 - (b.length % 4)) % 4, o = ort; teile.push(b, Buffer.alloc(f)); ort += b.length + f; return o; };
-for (const [name, m] of Object.entries({ katze: katzeNetz(0.006), katzeFern: katzeNetz(0.0115), kraehe: kraeheNetz(0.0062, 7), kraeheFern: kraeheNetz(0.0115, 4) })) {
+for (const [name, m] of Object.entries({ katze: katzeNetz(0.006), katzeFern: katzeNetz(0.0115), kraehe: kraeheNetz(0.0062, 7), kraeheFern: kraeheNetz(0.017, 3) })) {
   const n = m.P.length, p = new Int16Array(n * 4), no = new Int8Array(n * 4), c = new Uint8Array(n * 4), si = new Uint8Array(n * 4), sw = new Uint8Array(n * 4); if (n > 65535) throw new Error('zu groß');
   m.P.forEach((q, i) => { for (let a = 0; a < 3; a++) { p[i * 4 + a] = Math.round(q[a] * 50000); no[i * 4 + a] = Math.round(m.N[i][a] * 127); } for (let a = 0; a < 4; a++) c[i * 4 + a] = Math.round(kl(m.C[i][a]) * 255); const g = m.G[i].filter((x) => x[1] > 0.002).sort((a, b) => b[1] - a[1]).slice(0, 4), s = g.reduce((a, b) => a + b[1], 0); let rest = 255; g.forEach(([b, w], a) => { si[i * 4 + a] = b; const v = Math.round((w / s) * 255); sw[i * 4 + a] = v; rest -= v; }); sw[i * 4] += rest; });
   kopfJson[name] = { n, t: m.T.length, p: schreibe(p), no: schreibe(no), c: schreibe(c), si: schreibe(si), sw: schreibe(sw), i: schreibe(new Uint16Array(m.T)) }; console.log(name, n, 'Punkte', m.T.length / 3, 'Dreiecke');

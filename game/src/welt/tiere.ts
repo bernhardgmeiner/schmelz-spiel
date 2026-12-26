@@ -139,7 +139,7 @@ export function kraehe(): Kraehe {
     if (!geo) return; const { b, alle } = skelett(KRAEHE), s = new THREE.Skeleton(alle), alt = [g.position.clone(), g.quaternion.clone()] as const; g.position.set(0, 0, 0); g.quaternion.identity(); g.add(alle[0]); g.updateMatrixWorld(true); s.boneInverses = alle.map((x) => x.matrixWorld.clone().invert());
     if (g.parent) { const e = g.parent.matrixWorld; s.boneInverses.forEach((x) => x.multiply(e)); }
     g.position.copy(alt[0]); g.quaternion.copy(alt[1]);
-    const m = new THREE.SkinnedMesh(geo.kraeheFern, federStoff); m.bind(s, new THREE.Matrix4()); m.castShadow = true; m.frustumCulled = false; g.add(m); k.b = b; k.stelle = (d) => { m.geometry = d < 7 ? geo.kraehe : geo.kraeheFern; };
+    const m = new THREE.SkinnedMesh(geo.kraeheFern, federStoff); m.bind(s, new THREE.Matrix4()); m.castShadow = false; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.18, 0), 0.6); g.add(m); k.b = b; k.stelle = (d) => { m.geometry = d < 7 ? geo.kraehe : geo.kraeheFern; m.castShadow = d < 22; };
     kraehenAuge ??= mergeGeometries([-1, 1].map((q) => augapfel(0.0052, () => 0x0c0a09).translate(q * 0.0245, 0.2815 - 0.262, -0.1245 + 0.1)))!; b.kopf.add(new THREE.Mesh(kraehenAuge, nass));
   });
   return k;

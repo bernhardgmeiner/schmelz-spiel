@@ -123,3 +123,8 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Rucksack abnehmen heißt nur `setDrawRange`: Seine Flächen stehen im gemeinsamen Netz hinter denen des Körpers (`legeSackAb`).
 - Ein neuer Bestwert braucht drei Stellen: Code (hinten anhängen, die Bitfolge davor bleibt gleich), Datei und Abzeichen. `SPIELE` in `mitnehmen.ts` nie verlängern, sonst sind alte Codes unlesbar.
 - Lack füllt die Fugen: Am Boden folgt die Spiegelung der Maserung nur zu 10 Prozent, sonst franst sie aus.
+
+## Tiere (3.18)
+- Katze und Krähe entstehen in `werkzeuge/tiere/bau.mjs` aus weich verschmolzenen Körpern (Abstandsfunktion, Surface Nets) und liegen als `public/modelle/tiere.bin`. Form, Zeichnung und Gelenkgewichte stehen dort als Formeln: ändern, `node werkzeuge/tiere/bau.mjs`, fertig.
+- Fell sind neun Hüllen über demselben Netz, nur unter 5,5 m Abstand sichtbar. Alle Hüllen teilen sich ein Programm (`customProgramCacheKey`), sonst stockt es beim ersten Anblick.
+- Kleine Tiere brauchen einen eigenen Bodenschatten und müssen 1 cm über null stehen, sonst verschwinden Zehen und Pfoten im Belag.

@@ -421,8 +421,9 @@ export function belege<T extends THREE.MeshBasicMaterial | THREE.MeshLambertMate
             if(vWN.y>.9) gl*=mix(1.,mix(1.12,.96,smoothstep(.62,.92,ao)),uSpuren.x); // wo man geht, ist der Boden matter als am Rand
             #endif
             float F=(.035+.62*pow(1.-nv,4.))*gl;
-            if(F*uSpiegelAn>.004){ vec3 R=reflect(V,nn); vec3 a=(uKMax-vWP)/R, b=(uKMin-vWP)/R, f=max(a,b); float d=min(min(f.x,f.y),f.z); vec3 h=vWP+R*max(d,0.)-uKPos; vec3 e=textureLod(uWuerfel,h,(1.-gl)*5.+1.).rgb;
-              if(uVorAn>.5&&vWN.y>.9&&F>.018&&gStufe<-3.6){ vec4 sb=spiegelBild(vWP,R); e=mix(e,sb.rgb,sb.a); } outgoingLight+=min(e,vec3(6.))*F*uSpiegelAn*mix(.5,1.,ao); } }
+            if(F*uSpiegelAn>.004){ vec3 R=reflect(V,nn); vec3 a=(uKMax-vWP)/R, b=(uKMin-vWP)/R, f=max(a,b); float d=min(min(f.x,f.y),f.z); vec3 h=vWP+R*max(d,0.)-uKPos; vec2 kr=min(vWP.xz-uKMin.xz,uKMax.xz-vWP.xz); float kn=vWN.y>.9?1.-smoothstep(.1,1.8,min(kr.x,kr.y)):0.; // am Rand des Würfelbilds ausblenden: Dort schließt das nächste an, sonst sieht man die Naht
+              vec3 e=textureLod(uWuerfel,h,(1.-gl)*5.+1.).rgb*(1.-kn);
+              if(uVorAn>.5&&vWN.y>.9&&F>.018&&gStufe<-3.6&&(abs(mod(vWP.y+1.7,4.)-2.)<.04||vWP.y<-.9)){ /* nur ganze Böden, keine Stufen */ vec4 sb=spiegelBild(vWP,R); e=mix(e,sb.rgb,sb.a); } outgoingLight+=min(e,vec3(6.))*F*uSpiegelAn*mix(.5,1.,ao); } }
           #endif
         }`}`);
   };

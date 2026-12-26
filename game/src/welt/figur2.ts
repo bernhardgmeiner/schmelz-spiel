@@ -9,10 +9,12 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { deinterleaveGeometry, mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import * as alt from './figur';
+import { tragesack } from './tragesack';
 import { belege } from './stoffe';
 import { haut } from './haut';
 import { gehende } from './sicht';
 import { imHaus } from './masse';
+import { tischVor } from './stellen';
 import { alsTon, haareUnterHaube, haube, gedaempft, haubenfarbe, leib, schal, dazu as anfuegen, winterjacke, type Leib } from './winterkleid';
 import { jahreszeit, stand } from '../kern/stand';
 
@@ -33,7 +35,7 @@ export interface Figur extends alt.Figur {
   fein: number;
   neu?: Neu;
   /** Zustand, den beide Arten von Figur kennen */
-  sitzt?: boolean; sitzhoehe?: number; redet?: boolean; mundZu?: boolean; winkt?: number; zeigt?: number; ruhe?: Haltung;
+  sitzt?: boolean; sitzhoehe?: number; /** sitzt im Unterricht */ lernt?: boolean; redet?: boolean; mundZu?: boolean; winkt?: number; zeigt?: number; ruhe?: Haltung;
   blick?: THREE.Vector3 | null; spieler?: boolean; weg?: boolean;
   /** Sekunden seit dem Absprung, solange die Figur springt */
   sprung?: number;
@@ -55,7 +57,7 @@ export interface Bodentreffer { y: number; nx: number; ny: number; nz: number }
 export type Bodenfrage = (x: number, y: number, z: number, aus: Bodentreffer) => boolean;
 interface Fuss { fest: boolean; w: number; hebt: number; ort: THREE.Vector3; gier: number; tritt: number; von: THREE.Vector3; hoch: number; kipp: THREE.Quaternion; neu: boolean }
 
-interface Koerper {
+interface Koerper { sackAussen?: (x: number, y: number) => { z: number; w: number } | null;
   id: string; info: KoerperInfo; nah: THREE.BufferGeometry; fern: THREE.BufferGeometry; mitSack: THREE.BufferGeometry; mitSackFern: THREE.BufferGeometry;
   haare: Record<string, [THREE.BufferGeometry, THREE.BufferGeometry]>; kittel: [THREE.BufferGeometry, THREE.BufferGeometry] | null; kittelTuch: [THREE.BufferGeometry, THREE.BufferGeometry] | null; wurzel: THREE.Bone; namen: string[]; invers: THREE.Matrix4[]; bind: Record<string, THREE.Quaternion>;
   mat: THREE.Material; clips: Record<string, THREE.AnimationClip>; sitzY: number;
@@ -65,7 +67,7 @@ interface Koerper {
 }
 interface KoerperInfo { /** Kopf einer benannten Person: nicht für andere */ eigen?: boolean; augen?: [number, number, number][]; augenradius?: number; groesse: number; bein: number; becken: [number, number, number]; kopf: number; auge: number; bereiche: { name: string; rahmen: [number, number, number, number] }[]; art: string | null; alter?: number }
 interface Neu {
-  k: Koerper; stil?: Stil; pendel?: Pendel[]; modell: THREE.Group; nah: THREE.SkinnedMesh[]; fern: THREE.SkinnedMesh[]; mixer: THREE.AnimationMixer; akt: Record<string, THREE.AnimationAction>; gew: Record<string, number>; zeiten: Record<string, number>;
+  k: Koerper; stil?: Stil; pendel?: Pendel[]; sitzend?: Sitzend; modell: THREE.Group; nah: THREE.SkinnedMesh[]; fern: THREE.SkinnedMesh[]; mixer: THREE.AnimationMixer; akt: Record<string, THREE.AnimationAction>; gew: Record<string, number>; zeiten: Record<string, number>;
   b: Record<string, THREE.Bone>; zeit: number; ort: THREE.Vector3; tempo: number; takt: number; abstand: number; gesehen: number; istFern: boolean; gier: number; nick: number; winkMass: number; bild: number;
   blinzel: number; /** Blickrichtung der Augen gegenüber dem Kopf */ augeG: number; augeN: number; takt0: number; lider: THREE.Mesh[]; mund: THREE.Mesh | null; sitzQ: Record<string, { basis: THREE.Quaternion; zuletzt: THREE.Quaternion }>;
   /** Sitzhöhe des Modells (weich nachgeführt) und Absenkung des Beckens durch die Fußstellung */
@@ -209,10 +211,17 @@ function baueKoerper(id: string, info: KoerperInfo, szene: THREE.Group, karte: T
   baueAugen(G('koerper'), info, wurzel, skelett);
   const haare: Koerper['haare'] = {};
   for (const n of Object.keys(netze)) if (n.startsWith('haar_') && !n.endsWith('_fern')) haare[n.slice(5)] = [G(n), G(n + '_fern')];
+  let sackAussen: Koerper['sackAussen'];
   { // Haar unterhalb des Hinterkopfs und der Rucksack schwingen nach
     const stufe = THREE.MathUtils.smoothstep, hy = info.auge - 0.035;
     wurzel.updateMatrixWorld(true);
     baueSchwung('Zopf', 'Head', new THREE.Vector3(0, hy, -0.08), Object.entries(haare).filter(([n]) => n !== 'tuch').map(([, h]) => h[0]), (v) => stufe(hy - v.y, 0.03, 0.24) * (1 - 0.75 * stufe(v.z, -0.02, 0.07)), skelett);
+    const ks = skelett.bones.findIndex((x) => x.name === 'Head'), rm = new THREE.Matrix4().multiplyMatrices(skelett.bones[ks].matrixWorld, skelett.boneInverses[ks]);
+    // Der Rucksack stand hinten ab: an den Rücken schieben. Die Riemen vorn bleiben, dazwischen geht es fließend über.
+    const heran = new THREE.Vector3(), zurueck = rm.clone().invert();
+    for (const n of ['rucksack', 'rucksack_fern']) { const a = G(n).getAttribute('position'); for (let i = 0; i < a.count; i++) { heran.fromBufferAttribute(a, i).applyMatrix4(rm); heran.z += 0.026 * THREE.MathUtils.smoothstep(-heran.z, 0.03, 0.13); heran.applyMatrix4(zurueck); a.setXYZ(i, heran.x, heran.y, heran.z); } }
+    const rahmen = (n: string) => info.bereiche.find((x) => x.name === n)?.rahmen, hell = rahmen('rucksack'), dunkel = rahmen('riemen');
+    if (hell && dunkel) sackAussen = tragesack(G('rucksack'), rm, skelett.bones.map((x) => x.name), hell, dunkel);
     if (netze.rucksack) { const a = new THREE.Vector3(0, info.auge * 0.86, -0.12); baueSchwung('Sack', 'spine_03', a, [G('rucksack')], (v) => stufe(-v.z, 0.11, 0.17), skelett); }
   }
   // Bindehaltung: Drehung jedes Gelenks im Raum der Figur
@@ -226,10 +235,7 @@ function baueKoerper(id: string, info: KoerperInfo, szene: THREE.Group, karte: T
   wurzel.updateMatrixWorld(true);
   const knoechel = wurzel.getObjectByName('foot_l')?.matrixWorld.elements[13] ?? 0.08;
   const ki = skelett.bones.findIndex((x) => x.name === 'Head'), raum = new THREE.Matrix4().multiplyMatrices(skelett.bones[ki].matrixWorld, skelett.boneInverses[ki]);
-  // Der Rucksack stand hinten ab: an den Rücken schieben. Die Riemen vorn bleiben, dazwischen geht es fließend über.
-  const heran = new THREE.Vector3(), zurueck = raum.clone().invert();
-  for (const n of ['rucksack', 'rucksack_fern']) { const a = G(n).getAttribute('position'); for (let i = 0; i < a.count; i++) { heran.fromBufferAttribute(a, i).applyMatrix4(raum); heran.z += 0.026 * THREE.MathUtils.smoothstep(-heran.z, 0.03, 0.13); heran.applyMatrix4(zurueck); a.setXYZ(i, heran.x, heran.y, heran.z); } }
-  return { id, info, leib: leib(G('koerper'), raum, skelett.bones.map((x) => x.name), info.auge), schopf: new Map(), nah: G('koerper'), fern: G('koerper_fern'), mitSack: eins([G('koerper'), G('rucksack')]), mitSackFern: eins([G('koerper_fern'), G('rucksack_fern')]), haare, kittel: netze.kittel ? [G('kittel'), G('kittel_fern')] : null, kittelTuch: netze.kittel_tuch ? [G('kittel_tuch'), G('kittel_tuch_fern')] : null, wurzel, namen: skelett.bones.map((x) => x.name), invers: skelett.boneInverses, bind, mat: material(karte, false), clips, sitzY, knoechel, mund, kieferAb };
+  return { id, info, sackAussen, leib: leib(G('koerper'), raum, skelett.bones.map((x) => x.name), info.auge), schopf: new Map(), nah: G('koerper'), fern: G('koerper_fern'), mitSack: eins([G('koerper'), G('rucksack')]), mitSackFern: eins([G('koerper_fern'), G('rucksack_fern')]), haare, kittel: netze.kittel ? [G('kittel'), G('kittel_fern')] : null, kittelTuch: netze.kittel_tuch ? [G('kittel_tuch'), G('kittel_tuch_fern')] : null, wurzel, namen: skelett.bones.map((x) => x.name), invers: skelett.boneInverses, bind, mat: material(karte, false), clips, sitzY, knoechel, mund, kieferAb };
 }
 
 // ---------------------------------------------------------------- Können: Bewegungen nur für die Spielfigur, geladen nach dem Start
@@ -340,6 +346,8 @@ function faerbe(basis: THREE.BufferGeometry, k: Koerper | null, o: FigurOpt, haa
     if (f === -1) { farbe.set(o.rucksack ?? 0x555555).multiplyScalar(0.5); } else farbe.set(f);
     // sehr satte oder helle Töne etwas zurücknehmen: Stoff ist nie reinweiß oder grell
     const hsl = { h: 0, s: 0, l: 0 }; farbe.getHSL(hsl); if (name !== 'haut') { const erw = (k?.info.alter ?? 0) > 20; farbe.setHSL(hsl.h, Math.min(hsl.s, name === 'haar' ? 0.72 : erw ? 0.42 : 0.62), Math.min(hsl.l, erw ? 0.62 : 0.78)); if (name === 'haar' && hsl.h < 0.07 && hsl.s > 0.6) farbe.setHSL(Math.max(hsl.h, 0.05), 0.75, hsl.l * 0.62); } // rotes Haar: ins Kupfer und dunkler, sonst bleicht das Licht es rosa aus
+    // Auch schwarzer Stoff wirft Licht zurück: sehr dunkle Kleidung etwas heben, sonst verschwinden Falten und Nähte
+    if (name !== 'haut' && name !== 'haar') { const l = 0.21 * farbe.r + 0.72 * farbe.g + 0.07 * farbe.b, soll = name === 'riemen' ? 0.05 : 0.085; if (l < soll) { const q = (soll * Math.sqrt((l + 0.004) / soll)) / (l + 0.004); farbe.multiplyScalar(Math.min(4, q)); } }
     return [Math.min(255, farbe.r * 255), Math.min(255, farbe.g * 255), Math.min(255, farbe.b * 255)];
   };
   if (!k) {
@@ -407,6 +415,21 @@ function legeAn(h: THREE.BufferGeometry[], k: Koerper) {
     p.needsUpdate = true;
   }
 }
+/** Langes Haar fällt über den Rucksack statt durch ihn hindurch. */
+function ueberSack(g: THREE.BufferGeometry, k: Koerper): THREE.BufferGeometry {
+  if (!k.sackAussen) return g;
+  const p = g.getAttribute('position').clone(), v = new THREE.Vector3(), zu = k.leib.raum.clone().invert();
+  // mittlere Tiefe je Höhe: Der Strang wird als Ganzes verschoben, damit ein Zopf rund bleibt
+  const bin = new Map<number, [number, number]>(), fach = (y: number) => Math.round(y * 40);
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(k.leib.raum); if (v.z > 0) continue; const b = bin.get(fach(v.y)); if (b) { b[0] += v.z; b[1]++; } else bin.set(fach(v.y), [v.z, 1]); }
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i).applyMatrix4(k.leib.raum); if (v.z > 0 || v.y > k.info.auge - 0.1) continue;
+    const a = k.sackAussen(v.x, v.y); if (!a || a.w <= 0) continue;
+    const b = bin.get(fach(v.y))!, soll = a.z - 0.03 + THREE.MathUtils.clamp(v.z - b[0] / b[1], -0.024, 0.024); if (v.z <= soll) continue;
+    const dz = (soll - v.z) * a.w; v.z += dz; v.y -= dz * 0.45; v.applyMatrix4(zu); p.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.setAttribute('position', p); return g;
+}
 /** Kopftuch: weiche Faltenzüge vom Kinn zu den Schultern, dunkler unter dem Kinn, ein schmaler Schattenrand rund ums Gesicht */
 function falten(g: THREE.BufferGeometry, k: Koerper, c: Uint8Array) {
   const p = g.getAttribute('position'), v = new THREE.Vector3(), n = p.count, ix = g.index, P: number[] = [], ss = THREE.MathUtils.smoothstep, auge = k.info.auge;
@@ -469,6 +492,7 @@ function mache(f: Figur, k: Koerper) {
   const nahG = dazu(sack ? k.mitSack : k.nah, 0), fernG = dazu(sack ? k.mitSackFern : k.fern, 1), art = `${frisur}${sack}${mitKittel}`;
   const naehe = (warm: boolean) => {
     const g: (THREE.BufferGeometry | null)[] = [faerbe(nahG, k, o, h && o.frisur !== 'tuch' ? [h[0], art + 'n'] : undefined, warm), faerbe(fernG, k, o, h && o.frisur !== 'tuch' ? [h[1], art + 'f'] : undefined, warm), h && faerbe(h[0], null, o, undefined, false, k), h && faerbe(h[1], null, o, undefined, false, k)];
+    if (sack && o.frisur !== 'tuch') for (const x of g.slice(2)) if (x) ueberSack(x, k);
     if (warm && o.hut === 'haube' && o.frisur !== 'tuch') for (const x of g.slice(2)) if (x) haareUnterHaube(x, k.leib);
     return g;
   };
@@ -599,7 +623,7 @@ function schwinge(f: Figur, n: Neu, dt: number) {
   for (const p of n.pendel) {
     const e = p.bn.parent!; e.updateWorldMatrix(true, false); pA.copy(p.bn.position).applyMatrix4(e.matrixWorld); // Aufhängung
     e.matrixWorld.decompose(pB, pQ, pC); pR.copy(pQ).multiply(p.ruhe); pB.set(0, -1, 0).applyQuaternion(pR); // Ruhelage: nach unten, mit dem Gelenk gedreht
-    pC.copy(pB); if (p.fallen) { pC.lerp(tmpV.set(0, -1, 0), p.fallen); if (n.b.Sack && f.opt.rucksack !== undefined) pC.addScaledVector(pD, -0.45); pC.normalize(); } // langes Haar liegt über dem Rucksack
+    pC.copy(pB); if (p.fallen) { pC.lerp(tmpV.set(0, -1, 0), p.fallen); if (n.b.Sack && f.opt.rucksack !== undefined) pC.addScaledVector(pD, -0.1); pC.normalize(); } // langes Haar liegt über dem Rucksack (ueberSack)
     tmpW.copy(pA).addScaledVector(pC, p.lang);
     if (p.neu || p.spitze.distanceToSquared(tmpW) > 0.5) { p.spitze.copy(tmpW); p.v.set(0, 0, 0); p.neu = false; }
     const om = p.takt * 6.283, teile = Math.min(6, Math.ceil(dt / 0.012)), h = dt / teile;
@@ -1013,12 +1037,24 @@ function schritt(f: Figur, zeit: number, modus: number) {
   // sitzt an der Kante: die Plätze im Spiel liegen etwas hinter der Stufenkante
   if (n.istFern && n.abstand > 22) return;
   if (modus === 0) { // niedriger Sitz: Unterschenkel nach vorn strecken, bis die Füße auf dem Boden stehen statt darin
-    const L = n.b.foot_l.position.length(), a = Math.acos(THREE.MathUtils.clamp(((f.sitzhoehe ?? 0.45) / mass - 0.035) / L, 0.3, 1));
-    if (a > 0.04) for (const name of ['calf_l', 'calf_r', 'foot_l', 'foot_r']) {
-      // Schreibt der Mixer den Knochen nicht neu (ruhige Spur), von der gemerkten Grundhaltung ausgehen, sonst summiert sich die Drehung
-      const bn = n.b[name], m = (n.sitzQ[name] ??= { basis: new THREE.Quaternion(), zuletzt: new THREE.Quaternion(9, 9, 9, 9) });
-      if (bn.quaternion.equals(m.zuletzt)) bn.quaternion.copy(m.basis); else m.basis.copy(bn.quaternion);
-      dreheImModell(bn, n.modell, q1.setFromAxisAngle(X, name[0] === 'c' ? -a : a * 0.8)); m.zuletzt.copy(bn.quaternion);
+    // Aus der wirklichen Kniehöhe rechnen. Wer mag, zieht einen Fuß unter den Sessel oder streckt ein Bein weiter aus.
+    const boden = f.gruppe.position.y + alt.SITZ - (f.sitzhoehe ?? 0.45), L = n.b.foot_l.position.length() * k.wurzel.scale.x * mass, eigen = f.spieler ? 1 : wuerfel(n.takt0, 3.7);
+    for (const s of ['l', 'r'] as const) {
+      const schenkel = n.b['thigh_' + s], wade = n.b['calf_' + s], fuss = n.b['foot_' + s]; if (!schenkel || !wade || !fuss) continue;
+      const zurueck = eigen < 0.22 ? s === 'l' : eigen < 0.4 ? s === 'r' : false, hebt = zurueck ? 0.05 : 0;
+      for (const bn of [schenkel, wade, fuss]) { // Schreibt der Mixer den Knochen nicht neu (ruhige Spur), von der gemerkten Grundhaltung ausgehen, sonst summiert sich die Drehung
+        const m = (n.sitzQ[bn.name] ??= { basis: new THREE.Quaternion(), zuletzt: new THREE.Quaternion(9, 9, 9, 9) }); if (bn.quaternion.equals(m.zuletzt)) bn.quaternion.copy(m.basis); else m.basis.copy(bn.quaternion);
+      }
+      fuss.updateWorldMatrix(true, false);
+      { // kurze Beine: Die Oberschenkel fallen nach vorn ab, bis die Füße den Boden erreichen
+        const h = schenkel.matrixWorld.elements, g = wade.matrixWorld.elements, x = fuss.matrixWorld.elements, frei = g[13] - boden - (k.knoechel + hebt) * mass - Math.hypot(x[12] - g[12], x[13] - g[13], x[14] - g[14]) * 0.995;
+        if (frei > 0) { const lang = Math.hypot(g[12] - h[12], g[13] - h[13], g[14] - h[14]) || 0.4, da = Math.asin(THREE.MathUtils.clamp((h[13] - g[13]) / lang, -1, 1)), w0 = Math.min(0.24, Math.asin(THREE.MathUtils.clamp((h[13] - g[13] + frei) / lang, -1, 1)) - da); dreheImModell(schenkel, n.modell, q1.setFromAxisAngle(X, w0)); fuss.updateWorldMatrix(true, false); }
+      }
+      const knie = wade.matrixWorld.elements, fu = fuss.matrixWorld.elements, w = f.gruppe.rotation.y;
+      const l = Math.hypot(fu[12] - knie[12], fu[13] - knie[13], fu[14] - knie[14]) || L, vor = -(fu[12] - knie[12]) * Math.sin(w) - (fu[14] - knie[14]) * Math.cos(w), ist = Math.atan2(vor, knie[13] - fu[13]);
+      const soll = Math.acos(THREE.MathUtils.clamp((knie[13] - boden - (k.knoechel + hebt) * mass) / l, 0.3, 1)) * (zurueck ? -1 : 1), a = soll - ist;
+      dreheImModell(wade, n.modell, q1.setFromAxisAngle(X, -a)); dreheImModell(fuss, n.modell, q1.setFromAxisAngle(X, a + ist + (zurueck ? 0.42 : 0)));
+      for (const bn of [schenkel, wade, fuss]) n.sitzQ[bn.name].zuletzt.copy(bn.quaternion);
     }
   }
   blinzle(f, n, dt * selten, zeit); sprich(f, n, zeit);
@@ -1039,6 +1075,8 @@ function schritt(f: Figur, zeit: number, modus: number) {
     for (const fi of ['index', 'middle', 'ring', 'pinky']) for (const gl of ['01', '02']) { const bn = n.b[`${fi}_${gl}_r`]; if (bn) bn.quaternion.slerp(q2.copy(k.bind[bn.name]).premultiply(q3.copy(k.bind[bn.parent!.name]).invert()), m * 0.8); }
   }
 
+  const insHeft = modus === 0 && n.modell.parent ? sitzRumpf(f, n, dt * selten, zeit) : null;
+  if (modus !== 0 && n.sitzend) { if (n.sitzend.stift) n.sitzend.stift.visible = false; n.sitzend.platz = ''; }
   // Blick: zum Gegenüber oder zum festen Punkt, sonst geradeaus
   let p: THREE.Vector3 | null = f.blick ?? null;
   if (!p && f.blick !== null && n.tempo < 2.2) {
@@ -1049,6 +1087,7 @@ function schritt(f: Figur, zeit: number, modus: number) {
       const s = spielerFigur.gruppe.position; if ((s.x - ort.x) ** 2 + (s.z - ort.z) ** 2 < 5.5 * 5.5 && Math.abs(s.y - ort.y) < 2.5) p = tmpW.copy(s).setY(s.y + 1.5);
     }
   }
+  if (insHeft) p = insHeft;
   let gier = 0, nick = 0;
   if (ganz > 0.3) p = null; // im Handstand schaut man niemanden an
   if (p) {
@@ -1072,6 +1111,7 @@ function schritt(f: Figur, zeit: number, modus: number) {
   }
   if (!n.istFern && n.abstand < 12) schwinge(f, n, dt * selten);
   if (f.boden) fuesse(f, n, dt, ganz > 0.25 ? 3 : modus);
+  if (modus === 0 && n.sitzend) { if (ganz < 0.3) sitzHaende(f, n, dt * selten, zeit); for (const [bn, m] of n.sitzend.grund) m.zuletzt.copy(bn.quaternion); }
   if (f.wurf) wurfArme(f, n, f.wurf, dt * selten);
 }
 
@@ -1085,31 +1125,115 @@ function wurfArme(f: Figur, n: Neu, w: Wurf, dt: number) {
   f.gruppe.updateMatrixWorld(true);
   const m = w.masse * w.masse * (3 - 2 * w.masse), RAD = 0.12 + 0.015;
   for (let s = 0; s < 2; s++) {
-    const e = s ? '_r' : '_l', re = s ? 1 : -1, ob = n.b['upperarm' + e], un = n.b['lowerarm' + e], ha = n.b['hand' + e], mi = n.b['middle_01' + e], ze = n.b['index_01' + e], kl = n.b['pinky_01' + e];
-    if (!ob || !un || !ha || !mi || !ze || !kl) return;
+    const e = s ? '_r' : '_l', re = s ? 1 : -1, ha = n.b['hand' + e], mi = n.b['middle_01' + e]; if (!ha || !mi) return;
     // p = wohin die Handfläche schaut, d = Richtung der Finger. Brust: Hände seitlich am Ball. Oben: rechte Hand dahinter und darunter, die linke stützt. Losgelassen: Handgelenk klappt nach.
     const p = lage(-re, 0, 0.15).lerp(s ? lage(-0.1, 0.62, 0.78) : lage(1, 0.1, 0.1), w.hoch), d = lage(0, 0.45, 0.9).lerp(s ? lage(0, 0.78, -0.62) : lage(-0.1, 1, 0.1), w.hoch);
     if (w.frei > 0) { p.lerp(s ? lage(0, -0.75, 0.66) : lage(1, -0.1, 0.3), w.frei); d.lerp(s ? lage(0, 0.45, 0.9) : lage(-0.2, 1, 0.3), w.frei); }
     p.normalize(); d.addScaledVector(p, -d.dot(p)).normalize();
-    H.setFromMatrixPosition(ob.matrixWorld); K.setFromMatrixPosition(un.matrixWorld); A.setFromMatrixPosition(ha.matrixWorld); B.setFromMatrixPosition(mi.matrixWorld);
+    A.setFromMatrixPosition(ha.matrixWorld); B.setFromMatrixPosition(mi.matrixWorld);
     T.copy(w.ball).addScaledVector(p, -RAD * (1 - w.frei * 0.7)).addScaledVector(d, -A.distanceTo(B) * 0.95);
     if (!s && w.frei > 0) T.addScaledVector(R, -0.09 * w.frei).addScaledVector(Y, -0.07 * w.frei);
-    const a = H.distanceTo(K), b = K.distanceTo(A), c = THREE.MathUtils.clamp(H.distanceTo(T), Math.abs(a - b) + 0.02, (a + b) * 0.995), zu = T.clone().sub(H).normalize();
-    // Ellbogen: nach unten und etwas nach vorn und außen
-    const pol = lage(re * 0.45, -1, 0.35); pol.addScaledVector(zu, -pol.dot(zu)).normalize();
-    const x = (a * a + c * c - b * b) / (2 * c), h = Math.sqrt(Math.max(0, a * a - x * x)), ell = H.clone().addScaledVector(zu, x).addScaledVector(pol, h), hand = H.clone().addScaledVector(zu, c);
-    ob.parent!.matrixWorld.decompose(V, QP, U); ob.matrixWorld.decompose(V, QT, U); un.matrixWorld.decompose(V, QC, U); ha.matrixWorld.decompose(V, QF, U);
-    const alt3 = [ob, un, ha].map((bn) => bn.quaternion.clone());
-    R1.setFromUnitVectors(U.subVectors(K, H).normalize(), V.subVectors(ell, H).normalize()); dreheWelt(ob, QP, R1);
-    QT.premultiply(R1); QC.premultiply(R1); QF.premultiply(R1);
-    R2.setFromUnitVectors(U.subVectors(A, K).applyQuaternion(R1).normalize(), V.subVectors(hand, ell).normalize()); dreheWelt(un, QT, R2);
-    QC.premultiply(R2); QF.premultiply(R2);
-    // Hand: Fingerrichtung und Handfläche aus den Knöcheln
-    const R12 = R2.clone().multiply(R1), dA = B.sub(A).applyQuaternion(R12).normalize(), z1 = new THREE.Vector3().setFromMatrixPosition(ze.matrixWorld).sub(A).applyQuaternion(R12), k1 = new THREE.Vector3().setFromMatrixPosition(kl.matrixWorld).sub(A).applyQuaternion(R12);
-    const pA = z1.cross(k1).multiplyScalar(re); pA.addScaledVector(dA, -pA.dot(dA)).normalize();
-    const von = new THREE.Matrix4().makeBasis(dA, pA, new THREE.Vector3().crossVectors(dA, pA)), nach = new THREE.Matrix4().makeBasis(d, p, new THREE.Vector3().crossVectors(d, p));
-    dreheWelt(ha, QC, q1.setFromRotationMatrix(nach.multiply(von.transpose())));
-    [ob, un, ha].forEach((bn, i) => { const ziel = bn.quaternion.clone(); bn.quaternion.copy(alt3[i]).slerp(ziel, m); });
+    armZu(n, e, p, d, T, lage(re * 0.45, -1, 0.35), m); // Ellbogen: nach unten und etwas nach vorn und außen
+  }
+}
+/** Führt ein Handgelenk an den Punkt ziel (Welt): p = Richtung der Handfläche, d = Richtung der Finger, pol = wohin der Ellbogen zeigt, m = Anteil. */
+function armZu(n: Neu, e: '_l' | '_r', p: THREE.Vector3, d: THREE.Vector3, ziel: THREE.Vector3, pol: THREE.Vector3, m: number) {
+  const re = e === '_r' ? 1 : -1, ob = n.b['upperarm' + e], un = n.b['lowerarm' + e], ha = n.b['hand' + e], mi = n.b['middle_01' + e], ze = n.b['index_01' + e], kl = n.b['pinky_01' + e];
+  if (!ob || !un || !ha || !mi || !ze || !kl) return;
+  p.normalize(); d.addScaledVector(p, -d.dot(p)).normalize();
+  H.setFromMatrixPosition(ob.matrixWorld); K.setFromMatrixPosition(un.matrixWorld); A.setFromMatrixPosition(ha.matrixWorld); B.setFromMatrixPosition(mi.matrixWorld);
+  const a = H.distanceTo(K), b = K.distanceTo(A), c = THREE.MathUtils.clamp(H.distanceTo(ziel), Math.abs(a - b) + 0.02, (a + b) * 0.995), zu = ziel.clone().sub(H).normalize();
+  pol.addScaledVector(zu, -pol.dot(zu)).normalize();
+  const x = (a * a + c * c - b * b) / (2 * c), h = Math.sqrt(Math.max(0, a * a - x * x)), ell = H.clone().addScaledVector(zu, x).addScaledVector(pol, h), hand = H.clone().addScaledVector(zu, c);
+  ob.parent!.matrixWorld.decompose(V, QP, U); ob.matrixWorld.decompose(V, QT, U); un.matrixWorld.decompose(V, QC, U); ha.matrixWorld.decompose(V, QF, U);
+  const alt3 = [ob, un, ha].map((bn) => bn.quaternion.clone());
+  R1.setFromUnitVectors(U.subVectors(K, H).normalize(), V.subVectors(ell, H).normalize()); dreheWelt(ob, QP, R1);
+  QT.premultiply(R1); QC.premultiply(R1); QF.premultiply(R1);
+  R2.setFromUnitVectors(U.subVectors(A, K).applyQuaternion(R1).normalize(), V.subVectors(hand, ell).normalize()); dreheWelt(un, QT, R2);
+  QC.premultiply(R2); QF.premultiply(R2);
+  // Hand: Fingerrichtung und Handfläche aus den Knöcheln
+  const R12 = R2.clone().multiply(R1), dA = B.sub(A).applyQuaternion(R12).normalize(), z1 = new THREE.Vector3().setFromMatrixPosition(ze.matrixWorld).sub(A).applyQuaternion(R12), k1 = new THREE.Vector3().setFromMatrixPosition(kl.matrixWorld).sub(A).applyQuaternion(R12);
+  const pA = z1.cross(k1).multiplyScalar(re); pA.addScaledVector(dA, -pA.dot(dA)).normalize();
+  const von = new THREE.Matrix4().makeBasis(dA, pA, new THREE.Vector3().crossVectors(dA, pA)), nach = new THREE.Matrix4().makeBasis(d, p, new THREE.Vector3().crossVectors(d, p));
+  dreheWelt(ha, QC, q1.setFromRotationMatrix(nach.multiply(von.transpose())));
+  [ob, un, ha].forEach((bn, i) => { const zq = bn.quaternion.clone(); bn.quaternion.copy(alt3[i]).slerp(zq, m); });
+}
+
+// ---------------------------------------------------------------- Sitzen: jede Person anders, alle paar Sekunden etwas Neues
+/** Hand: [rechts, hoch, vorn] vom Sitzplatz (hoch ab Tischplatte oder Sitzfläche), dann Handfläche, Finger und Ellbogen als Richtungen */
+type HandLage = [ort: number[], flaeche: number[], finger: number[], ellbogen: number[]];
+interface SitzArt { neig: number; gier: number; roll: number; blick?: [number, number]; l?: HandLage; r?: HandLage; wange?: boolean; schreibt?: boolean }
+const UNTEN = [0, -1, 0.05], SITZARTEN: Record<string, SitzArt> = {
+  ruhig: { neig: 0.02, gier: 0, roll: 0 },
+  zurueck: { neig: -0.13, gier: 0.05, roll: 0.02 },
+  // am Tisch; vorn zählt ab der Tischkante
+  schreiben: { neig: 0.3, gier: -0.07, roll: -0.02, blick: [0.08, 0.2], schreibt: true, r: [[0.1, 0.035, 0.1], [-0.55, -0.8, 0], [-0.35, -0.25, 0.9], [0.8, -0.7, -0.2]], l: [[-0.06, 0.03, 0.11], UNTEN, [0.85, 0, 0.5], [-0.8, -0.7, -0.1]] },
+  verschraenkt: { neig: 0.3, gier: 0.03, roll: 0, l: [[-0.02, 0.035, 0.08], UNTEN, [0.97, 0, 0.2], [-0.8, -0.7, 0]], r: [[0.03, 0.055, 0.12], UNTEN, [-0.97, 0, 0.15], [0.8, -0.7, 0]] },
+  wange: { neig: 0.24, gier: 0.08, roll: 0.1, wange: true, r: [[0, 0, 0], [-0.8, 0.45, 0], [-0.1, 0.95, -0.25], [0.35, -1, 0.35]], l: [[-0.05, 0.03, 0.1], UNTEN, [0.9, 0, 0.4], [-0.8, -0.7, 0]] },
+  auflegen: { neig: 0.12, gier: -0.05, roll: 0.02, l: [[-0.1, 0.03, 0.09], UNTEN, [0.45, 0, 0.9], [-0.7, -0.8, 0]], r: [[0.12, 0.03, 0.08], UNTEN, [-0.45, 0, 0.9], [0.7, -0.8, 0]] },
+  zeigtAuf: { neig: -0.02, gier: -0.05, roll: -0.05, r: [[0.27, 0.86, 0.02], [0, 0.05, 1], [0, 1, 0.05], [1, 0.1, 0.2]], l: [[-0.05, 0.03, 0.09], UNTEN, [0.8, 0, 0.5], [-0.8, -0.7, 0]] },
+  // ohne Tisch; vorn zählt ab der Körpermitte
+  knie: { neig: 0.42, gier: 0.04, roll: 0, l: [[-0.03, 0.17, 0.4], [0.9, -0.1, -0.3], [0.45, -0.45, 0.8], [-0.75, -0.6, 0.1]], r: [[0.05, 0.19, 0.38], [-0.9, -0.1, -0.3], [-0.45, -0.45, 0.8], [0.75, -0.6, 0.1]] },
+  schoss: { neig: 0.05, gier: -0.05, roll: 0.01, l: [[-0.03, 0.14, 0.2], [0.3, -1, 0], [0.8, -0.15, 0.6], [-0.9, -0.5, -0.3]], r: [[0.05, 0.165, 0.21], [-0.3, -1, 0], [-0.8, -0.15, 0.6], [0.9, -0.5, -0.3]] },
+};
+interface Sitzend { art: string; bis: number; platz: string; tisch: { ab: number; y: number } | null; neig: number; gier: number; roll: number; m: [number, number]; hand: [number[], number[]]; grund: Map<THREE.Bone, { basis: THREE.Quaternion; zuletzt: THREE.Quaternion }>; stift: THREE.Mesh | null; nr: number }
+const wuerfel = (a: number, b: number) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
+/** Schreibt der Mixer einen Knochen nicht neu (ruhige Spur), von der gemerkten Grundhaltung ausgehen, sonst summieren sich die Drehungen */
+const vonGrund = (s: Sitzend, bn: THREE.Bone) => { let m = s.grund.get(bn); if (!m) s.grund.set(bn, (m = { basis: new THREE.Quaternion(), zuletzt: new THREE.Quaternion(9, 9, 9, 9) })); if (bn.quaternion.equals(m.zuletzt)) bn.quaternion.copy(m.basis); else m.basis.copy(bn.quaternion); };
+const SITZKNOCHEN = ['spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head', 'upperarm_l', 'lowerarm_l', 'hand_l', 'upperarm_r', 'lowerarm_r', 'hand_r'];
+let stiftForm: THREE.BufferGeometry | null = null, stiftFarbe: THREE.Material | null = null;
+/** Haltung im Sitzen, erster Teil: Rumpf. Vor der Blickführung. Gibt die Lage zurück, auf die beim Schreiben geschaut wird. */
+function sitzRumpf(f: Figur, n: Neu, dt: number, zeit: number): THREE.Vector3 | null {
+  const o = f.gruppe.position, saat = n.takt0, platz = `${o.x.toFixed(1)},${o.z.toFixed(1)}`;
+  const s = (n.sitzend ??= { art: 'ruhig', bis: -1, platz: '', tisch: null, neig: 0, gier: 0, roll: 0, m: [0, 0], hand: [[0, 0, 0], [0, 0, 0]], grund: new Map(), stift: null, nr: Math.floor(saat * 100) });
+  const neu = s.platz !== platz; if (neu) { s.platz = platz; s.tisch = tischVor(o.x, o.y + alt.SITZ, o.z, f.gruppe.rotation.y); s.bis = -1; if (s.tisch && s.tisch.ab > 0.32) s.tisch = null; } // Sessel weit weg vom Tisch: zurückgelehnt, die Hände im Schoß
+  if (zeit > s.bis || s.bis - zeit > 60) {
+    const w = wuerfel(saat, ++s.nr), lernt = !!f.lernt; let art = 'ruhig';
+    if (f.spieler) art = s.tisch ? 'auflegen' : 'schoss';
+    else if (s.tisch) art = lernt ? (w < 0.4 ? 'schreiben' : w < 0.56 ? 'wange' : w < 0.72 ? 'verschraenkt' : w < 0.86 ? 'auflegen' : w < 0.91 ? 'zeigtAuf' : 'zurueck') : w < 0.24 ? 'wange' : w < 0.5 ? 'verschraenkt' : w < 0.82 ? 'auflegen' : 'zurueck';
+    else art = w < 0.3 ? (lernt ? 'zurueck' : 'knie') : w < 0.68 ? 'schoss' : w < 0.85 ? 'ruhig' : 'zurueck';
+    s.art = art; s.bis = zeit + (art === 'zeigtAuf' ? 4.5 : 9 + wuerfel(s.nr, saat) * 15);
+  }
+  const a = SITZARTEN[s.art], g = neu || n.bild < 3 ? 1 : 1 - Math.exp(-dt * 2.6), eng = s.tisch ? THREE.MathUtils.clamp((s.tisch.ab - 0.1) / 0.2, 0.3, 1.35) : 1; // weit weg vom Tisch: weiter vorbeugen
+  const redend = f.redet && !a.wange ? 0.5 : 1;
+  s.neig += (a.neig * (a.neig > 0 ? eng : 1) * redend - s.neig) * g; s.gier += (a.gier * (saat > 3.14 ? 1 : -1) - s.gier) * g; s.roll += (a.roll - s.roll) * g;
+  for (const name of SITZKNOCHEN) { const bn = n.b[name]; if (bn) vonGrund(s, bn); }
+  const atem = 0.008 * Math.sin(zeit * 1.5 + saat * 4);
+  for (const [name, t] of [['spine_01', 0.4], ['spine_02', 0.35], ['spine_03', 0.25]] as const) dreheImModell(n.b[name], n.modell, q1.setFromEuler(tmpE.set((s.neig + atem) * t, s.gier * t, s.roll * t, 'YXZ')));
+  if (!a.blick || !s.tisch || f.redet) return null;
+  const w = f.gruppe.rotation.y, v = s.tisch.ab + a.blick[1]; return tmpW.set(o.x - Math.sin(w) * v + Math.cos(w) * a.blick[0], s.tisch.y, o.z - Math.cos(w) * v - Math.sin(w) * a.blick[0]);
+}
+/** Zweiter Teil: Hände. Nach der Blickführung, damit die Hand an der Wange bleibt. */
+function sitzHaende(f: Figur, n: Neu, dt: number, zeit: number) {
+  const s = n.sitzend; if (!s) return;
+  const a = SITZARTEN[s.art], o = f.gruppe.position, r = f.gruppe.rotation.y, F = new THREE.Vector3(-Math.sin(r), 0, -Math.cos(r)), R = new THREE.Vector3(Math.cos(r), 0, -Math.sin(r));
+  const ri = (v: number[]) => new THREE.Vector3().addScaledVector(R, v[0]).addScaledVector(Y, v[1]).addScaledVector(F, v[2]);
+  const weit = s.tisch ? Math.max(s.tisch.ab, 0.2) : 0, unten = s.tisch ? s.tisch.y : o.y + alt.SITZ; let bereit = false;
+  const seiten = ['_l', '_r'] as const;
+  for (let i = 0; i < 2; i++) {
+    const L = i ? a.r : a.l, soll = L && !(f.redet && i && !a.wange) && f.winkt === undefined ? 1 : 0, war = s.m[i];
+    s.m[i] += (soll - war) * (n.bild < 3 ? 1 : 1 - Math.exp(-dt * 3.4)); if (L) for (let j = 0; j < 3; j++) s.hand[i][j] += (L[0][j] - s.hand[i][j]) * (war < 0.05 ? 1 : 1 - Math.exp(-dt * 4)); // die Hand wandert, statt zu springen
+    if (s.m[i] < 0.01) continue; if (!bereit) { f.gruppe.updateMatrixWorld(true); bereit = true; }
+    const lage = L ?? (i ? SITZARTEN[s.tisch ? 'auflegen' : 'schoss'].r! : SITZARTEN[s.tisch ? 'auflegen' : 'schoss'].l!), h = s.hand[i], m = s.m[i] * s.m[i] * (3 - 2 * s.m[i]);
+    const ziel = new THREE.Vector3(o.x, unten, o.z).add(ri([h[0], h[1] + 0.09 * Math.sin(Math.PI * m), h[2] + weit]));
+    if (a.wange && i) { const kopf = n.b.Head; ziel.setFromMatrixPosition(kopf.matrixWorld).addScaledVector(R, 0.075).addScaledVector(F, 0.07).addScaledVector(Y, -0.055); }
+    if (a.schreibt && i) { // Zeile für Zeile: kleine Bögen nach rechts, dann zurück
+      const t = zeit * 0.24 + n.takt0, zeile = t % 1, halt = Math.sin(t * 2.1) > 0.75; ziel.addScaledVector(R, (Math.min(zeile / 0.88, (1 - zeile) / 0.12) - 0.5) * 0.09).addScaledVector(F, -0.012 * (Math.floor(t) % 4));
+      if (!halt) ziel.addScaledVector(F, 0.005 * Math.sin(zeit * 17 + n.takt0)).addScaledVector(Y, 0.003 * Math.sin(zeit * 11));
+    }
+    armZu(n, seiten[i], ri(lage[1]), ri(lage[2]), ziel, ri(lage[3]), m);
+  }
+  // Stift in der Schreibhand
+  const zeigt = !!a.schreibt && s.m[1] > 0.6 && n.abstand < 12;
+  if (zeigt && !s.stift) {
+    stiftForm ??= new THREE.CylinderGeometry(0.0038, 0.0016, 0.145, 7); stiftFarbe ??= belege(new THREE.MeshLambertMaterial({ color: 0x24418f }), { art: 'beide', stoff: null });
+    s.stift = new THREE.Mesh(stiftForm, stiftFarbe); s.stift.matrixAutoUpdate = false; f.gruppe.add(s.stift);
+  }
+  if (s.stift) {
+    s.stift.visible = zeigt;
+    if (zeigt) { const ha = n.b.hand_r; ha.updateWorldMatrix(false, true); A.setFromMatrixPosition(n.b.index_01_r.matrixWorld); B.setFromMatrixPosition(ha.matrixWorld);
+      const vorn = ri([-0.4, 0, 0.9]).normalize(), spitze = A.clone().addScaledVector(vorn, 0.055); spitze.y = unten + 0.002; const oben = ri([0.42, 0.8, -0.42]).normalize();
+      s.stift.matrix.copy(f.gruppe.matrixWorld).invert().multiply(new THREE.Matrix4().compose(spitze.addScaledVector(oben, 0.0725), q1.setFromUnitVectors(Y, oben), tmpV.set(1, 1, 1))); s.stift.matrixWorldNeedsUpdate = true; }
   }
 }
 

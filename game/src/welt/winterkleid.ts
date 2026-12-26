@@ -47,7 +47,7 @@ const kante = (l: Leib, z: number) => { const s = l.schaedel, m = (s.vorn + s.hi
 /** Macht aus dem gefärbten Körper die Winterfassung. bereich(i) nennt den Stoff des Eckpunkts, die Farben stehen schon in color. */
 export function winterjacke(g: THREE.BufferGeometry, l: Leib, bereich: (i: number) => string, jacke: Ton) {
   const alt = g.getAttribute('position'), nor = g.getAttribute('normal'), si = g.getAttribute('skinIndex'), sw = g.getAttribute('skinWeight'), col = g.getAttribute('color'), n = alt.count, pos = new Float32Array(n * 3), v = new THREE.Vector3(), m = l.raum.getMaxScaleOnAxis();
-  const art = l.namen.map((x) => (/^(upperarm|lowerarm|clavicle)/.test(x) ? 1 : /^(hand|index|middle|ring|pinky|thumb)/.test(x) ? 2 : 0)), ss = THREE.MathUtils.smoothstep;
+  const zurueck = l.raum.clone().invert(), art = l.namen.map((x) => (/^(upperarm|lowerarm|clavicle)/.test(x) ? 1 : /^(hand|index|middle|ring|pinky|thumb)/.test(x) ? 2 : 0)), ss = THREE.MathUtils.smoothstep;
   for (let i = 0; i < n; i++) {
     let arm = 0, hand = 0; for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k), a = art[si.getComponent(i, k)]; if (a === 1) arm += w; else if (a === 2) hand += w; }
     const b = bereich(i); let d = 0;
@@ -55,6 +55,11 @@ export function winterjacke(g: THREE.BufferGeometry, l: Leib, bereich: (i: numbe
     else if (b === 'haut' && arm + hand > 0.5) { d = 0.017 * (1 - ss(hand, 0.05, 0.6)); if (hand < 0.42) col.setXYZ(i, jacke[0] / 255, jacke[1] / 255, jacke[2] / 255); }
     else if (b === 'haut') {
       if (v.fromBufferAttribute(alt, i).applyMatrix4(l.raum).y < l.auge - 0.15) { d = 0.004; col.setXYZ(i, jacke[0] / 255, jacke[1] / 255, jacke[2] / 255); } // Ausschnitt geschlossen
+    }
+    if (b === 'riemen') { // die Riemen liegen über der dicken Jacke: vom Rumpf weg nach außen, an der Schulter nach oben
+      let fest = 0; for (let k = 0; k < 4; k++) if (l.namen[si.getComponent(i, k)] === 'Sack') fest += sw.getComponent(i, k);
+      v.fromBufferAttribute(alt, i).applyMatrix4(l.raum); const q = new THREE.Vector3(v.x * 0.35, v.y - Math.min(v.y, l.auge - 0.36), v.z).normalize().multiplyScalar(0.0125 * (1 - fest));
+      v.add(q).applyMatrix4(zurueck); pos[i * 3] = v.x; pos[i * 3 + 1] = v.y; pos[i * 3 + 2] = v.z; continue;
     }
     d /= m; pos[i * 3] = alt.getX(i) + nor.getX(i) * d; pos[i * 3 + 1] = alt.getY(i) + nor.getY(i) * d; pos[i * 3 + 2] = alt.getZ(i) + nor.getZ(i) * d;
   }

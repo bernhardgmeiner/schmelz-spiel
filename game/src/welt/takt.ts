@@ -260,6 +260,7 @@ export class Takt {
     else if ((this.bild + s.nr) % (d2 > 9 * 9 ? 3 : 2) && p.tun !== 'ball') return;
     this.schaue(s, p, dt * (p.tun === 'ball' ? 1 : 2), nah);
     if (!p.sitz && p.tun !== 'ball') { const w = Math.atan2(Math.sin(p.n - f.gruppe.rotation.y), Math.cos(p.n - f.gruppe.rotation.y)); if (f.blick === s.blick || f.blick === undefined) f.gruppe.rotation.y += w * 0.06; }
+    f.lernt = p.tun === 'lernt';
     if (p.sitz) sitze(f, zeit, p.beine); else bewege(f, 0, 0, zeit);
   }
   /** Aus der Klasse hinaus zum Platz oder am Ende der Pause wieder zurück */

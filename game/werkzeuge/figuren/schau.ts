@@ -34,6 +34,7 @@ const schau = {
     }
     return f.neu ? { tempo: f.neu.tempo, gew: Object.fromEntries(Object.entries(f.neu.gew).filter(([, g]) => g > 0.01).map(([a, g]) => [a, +g.toFixed(2)])), takt: f.neu.takt } : null;
   },
+  rendern: () => r.render(s, k),
   bild(i: number, art = 'vorne', ab = 3.4, hoch = 0) {
     const f = fig[i], p = f.gruppe.position, w = f.gruppe.rotation.y, vor = new THREE.Vector3(-Math.sin(w), 0, -Math.cos(w)), re = new THREE.Vector3(Math.cos(w), 0, -Math.sin(w));
     const h = (f.neu?.k.info.groesse ?? 1.7) * f.gruppe.scale.y, ziel = new THREE.Vector3(p.x, p.y + h * 0.52 + hoch, p.z);

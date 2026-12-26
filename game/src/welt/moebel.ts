@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Bauer, bildflaeche, NICHT_DRAUF, SCHRIFT, type BauOpt } from './bauer';
 import { BODEN, RH } from './masse';
-import { merke } from './stellen';
+import { merke, TISCHE } from './stellen';
 import { ortZahl, stelleScan } from './scans';
 import { belege } from './stoffe';
 
@@ -213,6 +213,7 @@ export function stuhl(b: Bauer, x: number, y: number, z: number, d: number, farb
 
 /** Schultisch auf Kufen- oder Vierfußgestell. */
 export function tisch(b: Bauer, x: number, y: number, z: number, br: number, t: number, platte: number, bein: number = F.STAHL, h = 0.74, kufen = false, d = 0) {
+  TISCHE.push({ x, y: y + h, z, br, t, d });
   const p = lokal(x, y, z, d), holz = platte === F.ERLE || platte === F.BUCHE || platte === 0x8a5a38;
   b.box(x, y + h - 0.03, z, br, 0.03, t, platte, { ...deko, drehung: d, stoff: holz ? 'holz' : 'glatt', rund: 0.008 });
   for (const s of [-1, 1]) {

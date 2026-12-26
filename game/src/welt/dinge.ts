@@ -6,14 +6,16 @@ import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferG
 import { bildSpaeter, zaehme, type Bauer, type BauOpt } from './bauer';
 import { beleuchte, gemeinsam } from './stoffe';
 
-type P = [number, number, number];
+export type P = [number, number, number];
 const V = (p: P) => new THREE.Vector3(...p);
-class Ding {
+/** Farbe je Eckpunkt aus der Lage vor dem Einbau */
+export type Farbwahl = number | ((x: number, y: number, z: number) => THREE.Color);
+export class Ding {
   private teile: THREE.BufferGeometry[] = [];
-  teil(g: THREE.BufferGeometry, farbe: number, ort: P = [0, 0, 0], dreh: P = [0, 0, 0], mass: P = [1, 1, 1]) {
-    let q = g.index ? g.clone() : mergeVertices(g.clone()); q.applyMatrix4(new THREE.Matrix4().compose(V(ort), new THREE.Quaternion().setFromEuler(new THREE.Euler(...dreh)), V(mass)));
+  teil(g: THREE.BufferGeometry, farbe: Farbwahl, ort: P = [0, 0, 0], dreh: P = [0, 0, 0], mass: P = [1, 1, 1]) {
+    const q = g.index ? g.clone() : mergeVertices(g.clone()), wahl = typeof farbe === 'function' ? Array.from({ length: q.getAttribute('position').count }, (_, i) => zaehme((farbe as (x: number, y: number, z: number) => THREE.Color)(q.getAttribute('position').getX(i), q.getAttribute('position').getY(i), q.getAttribute('position').getZ(i)))) : null; q.applyMatrix4(new THREE.Matrix4().compose(V(ort), new THREE.Quaternion().setFromEuler(new THREE.Euler(...dreh)), V(mass)));
     for (const n of Object.keys(q.attributes)) if (n !== 'position' && n !== 'normal') q.deleteAttribute(n);
-    const n = q.getAttribute('position').count, c = zaehme(new THREE.Color(farbe)), f = new Float32Array(n * 3); for (let i = 0; i < n; i++) { f[i * 3] = c.r; f[i * 3 + 1] = c.g; f[i * 3 + 2] = c.b; }
+    const n = q.getAttribute('position').count, eins = wahl ? null : zaehme(new THREE.Color(farbe as number)), f = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const c = eins ?? wahl![i]; f[i * 3] = c.r; f[i * 3 + 1] = c.g; f[i * 3 + 2] = c.b; }
     q.setAttribute('color', new THREE.BufferAttribute(f, 3)); this.teile.push(q); return this;
   }
   rohr(a: P, e: P, r: number, farbe: number, seiten = 10, r2 = r) {
@@ -24,7 +26,7 @@ class Ding {
   dreh(profil: [number, number][], farbe: number, ort: P = [0, 0, 0], seiten = 32, neig: P = [0, 0, 0]) { return this.teil(new THREE.LatheGeometry(profil.map(([r, h]) => new THREE.Vector2(r, h)), seiten), farbe, ort, neig); }
   fertig() { const g = mergeGeometries(this.teile)!, farben = g.getAttribute('color').array as Float32Array; return { g, farben }; }
 }
-const setze = (b: Bauer, d: { g: THREE.BufferGeometry; farben: Float32Array }, x: number, y: number, z: number, w = 0, opt: BauOpt = {}, weite: '' | 'nah' | 'fern' = '') =>
+export const setze = (b: Bauer, d: { g: THREE.BufferGeometry; farben: Float32Array }, x: number, y: number, z: number, w = 0, opt: BauOpt = {}, weite: '' | 'nah' | 'fern' = '') =>
   b.form(d.g, new THREE.Matrix4().makeRotationY(w).setPosition(x, y, z), 0xffffff, { kollision: false, verlauf: false, ...opt, farben: d.farben }, weite);
 
 const SCHWARZ = 0x1d2024, GUMMI = 0x26282b, SILBER = 0xb9bec2, CHROM = 0xd2d6d8;

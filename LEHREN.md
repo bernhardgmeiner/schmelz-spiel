@@ -135,3 +135,8 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Der Schulgarten liegt auf einer Straße der offenen Karte. `boden.ts` legt dort das gespiegelte Luftbild der Wiese darüber, eine einfarbige Fläche gab eine sichtbare Kante.
 - Tests, die Module mit `import('/src/…')` holen, bekommen nach Änderungen eine zweite Kopie: vorher den Entwicklungsserver neu starten.
 - Bildzeiten nur im Wechsel mit der alten Fassung vergleichen, der Rechner schwankt um mehrere Millisekunden.
+
+## Geräte und Schulgarten (3.20)
+- `welt/geraete.ts` baut Buffet, Kassa, Kaffeemaschine, Kopierer, Wuzzler, Schlagzeug, Skelett, Spinde, Kühlschrank, Glashaus, Gerätehütte, Kompost, Lattenzaun und Wartehaus. Gleiche Dinge entstehen nur einmal (`einmal`).
+- Drehkörper (`dreh`): Die Punkte müssen unten beginnen und außen hinauf nach innen laufen. Umgekehrt sieht man durch die Fläche hindurch (Trommelfelle, Becken).
+- Glas im Haus braucht dunkle Eckfarben, sonst spiegelt es den hellen Himmel und Gebäck dahinter wird violett.

@@ -3,8 +3,9 @@
 
 import * as THREE from 'three';
 import { Bauer, bildSpaeter, pseudoZufall, schild, SCHRIFT } from './bauer';
+import { haeferl, kaffeemaschine, knochenmann, kopierer, kuehlschrank, schlagzeug } from './geraete';
 import { BODEN, GALERIE, OG2, RAUM_X } from './masse';
-import { computer, deko, F, kram, lautsprecher, licht, moebel, pflanze, projektor, raum, regal, rucksack, schriftzug, sofa, stuhl, tafel, tisch, uhr, waschplatz, type Haenge } from './moebel';
+import { computer, deko, F, kram, lautsprecher, moebel, pflanze, projektor, raum, regal, rucksack, schriftzug, sofa, stuhl, tafel, tisch, uhr, waschplatz, type Haenge } from './moebel';
 import { baueGlobus, erlenmeyer, mikroskop, reagenzglaeser } from './dinge';
 import { plakat, type Plakat } from './plakate';
 import { merke } from './stellen';
@@ -101,16 +102,7 @@ function labor(b: Bauer, haenge: Haenge) {
 
 function skelett(b: Bauer, x: number, y: number, z: number) {
   merke('skelett', x, y, z, 1.6);
-  const K = 0xece2c8; b.zylinder(x, y, z, 0.26, 0.29, 0.05, 0x2c3036, { kollision: true, seiten: 24 }); b.stab([x, y, z + 0.07], [x, y + 1.62, z + 0.07], 0.025, 0x8a9297, deko);
-  b.kugel(x, y + 1.7, z, 0.1, K, { ...deko, sy: 1.12, sz: 1.15, fein: 3 }); b.box(x, y + 1.58, z - 0.045, 0.1, 0.05, 0.09, K, { ...deko, rund: 0.02 });
-  for (const s of [-1, 1]) {
-    b.kugel(x + s * 0.036, y + 1.7, z - 0.095, 0.026, 0x1a1614, { ...deko, fein: 2 });
-    b.stab([x, y + 1.42, z], [x + s * 0.19, y + 1.44, z], 0.022, K, deko); b.stab([x + s * 0.19, y + 1.44, z], [x + s * 0.23, y + 1.12, z], 0.032, K, deko); b.stab([x + s * 0.225, y + 1.11, z], [x + s * 0.23, y + 0.84, z - 0.05], 0.022, K, deko); b.stab([x + s * 0.24, y + 1.11, z], [x + s * 0.25, y + 0.84, z - 0.04], 0.018, K, deko); b.box(x + s * 0.24, y + 0.7, z - 0.05, 0.06, 0.14, 0.025, K, { ...deko, rund: 0.01 });
-    b.stab([x + s * 0.08, y + 0.92, z], [x + s * 0.1, y + 0.5, z], 0.042, K, deko); b.stab([x + s * 0.1, y + 0.49, z], [x + s * 0.1, y + 0.1, z], 0.03, K, deko); b.box(x + s * 0.1, y + 0.06, z - 0.06, 0.07, 0.035, 0.2, K, { ...deko, rund: 0.014 }); b.kugel(x + s * 0.1, y + 0.5, z, 0.034, K, deko);
-  }
-  for (let i = 0; i < 9; i++) b.form(new THREE.TorusGeometry(0.1 + Math.sin((i + 2) * 0.3) * 0.04, 0.008, 6, 22), new THREE.Matrix4().makeRotationX(Math.PI / 2 + 0.14).scale(new THREE.Vector3(1.1, 0.8, 1)).setPosition(x, y + 1.42 - i * 0.034, z), K, deko);
-  for (let i = 0; i < 15; i++) b.box(x, y + 0.94 + i * 0.042, z + 0.03, 0.045, 0.03, 0.04, K, { ...deko, rund: 0.008 });
-  b.form(new THREE.TorusGeometry(0.105, 0.032, 8, 22), new THREE.Matrix4().makeRotationX(Math.PI / 2 - 0.35).setPosition(x, y + 0.93, z), K, deko);
+  knochenmann(b, x, y, z, -0.35);
 }
 
 // ---------- Musiksaal 52 ----------
@@ -134,13 +126,8 @@ function musiksaal(b: Bauer, haenge: Haenge) {
   b.box(fx, y + 0.42, 32.85, 0.72, 0.08, 0.34, 0x1c1d20, { ...deko, rund: 0.03, stoff: 'gewebe' }); for (const [q, w] of [[-0.3, -0.12], [0.3, -0.12], [-0.3, 0.12], [0.3, 0.12]]) b.stab([fx + q, y, 32.85 + w], [fx + q, y + 0.42, 32.85 + w], 0.035, LACK, deko);
   // Schlagzeug
   merke('schlagzeug', -19.6, y, 34.9, 0.8); merke('trommel', -14.75, y, 33.45, 0.8);
-  const dx = -19.6, dz = 35.2, ROT = 0xa3242e;
-  for (const [t, r, f] of [[0.42, 0.29, ROT], [0.44, 0.27, 0xf4f1e6]]) b.form(new THREE.CylinderGeometry(r, r, t, 34).rotateX(Math.PI / 2), new THREE.Matrix4().makeTranslation(dx, y + 0.31, dz), f, deko);
-  for (const s of [-1, 1]) b.form(new THREE.TorusGeometry(0.29, 0.016, 8, 36), new THREE.Matrix4().makeTranslation(dx, y + 0.31, dz + s * 0.2), 0xd5d9db, { ...deko, stoff: 'metall' });
-  for (const [ex, ez, r, h, hh] of [[-0.48, 0.24, 0.19, 0.42, 0.32], [0.5, 0.28, 0.18, 0.55, 0.14], [-0.18, 0.02, 0.14, 0.7, 0.2], [0.19, 0.02, 0.15, 0.7, 0.21]]) { b.zylinder(dx + ex, y + h, dz + ez, r, r, hh, ROT, { ...deko, seiten: 28 }); b.zylinder(dx + ex, y + h + hh, dz + ez, r * 1.02, r * 1.02, 0.015, 0xd5d9db, { ...deko, seiten: 28 }); b.zylinder(dx + ex, y + h + hh + 0.016, dz + ez, r * 0.95, r * 0.95, 0.004, 0xf6f4ec, { ...deko, seiten: 28 }); if (ez > 0.1) for (let k = 0; k < 3; k++) b.stab([dx + ex + Math.cos(k * 2.1) * r, y, dz + ez + Math.sin(k * 2.1) * r], [dx + ex + Math.cos(k * 2.1) * r * 0.9, y + h + 0.1, dz + ez + Math.sin(k * 2.1) * r * 0.9], 0.016, 0xc4cacc, deko); }
-  for (const [ex, ez, h, r] of [[-0.78, 0.05, 0.98, 0.18], [-0.62, -0.25, 1.25, 0.23], [0.72, -0.1, 1.2, 0.26]]) { b.stab([dx + ex, y, dz + ez], [dx + ex, y + h, dz + ez], 0.02, 0xc4cacc, deko); for (let k = 0; k < 3; k++) b.stab([dx + ex + Math.cos(k * 2.1) * 0.2, y, dz + ez + Math.sin(k * 2.1) * 0.2], [dx + ex, y + 0.25, dz + ez], 0.014, 0xc4cacc, deko); b.zylinder(dx + ex, y + h, dz + ez, 0.025, r, 0.022, 0xd4a83a, { ...deko, seiten: 34, kippX: 0.14, stoff: 'metall' }); }
-  b.zylinder(dx, y + 0.42, dz + 0.72, 0.17, 0.17, 0.07, 0x1c1d20, { ...deko, seiten: 22 }); b.stab([dx, y, dz + 0.72], [dx, y + 0.42, dz + 0.72], 0.035, 0xc4cacc, deko);
-  b.kollision(dx, y + 0.5, dz + 0.1, 1.7, 1, 1.2, undefined, true);
+  const dx = -19.6, dz = 35.2;
+  schlagzeug(b, dx, y, dz);
   for (const [x, z, f, h] of [[-14.55, 33.3, 0x6b2f1c, 0.76], [-14.95, 33.65, 0x8f4526, 0.76]]) { b.zylinder(x, y, z, 0.15, 0.11, h * 0.4, f, { ...deko, seiten: 26, stoff: 'holz' }); b.zylinder(x, y + h * 0.4, z, 0.14, 0.15, h * 0.6, f, { ...deko, seiten: 26, stoff: 'holz' }); b.zylinder(x, y + h, z, 0.145, 0.145, 0.03, 0xc4cacc, { ...deko, seiten: 26 }); b.zylinder(x, y + h + 0.03, z, 0.135, 0.135, 0.006, 0xeee4cc, { ...deko, seiten: 26 }); b.kollision(x, y + 0.4, z, 0.3, 0.8, 0.3, undefined, true); }
   // Gitarren an der Wand, darüber Lehrplakate
   gitarre(b, -17.0, y + 1.35, z1 - 0.09, 'klassisch', 0xc98840); gitarre(b, -17.7, y + 1.35, z1 - 0.09, 'klassisch', 0x9a5a2c); gitarre(b, -18.4, y + 1.35, z1 - 0.07, 'e', 0xb5202a); gitarre(b, -19.1, y + 1.3, z1 - 0.07, 'e', 0x17181b); gitarre(b, -20.5, y + 1.35, z1 - 0.07, 'e', 0xe9d9a8);
@@ -191,9 +178,9 @@ function lehrerzimmer(b: Bauer, haenge: Haenge) {
   for (let i = 0; i < 12; i++) for (let k = 0; k < 6; k++) { const x = 15.08 + i * 0.35, q = y + 0.9 + k * 0.215; b.box(x, q, z0 + 0.335, 0.31, 0.185, 0.01, 0x3a2c1e, deko); if (r() < 0.75) b.box(x, q + 0.004, z0 + 0.335, 0.24, 0.02 + r() * 0.07, 0.02, [0xfdfdfa, 0xf4e6b8, 0xdfeaf2][Math.floor(r() * 3)], deko); }
   // Kaffee-Ecke
   b.box(17.4, y, z1 - 0.3, 3.4, 0.88, 0.58, 0xe9e5da, { moebel: true }); b.box(17.4, y + 0.88, z1 - 0.3, 3.45, 0.04, 0.62, 0x4a4f55, { ...deko, rund: 0.01 });
-  b.box(16.2, y + 0.92, z1 - 0.3, 0.32, 0.42, 0.4, 0x1c1d20, { ...deko, rund: 0.03 }); b.box(16.2, y + 1.0, z1 - 0.51, 0.2, 0.012, 0.1, 0xc4cacc, deko); b.box(16.2, y + 1.24, z1 - 0.505, 0.12, 0.05, 0.01, 0x7fc4f0, licht);
-  for (let i = 0; i < 6; i++) b.zylinder(17.0 + (i % 3) * 0.13, y + 0.92, z1 - 0.38 + Math.floor(i / 3) * 0.13, 0.042, 0.036, 0.095, [0xf6f4ec, 0xd9643c, 0x3f77b5, 0xe4a93a, 0x3f8f6a, 0xf6f4ec][i], { ...deko, seiten: 16 });
-  b.box(20.3, y, z1 - 0.35, 0.65, 1.85, 0.62, 0xf3f3f0, { moebel: true, rund: 0.03 }); b.box(20.05, y + 1.0, z1 - 0.68, 0.03, 0.5, 0.03, F.ALU, deko); for (let i = 0; i < 5; i++) b.box(20.2 + (i % 2) * 0.2, y + 0.95 + i * 0.13, z1 - 0.665, 0.1, 0.1, 0.006, [0xf0b63a, 0xd94f70, 0xfdfdfa, 0x7fcfc6, 0xf4e08a][i], { ...deko, kippZ: i * 0.1 - 0.2 });
+  kaffeemaschine(b, 16.2, y + 0.92, z1 - 0.3, Math.PI);
+  for (let i = 0; i < 6; i++) haeferl(b, 17.0 + (i % 3) * 0.14, y + 0.92, z1 - 0.38 + Math.floor(i / 3) * 0.13, i * 1.9, [0xf1efe8, 0xbf5f3f, 0x44709f, 0xc9973c, 0x4b8267, 0xf1efe8][i]);
+  kuehlschrank(b, 20.3, y, z1 - 0.35, Math.PI);
   haenge(bildSpaeter(2.2, 1.2, (g, w, h) => { // Supplierplan ohne Namen
     g.fillStyle = '#fdfdf9'; g.fillRect(0, 0, w, h); g.fillStyle = '#24384c'; g.font = `800 ${h * 0.09}px ${SCHRIFT}`; g.fillText('Stundenplan', w * 0.04, h * 0.12); const p = ['#cfe3f2', '#f7dcae', '#d3ebcf', '#f3cdd3', '#e2d5f0', '#fdfdf9'];
     for (let i = 0; i < 16; i++) for (let k = 0; k < 9; k++) { g.fillStyle = p[(i * 7 + k * 3 + ((i * k) % 4)) % 6]; g.fillRect(w * (0.04 + i * 0.0575), h * (0.18 + k * 0.088), w * 0.053, h * 0.078); }
@@ -227,7 +214,7 @@ function sekretariat(b: Bauer, haenge: Haenge) {
   b.box(16.55, y + 1.095, 31.2, 0.2, 0.13, 0.3, 0xd8dcde, { ...deko, rund: 0.02 }); b.zylinder(16.5, y + 1.095, 32.4, 0.035, 0.05, 0.05, 0xc9a24a, { ...deko, seiten: 18 }); b.kugel(16.5, y + 1.16, 32.4, 0.035, 0xc9a24a, deko); for (let i = 0; i < 5; i++) b.box(16.55, y + 1.095 + i * 0.006, 33.2, 0.21, 0.005, 0.297, 0xfdfdfa, { ...deko, drehung: i * 0.05 });
   for (const z of [31.6, 34.4]) { tisch(b, 18.9, y, z, 0.8, 1.7, F.BUCHE, F.STAHL); computer(b, 19.0, y + 0.745, z, O); kram(b, 18.8, y + 0.745, z + 0.6, 4 + Math.round(z)); stuhl(b, 19.8, y, z, W, 0x2f5f96, 0x2a2d31); }
   for (let i = 0; i < 4; i++) { const z = 30.45 + i * 0.0, x = 17.6 + i * 0.86; b.box(x, y, z, 0.84, 1.95, 0.42, i % 2 ? 0xd9dee0 : 0xcfd5d8, { moebel: true, stoff: 'metall' }); for (let k = 0; k < 4; k++) { b.box(x, y + 0.28 + k * 0.46, z + 0.215, 0.78, 0.42, 0.012, 0xe4e8e9, deko); b.box(x, y + 0.5 + k * 0.46, z + 0.235, 0.14, 0.025, 0.025, 0x5b6167, deko); } }
-  regal(b, 18.8, y, z1 - 0.19, 3.6, 'x', false, 1.9, r, -1); b.box(15.5, y, z1 - 0.4, 0.75, 1.05, 0.65, 0xe8eaea, { moebel: true, rund: 0.03 }); b.box(15.5, y + 1.05, z1 - 0.4, 0.7, 0.1, 0.6, 0x34383e, { ...deko, rund: 0.03 }); b.box(15.35, y + 0.95, z1 - 0.74, 0.22, 0.12, 0.02, 0x6fb6e0, licht);
+  regal(b, 18.8, y, z1 - 0.19, 3.6, 'x', false, 1.9, r, -1); kopierer(b, 15.5, y, z1 - 0.4, Math.PI); b.kollision(15.5, y + 0.55, z1 - 0.4, 0.75, 1.1, 0.7, undefined, true);
   for (let i = 0; i < 3; i++) stuhl(b, 14.45, y, 30.6 + i * 0.6, O, 0x2f5f96, F.ALU);
   haenge(schild(['Bitte hier melden', 'Öffnungszeiten: vor und nach dem Unterricht'], 1.7, 0.42, '#e0633c'), 16.5, y + 2.75, z0 + 0.02); haenge(plakat('notruf'), 15.5, y + 1.95, z1 - 0.02, S); uhr(b, 17.2, y + 2.85, z1 - 0.05, S, 0.2); pflanze(b, 20.6, y, 36.0, 1.2);
 }

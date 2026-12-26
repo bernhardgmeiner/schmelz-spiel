@@ -1,0 +1,228 @@
+// Geräte und Kleinkram in den Räumen: Gebäck, Kaffeemaschine, Kassa, Kopierer, Wuzzler, Schlagzeug, Skelett. Gebaut wie in dinge.ts.
+
+import * as THREE from 'three';
+import type { Bauer, BauOpt } from './bauer';
+import { Ding, setze, type P } from './dinge';
+
+type Fertig = ReturnType<Ding['fertig']>;
+const lager = new Map<string, Fertig>(), einmal = (k: string, f: () => Ding) => { let r = lager.get(k); if (!r) lager.set(k, (r = f().fertig())); return r; };
+const DEKO: BauOpt = { kollision: false };
+const SCHWARZ = 0x1c1e21, CHROM = 0xa3aaae, DUNKEL = 0x34383d;
+/** Abgerundeter Quader, Bezugspunkt unten in der Mitte */
+const kasten = (b: number, h: number, t: number, r = 0.012) => { const s = new THREE.Shape(), e = Math.min(r, b / 2.1, t / 2.1), x = b / 2 - e, z = t / 2 - e, R = Math.max(0.004, Math.min(b, t) * 0.06); s.moveTo(-x + R, -z); s.lineTo(x - R, -z); s.quadraticCurveTo(x, -z, x, -z + R); s.lineTo(x, z - R); s.quadraticCurveTo(x, z, x - R, z); s.lineTo(-x + R, z); s.quadraticCurveTo(-x, z, -x, z - R); s.lineTo(-x, -z + R); s.quadraticCurveTo(-x, -z, -x + R, -z); return new THREE.ExtrudeGeometry(s, { depth: Math.max(0.0005, h - 2 * e), bevelSize: e, bevelThickness: e, bevelSegments: 2, curveSegments: 4 }).rotateX(Math.PI / 2).translate(0, h - e, 0); };
+
+/** Schlauch mit wechselnder Dicke, für Gebäck und Knochen. r(t) = Halbmesser, t von 0 bis 1 */
+function schlauch(linie: THREE.Curve<THREE.Vector3>, r: (t: number, w: number) => number, n: number, m: number, flach = 1) {
+  const f = linie.computeFrenetFrames(n), p: number[] = [], ix: number[] = [], o = new THREE.Vector3();
+  for (let i = 0; i <= n; i++) { const t = i / n; linie.getPointAt(t, o); for (let k = 0; k <= m; k++) { const w = (k / m) * Math.PI * 2, a = r(t, w), c = Math.cos(w) * a, s = Math.sin(w) * a * flach, N = f.normals[i], B = f.binormals[i]; p.push(o.x + N.x * c + B.x * s, o.y + N.y * c + B.y * s, o.z + N.z * c + B.z * s); } }
+  for (let i = 0; i < n; i++) for (let k = 0; k < m; k++) { const a = i * (m + 1) + k; ix.push(a, a + 1, a + m + 1, a + 1, a + m + 2, a + m + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); return g;
+}
+const mische = (a: number, b: number, t: number) => new THREE.Color(a).lerp(new THREE.Color(b), THREE.MathUtils.clamp(t, 0, 1));
+
+/** Kipferl: gerollter Teig in Halbmondform, die Wicklungen stufen sich, oben dunkler gebacken */
+const kipferl = () => einmal('kipferl', () => {
+  const bogen = new THREE.CatmullRomCurve3(Array.from({ length: 13 }, (_, i) => { const w = -0.12 + (i / 12) * 3.38; return new THREE.Vector3(Math.cos(w) * 0.056, 0.02, 0.022 - Math.sin(w) * 0.06); }));
+  const g = schlauch(bogen, (t, w) => { const e = Math.abs(t - 0.5) * 2, s = (e * 4.2) % 1; return (0.0235 * Math.pow(1 - Math.pow(e, 1.7), 0.7) + 0.0002) * (1 + 0.13 * (1 - s) * (1 - e * 0.5)) * (1 + 0.02 * Math.sin(w * 3 + t * 9)); }, 44, 14, 0.88);
+  return new Ding().teil(g, (x, y) => mische(0xd9a45c, 0xa8652a, (y - 0.012) / 0.04 + 0.15 * Math.sin(x * 160)), [0, 0, 0]);
+});
+const semmel = () => einmal('semmel', () => { const g = new THREE.SphereGeometry(1, 30, 16), p = g.getAttribute('position'); for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), w = Math.atan2(z, x) + (1 - Math.max(0, y)) * 0.9, k = y > 0 ? Math.pow(Math.abs(Math.sin(w * 2.5)), 0.35) : 1, f = 1 - (1 - k) * 0.2 * Math.min(1, y * 2); p.setXYZ(i, x * 0.052 * f, Math.max(-0.4, y) * 0.036 * f + 0.0145, z * 0.052 * f); } g.computeVertexNormals(); return new Ding().teil(g, (_, y) => mische(0xe2b873, 0xb97a37, (y - 0.01) / 0.035)); });
+const breze = () => einmal('breze', () => { const L: P[] = [[0.03, 0.014, 0.042], [0.018, 0.02, 0.02], [-0.018, 0.016, -0.006], [-0.052, 0.014, -0.022], [-0.074, 0.014, 0.0], [-0.062, 0.014, 0.036], [-0.02, 0.014, 0.056], [0, 0.014, 0.058]]; const pts = [...L, ...L.slice(0, -1).reverse().map(([x, y, z]) => [-x, y + 0.0, z] as P)].map((q) => new THREE.Vector3(q[0], q[1], -q[2])); const g = schlauch(new THREE.CatmullRomCurve3(pts), (t) => 0.0075 + 0.0065 * Math.pow(Math.sin(t * Math.PI), 1.6), 72, 10); const d = new Ding().teil(g, (_, y) => mische(0xb5703a, 0x7a3f1c, (y - 0.006) / 0.02)); for (let i = 0; i < 22; i++) { const w = i * 2.4, r = 0.045 + (i % 5) * 0.005; d.teil(new THREE.BoxGeometry(0.0026, 0.0022, 0.0026), 0xf6f2e8, [Math.cos(w) * r, 0.0275, -0.02 + Math.sin(w) * r * 0.62], [0, i, 0]); } return d; });
+export type Gebaeck = 'kipferl' | 'semmel' | 'breze';
+const backwerk = { kipferl, semmel, breze };
+/** Reihen von Gebäck, jedes Stück liegt etwas anders */
+export function gebaeck(b: Bauer, art: Gebaeck, x: number, y: number, z: number, spalten: number, reihen: number, dx = 0.15, dz = 0.12) {
+  const g = backwerk[art](); for (let i = 0; i < spalten; i++) for (let k = 0; k < reihen; k++) { const q = Math.sin(i * 12.9 + k * 78.2 + x * 7) * 43758.5, r = q - Math.floor(q); setze(b, g, x + (i - (spalten - 1) / 2) * dx + (r - 0.5) * 0.012, y, z + (k - (reihen - 1) / 2) * dz, (r - 0.5) * (art === 'semmel' ? 6 : 0.5)); }
+}
+/** Glasvitrine auf der Theke, Bedienseite offen (Richtung -z) */
+export function vitrine(b: Bauer, x: number, y: number, z: number, br: number, t = 0.42, h = 0.34) {
+  const d = new Ding(); d.teil(kasten(br, 0.02, t, 0.004), CHROM, [0, 0, 0]); for (const s of [-1, 1]) for (const q of [-1, 1]) d.rohr([s * (br / 2 - 0.012), 0.02, q * (t / 2 - 0.012)], [s * (br / 2 - 0.012), h, q * (t / 2 - 0.012)], 0.007, CHROM, 10); d.teil(new THREE.BoxGeometry(br - 0.05, 0.006, t - 0.08), 0xdfe5e6, [0, 0.175, -0.01]); setze(b, d.fertig(), x, y, z, 0, { stoff: 'metall' });
+  const g = new Ding(); g.teil(new THREE.BoxGeometry(br - 0.02, h - 0.02, 0.006), 0x6f6d66, [0, h / 2 + 0.01, t / 2 - 0.008]).teil(new THREE.BoxGeometry(br, 0.008, t), 0x6f6d66, [0, h, 0]); for (const s of [-1, 1]) g.teil(new THREE.BoxGeometry(0.006, h - 0.02, t - 0.02), 0x6f6d66, [s * (br / 2 - 0.006), h / 2 + 0.01, 0]); setze(b, g.fertig(), x, y, z, 0, { art: 'glas', schatten: false });
+}
+/** Kassa mit Tasten, Bildschirm Richtung -z, Kundenanzeige Richtung +z */
+export function kassa(b: Bauer, x: number, y: number, z: number) {
+  const d = new Ding().teil(kasten(0.36, 0.09, 0.36), 0x3a3e43).teil(new THREE.BoxGeometry(0.31, 0.004, 0.002), 0x15171a, [0, 0.048, 0.181]).rohr([0, 0.085, -0.02], [0, 0.17, -0.02], 0.018, DUNKEL, 14);
+  d.teil(kasten(0.3, 0.2, 0.026, 0.008), SCHWARZ, [0, 0.16, -0.02], [0.28, 0, 0]).teil(new THREE.BoxGeometry(0.16, 0.05, 0.02), SCHWARZ, [0, 0.3, 0.075], [-0.15, 0, 0]);
+  setze(b, d.fertig(), x, y, z); setze(b, new Ding().teil(new THREE.BoxGeometry(0.13, 0.026, 0.002), 0x8fe0c0, [0, 0.302, 0.0862], [-0.15, 0, 0]).fertig(), x, y, z, 0, { art: 'leucht', schatten: false });
+}
+/** Kaffeevollautomat, Vorderseite Richtung +z (dreh für andere) */
+export function kaffeemaschine(b: Bauer, x: number, y: number, z: number, dreh = 0) {
+  setze(b, einmal('kaffee', () => {
+    const d = new Ding(); d.teil(kasten(0.3, 0.05, 0.42), DUNKEL).teil(kasten(0.3, 0.36, 0.25), SCHWARZ, [0, 0.05, -0.085]).teil(kasten(0.3, 0.13, 0.41), SCHWARZ, [0, 0.285, -0.005]);
+    d.teil(new THREE.BoxGeometry(0.24, 0.006, 0.15), 0x7f868a, [0, 0.052, 0.115]); for (let i = 0; i < 11; i++) d.teil(new THREE.BoxGeometry(0.009, 0.004, 0.13), SCHWARZ, [-0.1 + i * 0.02, 0.056, 0.115]);
+    d.teil(kasten(0.1, 0.075, 0.07, 0.01), 0x54595d, [0, 0.205, 0.075]); for (const s of [-1, 1]) d.rohr([s * 0.02, 0.21, 0.085], [s * 0.02, 0.18, 0.085], 0.007, CHROM, 12); d.bogen([[0.11, 0.285, 0.12], [0.118, 0.23, 0.13], [0.112, 0.15, 0.135]], 0.006, CHROM, 10, 10).rohr([0.112, 0.165, 0.1345], [0.1115, 0.142, 0.1352], 0.0085, SCHWARZ, 12);
+    d.dreh([[0.075, 0.0], [0.085, 0.06], [0.083, 0.062], [0.073, 0.004], [0, 0.004]], 0x5a4030, [-0.04, 0.414, -0.09], 28).dreh([[0.087, 0.06], [0.088, 0.068], [0, 0.074]], DUNKEL, [-0.04, 0.414, -0.09], 28); d.teil(new THREE.CylinderGeometry(0.02, 0.022, 0.02, 24), CHROM, [0.095, 0.35, 0.206], [Math.PI / 2, 0, 0]);
+    d.dreh([[0, 0.002], [0.026, 0.002], [0.034, 0.014], [0.039, 0.06], [0.0365, 0.06], [0.031, 0.016], [0, 0.012]], 0xf4f2ec, [0, 0.058, 0.085], 26).teil(new THREE.CylinderGeometry(0.0365, 0.0365, 0.002, 24), 0x5c3a22, [0, 0.107, 0.085]).teil(new THREE.TorusGeometry(0.017, 0.0045, 8, 16, Math.PI), 0xf4f2ec, [0.037, 0.09, 0.085], [0, 0, -Math.PI / 2]);
+    return d;
+  }), x, y, z, dreh);
+  setze(b, einmal('kaffeeAnzeige', () => new Ding().teil(new THREE.BoxGeometry(0.105, 0.05, 0.002), 0x9fc4d4, [-0.045, 0.35, 0.2008])), x, y, z, dreh, { art: 'leucht', schatten: false });
+}
+/** Büro-Kopierer mit Papierladen, Ausgabefach, Vorlageneinzug und Bedienfeld. Vorderseite Richtung +z */
+export function kopierer(b: Bauer, x: number, y: number, z: number, dreh = 0) {
+  const HELL = 0xdcdedd, GRAU = 0x8d9497, d = new Ding(); for (const s of [-1, 1]) for (const q of [-1, 1]) d.teil(new THREE.CylinderGeometry(0.025, 0.025, 0.02, 14), SCHWARZ, [s * 0.25, 0.026, q * 0.22], [0, 0, Math.PI / 2]);
+  d.teil(kasten(0.62, 0.6, 0.6, 0.012), HELL, [0, 0.045, 0]); for (let i = 0; i < 4; i++) { const h = [0.2, 0.13, 0.105, 0.105][i], y0 = [0.055, 0.265, 0.405, 0.52][i]; d.teil(kasten(0.6, h, 0.02, 0.005), i ? 0xe6e8e7 : 0xd2d5d5, [0, y0, 0.302]).teil(new THREE.BoxGeometry(0.17, 0.02, 0.006), 0x4a4f54, [0, y0 + h - 0.028, 0.312]).teil(new THREE.BoxGeometry(0.03, 0.02, 0.002), GRAU, [0.24, y0 + h - 0.03, 0.3125]); }
+  d.teil(new THREE.BoxGeometry(0.12, 0.2, 0.56), HELL, [-0.249, 0.745, -0.02]).teil(new THREE.BoxGeometry(0.6, 0.2, 0.05), GRAU, [0, 0.745, -0.27]).teil(new THREE.BoxGeometry(0.44, 0.008, 0.5), GRAU, [0.05, 0.665, 0], [0, 0, 0.12]); for (let i = 0; i < 4; i++) d.teil(new THREE.BoxGeometry(0.297, 0.0014, 0.21), 0xfbfbf8, [0.055, 0.677 + i * 0.0018, 0.05], [0, i * 0.02 - 0.03, 0.12]);
+  d.teil(kasten(0.64, 0.12, 0.6, 0.014), HELL, [0, 0.84, 0]).teil(kasten(0.6, 0.05, 0.52, 0.012), 0xcfd2d2, [0, 0.962, -0.02]).teil(kasten(0.3, 0.075, 0.46, 0.016), DUNKEL, [-0.14, 1.008, -0.02]).teil(new THREE.BoxGeometry(0.3, 0.006, 0.26), 0xc4c8c9, [0.13, 1.055, -0.02], [0, 0, 0.3]); for (let i = 0; i < 5; i++) d.teil(new THREE.BoxGeometry(0.29, 0.0014, 0.21), 0xfbfbf8, [0.128, 1.0615 + i * 0.0016, -0.02], [0, i * 0.012, 0.3]);
+  d.teil(kasten(0.36, 0.035, 0.17, 0.008), DUNKEL, [0.12, 0.9, 0.36], [0.42, 0, 0]); d.teil(new THREE.CylinderGeometry(0.014, 0.014, 0.006, 20), 0x4fae6a, [0.262, 0.94, 0.375], [0.42, 0, 0]); for (let i = 0; i < 6; i++) d.teil(new THREE.BoxGeometry(0.014, 0.005, 0.012), 0xaab0b3, [0.2 + (i % 2) * 0.02, 0.944 - Math.floor(i / 2) * 0.008, 0.352 + Math.floor(i / 2) * 0.018], [0.42, 0, 0]);
+  setze(b, d.fertig(), x, y, z, dreh); setze(b, new Ding().teil(new THREE.BoxGeometry(0.2, 0.002, 0.11), 0xa9cfe0, [0.06, 0.9395, 0.3735], [0.42, 0, 0]).fertig(), x, y, z, dreh, { art: 'leucht', schatten: false });
+}
+
+/** Wuzzler (Tischfußball): Wanne mit Rand, Tore, Stangen mit Figuren und Griffen, Zählwerk */
+export function wuzzler(b: Bauer, x: number, y: number, z: number) {
+  const holz = new Ding(), H = 0x6f452a; for (const s of [-1, 1]) holz.teil(kasten(0.05, 0.32, 1.46, 0.008), H, [s * 0.375, 0.58, 0]).teil(kasten(0.7, 0.32, 0.05, 0.008), H, [0, 0.58, s * 0.705]); holz.teil(new THREE.BoxGeometry(0.72, 0.03, 1.4), H, [0, 0.6, 0]);
+  for (const s of [-1, 1]) for (const q of [-1, 1]) holz.teil(new THREE.CylinderGeometry(0.052, 0.036, 0.58, 4), 0x33261e, [s * 0.32, 0.31, q * 0.62], [0, Math.PI / 4, 0]); setze(b, holz.fertig(), x, y, z, 0, { stoff: 'holz' });
+  const d = new Ding(), B = 0.795; d.teil(new THREE.BoxGeometry(0.7, 0.012, 1.36), 0x3f7f4a, [0, B, 0]); const w = 0xe8efe6, linie = (bx: number, bz: number, l: number, t: number) => d.teil(new THREE.BoxGeometry(l, 0.0014, t), w, [bx, B + 0.0066, bz]);
+  linie(0, 0, 0.7, 0.007); d.teil(new THREE.RingGeometry(0.095, 0.102, 36), w, [0, B + 0.0074, 0], [-Math.PI / 2, 0, 0]); for (const s of [-1, 1]) { linie(0, s * 0.48, 0.36, 0.007); for (const q of [-1, 1]) linie(q * 0.18, s * 0.58, 0.007, 0.2); d.teil(new THREE.BoxGeometry(0.2, 0.085, 0.004), 0x121316, [0, B + 0.05, s * 0.6785]).teil(new THREE.BoxGeometry(0.035, 0.02, 0.05), SCHWARZ, [0, 0.592, s * 0.36]); d.rohr([-0.13, 0.925, s * 0.705], [0.13, 0.925, s * 0.705], 0.003, CHROM, 8); for (let i = 0; i < 10; i++) d.teil(new THREE.CylinderGeometry(0.0085, 0.0085, 0.013, 14), i < (s > 0 ? 4 : 7) ? 0xc23a30 : 0xe8e4d8, [(i < (s > 0 ? 4 : 7) ? -0.115 : -0.02) + i * 0.0145, 0.925, s * 0.705], [0, 0, Math.PI / 2]); d.rohr([0, 0.9, s * 0.705], [0, 0.925, s * 0.705], 0.004, CHROM, 8); }
+  for (const s of [-1, 1]) for (const q of [-1, 1]) d.teil(new THREE.CylinderGeometry(0.03, 0.036, 0.025, 20), SCHWARZ, [s * 0.32, 0.0125, q * 0.62]);
+  const N = [1, 2, 3, 5, 5, 3, 2, 1]; for (let k = 0; k < 8; k++) {
+    const q = -0.595 + k * 0.17, rot = [0, 1, 3, 5].includes(k), f = rot ? 0xb8332b : 0x2d5896, s = rot ? 1 : -1, SH = 0.925, neig = ((k * 37) % 7 - 3) * 0.11; d.rohr([-0.58, SH, q], [0.58, SH, q], 0.0078, CHROM, 12);
+    d.rohr([s * 0.56, SH, q], [s * 0.7, SH, q], 0.0165, SCHWARZ, 16, 0.0185).rohr([s * 0.7, SH, q], [s * 0.708, SH, q], 0.0185, SCHWARZ, 16, 0.012).rohr([-s * 0.58, SH, q], [-s * 0.592, SH, q], 0.011, SCHWARZ, 12); for (const e of [-1, 1]) d.rohr([e * 0.345, SH, q], [e * 0.41, SH, q], 0.0155, SCHWARZ, 14);
+    const n = N[k], ab = n === 5 ? 0.118 : n === 3 ? 0.18 : 0.24; for (let i = 0; i < n; i++) { const px = (i - (n - 1) / 2) * ab, c = Math.cos(neig), sn = Math.sin(neig), P = (yy: number, zz = 0): P => [px, SH + yy * c - zz * sn, q + yy * sn + zz * c], R: P = [neig, 0, 0];
+      d.teil(kasten(0.031, 0.05, 0.02, 0.006), f, P(-0.018), R).teil(new THREE.SphereGeometry(0.0125, 14, 10), 0xd8a884, P(0.045), R).teil(new THREE.SphereGeometry(0.0132, 14, 6, 0, 6.29, 0, 1.4), 0x2b2019, P(0.0465), R).teil(kasten(0.027, 0.05, 0.016, 0.004), 0xe9e6dc, P(-0.062), R).teil(kasten(0.024, 0.034, 0.021, 0.004), SCHWARZ, P(-0.094, 0.002), R).rohr([px - 0.022, SH, q], [px - 0.017, SH, q], 0.0125, SCHWARZ, 12).rohr([px + 0.017, SH, q], [px + 0.022, SH, q], 0.0125, SCHWARZ, 12); }
+  }
+  d.teil(new THREE.SphereGeometry(0.017, 16, 12), 0xf3efe2, [0.09, B + 0.023, 0.05]); setze(b, d.fertig(), x, y, z); b.kollision(x, y + 0.45, z, 0.8, 0.9, 1.46, undefined, true);
+}
+
+/** Schlagzeug: Kessel mit Spannreifen und Böckchen, Becken mit Kuppe, Hi-Hat, Fußmaschine, Hocker. Sitz auf der Seite +z */
+export function schlagzeug(b: Bauer, x: number, y: number, z: number, farbe = 0x8e2028) {
+  const d = new Ding(), m = new Ding(), FELL = 0xf1eee4, MESSING = 0xc49a45;
+  const kessel = (o: P, r: number, h: number, neig: P, boeck: number) => {
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(...neig)), an = (a: P): P => new THREE.Vector3(...a).applyQuaternion(q).add(new THREE.Vector3(...o)).toArray() as P;
+    d.dreh([[r, 0], [r, h]], farbe, o, 40, neig).dreh([[r * 0.99, h - 0.012], [r * 0.985, h - 0.002], [0, h - 0.002]], FELL, o, 40, neig).dreh([[0, 0.002], [r * 0.985, 0.002], [r * 0.99, 0.006]], FELL, o, 40, neig);
+    for (const e of [0.004, h - 0.004]) m.teil(new THREE.TorusGeometry(r + 0.006, 0.0065, 8, 44), CHROM, an([0, e, 0]), [neig[0] + Math.PI / 2, neig[1], neig[2]]);
+    for (let i = 0; i < boeck; i++) { const w = (i / boeck) * 6.283 + 0.3, c = Math.cos(w), s = Math.sin(w); m.rohr(an([c * (r + 0.011), 0.004, s * (r + 0.011)]), an([c * (r + 0.011), h - 0.002, s * (r + 0.011)]), 0.003, CHROM, 6).rohr(an([c * (r + 0.006), h * 0.38, s * (r + 0.006)]), an([c * (r + 0.006), h * 0.62, s * (r + 0.006)]), 0.0085, CHROM, 8); }
+  };
+  kessel([0, 0.3, -0.21], 0.28, 0.42, [Math.PI / 2, 0, 0], 8); // große Trommel, liegt
+  for (const s of [-1, 1]) m.rohr([s * 0.26, 0.24, -0.12], [s * 0.36, 0.01, -0.2], 0.009, CHROM, 10).teil(new THREE.SphereGeometry(0.014, 10, 8), SCHWARZ, [s * 0.36, 0.012, -0.2]);
+  m.rohr([0, 0.57, -0.04], [0, 0.72, -0.04], 0.012, CHROM, 12); for (const s of [-1, 1]) { m.rohr([0, 0.7, -0.04], [s * 0.06, 0.7, -0.03], 0.009, CHROM, 10); kessel([s * 0.175, 0.62, -0.06], s < 0 ? 0.13 : 0.15, 0.2, [0.32, 0, s * 0.06], 6); }
+  kessel([0.5, 0.29, 0.28], 0.195, 0.36, [0.04, 0, 0.03], 8); for (let i = 0; i < 3; i++) { const w = i * 2.094 + 0.5, c = Math.cos(w), s = Math.sin(w); m.rohr([0.5 + c * 0.215, 0.42, 0.28 + s * 0.215], [0.5 + c * 0.225, 0.02, 0.28 + s * 0.225], 0.0075, CHROM, 10).teil(new THREE.SphereGeometry(0.014, 10, 8), SCHWARZ, [0.5 + c * 0.225, 0.013, 0.28 + s * 0.225]); }
+  kessel([-0.34, 0.54, 0.36], 0.178, 0.14, [0.06, 0, -0.04], 8);
+  const staender = (o: P, h: number, r = 0.24) => { m.rohr([o[0], 0.1, o[2]], [o[0], h * 0.62, o[2]], 0.0125, CHROM, 12).rohr([o[0], h * 0.6, o[2]], [o[0], h, o[2]], 0.0085, CHROM, 12).rohr([o[0], h * 0.59, o[2]], [o[0], h * 0.62, o[2]], 0.018, DUNKEL, 14); for (let i = 0; i < 3; i++) { const w = i * 2.094 + 0.4, c = Math.cos(w), s = Math.sin(w); for (const u of [-0.007, 0.007]) m.rohr([o[0] + c * 0.012 - s * u, h > 0.6 ? 0.36 : 0.24, o[2] + s * 0.012 + c * u], [o[0] + c * r - s * u, 0.015, o[2] + s * r + c * u], 0.0045, CHROM, 6); m.rohr([o[0], 0.13, o[2]], [o[0] + c * r * 0.55, 0.17, o[2] + s * r * 0.55], 0.0045, CHROM, 6).teil(new THREE.SphereGeometry(0.014, 10, 8), SCHWARZ, [o[0] + c * r, 0.013, o[2] + s * r]); } };
+  const becken = (o: P, r: number, neig: P) => { m.dreh([[0.036, 0.0055], [r * 0.6, -0.0015], [r, -0.0135], [r, -0.012], [r * 0.6, 0.0], [0.036, 0.007], [0.03, 0.014], [0.012, 0.022], [0, 0.022]], MESSING, o, 52, neig); for (const k of [0.45, 0.62, 0.8]) m.teil(new THREE.TorusGeometry(r * k, 0.0009, 4, 48), 0x9a7632, [o[0], o[1] + 0.0035 - k * k * 0.012, o[2]], [neig[0] + Math.PI / 2, neig[1], neig[2]]); m.rohr([o[0], o[1] + 0.012, o[2]], [o[0], o[1] + 0.05, o[2]], 0.004, CHROM, 8).teil(new THREE.CylinderGeometry(0.014, 0.016, 0.012, 16), 0x3a3d42, [o[0], o[1] + 0.03, o[2]], neig); };
+  staender([-0.52, 0, 0.1], 0.86, 0.22); becken([-0.52, 0.86, 0.1], 0.178, [0, 0, 0]); m.dreh([[0, -0.03], [0.036, -0.018], [0.178, -0.002], [0.178, 0]], MESSING, [-0.52, 0.842, 0.1], 48); m.rohr([-0.52, 0.86, 0.1], [-0.52, 1.0, 0.1], 0.0035, CHROM, 8).teil(new THREE.BoxGeometry(0.085, 0.012, 0.25), DUNKEL, [-0.52, 0.055, 0.235], [0.3, 0, 0]);
+  staender([-0.5, 0, -0.3], 1.22); becken([-0.5, 1.22, -0.3], 0.205, [0.24, 0, -0.12]); staender([0.62, 0, -0.22], 1.12); becken([0.62, 1.12, -0.22], 0.255, [0.2, 0, 0.16]);
+  m.teil(new THREE.BoxGeometry(0.09, 0.01, 0.27), DUNKEL, [0.03, 0.05, 0.4], [0.24, 0, 0]).teil(new THREE.BoxGeometry(0.12, 0.012, 0.3), CHROM, [0.03, 0.01, 0.4]).rohr([-0.03, 0.02, 0.29], [-0.03, 0.17, 0.29], 0.007, CHROM, 8).rohr([0.09, 0.02, 0.29], [0.09, 0.17, 0.29], 0.007, CHROM, 8).rohr([-0.03, 0.165, 0.29], [0.09, 0.165, 0.29], 0.005, CHROM, 8).rohr([0.03, 0.165, 0.29], [0.03, 0.33, 0.33], 0.0035, CHROM, 8).teil(new THREE.CylinderGeometry(0.024, 0.024, 0.045, 18), 0xe9e4d8, [0.03, 0.335, 0.33], [1.35, 0, 0]);
+  d.dreh([[0, 0], [0.14, 0], [0.162, 0.012], [0.168, 0.04], [0.158, 0.062], [0.12, 0.072], [0, 0.068]], SCHWARZ, [0.02, 0.46, 0.74], 36); staender([0.02, 0, 0.74], 0.46, 0.23); d.rohr([-0.4, 0.692, 0.44], [-0.2, 0.7, 0.24], 0.0068, 0xd9b888, 10, 0.004).rohr([-0.37, 0.692, 0.48], [-0.26, 0.7, 0.21], 0.0068, 0xd9b888, 10, 0.004);
+  setze(b, d.fertig(), x, y, z); setze(b, m.fertig(), x, y, z, 0, { stoff: 'metall' }); b.kollision(x, y + 0.5, z + 0.1, 1.5, 1, 1.2, undefined, true);
+}
+
+/** Schulskelett am Ständer: Schädel mit Augenhöhlen und Zähnen, Rippenbogen bis zum Brustbein, Becken, Hand- und Fußknochen. Blick Richtung -z */
+export function knochenmann(b: Bauer, x: number, y: number, z: number, dreh = 0) {
+  const d = new Ding(), K = 0xe3d9bd, D = 0x2a2420; d.dreh([[0, 0], [0.27, 0], [0.285, 0.012], [0.28, 0.035], [0.05, 0.05], [0, 0.05]], DUNKEL, [0, 0, 0.03], 40).rohr([0, 0.04, 0.06], [0, 1.6, 0.06], 0.011, 0x8f979b, 12).rohr([0, 1.6, 0.06], [0, 1.79, 0.01], 0.006, 0x8f979b, 10);
+  const kn = (a: P, e: P, r: number, kopf = 1.7) => d.teil(schlauch(new THREE.LineCurve3(new THREE.Vector3(...a), new THREE.Vector3(...e)), (t) => r * (1 + (kopf - 1) * (Math.pow(Math.abs(t * 2 - 1), 7) + 0.12 * Math.abs(t * 2 - 1))), 18, 10), K).teil(new THREE.SphereGeometry(r * kopf * 1.04, 12, 9), K, a).teil(new THREE.SphereGeometry(r * kopf * 1.04, 12, 9), K, e);
+  const sg = new THREE.SphereGeometry(1, 36, 26), p = sg.getAttribute('position'); for (let i = 0; i < p.count; i++) { let sx = p.getX(i) * 0.074, sy = p.getY(i) * 0.082, sz = p.getZ(i) * 0.094; if (sy < 0) { const t = -sy / 0.082; sx *= 1 - 0.3 * t; if (sz < 0) sz *= 1 - 0.12 * t; } for (const s of [-1, 1]) { const e = Math.hypot(sx - s * 0.03, sy + 0.012); if (sz < 0) sz += 0.03 * Math.exp(-((e / 0.019) ** 4)); } if (sz < 0) sz += 0.018 * Math.exp(-((Math.hypot(sx * 1.6, sy + 0.047) / 0.012) ** 4)); p.setXYZ(i, sx, sy, sz); } sg.computeVertexNormals();
+  d.teil(sg, (a, h, c) => mische(K, D, c < -0.02 ? Math.max(...[-1, 1].map((s) => 1 - Math.hypot(a - s * 0.03, h + 0.012) / 0.019), 1 - Math.hypot(a * 1.6, h + 0.047) / 0.013) * 2.2 : 0), [0, 1.7, -0.005]);
+  for (const s of [-1, 1]) d.bogen([[s * 0.05, 1.672, -0.068], [s * 0.069, 1.67, -0.045], [s * 0.07, 1.672, -0.008]], 0.0055, K, 8, 7).bogen([[s * 0.057, 1.655, 0.002], [s * 0.052, 1.612, -0.022], [s * 0.026, 1.592, -0.07], [0, 1.589, -0.083]], 0.0095, K, 14, 8); d.teil(new THREE.SphereGeometry(1, 16, 10), K, [0, 1.637, -0.062], [0, 0, 0], [0.034, 0.018, 0.026]);
+  for (let i = 0; i < 10; i++) { const w = (i - 4.5) * 0.19, a = Math.sin(w) * 0.036, c = -0.05 - Math.cos(w) * 0.036; d.teil(new THREE.BoxGeometry(0.0062, 0.011, 0.005), 0xf4efe0, [a, 1.619, c], [0, -w, 0]).teil(new THREE.BoxGeometry(0.0058, 0.01, 0.005), 0xf4efe0, [a * 0.97, 1.6065, c + 0.002], [0, -w, 0]); }
+  const wirbel = (t: number): P => [0, 0.98 + t * 0.62, 0.012 + Math.sin(t * 5.2 + 0.5) * 0.018]; for (let i = 0; i < 23; i++) { const t = i / 22, r = 0.021 - t * 0.0085, o = wirbel(t); d.teil(new THREE.CylinderGeometry(r, r * 1.05, 0.02, 14), K, o).rohr([0, o[1], o[2] + r], [0, o[1] - 0.012, o[2] + r + 0.022], 0.004, K, 6, 0.0025); if (i < 17) d.rohr([-r - 0.016, o[1], o[2] + 0.012], [r + 0.016, o[1], o[2] + 0.012], 0.0035, K, 6); }
+  for (let i = 0; i < 12; i++) { const h = 1.455 - i * 0.0265, [, , wz] = wirbel((h - 0.98) / 0.62), br = [0.062, 0.088, 0.106, 0.118, 0.126, 0.131, 0.134, 0.134, 0.13, 0.122, 0.11, 0.092][i], ti = br * 0.82, ab = 0.035 + i * 0.006, frei = i > 9; for (const s of [-1, 1]) { const L: P[] = [[s * 0.018, h, wz + 0.012], [s * br * 0.62, h + 0.004, wz + 0.03], [s * br, h - ab * 0.45, wz - ti * 0.35]]; if (!frei) L.push([s * br * 0.86, h - ab * 0.95, wz - ti * 0.98], [s * 0.05, h - ab * (i > 6 ? 0.55 : 0.98) + (i > 6 ? 0.012 : 0), wz - ti * 1.18], [s * 0.014, Math.max(1.225, h - ab * 0.85), -0.098]); else L.push([s * br * 0.95, h - ab * 0.75, wz - ti * 0.7]); d.bogen(L, 0.0042, K, 18, 6); } }
+  d.teil(kasten(0.03, 0.17, 0.011, 0.004), K, [0, 1.235, -0.1], [-0.12, 0, 0]);
+  for (const s of [-1, 1]) {
+    d.bogen([[s * 0.012, 1.425, -0.095], [s * 0.07, 1.445, -0.085], [s * 0.13, 1.45, -0.03], [s * 0.172, 1.46, 0.005]], 0.0062, K, 12, 8); const sb = new THREE.Shape(); sb.moveTo(0, 0); sb.lineTo(0.09, 0.012); sb.lineTo(0.03, -0.13); sb.closePath(); d.teil(new THREE.ExtrudeGeometry(sb, { depth: 0.004, bevelSize: 0.003, bevelThickness: 0.002, bevelSegments: 1 }), K, [s * 0.085, 1.435, 0.075], [0.1, s > 0 ? -0.3 : Math.PI + 0.3, 0]);
+    const E: P = [s * 0.205, 1.15, 0.012], H: P = [s * 0.225, 0.9, -0.03]; kn([s * 0.178, 1.44, 0.008], E, 0.0105, 1.8); kn([E[0] - 0.012, E[1] - 0.012, E[2]], [H[0] - 0.013, H[1], H[2]], 0.0066, 1.55); kn([E[0] + 0.012, E[1] - 0.012, E[2]], [H[0] + 0.013, H[1], H[2]], 0.0062, 1.55);
+    for (let i = 0; i < 6; i++) d.teil(new THREE.SphereGeometry(0.0085, 8, 6), K, [H[0] + (i % 3 - 1) * 0.013, H[1] - 0.014 - Math.floor(i / 3) * 0.012, H[2] - 0.002]); for (let f = 0; f < 5; f++) { let q: P = [H[0] + (f - 2) * 0.0115, H[1] - 0.034, H[2] - 0.004]; for (const [k, l] of [0.052, 0.032, 0.021, 0.015].entries()) { if (f === (s > 0 ? 0 : 4) && k === 3) break; const e: P = [q[0] + (f - 2) * 0.0028, q[1] - l * (f === 2 ? 1 : 0.92), q[2] - 0.004 - k * 0.003]; kn(q, e, 0.0031, 1.4); q = e; } }
+    const hu: P = [s * 0.098, 0.925, -0.002], kn1: P = [s * 0.078, 0.5, -0.012], fu: P = [s * 0.08, 0.1, 0.012]; kn([s * 0.068, 0.945, -0.004], hu, 0.0095, 1.7); kn(hu, kn1, 0.0142, 1.85); kn([s * 0.074, 0.478, -0.01], fu, 0.0128, 1.75); kn([s * 0.103, 0.462, 0.004], [s * 0.1, 0.1, 0.014], 0.0055, 1.6); d.teil(new THREE.SphereGeometry(1, 14, 10), K, [s * 0.078, 0.5, -0.045], [0, 0, 0], [0.02, 0.023, 0.01]);
+    d.teil(new THREE.SphereGeometry(1, 14, 10), K, [s * 0.084, 0.076, 0.035], [0, 0, 0], [0.02, 0.02, 0.035]).teil(new THREE.SphereGeometry(1, 14, 10), K, [s * 0.084, 0.085, -0.012], [0, 0, 0], [0.024, 0.017, 0.032]); for (let f = 0; f < 5; f++) { let q: P = [s * 0.084 + (f - 2) * 0.0115, 0.076, -0.04]; for (const l of [0.062, 0.026, 0.015]) { const e: P = [q[0] + (f - 2) * 0.0028, Math.max(0.058, q[1] - 0.008), q[2] - l]; kn(q, e, 0.0042, 1.4); q = e; } }
+    const be = new THREE.SphereGeometry(1, 20, 14, 0, 6.29, 0, 1.9), bp = be.getAttribute('position'); for (let i = 0; i < bp.count; i++) { const a = bp.getX(i), h = bp.getY(i), c = bp.getZ(i); bp.setXYZ(i, a * 0.013 + s * 0.05 * h, h * 0.088, c * 0.066 * (0.75 + 0.35 * h)); } be.computeVertexNormals(); d.teil(be, K, [s * 0.062, 0.965, 0.01], [0, s * 0.5, 0]).teil(new THREE.TorusGeometry(0.031, 0.0095, 8, 20), K, [s * 0.047, 0.9, -0.022], [0.25, s * 0.7, 0]);
+  }
+  d.teil(new THREE.SphereGeometry(1, 16, 12), K, [0, 0.955, 0.045], [0.3, 0, 0], [0.042, 0.055, 0.014]).rohr([-0.025, 0.91, -0.045], [0.025, 0.91, -0.045], 0.011, K, 10);
+  setze(b, d.fertig(), x, y, z, dreh); b.kollisionRund(x, y, z, 0.28, 1.7);
+}
+
+/** Regentonne mit Sicken, Spannring und Hahn */
+export function regentonne(b: Bauer, x: number, z: number, winter: boolean) {
+  const d = new Ding(), G = 0x2f5e48, w: [number, number][] = [[0, 0.01], [0.33, 0.01], [0.345, 0.03]]; for (let i = 0; i <= 30; i++) { const t = i / 30, s = [0.24, 0.5, 0.76].reduce((a, q) => a + Math.exp(-(((t - q) / 0.022) ** 2)), 0); w.push([0.348 + 0.05 * Math.sin(t * Math.PI) + 0.014 * s, 0.04 + t * 0.9]); } w.push([0.375, 0.965], [0.38, 0.985], [0.366, 0.99], [0.352, 0.97], [0.35, 0.86], [0, 0.858]); d.dreh(w, G, [0, 0, 0], 48);
+  d.teil(new THREE.TorusGeometry(0.372, 0.012, 8, 48), SCHWARZ, [0, 0.96, 0], [Math.PI / 2, 0, 0]).rohr([-0.36, 0.2, 0], [-0.44, 0.2, 0], 0.014, 0xb08d4a, 12).rohr([-0.425, 0.205, 0], [-0.435, 0.15, 0], 0.011, 0xb08d4a, 12).rohr([-0.41, 0.2, 0], [-0.41, 0.24, 0], 0.005, 0xb08d4a, 8).teil(new THREE.BoxGeometry(0.012, 0.008, 0.055), 0xb23a30, [-0.41, 0.243, 0]); d.teil(new THREE.CircleGeometry(0.35, 40).rotateX(-Math.PI / 2), winter ? 0xdfe7ec : 0x24332f, [0, 0.9, 0]);
+  if (winter) d.dreh([[0.386, 0.985], [0.384, 1.0], [0.366, 1.012], [0.352, 0.988]], 0xeef2f6, [0, 0, 0], 40); setze(b, d.fertig(), x, 0, z); b.kollisionRund(x, 0, z, 0.42, 1.05);
+}
+
+const quader = (b: number, h: number, t: number) => new THREE.BoxGeometry(b, h, t);
+/** Vieleck in der Ebene x/y, dünn */
+const platte = (p: [number, number][], d = 0.006) => new THREE.ExtrudeGeometry(new THREE.Shape(p.map(([x, y]) => new THREE.Vector2(x, y))), { depth: d, bevelEnabled: false }).translate(0, 0, -d / 2);
+
+export const TISCHHOEHE = 1.08;
+/** Glashaus mit Aluprofilen, Sprossen, Lüftungsklappe, Schiebetür nach +x und Pflanztischen. Mitte (x, z), 5 x 6 m. Gibt die Stellplätze der Töpfe zurück */
+export function glashaus(b: Bauer, x: number, z: number, winter: boolean): [number, number][] {
+  const A = 0xb9c0c2, G = 0xd2e6e6, B = 2.45, L = 2.95, U = 0.4, T = 2.3, F = 3.35, d = new Ding(), g = new Ding(), dach = Math.atan2(F - T, B), dl = Math.hypot(F - T, B);
+  b.box(x, 0, z, 5, U, 6, 0xb5b0a6, { stoff: 'beton' }); b.box(x, U, z, 0.9, 0.006, 5.8, 0x8f8b82, { ...DEKO, stoff: 'beton' });
+  for (const s of [-1, 1]) {
+    d.teil(quader(0.07, 0.05, 2 * L + 0.07), A, [s * B, U + 0.025, 0]).teil(quader(0.07, 0.06, 2 * L + 0.07), A, [s * B, T, 0]).teil(quader(0.1, 0.07, 2 * L + 0.1), 0x9aa2a5, [s * (B + 0.07), T - 0.02, 0]).rohr([s * (B + 0.08), T - 0.04, L - 0.05], [s * (B + 0.08), U, L - 0.05], 0.022, 0x9aa2a5, 10);
+    for (let i = 0; i <= 10; i++) { const q = -L + i * (2 * L / 10), e = i % 10 === 0 ? 0.06 : 0.028; if (!(s > 0 && i === 5)) d.teil(quader(0.045, T - U, e), A, [s * B, (T + U) / 2, q]); d.teil(quader(dl, 0.045, e), A, [s * B / 2, (T + F) / 2, q], [0, 0, -s * dach]); }
+    d.teil(quader(0.04, 0.03, 2 * L), A, [s * B, 1.35, 0]); g.teil(quader(0.006, T - U, 2 * L), G, [s * B, (T + U) / 2, 0]).teil(quader(dl, 0.006, 2 * L), G, [s * B / 2, (T + F) / 2, 0], [0, 0, -s * dach]);
+    // Giebel
+    g.teil(platte([[-B, U], [B, U], [B, T], [0, F], [-B, T]]), G, [0, 0, s * L]); d.teil(quader(2 * B, 0.05, 0.06), A, [0, T, s * L]).teil(quader(2 * B, 0.05, 0.06), A, [0, U + 0.025, s * L]); for (let i = -3; i <= 3; i++) { const q = i * 0.7, h = F - Math.abs(q) * (F - T) / B - 0.02; d.teil(quader(i ? 0.028 : 0.05, h - U, 0.045), A, [q, (h + U) / 2, s * L]); }
+    d.teil(quader(0.05, 0.05, 0.05), SCHWARZ, [0, F + 0.06, s * L]);
+  }
+  d.teil(quader(0.12, 0.06, 2 * L + 0.1), A, [0, F + 0.02, 0]); d.teil(quader(1.0, 0.035, 0.03), A, [0.62, F - 0.05, -1.2], [0, 0, -0.12]).teil(quader(1.0, 0.035, 0.03), A, [0.62, F - 0.05, 0], [0, 0, -0.12]).teil(quader(0.03, 0.035, 1.2), A, [1.11, F - 0.11, -0.6]).rohr([1.09, F - 0.12, -0.6], [0.95, 2.93, -0.6], 0.008, 0x7d8589, 8); g.teil(quader(1.0, 0.006, 1.2), G, [0.62, F - 0.045, -0.6], [0, 0, -0.12]);
+  // Schiebetür
+  for (const q of [-0.55, 0, 0.55]) d.teil(quader(0.05, T - U, 0.06), 0x8f989c, [B + 0.05, (T + U) / 2, q]); for (const h of [U + 0.05, 1.2, T - 0.06]) d.teil(quader(0.05, 0.07, 1.12), 0x8f989c, [B + 0.05, h, 0]); d.teil(quader(0.06, 0.05, 2.4), 0x7d8589, [B + 0.07, T + 0.05, -0.55]).teil(quader(0.03, 0.22, 0.03), SCHWARZ, [B + 0.095, 1.35, 0.47]);
+  // Pflanztische mit Rost
+  for (const s of [-1, 1]) { const tx = s * 1.45; for (const q of [-2.6, 0, 2.6]) for (const e of [-0.42, 0.42]) d.teil(quader(0.04, TISCHHOEHE - U - 0.03, 0.04), 0x8f989c, [tx + e, (TISCHHOEHE + U) / 2, q]); for (const e of [-0.47, 0.47]) d.teil(quader(0.025, 0.09, 5.4), A, [tx + e, TISCHHOEHE + 0.01, 0]); d.teil(quader(0.94, 0.02, 5.4), 0x767d80, [tx, TISCHHOEHE - 0.02, 0]); }
+  // Gießkanne, Säcke, Anzuchtschalen
+  d.dreh([[0, 0], [0.13, 0], [0.135, 0.02], [0.125, 0.25], [0.115, 0.255], [0.11, 0.05], [0, 0.05]], 0x3f7d5b, [0.1, U, -2.2], 26).rohr([0.1, U + 0.07, -2.09], [0.1, U + 0.34, -1.82], 0.017, 0x3f7d5b, 12, 0.012).rohr([0.1, U + 0.335, -1.825], [0.1, U + 0.36, -1.79], 0.014, 0x3f7d5b, 14, 0.036).bogen([[0.1, U + 0.22, -2.1], [0.1, U + 0.37, -2.17], [0.1, U + 0.34, -2.34], [0.1, U + 0.1, -2.33]], 0.01, 0x3f7d5b, 14, 8);
+  for (let k = 0; k < 2; k++) { d.teil(kasten(0.52, 0.055, 0.34, 0.006), 0x24272a, [-1.45, TISCHHOEHE - 0.01, 2.3 - k * 0.42]).teil(quader(0.48, 0.004, 0.3), 0x4a3626, [-1.45, TISCHHOEHE + 0.045, 2.3 - k * 0.42]); for (let i = 0; i < 28; i++) for (const s of [-1, 1]) d.teil(new THREE.SphereGeometry(1, 6, 4), 0x6f9b45, [-1.45 - 0.2 + (i % 7) * 0.066 + s * 0.007, TISCHHOEHE + 0.068 + (i % 3) * 0.006, 2.3 - k * 0.42 - 0.11 + Math.floor(i / 7) * 0.073], [0, i, s * 0.5], [0.0085, 0.002, 0.005]); }
+  setze(b, d.fertig(), x, 0, z, 0, { stoff: 'metall' }); setze(b, g.fertig(), x, 0, z, 0, { art: 'glas', schatten: false }); b.kollision(x, 1.6, z, 5, 2.4, 6, undefined, true);
+  if (winter) for (const s of [-1, 1]) b.box(x + s * (B + 0.07), T + 0.012, z, 0.09, 0.03, 2 * L, 0xeef2f6, DEKO);
+  const o: [number, number][] = []; for (let i = 0; i < 12; i++) o.push([x + (i % 2 ? 1 : -1) * 1.45 + (i % 4 < 2 ? 0.2 : -0.2), z - 2.45 + Math.floor(i / 2) * (i % 2 ? 0.96 : 0.72)]); return o;
+}
+
+/** Gerätehütte mit Stülpschalung, Dachüberstand, Bretterdach, Tür mit Bändern und Fenster. Tür nach -x */
+export function geraetehuette(b: Bauer, x: number, z: number, winter: boolean) {
+  const h = new Ding(), HB = 1.8, HT = 1.5, H = 2.15, F = 2.95, w = Math.atan2(F - H, HB), N = 15, holz = (i: number) => [0x96694a, 0x8d6243, 0x9c7050, 0x875d40][(i * 7) % 4];
+  h.teil(quader(2 * HB - 0.05, H, 2 * HT - 0.05), 0x7b543a, [0, H / 2, 0]);
+  for (let i = 0; i < N; i++) { const y = 0.09 + (i + 0.5) * ((H - 0.09) / N); for (const s of [-1, 1]) { h.teil(quader(2 * HB + 0.02, H / N + 0.02, 0.02), holz(i), [0, y, s * HT], [s * 0.1, 0, 0]); h.teil(quader(0.02, H / N + 0.02, 2 * HT + 0.02), holz(i + 1), [s * HB, y, 0], [0, 0, -s * 0.1]); } }
+  for (const s of [-1, 1]) { h.teil(platte([[-HB, H - 0.02], [HB, H - 0.02], [0, F]], 0.04), 0x8d6243, [0, 0, s * (HT - 0.01)]); for (let i = -7; i <= 7; i++) { const q = i * 0.235, t = (F - H) * (1 - Math.abs(q) / HB); if (t > 0.05) h.teil(quader(0.045, t, 0.018), 0x7b543a, [q, H + t / 2, s * (HT + 0.015)]); } }
+  for (const s of [-1, 1]) for (const q of [-1, 1]) h.teil(quader(0.1, H, 0.1), 0x6f4a32, [s * (HB + 0.01), H / 2, q * (HT + 0.01)]);
+  // Tür
+  const X = -HB - 0.035; h.teil(quader(0.05, 2.02, 1.06), 0x6f4a32, [X + 0.012, 1.04, 0]); for (let i = 0; i < 7; i++) h.teil(quader(0.03, 1.92, 0.128), i % 2 ? 0x3e6a52 : 0x446f57, [X - 0.02, 1.02, -0.393 + i * 0.131]); for (const y of [0.4, 1.65]) h.teil(quader(0.02, 0.11, 0.88), 0x3a624c, [X - 0.042, y, 0]); h.teil(quader(0.02, 0.1, 1.5), 0x3a624c, [X - 0.041, 1.025, 0], [0.96, 0, 0]);
+  setze(b, h.fertig(), x, 0, z, 0, { stoff: 'holz' });
+  const m = new Ding(); for (const y of [0.455, 1.705]) m.teil(quader(0.008, 0.045, 0.5), 0x2b2d30, [X - 0.056, y, -0.2]).teil(new THREE.CylinderGeometry(0.018, 0.018, 0.08, 12), 0x2b2d30, [X - 0.05, y, -0.46]); m.teil(quader(0.012, 0.16, 0.045), 0x2b2d30, [X - 0.04, 1.0, 0.36]).rohr([X - 0.05, 1.04, 0.36], [X - 0.1, 1.04, 0.36], 0.009, 0x2b2d30, 10).rohr([X - 0.1, 1.04, 0.37], [X - 0.1, 1.04, 0.25], 0.009, 0x2b2d30, 10);
+  // Dach: Dachpappe in Bahnen, Stirnbretter
+  for (const s of [-1, 1]) { const l = Math.hypot(HB, F - H) + 0.32, cx = s * (l / 2) * Math.cos(w), cy = F + 0.05 - (l / 2) * Math.sin(w); m.teil(quader(l, 0.05, 2 * HT + 0.5), 0x4b4746, [cx, cy, 0], [0, 0, -s * w]); for (let i = 1; i < 4; i++) m.teil(quader(0.012, 0.012, 2 * HT + 0.5), 0x3f3b3a, [s * (l * i / 4) * Math.cos(w), F + 0.08 - (l * i / 4) * Math.sin(w), 0], [0, 0, -s * w]); for (const q of [-1, 1]) m.teil(quader(l, 0.13, 0.025), 0x6f4a32, [cx, cy - 0.045, q * (HT + 0.26)], [0, 0, -s * w]); if (winter) m.teil(kasten(l - 0.1, 0.1, 2 * HT + 0.42, 0.035), 0xeef2f6, [cx - s * Math.sin(-w) * 0.02, cy + 0.025, 0], [0, 0, -s * w]); }
+  setze(b, m.fertig(), x, 0, z);
+  // Fenster in der Giebelwand Richtung +z
+  const f = new Ding(); for (const s of [-1, 1]) f.teil(quader(0.06, 0.62, 0.05), 0xe9e4d8, [s * 0.4, 1.4, HT + 0.03]).teil(quader(0.86, 0.06, 0.05), 0xe9e4d8, [0, 1.4 + s * 0.29, HT + 0.03]); f.teil(quader(0.03, 0.56, 0.035), 0xe9e4d8, [0, 1.4, HT + 0.03]).teil(quader(0.94, 0.03, 0.12), 0xe9e4d8, [0, 1.08, HT + 0.06]).teil(quader(0.76, 0.54, 0.01), 0x27313a, [0, 1.4, HT + 0.02]); setze(b, f.fertig(), x, 0, z); b.kollision(x, 1.4, z, 2 * HB + 0.1, 2.8, 2 * HT + 0.1);
+}
+
+/** Kompost: Lattenkiste mit Lücken, innen Laub und Grünschnitt */
+export function kompost(b: Bauer, x: number, z: number, winter: boolean) {
+  const d = new Ding(); for (const s of [-1, 1]) for (const q of [-1, 1]) d.teil(quader(0.08, 0.98, 0.08), 0x7a5a3e, [s * 0.72, 0.49, q * 0.72]); for (let i = 0; i < 5; i++) for (const s of [-1, 1]) { const y = 0.12 + i * 0.185, n = Math.sin(i * 5 + s) * 0.008; d.teil(quader(1.56, 0.12, 0.025), [0x8f6d4c, 0x846345, 0x987554][i % 3], [0, y, s * 0.775], [0, 0, n]).teil(quader(0.025, 0.12, 1.5), [0x846345, 0x987554, 0x8f6d4c][i % 3], [s * 0.775, y, 0], [n, 0, 0]); } setze(b, d.fertig(), x, 0, z, 0, { stoff: 'holz' });
+  const g = new THREE.SphereGeometry(1, 28, 12, 0, 6.29, 0, 1.6), p = g.getAttribute('position'); for (let i = 0; i < p.count; i++) { const a = p.getX(i), c = p.getZ(i), k = Math.max(Math.abs(a), Math.abs(c), 0.001), l = Math.hypot(a, c) / k; p.setXYZ(i, a * l * 0.7, p.getY(i) * 0.3 + 0.03 * Math.sin(a * 11) * Math.cos(c * 9), c * l * 0.7); } g.computeVertexNormals();
+  const e = new Ding().teil(g, (a, _, c) => winter ? mische(0xeaeef2, 0xd5dde4, 0.5 + 0.5 * Math.sin(a * 8 + c * 5)) : mische(0x57402b, 0x6d7a3a, 0.5 + 0.5 * Math.sin(a * 19) * Math.cos(c * 23)), [0, 0.6, 0]); for (let i = 0; i < 40; i++) { const w = i * 2.4, r = 0.1 + (i % 9) * 0.062, y = 0.6 + 0.3 * Math.sqrt(Math.max(0, 1 - (r / 0.72) ** 2)) + 0.02; e.teil(new THREE.SphereGeometry(1, 7, 4), (winter ? [0x7a5230, 0x6d4a2c, 0x8a5a35, 0x96703f] : [0x9a6a35, 0x7f8a3c, 0xb2542f, 0xc08a3a])[i % 4], [Math.cos(w) * r, y, Math.sin(w) * r], [0.3, w, 0.2], [0.055, 0.006, 0.035]); } setze(b, e.fertig(), x, 0, z); b.kollision(x, 0.5, z, 1.6, 1, 1.6);
+}
+
+/** Lattenzaun: Pfosten, zwei Riegel, Latten mit Spitze */
+export function lattenzaun(b: Bauer, x0: number, x1: number, z: number, winter: boolean) {
+  const latte = einmal('latte', () => new Ding().teil(platte([[-0.045, 0.08], [0.045, 0.08], [0.045, 0.98], [0, 1.05], [-0.045, 0.98]], 0.022), 0xd9ccb2)), m = (x0 + x1) / 2, l = x1 - x0;
+  for (let i = 0; x0 + i * 0.17 <= x1; i++) setze(b, latte, x0 + i * 0.17, Math.sin(i * 7.3) * 0.012, z, Math.sin(i * 3.1) * 0.03, { stoff: 'holz', schatten: false }); for (const y of [0.3, 0.78]) b.box(m, y, z + 0.045, l, 0.08, 0.05, 0xc9bb9e, { ...DEKO, stoff: 'holz' });
+  for (let i = 0; i <= Math.round(l / 2.1); i++) { const q = x0 + (i * l) / Math.round(l / 2.1); b.box(q, 0, z + 0.11, 0.1, 1.08, 0.1, 0xb9aa8c, { ...DEKO, stoff: 'holz' }); if (winter) b.box(q, 1.08, z + 0.11, 0.11, 0.035, 0.11, 0xeef2f6, { ...DEKO, rund: 0.015 }); }
+}
+
+/** Wartehäuschen: Stahlrahmen, Glasscheiben mit Klemmen, Dach mit Rinne, Holzbank, Mistkübel, Stange mit Schild und Fahrplankasten. Rückwand auf der Seite -z */
+export function wartehaus(b: Bauer, x: number, z: number, w: number) {
+  const R = 0x3d454b, d = new Ding(), g = new Ding(); for (const p of [-2.1, 0, 2.1]) d.teil(kasten(0.09, 2.34, 0.09, 0.008), R, [p, 0.12, -0.9]).teil(quader(0.16, 0.012, 0.16), R, [p, 0.126, -0.9]).teil(quader(0.07, 0.1, 1.9), R, [p, 2.45, -0.1]); for (const s of [-1, 1]) d.teil(kasten(0.07, 2.34, 0.07, 0.008), R, [s * 2.1, 0.12, 0.3]).teil(quader(0.16, 0.012, 0.16), R, [s * 2.1, 0.126, 0.3]);
+  d.teil(kasten(4.7, 0.1, 2.1, 0.02), R, [0, 2.5, -0.1]).teil(quader(4.62, 0.02, 2.02), 0xd3d6d6, [0, 2.492, -0.1]); for (const s of [-1, 1]) { g.teil(quader(1.98, 1.95, 0.012), 0xcfe4ea, [s * 1.05, 1.3, -0.9]).teil(quader(0.012, 1.95, 1.06), 0xcfe4ea, [s * 2.1, 1.3, -0.3]); for (const y of [0.45, 1.3, 2.15]) for (const e of [0.075, 2.02]) d.teil(quader(0.07, 0.06, 0.035), 0x8b9499, [s * e, y, -0.9]); for (let i = 0; i < 22; i++) d.teil(quader(0.045, 0.045, 0.002), 0xe9efef, [s * (0.17 + i * 0.084), 1.45, -0.892]); }
+  for (const p of [-1.05, 1.05]) d.teil(quader(0.06, 0.4, 0.06), R, [p, 0.32, -0.6]).teil(quader(0.05, 0.05, 0.44), R, [p, 0.525, -0.6]).teil(quader(0.16, 0.012, 0.16), R, [p, 0.126, -0.6]);
+  // Mistkübel am Pfosten, Haltestellenstange
+  d.dreh([[0, 0], [0.15, 0], [0.165, 0.02], [0.175, 0.5], [0.18, 0.52], [0.165, 0.52], [0.16, 0.04], [0, 0.04]], 0xd06a2a, [2.55, 0.45, 0.3], 30).rohr([2.55, 0.12, 0.3], [2.55, 0.47, 0.3], 0.03, R, 14).dreh([[0.19, 0.66], [0.19, 0.675], [0, 0.72]], R, [2.55, 0.45, 0.3], 30).rohr([2.7, 0.95, 0.3], [2.7, 1.12, 0.3], 0.01, R, 8).rohr([2.4, 0.95, 0.3], [2.4, 1.12, 0.3], 0.01, R, 8);
+  d.rohr([3, 0, 0.6], [3, 2.95, 0.6], 0.032, 0x8f989d, 16).teil(quader(0.66, 0.46, 0.02), 0xdfe2e2, [3.37, 2.6, 0.6]).teil(quader(0.4, 0.62, 0.05), 0x8f989d, [3.24, 1.5, 0.6]);
+  setze(b, d.fertig(), x, 0, z, w); setze(b, g.fertig(), x, 0, z, w, { art: 'glas', schatten: false }); const bank = new Ding(); for (let i = 0; i < 4; i++) bank.teil(kasten(2.5, 0.032, 0.095, 0.006), [0xa87647, 0x9c6c40, 0xb07d4c, 0xa27245][i], [0, 0.55, -0.765 + i * 0.11]); setze(b, bank.fertig(), x, 0, z, w, { stoff: 'holz' });
+}
+
+/** Garderobenspind mit Tür, Lüftungsschlitzen, Drehschloss und Nummernfeld. Tür nach +z */
+export function spind(b: Bauer, x: number, y: number, z: number, dreh: number, farbe: number) {
+  setze(b, einmal('spind' + farbe, () => {
+    const t = new THREE.Color(farbe), dunkel = t.clone().multiplyScalar(0.55).getHex(), d = new Ding().teil(quader(0.4, 0.08, 0.38), 0x2b2f33, [0, 0.04, -0.02]).teil(quader(0.41, 1.74, 0.42), dunkel, [0, 0.95, -0.005]).teil(kasten(0.385, 1.69, 0.02, 0.005), farbe, [0, 0.105, 0.21]);
+    for (const o of [0.24, 1.52]) for (let k = 0; k < 5; k++) d.teil(quader(0.2, 0.007, 0.004), 0x14181c, [0, o + k * 0.03, 0.2205]).teil(quader(0.21, 0.006, 0.012), farbe, [0, o + 0.008 + k * 0.03, 0.223], [0.5, 0, 0]);
+    d.teil(quader(0.09, 0.045, 0.004), 0xe9ebea, [0, 1.42, 0.2215]).teil(kasten(0.036, 0.13, 0.014, 0.004), 0x8d9599, [0.145, 0.9, 0.224]).teil(new THREE.CylinderGeometry(0.014, 0.016, 0.022, 20), 0xa9b0b3, [0.145, 0.99, 0.238], [Math.PI / 2, 0, 0]).teil(quader(0.006, 0.02, 0.006), 0x33383c, [0.145, 0.99, 0.25]); for (const h of [0.3, 0.95, 1.6]) d.rohr([-0.198, h, 0.216], [-0.198, h + 0.07, 0.216], 0.0065, 0x8d9599, 10); return d;
+  }), x, y, z, dreh, { stoff: 'metall' });
+}
+
+/** Häferl mit Henkel */
+export function haeferl(b: Bauer, x: number, y: number, z: number, dreh: number, farbe: number) { setze(b, einmal('haeferl' + farbe, () => new Ding().dreh([[0, 0], [0.034, 0], [0.039, 0.006], [0.041, 0.092], [0.0395, 0.094], [0.0375, 0.092], [0.0355, 0.01], [0, 0.008]], farbe, [0, 0, 0], 30).teil(new THREE.TorusGeometry(0.025, 0.0058, 10, 20, Math.PI), farbe, [0.038, 0.048, 0], [0, 0, -Math.PI / 2], [1.1, 0.85, 1])), x, y, z, dreh); }
+
+/** Kühlgefrierkombination mit zwei Türen, Griffleisten und Magneten. Tür nach +z */
+export function kuehlschrank(b: Bauer, x: number, y: number, z: number, dreh: number) {
+  const W = 0xe9eae7, d = new Ding().teil(quader(0.6, 0.06, 0.54), 0x33373b, [0, 0.03, -0.02]).teil(kasten(0.62, 1.8, 0.56, 0.012), W, [0, 0.05, -0.03]).teil(quader(0.6, 1.76, 0.012), 0x5b6064, [0, 0.95, 0.256]).teil(kasten(0.62, 1.12, 0.05, 0.012), W, [0, 0.73, 0.286]).teil(kasten(0.62, 0.65, 0.05, 0.012), W, [0, 0.065, 0.286]); for (const [y0, h] of [[0.8, 0.42], [0.42, 0.24]]) d.rohr([-0.255, y0, 0.345], [-0.255, y0 + h, 0.345], 0.009, 0xa3aaae, 14).rohr([-0.255, y0 + 0.03, 0.3], [-0.255, y0 + 0.03, 0.345], 0.007, 0xa3aaae, 10).rohr([-0.255, y0 + h - 0.03, 0.3], [-0.255, y0 + h - 0.03, 0.345], 0.007, 0xa3aaae, 10);
+  d.teil(quader(0.09, 0.018, 0.002), 0x8d9599, [0, 1.79, 0.312]); [[-0.02, 1.52, 0.1, 0.14, 0xf6f2df], [0.12, 1.44, 0.13, 0.09, 0xdfe9f0], [0.03, 1.29, 0.15, 0.1, 0xf3d9a8], [0.17, 1.24, 0.08, 0.11, 0xf0c6cf]].forEach(([a, h, br, ho, f], i) => { d.teil(quader(br, ho, 0.0015), f, [a, h, 0.3125 + i * 0.0006], [0, 0, (i - 1.5) * 0.07]).teil(new THREE.CylinderGeometry(0.011, 0.011, 0.007, 18), [0xc23a30, 0x2f6fae, 0x3f8f6a, 0xe0a92f][i], [a, h + ho * 0.38, 0.317], [Math.PI / 2, 0, 0]); }); setze(b, d.fertig(), x, y, z, dreh); b.kollision(x, y + 0.93, z, 0.65, 1.86, 0.62, undefined, true);
+}

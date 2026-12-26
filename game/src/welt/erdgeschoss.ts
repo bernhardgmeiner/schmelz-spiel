@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { Bauer, pseudoZufall, schild, SCHRIFT, type BauOpt } from './bauer';
+import { gebaeck, kaffeemaschine, kassa, vitrine } from './geraete';
 import { garderobe, papierkorb, stapel, TASCHEN, topfpflanze } from './bewohnt';
 import { boden, decke, fensterwand, Flucht, glastueren, mauer, prisma, quadrat, scheibe, schienen, LEISTE, RAHMEN } from './flucht';
 import { torMass, TUER_BREITE, TUER_HOEHE } from './gebaeude';
@@ -138,10 +139,10 @@ function buffet(b: Bauer, haenge: Haenge, x0: number, br: number, z: number) {
   b.kollision(m, Y + (u + ob) / 2, z - 0.12, 2 * fx, ob - u, 0.2); // durchreichen ja, durchklettern nein
   merke('buffet', m - 0.9, Y, z + 0.35, 1.2); merke('kaffee', m + 0.95, Y, z + 0.35, 1.2);
   // Auf der Theke: Tablett mit Brezeln, Kassa, Kakaomaschine
-  b.box(m - 0.9, Y + 1.0, z - 0.1, 0.9, 0.02, 0.44, 0xd8dcde, ME);
-  for (let i = 0; i < 8; i++) b.form(new THREE.TorusGeometry(0.075, 0.035, 8, 14, 4.2), new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(m - 1.23 + Math.floor(i / 2) * 0.22, Y + 1.05, z - 0.2 + (i % 2) * 0.2), 0xc98430, deko);
-  b.box(m + 1.1, Y + 1, z - 0.22, 0.34, 0.42, 0.34, 0x2a2d31, { ...deko, rund: 0.03 }); b.zylinder(m + 0.8, Y + 1, z - 0.02, 0.04, 0.035, 0.09, 0xfafafa, { ...deko, seiten: 12 });
-  b.box(m + 0.2, Y + 1, z - 0.2, 0.32, 0.1, 0.34, 0xdcdedd, { ...deko, rund: 0.02 }); b.box(m + 0.2, Y + 1.12, z - 0.3, 0.26, 0.18, 0.03, 0x24282c, { ...deko, kippX: -0.3 });
+  vitrine(b, m - 0.9, Y + 1.0, z - 0.1, 0.96); gebaeck(b, 'kipferl', m - 0.9, Y + 1.02, z - 0.1, 5, 3, 0.17, 0.125); gebaeck(b, 'breze', m - 1.13, Y + 1.178, z - 0.1, 2, 2, 0.19, 0.15); gebaeck(b, 'semmel', m - 0.7, Y + 1.178, z - 0.1, 4, 3, 0.115, 0.115);
+
+  kaffeemaschine(b, m + 1.1, Y + 1, z - 0.2, Math.PI); for (let i = 0; i < 5; i++) b.zylinder(m + 0.82, Y + 1 + i * 0.016, z - 0.02, 0.04, 0.032, 0.09, 0xf1eee6, { ...deko, seiten: 20 });
+  kassa(b, m + 0.2, Y + 1, z - 0.2);
   // Küche dahinter: weiße Fliesen, Arbeitsflächen im U, Kochinsel mit Dunstabzug
   const FL = 0xf1f2ef, z0 = 0.42; boden(b, KUECHE, 0xb9b7b0); decke(b, KUECHE, F.DECKE, Y + RH, 'raster');
   mauer(new Flucht(b, [7.5, 0.3], [7.5, 6.4], [10, 3]), { farbe: FL, leiste: false });
@@ -154,7 +155,7 @@ function buffet(b: Bauer, haenge: Haenge, x0: number, br: number, z: number) {
   for (let i = 0; i < 4; i++) b.zylinder(12.4 + (i % 2 ? 0.18 : -0.18), Y + 0.9, 2.7 + Math.floor(i / 2) * 0.45, 0.13, 0.13, 0.02, 0x2a2c2e, { ...deko, seiten: 22 }); b.zylinder(12.22, Y + 0.92, 2.7, 0.14, 0.13, 0.2, 0xaeb4b7, { ...ME, seiten: 24 });
   // Aufschnittmaschine, Körbe, Vorräte
   b.box(9.2, Y + 0.9, z0 + 0.34, 0.4, 0.12, 0.3, 0xd9dcdd, { ...ME, rund: 0.03 }); b.zylinder(9.24, Y + 1.12, z0 + 0.36, 0.13, 0.13, 0.02, 0xe8ebec, { ...ME, kippX: 1.57, seiten: 26 });
-  for (let i = 0; i < 3; i++) { b.box(10.2 + i * 0.55, Y + 0.9, z0 + 0.36, 0.44, 0.12, 0.32, 0xb98a52, { ...deko, stoff: 'gewebe' }); for (let k = 0; k < 6; k++) b.kugel(10.06 + i * 0.55 + (k % 3) * 0.14, Y + 1.03, z0 + 0.29 + Math.floor(k / 3) * 0.14, 0.07, [0xc98a3c, 0xb8742c, 0xd8a45a][i], { ...deko, sy: 0.7 }); }
+  for (let i = 0; i < 3; i++) { b.box(10.2 + i * 0.55, Y + 0.9, z0 + 0.36, 0.44, 0.12, 0.32, 0xb98a52, { ...deko, stoff: 'gewebe' }); gebaeck(b, (['semmel', 'breze', 'kipferl'] as const)[i], 10.2 + i * 0.55, Y + 1.02, z0 + 0.36, i ? 2 : 3, 2, i ? 0.19 : 0.13, 0.14); }
   for (let e = 0; e < 2; e++) { b.box(7.72, Y + 1.5 + e * 0.42, 3.4, 0.3, 0.025, 4.6, 0xc9cdcf, ME); for (let i = 0; i < 26; i++) { const q = 1.25 + i * 0.165, c = [0xd9443a, 0x3f8f6a, 0xf0b63a, 0x3f77b5, 0xf4efe2, 0x8a4a2a][Math.floor(r() * 6)]; if (r() < 0.55) b.zylinder(7.72, Y + 1.525 + e * 0.42, q, 0.034, 0.038, 0.24, c, { ...deko, seiten: 10 }); else b.box(7.72, Y + 1.525 + e * 0.42, q, 0.12, 0.13 + r() * 0.1, 0.11, c, deko); } }
   b.box(7.9, Y, 0.95, 0.72, 2.0, 0.7, 0xd9dcdc, { ...moebel, stoff: 'metall' }); b.box(8.27, Y + 0.9, 0.7, 0.03, 0.5, 0.03, F.STAHL, deko);
   for (const zz of [1.9, 4.6]) quadrat(b, 10, zz);

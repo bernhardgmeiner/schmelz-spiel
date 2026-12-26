@@ -480,7 +480,7 @@ export function beleuchte<T extends THREE.MeshLambertMaterial>(m: T): T {
   return m;
 }
 
-/** Glas: durchsichtig, spiegelt am Rand den Himmel. */
+/** Glas: durchsichtig, spiegelt am Rand den Himmel. Dunkle Eckfarben (Vitrine im Haus) spiegeln schwächer. */
 export function glasMaterial(): THREE.MeshBasicMaterial {
   const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
   m.onBeforeCompile = (s) => {
@@ -488,7 +488,7 @@ export function glasMaterial(): THREE.MeshBasicMaterial {
     s.vertexShader = 'varying vec3 vWP; varying vec3 vWN;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vWP=(modelMatrix*vec4(transformed,1.)).xyz; vWN=normal;');
     s.fragmentShader = 'uniform vec3 uHimmelF; varying vec3 vWP; varying vec3 vWN;\n' + s.fragmentShader.replace('#include <opaque_fragment>', /* glsl */ `
       { vec3 V=normalize(vWP-cameraPosition); float nv=abs(dot(V,normalize(vWN))); float F=.05+.8*pow(1.-nv,4.); vec3 R=reflect(V,normalize(vWN)); float st=smoothstep(.0,.03,sin(vWP.x*.7+vWP.y*1.1+vWP.z*.7+R.y*2.)-.86)*.05;
-        outgoingLight=mix(diffuseColor.rgb*uHimmelF*.7,uHimmelF*(.55+.6*max(R.y,0.)),clamp(F*2.,0.,1.)); diffuseColor.a=clamp(.1+F+st,0.,.8); }
+        outgoingLight=mix(diffuseColor.rgb*uHimmelF*.7,uHimmelF*(.55+.6*max(R.y,0.))*min(1.,diffuseColor.g*1.5),clamp(F*2.,0.,1.)); diffuseColor.a=clamp(.1+F+st,0.,.8); }
       #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'st-glas';

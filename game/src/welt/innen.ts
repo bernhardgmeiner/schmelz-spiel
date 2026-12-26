@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { ABSTURZ, Bauer, bildflaeche, pseudoZufall, schild, SCHRIFT, type BauOpt } from './bauer';
+import { spind, wuzzler } from './geraete';
 import { ARBEITEN, garderobe, korktafel, loescher, papierkorb, stapel, streuzettel, UNTERRICHT, zettel, ZETTEL } from './bewohnt';
 import { baueEingang } from './eingang';
 import { baueErdgeschoss, essplatz, rauten } from './erdgeschoss';
@@ -187,9 +188,7 @@ function ecke(b: Bauer, x: number, z: number, dx: number, dz: number, y: number,
 
 function tischfussball(b: Bauer, x: number, y: number, z: number) {
   merke('wuzzler', x, y, z, 0.9);
-  b.box(x, y + 0.6, z, 0.78, 0.3, 1.42, 0x6b3f25, { moebel: true, stoff: 'holz', rund: 0.02 }); b.box(x, y + 0.86, z, 0.64, 0.045, 1.28, 0x3f9a55, deko);
-  for (const [ex, ez] of [[-0.31, -0.6], [0.31, -0.6], [-0.31, 0.6], [0.31, 0.6]]) b.box(x + ex, y, z + ez, 0.08, 0.6, 0.08, 0x2a2c30, deko);
-  for (let k = 0; k < 8; k++) { const q = z - 0.56 + k * 0.16, rot = [0, 1, 3, 5].includes(k); b.stab([x - 0.62, y + 0.96, q], [x + 0.62, y + 0.96, q], 0.018, 0xc4cacc, { ...deko, stoff: 'metall' }); b.stab([x + (k % 2 ? 0.56 : -0.56), y + 0.96, q], [x + (k % 2 ? 0.7 : -0.7), y + 0.96, q], 0.04, 0x1c1d20, deko); for (let i = 0; i < [1, 2, 3, 5, 5, 3, 2, 1][k]; i++) b.box(x + (i - ([1, 2, 3, 5, 5, 3, 2, 1][k] - 1) / 2) * 0.115, y + 0.9, q, 0.028, 0.11, 0.025, rot ? 0xc9362c : 0x2f5f9e, deko); }
+  wuzzler(b, x, y, z);
 }
 
 /** Jedes Geschoß zeichnet sein Stück Schacht in der eigenen Zone, damit der Lift auch im 2. Stock dasteht. */
@@ -335,7 +334,7 @@ function stock2(b: Bauer, haenge: Haenge) {
   for (const [x, z] of [[-11.6, 9.42], [0, 9.42], [11.6, 9.42]]) { bank(b, x, y, z, 1.9, 0.42); for (const k of [-0.8, 0.8]) b.box(x + k, y, z, 0.05, 0.42, 0.36, F.STAHL, deko); }
   // Spinde an der Ostwand
   for (let i = 0; i < 4; i++) merke('spind', x1 - 0.3, y, 23.2 + i * 0.75, 1.1);
-  const sf = [0x3c6590, 0x9aa1a5, 0x55779a]; for (let i = 0; i < 7; i++) { const z = 23 + i * 0.42; b.box(x1 - 0.22, y, z, 0.42, 1.8, 0.4, sf[Math.floor(i / 3) % 3], { ...deko, rund: 0.01 }); b.box(x1 - 0.44, y + 0.98, z + 0.13, 0.02, 0.1, 0.02, F.ALU, deko); for (let k = 0; k < 4; k++) b.box(x1 - 0.434, y + 1.5 + k * 0.05, z, 0.006, 0.012, 0.2, 0x1d2a36, deko); } b.kollision(x1 - 0.22, y + 0.9, 24.26, 0.44, 1.8, 2.95, undefined, true);
+  const sf = [0x3c6590, 0x9aa1a5, 0x55779a]; for (let i = 0; i < 7; i++) { const z = 23 + i * 0.42; spind(b, x1 - 0.23, y, z, -Math.PI / 2, sf[Math.floor(i / 3) % 3]); } b.kollision(x1 - 0.22, y + 0.9, 24.26, 0.44, 1.8, 2.95, undefined, true);
   pflanze(b, 13, y, 36.3, 1.4); pflanze(b, -13, y, 36.3, 1.2); pflanze(b, 13, y, 9.7, 1.2); pflanze(b, -9.7, y, 13.4, 1.1);
   bewohnt2(b, haenge, y);
 }

@@ -4,6 +4,7 @@
 // Aufruf: node skelett.mjs <id> [<id> ...]
 import fs from 'node:fs'; import path from 'node:path';
 import { io as neuesIO, Document, ualSkelett, baueSkelett, fn, MeshoptEncoder, EXTMeshoptCompression, sharp, ZIEL, BAU, UAL1, qdreh, qinv, ausIBM } from './gemeinsam.mjs';
+import { haarputz } from './haarputz.mjs';
 
 const io = await neuesIO();
 const ual = ualSkelett(await io.read(UAL1));
@@ -62,6 +63,6 @@ for (const id of process.argv.slice(2)) {
   console.log(id, 'Maßstab', k.toFixed(3), 'Bein', bein.toFixed(3), (fs.statSync(datei).size / 1024).toFixed(0), 'KB,', 'Atlas', (fs.statSync(path.join(ZIEL, id + '.webp')).size / 1024).toFixed(0), 'KB', JSON.stringify(zahl));
 }
 if (fs.existsSync(path.join(BAU, 'haare.png'))) {
-  await sharp(path.join(BAU, 'haare.png')).webp({ quality: 80, alphaQuality: 85, effort: 6 }).toFile(path.join(ZIEL, 'haare.webp'));
+  await (await haarputz(path.join(BAU, 'haare.png'))).webp({ quality: 80, alphaQuality: 85, effort: 6 }).toFile(path.join(ZIEL, 'haare.webp'));
 }
 fs.writeFileSync(path.join(ZIEL, 'figuren.json'), JSON.stringify(verzeichnis));

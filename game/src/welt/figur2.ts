@@ -1057,7 +1057,10 @@ function schritt(f: Figur, zeit: number, modus: number) {
     dauer = gangart(vB, ziel, st.gang);
     if (!st.tafel) eicheGang(k, st);
     const ruhe = f.zeigt !== undefined ? 'zeigen' : f.redet ? st.rede : f.ruhe === 'flasche' ? (n.flasche && n.flasche.zug >= 0 ? 'trinken' : st.ruhe) : f.ruhe && f.ruhe !== 'stehen' ? f.ruhe : st.ruhe;
-    if (ruhe !== 'stehen') { ziel[ruhe] = ziel.stehen; ziel.stehen = 0; }
+    if (f.redet && ruhe === st.rede && ruhe !== 'stehen') { // große Gesten nur ab und zu, sonst klein und nah am Körper; jede Person spricht anders lebhaft
+      const lebhaft = 0.36 + 0.24 * wuerfel(n.takt0, 4.7) + 0.24 * THREE.MathUtils.smoothstep(Math.sin(zeit * 0.7 + n.takt0 * 9), 0.55, 0.95);
+      ziel[ruhe] = ziel.stehen * lebhaft; ziel.stehen *= 1 - lebhaft;
+    } else if (ruhe !== 'stehen') { ziel[ruhe] = ziel.stehen; ziel.stehen = 0; }
     if (f.ruhe === 'flasche' && c.trinken) { // hält die Flasche vor dem Bauch, trinkt ab und zu
       const fl = (n.flasche ??= { netz: baueFlasche(n), durst: 3 + wuerfel(n.takt0, 2.2) * 14, zug: -1 });
       if (fl.zug >= 0) { fl.zug += dt; if (fl.zug > c.trinken.dauer - 0.15 || f.redet || f.lacht !== undefined && fl.zug < 0.7) { fl.zug = -1; fl.durst = 10 + wuerfel(n.takt0, zeit) * 22; } }

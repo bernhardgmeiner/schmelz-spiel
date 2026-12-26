@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { Bauer, bildSpaeter, pseudoZufall, schild, SCHRIFT } from './bauer';
 import { BODEN, GALERIE, OG2, RAUM_X } from './masse';
 import { computer, deko, F, kram, lautsprecher, licht, moebel, pflanze, projektor, raum, regal, rucksack, schriftzug, sofa, stuhl, tafel, tisch, uhr, waschplatz, type Haenge } from './moebel';
+import { baueGlobus, erlenmeyer, mikroskop, reagenzglaeser } from './dinge';
 import { plakat, type Plakat } from './plakate';
 import { merke } from './stellen';
 import { oesterreichkarte, periodensystem, weltkarte } from './schmuck';
@@ -48,7 +49,7 @@ function klasse(b: Bauer, haenge: Haenge) {
   tisch(b, 19.6, y, 34.9, 1.5, 0.7, 0xf4f3ee, 0x2f62a8); stuhl(b, 19.6, y, 35.6, 0, F.SCHWARZ, F.ALU); computer(b, 19.9, y + 0.74, 34.95, S);
   // Globus
   merke('globus', 19.05, y, 34.9, 1.05); merke('weltkarte', XI, y, 26.7, 1.6);
-  b.zylinder(19.05, y + 0.74, 34.9, 0.05, 0.11, 0.05, F.HOLZ, { ...deko, seiten: 18 }); b.stab([19.05, y + 0.78, 34.9], [19.05, y + 0.86, 34.9], 0.03, 0xc9a24a, deko); b.kugel(19.05, y + 1.04, 34.9, 0.17, 0x3f8fc4, { ...deko, fein: 4 }); for (const [a, c, g] of [[0.4, 0.3, 0.1], [2.1, -0.1, 0.11], [3.9, 0.35, 0.12], [5.2, -0.4, 0.07]]) b.kugel(19.05 + Math.cos(a) * 0.085, y + 1.04 + c * 0.15, 34.9 + Math.sin(a) * 0.085, g, 0x8aa85a, { ...deko, fein: 2 });
+  baueGlobus(b, haenge, 19.05, y + 0.74, 34.9);
   waschplatz(b, XI + 0.05, y, 34.9, W);
   reihen(b, 1, y, 26.5, 4, 1.62, [16.05, 18.85], 0xf4f3ee, 0x2f62a8, F.SCHWARZ, F.ALU, false, 1);
   haenge(weltkarte(2.3, 1.3), XI + 0.045, y + 1.95, 26.7, W); haenge(plakat('massstab'), 16, y + 1.75, z0 + 0.02); haenge(plakat('pythagoras'), 17, y + 1.75, z0 + 0.02); haenge(oesterreichkarte(1.9, 1.08), 19.3, y + 1.85, z0 + 0.02);
@@ -69,8 +70,8 @@ function labor(b: Bauer, haenge: Haenge) {
     g.fillStyle = 'rgba(255,255,255,.92)'; g.font = `600 ${h * 0.14}px ${SCHRIFT}`; g.fillText('6 CO₂ + 6 H₂O → C₆H₁₂O₆ + 6 O₂', w * 0.05, h * 0.3, w * 0.9); g.font = `500 ${h * 0.12}px ${SCHRIFT}`; g.fillStyle = '#ffe08a'; g.fillText('Fotosynthese: Mit Licht entsteht Zucker', w * 0.05, h * 0.58, w * 0.9);
   });
   projektor(b, -17.6, y + 3.1, z0, 0);
-  const glas = [0x3fb8ae, 0xd95a72, 0xe8bd3a, 0x7fb64a, 0x8f70c8], GL = 0xdceef2;
-  const kolben = (x: number, yy: number, z: number, f: number) => { b.zylinder(x, yy, z, 0.055, 0.1, 0.07, f, { ...deko, seiten: 18 }); b.zylinder(x, yy + 0.07, z, 0.024, 0.055, 0.07, GL, { ...deko, seiten: 18 }); b.zylinder(x, yy + 0.14, z, 0.024, 0.024, 0.08, GL, { ...deko, seiten: 14 }); b.zylinder(x, yy + 0.215, z, 0.031, 0.031, 0.01, GL, { ...deko, seiten: 14 }); };
+  const glas = [0x3fb8ae, 0xd95a72, 0xe8bd3a, 0x7fb64a, 0x8f70c8];
+  const kolben = (x: number, yy: number, z: number, f: number) => erlenmeyer(b, x, yy, z, f);
   for (let i = 0; i < 3; i++) {
     const z = 13.9 + i * 2.3, cx = -17.9, L = 4.7;
     b.box(cx, y + 0.86, z, L, 0.04, 0.78, 0xf6f5f0, { ...deko, rund: 0.012 }); b.kollision(cx, y + 0.45, z, L, 0.9, 0.78, undefined, true);
@@ -81,8 +82,8 @@ function labor(b: Bauer, haenge: Haenge) {
     for (let k = 0; k < 6; k++) {
       const x = cx - 2.05 + k * 0.82, c = glas[(i * 2 + k) % 5];
       if ((k + i) % 3 === 0) { // Mikroskop
-        b.box(x, y + 0.9, z + 0.2, 0.17, 0.035, 0.22, 0x26303c, { ...deko, rund: 0.012 }); b.box(x, y + 0.93, z + 0.28, 0.045, 0.27, 0.055, 0xeceae2, { ...deko, rund: 0.015 }); b.box(x, y + 1.02, z + 0.2, 0.13, 0.012, 0.13, 0x26303c, deko); b.zylinder(x, y + 1.05, z + 0.19, 0.022, 0.016, 0.1, 0xc4cacc, { ...deko, seiten: 12 }); b.stab([x, y + 1.15, z + 0.2], [x, y + 1.3, z + 0.3], 0.045, 0x26303c, { ...deko, seiten: 12 });
-      } else { kolben(x, y + 0.9, z + 0.18, c); if (k % 2) for (let q = 0; q < 4; q++) b.zylinder(x + 0.2 + q * 0.035, y + 0.92, z - 0.2, 0.012, 0.012, 0.12, glas[(q + k) % 5], { ...deko, seiten: 8 }); }
+        mikroskop(b, x, y + 0.9, z + 0.18, (k - 2) * 0.12);
+      } else { kolben(x, y + 0.9, z + 0.18, c); if (k % 2) reagenzglaeser(b, x + 0.25, y + 0.9, z - 0.2, [0, 1, 2, 3, 4].map((q) => glas[(q + k) % 5])); }
     }
   }
   for (let i = 0; i < 3; i++) for (const k of [-1.4, 0.2, 1.7]) merke(k > 0 && k < 1 ? 'mikroskop' : 'kolben', -17.9 + k, y, 13.9 + i * 2.3, 1.05);

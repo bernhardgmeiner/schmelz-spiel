@@ -7,6 +7,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { Bauer, bildflaeche, NICHT_DRAUF, pseudoZufall, schild, SCHRIFT, type BauOpt } from './bauer';
 import { Baeume, Gras, type Baum } from './baeume';
 import { bodenPhysik, Lagen, wiese } from './boden';
+import { bienenstock, fahrrad, mistkuebel, seerosen, stein, teichwasser, vogelscheuche } from './dinge';
 import { baueHaeuser } from './haeuser';
 import { heckenzug } from './hecken';
 import type { Himmel } from './himmel';
@@ -59,7 +60,7 @@ export async function baueUmgebung(b: Bauer, physik: RAPIER.World, himmel: Himme
   wegeUndPlaetze(lagen, maske, karte, winter);
   b.in('aussen', 'matt', () => {
     LAMPEN.length = 0; vorplatz(b, lagen, winter); universitaet(b, lagen, gruppe, winter); sportplatz(b, lagen, gruppe, zeit); sportplaetze(b, karte);
-    schulgarten(b, zeit); kleingaerten(b, karte, zufall, winter); haltestelle(b); laternen(b, himmel);
+    schulgarten(b, gruppe, zeit); kleingaerten(b, karte, zufall, winter); haltestelle(b); laternen(b, himmel);
     if (winter) { lichterkette(b, CHRISTBAUM); b.kollisionRund(CHRISTBAUM[0], 0, CHRISTBAUM[1], 1.55, 5); }
   });
   if (winter) for (const g of FUSSSPUREN) lagen.fussspur(g, zufall);
@@ -124,8 +125,10 @@ function wegeUndPlaetze(l: Lagen, m: Maske, k: Karte, winter: boolean) {
   l.band([[-160, -23.5], [54, -23.5]], 3.4, s(WEG), 'kies', 4); m.band([[-160, -23.5], [54, -23.5]], 3.6);
   // Schulgarten
   l.rechteck(0, 86.6, 13, 5, s(0x9f9a90), 'pflaster', 7); m.rechteck(-6.5, 84, 6.5, 89.2);
+  // Innerhalb des Zauns ist Garten, auch wenn auf der Karte dort die Straße verläuft
+  m.wiese(-17.5, 97, 17.5, 112.6);
   // Kieswege zwischen den Beeten, dazwischen Wiese
-  for (const [x, z, br, t] of [[0, 94, 3, 10], [0, 111, 3, 5], [0, 95.8, 30, 1.7], [0, 105.4, 30, 1.7], [-8, 100.6, 1.7, 10], [8, 100.6, 1.7, 10]]) { l.rechteck(x, z, br, t, s(0xcbb387), 'erde', 5); /* unter dem Asphalt: Der Weg beginnt erst an dessen Kante */ m.rechteck(x - br / 2, z - t / 2, x + br / 2, z + t / 2); }
+  for (const [x, z, br, t] of [[0, 95.4, 3, 7.2], [0, 111, 3, 5], [0, 95.8, 30, 1.7], [0, 105.4, 30, 1.7], [-8, 100.6, 1.7, 10], [8, 100.6, 1.7, 10]]) { l.rechteck(x, z, br, t, s(0xcbb387), 'erde', 6.9); m.rechteck(x - br / 2, z - t / 2, x + br / 2, z + t / 2); }
   for (const [x, z] of [[-10.5, 94], [-10.5, 97.6], [-5.4, 97.6], [10.5, 97.6], [5.4, 97.6], [10.5, 107.5], [5.4, 107.5], [-5.4, 107.5]]) m.rechteck(x - 1.8, z - 0.8, x + 1.8, z + 0.8);
   m.rechteck(-15.2, 102, -9.6, 109); m.rechteck(-2.9, 99.8, 2.5, 105.2); m.rechteck(11.5, 89.3, 15.5, 92.7); l.band([[-39, 86], [17, 86], [48, 86]], 2.6, s(WEG), 'kies', 6); m.band([[-39, 86], [48, 86]], 2.8);
 }
@@ -137,16 +140,11 @@ function striche(l: Lagen, g: P2[]) {
 // ---------- Vorplatz ----------
 function vorplatz(b: Bauer, l: Lagen, winter: boolean) {
   // Radständer mit Rädern
-  const rad = (x: number, z: number, c: number) => {
-    for (const s of [-1, 1]) b.form(new THREE.TorusGeometry(0.31, 0.025, 5, 16).rotateY(Math.PI / 2), new THREE.Matrix4().makeTranslation(x, 0.34, z + s * 0.5), 0x2b2f36, deko);
-    b.box(x, 0.55, z, 0.04, 0.04, 0.75, c, deko); b.box(x, 0.32, z - 0.15, 0.04, 0.5, 0.04, c, { ...deko, kippX: 0.35 }); b.box(x, 0.34, z + 0.42, 0.04, 0.62, 0.04, c, deko);
-    b.box(x, 0.84, z - 0.27, 0.13, 0.05, 0.24, 0x2b2f36, deko); b.box(x, 0.96, z + 0.42, 0.44, 0.04, 0.04, 0x2b2f36, deko);
-  };
+  const buegel = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0, -0.45], [0, 0.4, -0.45], [0, 0.66, -0.44], [0, 0.76, -0.34], [0, 0.77, 0], [0, 0.76, 0.34], [0, 0.66, 0.44], [0, 0.4, 0.45], [0, 0, 0.45]].map((p) => new THREE.Vector3(...p))), 40, 0.024, 10);
   for (let i = 0; i < 6; i++) {
     const x = -14.6 + i * 0.95;
-    for (const z of [-3, -3.9]) b.box(x, 0, z, 0.05, 0.75, 0.05, 0xb8bcc0, deko);
-    b.box(x, 0.72, -3.45, 0.05, 0.05, 0.95, 0xb8bcc0, deko);
-    if (i % 3 !== 2) rad(x + 0.2, -3.45, [0xe0633c, 0x3f77b5, 0x2f9c95, 0xf0b63a][i % 4]);
+    b.form(buegel, new THREE.Matrix4().makeTranslation(x, 0, -3.45), 0xb8bcc0, { ...deko, stoff: 'metall' });
+    if (i % 3 !== 2) fahrrad(b, x + 0.13, -3.42 + (i % 2) * 0.12, [0x9a3b30, 0x2f4f78, 0x2f6a64, 0x2c2f33, 0x7d8a5a][i], i % 2 ? Math.PI : 0, winter, [0.35, -0.22, 0, 0.5, -0.4][i]);
   }
   b.kollision(-12.2, NICHT_DRAUF / 2, -3.45, 5.6, NICHT_DRAUF, 1.4, undefined, true);
   for (const x of [-14.4, -13.4, -11.5, -10.6]) merke('rad', x, 0, -3.4, 0.9);
@@ -166,7 +164,7 @@ function vorplatz(b: Bauer, l: Lagen, winter: boolean) {
   merke('muell', 9.4, 0, -4.2, 0.9); for (const s of [-1, 1]) merke('beet', s * 11.6, 0, -16.3, 0.6);
   if (winter) merke('schneemann', -9.6, 0, -15.2, 1.6);
   // Mistkübel, Anschlagtafel
-  b.zylinder(9.4, 0, -4.2, 0.25, 0.22, 0.8, 0x59636b, { kollision: true }); b.zylinder(9.4, 0.8, -4.2, 0.27, 0.27, 0.05, 0x2b3238, deko);
+  mistkuebel(b, 9.4, -4.2, winter);
   // Schneemann im Winter
   if (winter) {
     schneemann(b, -9.6, -15.2); b.kollision(-9.6, 0.75, -15.2, 0.8, 1.5, 0.8, undefined, true);
@@ -266,7 +264,7 @@ function sportplaetze(b: Bauer, k: Karte) {
 }
 
 // ---------- Schulgarten hinter dem Turnsaal ----------
-function schulgarten(b: Bauer, zeit: Jahreszeit) {
+function schulgarten(b: Bauer, gruppe: THREE.Group, zeit: Jahreszeit) {
   const r = pseudoZufall(5), winter = zeit === 'winter';
   // Hochbeete aus Paletten
   const beet = (x: number, z: number, art: number) => {
@@ -289,11 +287,11 @@ function schulgarten(b: Bauer, zeit: Jahreszeit) {
   for (const x of [-14.8, -12.4, -10]) for (const z of [102.6, 105.5, 108.4]) b.box(x, 0.4, z, 0.08, x === -12.4 ? 2.95 : 2, 0.08, 0xfaf8f2, deko);
   for (let i = 0; i < 12; i++) { b.zylinder(-14 + (i % 3) * 1.6, 0.4, 103.2 + Math.floor(i / 3) * 1.5, 0.16, 0.12, 0.24, 0xa8644a, { stoff: 'putz' }); b.zylinder(-14 + (i % 3) * 1.6, 0.635, 103.2 + Math.floor(i / 3) * 1.5, 0.145, 0.145, 0.008, 0x4a3524, { ...deko, stoff: 'erde' }); topfpflanze(b, -14 + (i % 3) * 1.6, 0.64, 103.2 + Math.floor(i / 3) * 1.5, zeit, i); }
   // Bienenstöcke
-  for (let i = 0; i < 3; i++) { const x = 11 + i * 1.7; b.box(x, 0, 103.2, 0.8, 0.35, 0.7, 0x8a6a48, deko); b.box(x, 0.35, 103.2, 0.75, 0.75, 0.65, [0xf0c64a, 0x6fa9d6, 0xe88a5a][i], moebel); b.box(x, 1.1, 103.2, 0.9, 0.1, 0.8, 0xfaf6ec, deko); b.box(x, 0.45, 102.86, 0.4, 0.05, 0.05, 0x3a2f28, deko); }
+  for (let i = 0; i < 3; i++) { bienenstock(b, 11 + i * 1.7, 103.2, [0xc9a23c, 0x6d93b0, 0xb9694a][i], winter, i); b.kollision(11 + i * 1.7, 0.6, 103.2, 0.75, 1.2, 0.65, undefined, true); }
   // Teich mit Steinen, Regentonne, Kompost
-  b.zylinder(-0.2, 0.0, 102.5, 2.2, 2.2, 0.05, winter ? 0xcfe6f2 : 0x35606b, { seiten: 40, verlauf: false, stoff: 'metall' });
-  for (let i = 0; i < 16; i++) { const w = (i / 16) * Math.PI * 2; b.kugel(-0.2 + Math.cos(w) * 2.35, 0.1, 102.5 + Math.sin(w) * 2.35, 0.26 + r() * 0.16, i % 2 ? 0xb9b3a8 : 0xa39d92, { sy: 0.7, fein: 0 }); }
-  if (!winter) for (const [x, z] of [[-0.9, 102], [0.7, 103.2], [0.3, 101.6]]) b.zylinder(x, 0.05, z, 0.28, 0.28, 0.02, 0x6fb457, { seiten: 9 });
+  gruppe.add(teichwasser(-0.2, 102.5, 2.3, winter));
+  for (let i = 0; i < 30; i++) { const w = ((i + r() * 0.5) / 30) * Math.PI * 2, a = 2.28 + r() * 0.26; stein(b, -0.2 + Math.cos(w) * a, 102.5 + Math.sin(w) * a, 0.17 + r() * 0.17, i, winter); }
+  if (!winter) seerosen(b, -0.2, 102.5, zeit === 'sommer');
   b.kollision(-0.2, 0.3, 102.5, 3.2, 0.6, 3.2, undefined, true);
   b.zylinder(11.2, 0, 93.4, 0.42, 0.38, 1.05, 0x3f8f6a, { kollision: true });
   b.box(14.8, 0, 96, 1.6, 0.9, 1.6, 0x9a744a, moebel); b.box(14.8, 0.85, 96, 1.4, 0.08, 1.4, 0x5f4530, deko);
@@ -301,8 +299,7 @@ function schulgarten(b: Bauer, zeit: Jahreszeit) {
   for (let x = -17; x <= 17; x += 1.0) b.box(x, 0, 112.6, 0.12, 1.05, 0.06, 0xe9dcc2, deko);
   for (const y of [0.3, 0.75]) b.box(0, y, 112.66, 34, 0.08, 0.05, 0xd8c7a4, deko);
   b.kollision(0, 0.6, 112.6, 34, 1.2, 0.2, undefined, true);
-  b.box(-7.8, 0, 110.4, 0.1, 1.9, 0.1, 0x8a6a48, deko); b.box(-7.8, 1.3, 110.4, 1.5, 0.22, 0.22, 0x3f77b5, deko); b.box(-7.8, 0.75, 110.4, 0.6, 0.75, 0.3, 0x3f77b5, deko);
-  b.kugel(-7.8, 1.85, 110.4, 0.24, 0xe8c98a, { fein: 2 }); b.zylinder(-7.8, 1.98, 110.4, 0.45, 0.45, 0.04, 0xc99a4a); b.zylinder(-7.8, 2.0, 110.4, 0.16, 0.22, 0.25, 0xc99a4a);
+  vogelscheuche(b, -7.8, 110.4, winter); b.kollisionRund(-7.8, 0, 110.4, 0.25, 1.8);
 }
 
 

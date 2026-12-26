@@ -116,6 +116,15 @@ export function wiese(bild: HTMLImageElement, zeit: Jahreszeit): THREE.Mesh {
   for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + LUFT) / (2 * LUFT), 1 - (p.getZ(i) + LUFT) / (2 * LUFT));
   const m = new THREE.Mesh(geo, belege(new THREE.MeshLambertMaterial({ map: t }), { art: 'aussen', stoff: zeit === 'winter' ? 'schnee' : 'gras', trampel: true }));
   m.position.y = -0.02; m.receiveShadow = true; m.renderOrder = 0.8; m.updateMatrix(); m.matrixAutoUpdate = false;
+  // Schulgarten: Auf der Karte läuft dort die Straße durch. Das Luftbild der Wiese davor wird gespiegelt weitergelegt, mit Loch für den Teich
+  const G0 = 97, FALTE = 8, teile: THREE.BufferGeometry[] = [];
+  for (const [z0g, z1g] of [[G0, G0 + FALTE], [G0 + FALTE, 112.6]]) {
+    const s = new THREE.Shape([[-17.5, z0g], [17.5, z0g], [17.5, z1g], [-17.5, z1g]].map(([x, z]) => new THREE.Vector2(x, -z))); if (z0g === G0) s.holes.push(new THREE.Path(Array.from({ length: 28 }, (_, i) => new THREE.Vector2(-0.2 + Math.cos(i * 0.2244) * 2.12, -102.5 + Math.sin(i * 0.2244) * 2.12))));
+    const q = new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2), o = q.getAttribute('position'), w = q.getAttribute('uv') as THREE.BufferAttribute;
+    for (let i = 0; i < o.count; i++) { const d = o.getZ(i) - G0, z = G0 - (d <= FALTE ? d : 2 * FALTE - d); w.setXY(i, (o.getX(i) + LUFT) / (2 * LUFT), 1 - (z + LUFT) / (2 * LUFT)); } teile.push(q);
+  }
+  const garten = new THREE.Mesh(mergeGeometries(teile), belege(new THREE.MeshLambertMaterial({ map: t, polygonOffset: true, polygonOffsetFactor: -4.1, polygonOffsetUnits: -41 }), { art: 'aussen', stoff: zeit === 'winter' ? 'schnee' : 'gras', trampel: true }));
+  garten.position.y = 0.0325; garten.receiveShadow = true; garten.renderOrder = 0.46; m.add(garten); garten.updateMatrix(); garten.matrixAutoUpdate = false;
   return m;
 }
 

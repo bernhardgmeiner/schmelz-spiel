@@ -1,6 +1,7 @@
 // Schmuck und Bilder: Formen unter dem Oberlicht, Christbaum, Pinnwand, Karten, Plakate.
 
 import * as THREE from 'three';
+import { ladeWelt, maleWelt } from './dinge';
 import { heckenzug } from './hecken';
 import { Bauer, bildSpaeter, NICHT_DRAUF, pseudoZufall, SCHRIFT, type BauOpt } from './bauer';
 
@@ -106,25 +107,18 @@ export function periodensystem(): THREE.Mesh {
 }
 
 // ---------- Landkarten und Plakate ----------
-const WELT: [string, number[]][] = [ // stark vereinfachte Umrisse (Länge, Breite)
-  ['#e9c46a', [-165, 65, -155, 71, -125, 70, -95, 72, -82, 67, -78, 58, -65, 60, -56, 52, -66, 45, -74, 40, -81, 31, -81, 25, -90, 30, -97, 26, -96, 19, -87, 21, -83, 10, -78, 8, -92, 15, -106, 22, -114, 31, -122, 37, -124, 48, -135, 58, -150, 60]],
-  ['#e76f51', [-78, 8, -72, 12, -60, 9, -50, 0, -35, -6, -39, -17, -48, -27, -58, -38, -66, -48, -69, -55, -74, -50, -72, -30, -71, -18, -81, -5]],
-  ['#7fb069', [-17, 21, -10, 31, -6, 36, 10, 37, 11, 33, 32, 31, 43, 12, 51, 11, 40, -4, 40, -16, 32, -29, 20, -35, 14, -22, 12, -5, 9, 4, -8, 4, -17, 14]],
-  ['#e07a9a', [-9, 37, -9, 43, -1, 44, 2, 51, 8, 55, 12, 56, 20, 55, 24, 60, 22, 64, 16, 57, 6, 58, 5, 62, 14, 68, 25, 71, 40, 67, 60, 69, 60, 52, 48, 42, 36, 45, 28, 41, 23, 37, 19, 41, 12, 45, 17, 39, 8, 44, 3, 42, -2, 37]],
-  ['#f4a261', [60, 69, 75, 73, 105, 78, 140, 73, 178, 68, 162, 60, 156, 52, 142, 59, 135, 54, 140, 47, 127, 39, 122, 31, 118, 23, 108, 20, 106, 10, 103, 2, 98, 9, 95, 17, 88, 22, 80, 14, 77, 8, 72, 20, 66, 25, 57, 26, 48, 30, 56, 18, 45, 13, 35, 29, 36, 37, 28, 38, 28, 41, 36, 42, 48, 42, 60, 52]],
-  ['#9b72cf', [114, -22, 122, -18, 131, -12, 137, -15, 142, -11, 146, -19, 153, -27, 150, -37, 141, -38, 132, -32, 116, -35]],
-  ['#dfe7ea', [-55, 60, -44, 60, -22, 70, -20, 80, -45, 83, -60, 76]], ['#f4a261', [109, 1, 117, 6, 116, -4, 110, -3]], ['#f4a261', [95, 5, 106, -5, 104, -6, 97, 0]], ['#9b72cf', [131, -1, 141, -3, 150, -10, 140, -8]], ['#f4a261', [131, 32, 140, 36, 142, 42, 137, 37]], ['#7fb069', [44, -16, 50, -15, 47, -25, 44, -22]], ['#e07a9a', [-5, 50, 1, 51, -2, 55, -5, 58, -4, 54]], ['#9b72cf', [167, -46, 174, -41, 178, -38, 172, -43]],
-];
 const umriss = (g: CanvasRenderingContext2D, p: number[], X: (l: number) => number, Y: (b: number) => number) => { g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(X(p[i]), Y(p[i + 1])); g.closePath(); g.fill(); g.stroke(); };
 
 export function weltkarte(b = 2.2, h = 1.25): THREE.Mesh {
   return bildSpaeter(b, h, (g, w, hh) => {
-    g.fillStyle = '#fbfaf4'; g.fillRect(0, 0, w, hh); g.fillStyle = '#a9d3ea'; g.fillRect(w * 0.02, hh * 0.04, w * 0.96, hh * 0.92);
-    const X = (l: number) => w * (0.5 + (l / 360) * 0.95), Y = (br: number) => hh * (0.6 - (br / 180) * 1.12);
-    g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 1; for (let l = -150; l <= 150; l += 30) { g.beginPath(); g.moveTo(X(l), hh * 0.04); g.lineTo(X(l), hh * 0.96); g.stroke(); } for (let q = -40; q <= 80; q += 20) { g.beginPath(); g.moveTo(w * 0.02, Y(q)); g.lineTo(w * 0.98, Y(q)); g.stroke(); }
-    g.strokeStyle = '#8a6a4a'; g.lineJoin = 'round'; g.lineWidth = 1.5; for (const [f, p] of WELT) { g.fillStyle = f; umriss(g, p, X, Y); }
-    g.fillStyle = '#17324a'; g.font = `700 ${hh * 0.06}px ${SCHRIFT}`; g.fillText('Die Erde', w * 0.05, hh * 0.13);
-  }, 420);
+    g.fillStyle = '#f6f2e6'; g.fillRect(0, 0, w, hh); const x0 = w * 0.025, x1 = w * 0.975, y0 = hh * 0.045, y1 = hh * 0.955, m = (br: number) => 1.25 * Math.log(Math.tan(Math.PI / 4 + (0.4 * br * Math.PI) / 180)), o = m(84), u = m(-60); // Miller-Entwurf: Grönland wirkt zu groß
+    const X = (l: number) => x0 + (l / 360 + 0.5) * (x1 - x0), Y = (br: number) => y0 + ((o - m(br)) / (o - u)) * (y1 - y0);
+    g.save(); g.beginPath(); g.rect(x0, y0, x1 - x0, y1 - y0); g.clip(); g.fillStyle = '#b5d3de'; g.fillRect(0, 0, w, hh);
+    g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1; for (let l = -150; l <= 150; l += 30) { g.beginPath(); g.moveTo(X(l), y0); g.lineTo(X(l), y1); g.stroke(); } for (let q = -60; q <= 80; q += 20) { g.beginPath(); g.moveTo(x0, Y(q)); g.lineTo(x1, Y(q)); g.stroke(); }
+    maleWelt(g, X, Y, 1, -75); g.fillStyle = 'rgba(40,75,95,.8)'; g.textAlign = 'center'; g.font = `italic 600 ${hh * 0.026}px Georgia, serif`; for (const [n, l, br] of [['Atlantischer Ozean', -38, 26], ['Pazifischer Ozean', -140, 2], ['Indischer Ozean', 78, -24]] as [string, number, number][]) g.fillText(n, X(l), Y(br));
+    g.fillStyle = '#c0261c'; g.beginPath(); g.arc(X(16.4), Y(48.2), hh * 0.0065, 0, 7); g.fill(); g.restore();
+    g.strokeStyle = '#6a5646'; g.lineWidth = 2; g.strokeRect(x0, y0, x1 - x0, y1 - y0); g.textAlign = 'left'; g.fillStyle = 'rgba(246,242,230,.92)'; g.fillRect(x0 + w * 0.012, y1 - hh * 0.13, w * 0.15, hh * 0.1); g.fillStyle = '#2a2c30'; g.font = `700 ${hh * 0.055}px ${SCHRIFT}`; g.fillText('Die Erde', x0 + w * 0.024, y1 - hh * 0.06);
+  }, 445, 0xf3eee2, undefined, ladeWelt);
 }
 
 const OESTERREICH = [9.53, 47.27, 9.6, 47.53, 9.75, 47.58, 9.97, 47.5, 10.18, 47.28, 10.45, 47.58, 10.87, 47.5, 11.2, 47.42, 11.6, 47.58, 12.2, 47.6, 12.25, 47.7, 12.8, 47.6, 13.05, 47.5, 13.0, 47.72, 12.9, 47.95, 12.76, 48.12, 13.35, 48.35, 13.5, 48.57, 13.83, 48.77, 14.05, 48.6, 14.7, 48.6, 14.98, 49.0, 15.5, 48.95, 16.1, 48.75, 16.9, 48.72, 16.95, 48.25, 17.15, 48.0, 17.07, 47.72, 16.45, 47.68, 16.5, 47.4, 16.45, 47.0, 16.1, 46.85, 15.65, 46.7, 15.0, 46.62, 14.55, 46.4, 13.7, 46.53, 12.75, 46.65, 12.4, 46.72, 12.15, 46.93, 12.13, 47.08, 11.5, 47.0, 11.0, 46.78, 10.47, 46.86, 10.1, 46.85, 9.87, 47.0];

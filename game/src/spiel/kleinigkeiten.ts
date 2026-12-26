@@ -1,6 +1,7 @@
 // Hunderte kleine Aktionen: Dinge anfassen, Leute ansprechen, Tiere, der Bus. Sie zählen nicht zur Geschichte
 // und treten zurück, sobald etwas Wichtigeres in Reichweite ist. Texte und Zuordnung stehen in taten.ts.
 
+import { globus, wirfInTeich } from '../welt/dinge';
 import * as THREE from 'three';
 import { l, sprache } from '../i18n';
 import { speichere, stand, jahreszeit } from '../kern/stand';
@@ -199,7 +200,9 @@ export class Kleinigkeiten {
       case 'wuzzler': this.nach(0.35, () => { laut.tritt(); if (nr !== 2) this.nach(0.25, () => laut.applaus()); }); break;
       case 'baum': { const w = jahreszeit() === 'winter', krone = new THREE.Vector3(s.x, 3.1, s.z); this.teilchen.streue(w ? 'schnee' : 'blatt', krone, w ? 34 : 14, 1.6); break; }
       case 'beet': if (jahreszeit() === 'winter') { this.fx('schnee schnee:12', o); this.melde(k.art, k.id, () => this.entdecke(`hochbeet.${nr}`)); this.blase(l({ de: 'Alles zugeschneit. Darunter schläft der Garten.', en: 'All snowed in. The garden is asleep underneath.' }), mk, ich); return; } break;
-      case 'globus': case 'zeigen': case 'tuer': case 'uhr': zeige(ich); if (t.tu === 'tuer') warte = 0.8; break;
+      case 'globus': globus.tempo = 1.1 + Math.random() * 0.5; zeige(ich); break;
+      case 'teich': wirfInTeich(); break;
+      case 'zeigen': case 'tuer': case 'uhr': zeige(ich); if (t.tu === 'tuer') warte = 0.8; break;
       case 'bus': winke(ich, 2.4); this.welt.leben.verkehr.winken(); break;
       case 'katze': this.welt.leben.streichle(5); if (nr % 2) this.nach(0.7, () => laut.miau()); break;
       case 'kruemel': this.welt.leben.fuettere(o); this.teilchen.streue('kreide', o, 14, 1.2); break;

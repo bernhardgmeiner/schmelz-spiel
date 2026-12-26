@@ -1,6 +1,7 @@
 // Bewegtes: Schüler:innen auf Wegen, Linienbusse, Krähen, Schmetterlinge, Katze.
 
 import * as THREE from 'three';
+import { dreheGlobus } from './dinge';
 import { fliege, Katze, kraehe, stehe, type Kraehe } from './tiere';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { baueFigur, bewege, FRISUREN, HAAR, HAUT, haltung, HOSE, JACKE, RUCKSACK, SITZ, sitze, type Figur } from './figur2';
@@ -162,7 +163,7 @@ export class Leben {
       f.visible = f.position.distanceToSquared(spieler) < 32 * 32 && zeigt(f.position);
       const s = Math.sin(zeit * 18 + i) * 0.9; f.children[0].rotation.z = s; f.children[1].rotation.z = -s; f.rotation.y = zeit * 0.4 + i;
     });
-    const K = this.katze.gruppe; K.visible = K.position.distanceToSquared(spieler) < 45 * 45 && zeigt(K.position); this.katze.update(dt, zeit, spieler);
+    dreheGlobus(dt); const K = this.katze.gruppe; K.visible = K.position.distanceToSquared(spieler) < 45 * 45 && zeigt(K.position); this.katze.update(dt, zeit, spieler);
   }
   streichle(sekunden: number) { this.katze.gestreichelt = sekunden; }
   get katzeOrt() { return this.katze.gruppe.position; }

@@ -343,18 +343,19 @@ const maleNaechstes = () => { const f = wartend.shift(); if (!f) { malt = false;
  * Wie bildflaeche, aber gezeichnet wird erst, wenn das Bild zum ersten Mal in Sicht kommt, und nur eines auf einmal.
  * Bis dahin zeigt die Fläche die Papierfarbe. Spart Ladezeit und Speicher für Räume, die niemand besucht.
  */
-export function bildSpaeter(b: number, h: number, zeichne: (g: CanvasRenderingContext2D, w: number, h: number) => void, px = 256, papier = 0xf3eee2): THREE.Mesh {
+export function bildSpaeter(b: number, h: number, zeichne: (g: CanvasRenderingContext2D, w: number, h: number) => void, px = 256, papier = 0xf3eee2, geo?: THREE.BufferGeometry, vorher?: () => Promise<void>): THREE.Mesh {
   let leer = blaetter.get(papier);
   if (!leer) { leer = new THREE.DataTexture(new Uint8Array([papier >> 16, (papier >> 8) & 255, papier & 255, 255]), 1, 1); leer.colorSpace = THREE.SRGBColorSpace; leer.needsUpdate = true; blaetter.set(papier, leer); }
-  const m = new THREE.MeshLambertMaterial({ map: leer }), n = new THREE.Mesh(new THREE.PlaneGeometry(b, h), belege(m, { art: 'beide', stoff: null, welt: true })), nichts = n.onBeforeRender;
+  const m = new THREE.MeshLambertMaterial({ map: leer }), n = new THREE.Mesh(geo ?? new THREE.PlaneGeometry(b, h), belege(m, { art: 'beide', stoff: null, welt: true })), nichts = n.onBeforeRender;
   n.onBeforeRender = () => {
     n.onBeforeRender = nichts;
-    wartend.push(() => {
+    const los = () => { wartend.push(() => {
       const c = document.createElement('canvas'), k = Math.min(1, 1024 / (Math.max(b, h) * px));
       c.width = Math.round(b * px * k); c.height = Math.round(h * px * k); zeichne(c.getContext('2d')!, c.width, c.height);
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; m.map = t;
     });
-    if (!malt) { malt = true; setTimeout(maleNaechstes, 0); }
+    if (!malt) { malt = true; setTimeout(maleNaechstes, 0); } };
+    if (vorher) void vorher().then(los); else los();
   };
   return n;
 }

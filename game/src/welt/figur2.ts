@@ -384,7 +384,7 @@ function faerbe(basis: THREE.BufferGeometry, k: Koerper | null, o: FigurOpt, haa
   };
   if (!k) {
     const t = ton('haar');
-    if (o.frisur === 'tuch') { farbe.set(o.haar); const hsl = { h: 0, s: 0, l: 0 }; farbe.getHSL(hsl); farbe.setHSL(hsl.h, Math.min(hsl.s, 0.3), THREE.MathUtils.clamp(hsl.l, 0.18, 0.36)); t[0] = farbe.r * 255; t[1] = farbe.g * 255; t[2] = farbe.b * 255; } // Tuch: gedeckter Ton
+    if (o.frisur === 'tuch') { farbe.set(o.haar); const hsl = { h: 0, s: 0, l: 0 }; farbe.getHSL(hsl); const hautnah = hsl.h < 0.13 || hsl.h > 0.94; farbe.setHSL(hautnah ? [0.6, 0.47, 0.72, 0.36][o.haar % 4] : hsl.h, hautnah ? 0.24 : Math.min(hsl.s, 0.3), THREE.MathUtils.clamp(hsl.l, 0.18, 0.36)); t[0] = farbe.r * 255; t[1] = farbe.g * 255; t[2] = farbe.b * 255; } // Tuch: gedeckter Ton, nie nahe an der Haut (sah aus wie nackte Schultern). Ton
     for (let i = 0; i < n; i++) c.set(t, i * 3);
     if (tuch && o.frisur === 'tuch') { falten(basis, tuch, c); g.setAttribute('ton', new THREE.BufferAttribute(new Uint8Array(n * 4), 4, true)); }
   } else {

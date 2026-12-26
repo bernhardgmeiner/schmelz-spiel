@@ -41,6 +41,8 @@ export class Maske {
   flaeche(g: P2[]) { this.g.beginPath(); g.forEach(([x, z], i) => (i ? this.g.lineTo(x, z) : this.g.moveTo(x, z))); this.g.closePath(); this.g.fill(); }
   band(g: P2[], b: number) { this.g.lineWidth = b; this.g.beginPath(); g.forEach(([x, z], i) => (i ? this.g.lineTo(x, z) : this.g.moveTo(x, z))); this.g.stroke(); }
   rechteck(x0: number, z0: number, x1: number, z1: number) { this.g.fillRect(x0, z0, x1 - x0, z1 - z0); }
+  /** Wieder Wiese, wo vorher ein Weg lag */
+  wiese(x0: number, z0: number, x1: number, z1: number) { const f = this.g.fillStyle; this.g.fillStyle = '#fff'; this.g.fillRect(x0, z0, x1 - x0, z1 - z0); this.g.fillStyle = f; }
   /** Die Maske als Bild für die Grafikkarte: Wege fransen damit zum Rasen hin aus, der Rasen ist am Wegrand abgetreten */
   textur(): THREE.CanvasTexture {
     // weichgezeichnet (rund 1,5 m), damit es einen Übergang gibt; ohne Canvas-Filter, den nicht jeder Browser kann

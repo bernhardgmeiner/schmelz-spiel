@@ -29,8 +29,18 @@ export function haut<T extends THREE.MeshLambertMaterial>(m: T): T {
           if(abs(det)>1e-14){ vec3 T=normalize((px*uy.y-py*ux.y)*sign(det)), B=normalize((py*ux.x-px*uy.x)*sign(det)); gN=normalize(gN-(T*hx+B*hy)*2.3*fein*(1.-.6*gHaar)); }
         }
       }
+      if(vArt<.1&&diffuseColor.a>.98){ // Kleidung: Falten und Nähte aus dem Stoffbild als Relief, aus der Nähe dazu das Gewebe
+        vec2 gr=vec2(textureSize(map,0)), fu=fwidth(vMapUv)*gr; float nah=1.-smoothstep(1.2,5.,max(fu.x,fu.y)); const vec3 L=vec3(.3,.6,.1);
+        if(nah>.01){ vec2 e=2.2/gr; float h=dot(texture2D(map,vMapUv,1.).rgb,L), hx=clamp(dot(texture2D(map,vMapUv+vec2(e.x,0.),1.).rgb,L)-h,-.12,.12), hy=clamp(dot(texture2D(map,vMapUv+vec2(0.,e.y),1.).rgb,L)-h,-.12,.12);
+          vec2 g=vMapUv*gr*2.6; float web=sin(g.x*3.1416)*sin(g.y*3.1416), wn=(1.-smoothstep(.12,.42,max(fu.x,fu.y))); diffuseColor.rgb*=1.+.07*web*wn;
+          vec3 px=dFdx(vWP), py=dFdy(vWP); vec2 ux=dFdx(vMapUv), uy=dFdy(vMapUv); float det=ux.x*uy.y-ux.y*uy.x;
+          if(abs(det)>1e-14){ vec3 T=normalize((px*uy.y-py*ux.y)*sign(det)), B=normalize((py*ux.x-px*uy.x)*sign(det)); gN=normalize(gN-(T*hx+B*hy)*3.4*nah); } }
+      }
       #include <alphatest_fragment>`)
       .replace('#include <opaque_fragment>', /* glsl */ `
+      if(vArt<.1){ // Stoff: feine Fasern fangen am Rand Licht, matt und in der eigenen Farbe; Leder und dunkler Stoff glänzen ganz leicht
+        vec3 V=normalize(cameraPosition-vWP); float nv=clamp(dot(gN,V),0.,1.), d=pow(1.-nv,3.); vec3 E=outgoingLight/max(diffuseColor.rgb,vec3(.02));
+        outgoingLight+=E*(sqrt(max(diffuseColor.rgb,vec3(0.)))*.10+.012)*d; }
       if(vArt>.3){
         vec3 V=normalize(cameraPosition-vWP), n=gN; float nv=clamp(dot(n,V),0.,1.); vec3 L=uSonneR, E;
         if(vDrin>.5){ vec3 q=(vWP+n*.24-uGMin)/uGGr; vec3 d=texture(uL1,q).rgb*2.-1.; L=normalize(d+vec3(0.,.35,0.)+V*.12); E=raumlicht(vWP,L); }

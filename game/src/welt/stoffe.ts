@@ -173,6 +173,11 @@ export const gemeinsam = {
   uGMin: { value: GITTER.min },
   uGGr: { value: new THREE.Vector3(GITTER.nx, GITTER.ny, GITTER.nz).multiplyScalar(GITTER.zelle) },
   uSpiegelAn: { value: 1 },
+  /** Das vorige Bild samt Tiefe und Blick: Glatte Böden suchen darin, was sich in ihnen spiegelt (siehe spiegelBild). uVorAn = Bildnummer, 0 = aus */
+  tVor: { value: null as THREE.Texture | null },
+  tVorZ: { value: null as THREE.Texture | null },
+  uVorVP: { value: new THREE.Matrix4() },
+  uVorAn: { value: 0 },
   uHimmelF: { value: new THREE.Color(0xbfd8ea) },
   uZeit: { value: 0 },
   /** 0 = Tag, 1 = Nacht */
@@ -203,6 +208,8 @@ export async function ladeStoffe(renderer: THREE.WebGLRenderer, melde: (a: numbe
  */
 export function schattenFilter() {
   const C = THREE.ShaderChunk as unknown as Record<string, string>;
+  // Schilder, Plakate, Gesichter: Die Szene wird kleiner gerechnet als gezeigt, die Bilder wählen ihre Verkleinerung aber nach der kleinen Größe. Etwas schärfer lesen gleicht das aus.
+  C.map_fragment = C.map_fragment.replace('texture2D( map, vMapUv )', 'texture2D( map, vMapUv, - 0.7 )');
   const neu = /* glsl */ `
 			vec2 texelSize = vec2( 1.0 ) / shadowMapSize; vec2 uv = shadowCoord.xy; vec2 e = texelSize * floor( shadowRadius );
 			float w = fract( 52.9829189 * fract( dot( gl_FragCoord.xy + fract( shadowRadius ) * 16.0 * vec2( 5.588, 3.167 ), vec2( 0.06711056, 0.00583715 ) ) ) ) * 6.2832;
@@ -248,7 +255,17 @@ const KOPF_F = /* glsl */ `
 precision highp sampler3D; precision highp sampler2DArray;
 uniform sampler2DArray uFarbe, uStapel, uSpur; uniform vec2 uSpuren; const float uKachel[${EBENEN}]=float[](${KACHEL.slice(0, EBENEN).map((k) => k.toFixed(3)).join(',')}); uniform sampler3D uL0, uL1; uniform sampler2D uBoden, uMaske; uniform vec3 uGMin, uGGr, uHimmelF, uSonneR, uSonneF; uniform float uSpiegelAn, uNacht;
 ${LATERNEN_GLSL}#ifdef SPIEGEL
-uniform samplerCube uWuerfel; uniform vec3 uKMin, uKMax, uKPos; uniform float uKontrast;
+uniform samplerCube uWuerfel; uniform vec3 uKMin, uKMax, uKPos; uniform float uKontrast; uniform sampler2D tVor, tVorZ; uniform mat4 uVorVP; uniform float uVorAn;
+// Spiegelung im Boden aus dem vorigen Bild: Der Strahl geht in wachsenden Schritten vom Boden weg, bis er hinter etwas Sichtbarem verschwindet.
+// Gibt Farbe und Deckung zurück; wo nichts gefunden wird (außerhalb des Bildes, verdeckt), bleibt das vorberechnete Raumbild.
+vec4 spiegelBild(vec3 p, vec3 R){
+  float w=fract(52.9829189*fract(dot(gl_FragCoord.xy+uVorAn*vec2(5.588,3.167),vec2(.06711056,.00583715)))), t=.05, vor=0.; vec2 uv; bool da=false;
+  vec4 A=uVorVP*vec4(p,1.), B=uVorVP*vec4(R,0.);
+  for(int i=0;i<13;i++){ float s=.07+t*.36; vor=t; t+=s*(i==0?w+.15:1.); vec4 c=A+B*t; if(c.w<.1) break; uv=c.xy/c.w*.5+.5; if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.) break;
+    float d=c.w-textureLod(tVorZ,uv,0.).x; if(d>.012*c.w){ if(d<s*1.1+.22) da=true; else continue; break; } }
+  if(!da) return vec4(0.);
+  for(int i=0;i<4;i++){ float m=(vor+t)*.5; vec4 c=A+B*m; vec2 q=c.xy/c.w*.5+.5; if(c.w>textureLod(tVorZ,q,0.).x){ t=m; uv=q; } else vor=m; }
+  vec2 e=min(uv,1.-uv); return vec4(min(textureLod(tVor,uv,0.).rgb,vec3(6.)),smoothstep(0.,.07,min(e.x,e.y))*smoothstep(9.,5.,t)); }
 #endif
 varying vec3 vWP; varying vec3 vWN; varying vec2 vS; flat varying float vStoff; varying float vDrin;
 #ifdef TRAUFE
@@ -318,6 +335,7 @@ void stoffLesen(){
   gFarbe=texture(uFarbe,vec3(u,float(i))).rgb; gFarbe*=gFarbe*4.;
   float gross=texture(uFarbe,vec3(u*.137+.31,float(i)),3.).g; gFarbe*=mix(1.,gross*gross*4.,.5); // große, weiche Flecken gegen sichtbare Wiederholung
   vec3 dx=dFdx(vWP), dy=dFdy(vWP); gStufe=.5*log2(max(max(dot(dx.xz,dx.xz),dot(dy.xz,dy.xz)),1e-10));
+  if(i==14&&vWP.z>57.) gTex.a=min(1.,gTex.a*1.9); // der Hallenboden ist versiegelt
   if(i==2){ float f=fern3(vWP.xz*.035,1.,.035,2.).g, f2=fern3(vWP.xz*.011+.4,1.,.011,1.).g; gFarbe*=.72+f*.36+f2*.2; } // Linoleum: große, weiche Helligkeitsunterschiede wie bei begangenem Boden
   #ifdef RAND
   { // Wege aus Kies und Erde fransen zum Rasen hin aus, Asphalt nur leicht: keine messerscharfen Kanten
@@ -403,7 +421,8 @@ export function belege<T extends THREE.MeshBasicMaterial | THREE.MeshLambertMate
             if(vWN.y>.9) gl*=mix(1.,mix(1.12,.96,smoothstep(.62,.92,ao)),uSpuren.x); // wo man geht, ist der Boden matter als am Rand
             #endif
             float F=(.035+.62*pow(1.-nv,4.))*gl;
-            if(F*uSpiegelAn>.004){ vec3 R=reflect(V,nn); vec3 a=(uKMax-vWP)/R, b=(uKMin-vWP)/R, f=max(a,b); float d=min(min(f.x,f.y),f.z); vec3 h=vWP+R*max(d,0.)-uKPos; vec3 e=textureLod(uWuerfel,h,(1.-gl)*5.+1.).rgb; outgoingLight+=min(e,vec3(6.))*F*uSpiegelAn*mix(.5,1.,ao); } }
+            if(F*uSpiegelAn>.004){ vec3 R=reflect(V,nn); vec3 a=(uKMax-vWP)/R, b=(uKMin-vWP)/R, f=max(a,b); float d=min(min(f.x,f.y),f.z); vec3 h=vWP+R*max(d,0.)-uKPos; vec3 e=textureLod(uWuerfel,h,(1.-gl)*5.+1.).rgb;
+              if(uVorAn>.5&&vWN.y>.9&&F>.018&&gStufe<-3.6){ vec4 sb=spiegelBild(vWP,R); e=mix(e,sb.rgb,sb.a); } outgoingLight+=min(e,vec3(6.))*F*uSpiegelAn*mix(.5,1.,ao); } }
           #endif
         }`}`);
   };

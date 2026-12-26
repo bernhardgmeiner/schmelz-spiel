@@ -65,7 +65,7 @@ interface Koerper {
 }
 interface KoerperInfo { /** Kopf einer benannten Person: nicht für andere */ eigen?: boolean; augen?: [number, number, number][]; augenradius?: number; groesse: number; bein: number; becken: [number, number, number]; kopf: number; auge: number; bereiche: { name: string; rahmen: [number, number, number, number] }[]; art: string | null; alter?: number }
 interface Neu {
-  k: Koerper; modell: THREE.Group; nah: THREE.SkinnedMesh[]; fern: THREE.SkinnedMesh[]; mixer: THREE.AnimationMixer; akt: Record<string, THREE.AnimationAction>; gew: Record<string, number>; zeiten: Record<string, number>;
+  k: Koerper; stil?: Stil; pendel?: Pendel[]; modell: THREE.Group; nah: THREE.SkinnedMesh[]; fern: THREE.SkinnedMesh[]; mixer: THREE.AnimationMixer; akt: Record<string, THREE.AnimationAction>; gew: Record<string, number>; zeiten: Record<string, number>;
   b: Record<string, THREE.Bone>; zeit: number; ort: THREE.Vector3; tempo: number; takt: number; abstand: number; gesehen: number; istFern: boolean; gier: number; nick: number; winkMass: number; bild: number;
   blinzel: number; /** Blickrichtung der Augen gegenüber dem Kopf */ augeG: number; augeN: number; takt0: number; lider: THREE.Mesh[]; mund: THREE.Mesh | null; sitzQ: Record<string, { basis: THREE.Quaternion; zuletzt: THREE.Quaternion }>;
   /** Sitzhöhe des Modells (weich nachgeführt) und Absenkung des Beckens durch die Fußstellung */
@@ -209,6 +209,12 @@ function baueKoerper(id: string, info: KoerperInfo, szene: THREE.Group, karte: T
   baueAugen(G('koerper'), info, wurzel, skelett);
   const haare: Koerper['haare'] = {};
   for (const n of Object.keys(netze)) if (n.startsWith('haar_') && !n.endsWith('_fern')) haare[n.slice(5)] = [G(n), G(n + '_fern')];
+  { // Haar unterhalb des Hinterkopfs und der Rucksack schwingen nach
+    const stufe = THREE.MathUtils.smoothstep, hy = info.auge - 0.035;
+    wurzel.updateMatrixWorld(true);
+    baueSchwung('Zopf', 'Head', new THREE.Vector3(0, hy, -0.08), Object.entries(haare).filter(([n]) => n !== 'tuch').map(([, h]) => h[0]), (v) => stufe(hy - v.y, 0.03, 0.24) * (1 - 0.75 * stufe(v.z, -0.02, 0.07)), skelett);
+    if (netze.rucksack) { const a = new THREE.Vector3(0, info.auge * 0.86, -0.12); baueSchwung('Sack', 'spine_03', a, [G('rucksack')], (v) => stufe(-v.z, 0.11, 0.17), skelett); }
+  }
   // Bindehaltung: Drehung jedes Gelenks im Raum der Figur
   const bind: Record<string, THREE.Quaternion> = {}, p = new THREE.Vector3(), s = new THREE.Vector3();
   skelett.bones.forEach((bn, i) => { const q = new THREE.Quaternion(); new THREE.Matrix4().copy(skelett.boneInverses[i]).invert().decompose(p, q, s); bind[bn.name] = q; });
@@ -560,6 +566,50 @@ function baueKiefer(g: THREE.BufferGeometry, mund: [number, number], wurzel: THR
   const q = new THREE.Quaternion(), s = new THREE.Vector3(); kopf.matrixWorld.decompose(v, q, s);
   return new THREE.Vector3(0, -1, -0.25).applyQuaternion(q.invert()).divideScalar(s.x || 1);
 }
+/** Zopf, langes Haar und Rucksack hängen an eigenen Gelenken und schwingen nach (siehe schwinge). wert = wie stark ein Punkt mitgeht (0 bis 1). */
+function baueSchwung(name: string, an: string, ort: THREE.Vector3, netze: THREE.BufferGeometry[], wert: (v: THREE.Vector3) => number, skelett: THREE.Skeleton) {
+  const hi = skelett.bones.findIndex((x) => x.name === an); if (hi < 0 || skelett.bones.length > 250) return;
+  const eltern = skelett.bones[hi], M = new THREE.Matrix4().multiplyMatrices(eltern.matrixWorld, skelett.boneInverses[hi]), T = new THREE.Matrix4().setPosition(ort), v = new THREE.Vector3();
+  const bn = new THREE.Bone(); bn.name = name; new THREE.Matrix4().copy(eltern.matrixWorld).invert().multiply(T).decompose(bn.position, bn.quaternion, bn.scale);
+  let da = false; const ni = skelett.bones.length;
+  for (const g of netze) {
+    const pos = g.getAttribute('position'), si = g.getAttribute('skinIndex'), sw = g.getAttribute('skinWeight');
+    for (let i = 0; i < pos.count; i++) {
+      const w = wert(v.fromBufferAttribute(pos, i).applyMatrix4(M)); if (w < 0.01) continue; da = true;
+      const idx = [si.getX(i), si.getY(i), si.getZ(i), si.getW(i)], gew = [sw.getX(i), sw.getY(i), sw.getZ(i), sw.getW(i)];
+      let k = 0; for (let j = 1; j < 4; j++) if (gew[j] < gew[k]) k = j; // der schwächste Platz wird frei
+      const rest = 1 - gew[k]; for (let j = 0; j < 4; j++) gew[j] = j === k ? w : (gew[j] / (rest || 1)) * (1 - w); idx[k] = ni;
+      si.setXYZW(i, idx[0], idx[1], idx[2], idx[3]); sw.setXYZW(i, gew[0], gew[1], gew[2], gew[3]);
+    }
+    si.needsUpdate = true; sw.needsUpdate = true;
+  }
+  if (!da) return;
+  eltern.add(bn); bn.updateMatrixWorld(true); skelett.bones.push(bn); skelett.boneInverses.push(new THREE.Matrix4().copy(T).invert().multiply(M));
+}
+/** Federpendel in der Welt: Die Spitze folgt der Ruhelage mit Trägheit. fallen = wie sehr sie senkrecht hängt statt starr mitzugehen */
+interface Pendel { bn: THREE.Bone; ruhe: THREE.Quaternion; spitze: THREE.Vector3; v: THREE.Vector3; lang: number; takt: number; daempfung: number; fallen: number; grenze: number; neu: boolean }
+const pA = new THREE.Vector3(), pB = new THREE.Vector3(), pC = new THREE.Vector3(), pD = new THREE.Vector3(), pQ = new THREE.Quaternion(), pR = new THREE.Quaternion();
+function schwinge(f: Figur, n: Neu, dt: number) {
+  if (!n.pendel) {
+    n.pendel = []; const neu = (name: string, lang: number, takt: number, daempfung: number, fallen: number, grenze: number) => { const bn = n.b[name]; if (bn) n.pendel!.push({ bn, ruhe: bn.quaternion.clone(), spitze: new THREE.Vector3(), v: new THREE.Vector3(), lang, takt, daempfung, fallen, grenze, neu: true }); };
+    neu('Zopf', 0.22, 1.9, 0.22, 0.75, 0.6); neu('Sack', 0.35, 3.4, 0.3, 0, 0.1);
+  }
+  if (!n.pendel.length) return;
+  const w = f.gruppe.rotation.y; pD.set(-Math.sin(w), 0, -Math.cos(w)); // Blickrichtung
+  for (const p of n.pendel) {
+    const e = p.bn.parent!; e.updateWorldMatrix(true, false); pA.copy(p.bn.position).applyMatrix4(e.matrixWorld); // Aufhängung
+    e.matrixWorld.decompose(pB, pQ, pC); pR.copy(pQ).multiply(p.ruhe); pB.set(0, -1, 0).applyQuaternion(pR); // Ruhelage: nach unten, mit dem Gelenk gedreht
+    pC.copy(pB); if (p.fallen) { pC.lerp(tmpV.set(0, -1, 0), p.fallen); if (n.b.Sack && f.opt.rucksack !== undefined) pC.addScaledVector(pD, -0.45); pC.normalize(); } // langes Haar liegt über dem Rucksack
+    tmpW.copy(pA).addScaledVector(pC, p.lang);
+    if (p.neu || p.spitze.distanceToSquared(tmpW) > 0.5) { p.spitze.copy(tmpW); p.v.set(0, 0, 0); p.neu = false; }
+    const om = p.takt * 6.283, teile = Math.min(6, Math.ceil(dt / 0.012)), h = dt / teile;
+    for (let i = 0; i < teile; i++) { p.v.addScaledVector(tmpV.copy(tmpW).sub(p.spitze), om * om * h).multiplyScalar(Math.exp(-2 * p.daempfung * om * h)); p.spitze.addScaledVector(p.v, h); }
+    tmpV.copy(p.spitze).sub(pA).normalize();
+    const vorn = tmpV.dot(pD) - pC.dot(pD); if (vorn > 0.02) { tmpV.addScaledVector(pD, 0.02 - vorn).normalize(); } // nicht durch den Rücken
+    const winkel = Math.acos(THREE.MathUtils.clamp(tmpV.dot(pC), -1, 1)); if (winkel > p.grenze) tmpV.lerp(pC, 1 - p.grenze / winkel).normalize();
+    q1.setFromUnitVectors(pB, tmpV); p.bn.quaternion.copy(pQ).invert().multiply(q1).multiply(pR);
+  }
+}
 /** Jeder Augapfel hängt an einem eigenen Gelenk in seiner Mitte: So wandert der Blick, bevor sich der Kopf dreht. */
 function baueAugen(g: THREE.BufferGeometry, info: KoerperInfo, wurzel: THREE.Object3D, skelett: THREE.Skeleton) {
   const a = info.augen, r = info.augenradius, hi = skelett.bones.findIndex((x) => x.name === 'Head'); if (a?.length !== 2 || !r || hi < 0) return;
@@ -745,6 +795,30 @@ export function raeumeSicht(kamera: THREE.Vector3, bleibt: (Figur | null | undef
 export function schattenFassung(an: boolean) {
   for (const a of alle) { const n = a.neu; if (!n || n.istFern || !a.gruppe.visible) continue; for (const s of n.nah) s.visible = !an; for (const s of n.fern) s.visible = an; }
 }
+/** Glieder einer Figur als Kapseln (von Gelenk, bis Gelenk, Halbmesser in m, Verlängerung über das Ende hinaus) */
+const KAPSELN: [string, string, number, number][] = [['calf_l', 'foot_l', 0.052, 0], ['calf_r', 'foot_r', 0.052, 0], ['thigh_l', 'calf_l', 0.075, 0], ['thigh_r', 'calf_r', 0.075, 0], ['foot_l', 'ball_l', 0.045, 0.35], ['foot_r', 'ball_r', 0.045, 0.35],
+  ['pelvis', 'spine_03', 0.14, 0.3], ['neck_01', 'Head', 0.09, 0.9], ['upperarm_l', 'lowerarm_l', 0.048, 0], ['upperarm_r', 'lowerarm_r', 0.048, 0], ['lowerarm_l', 'hand_l', 0.038, 0.35], ['lowerarm_r', 'hand_r', 0.038, 0.35]];
+export const KAPSEL_ZAHL = KAPSELN.length;
+export interface Schattenkoerper { d: number; mitte: THREE.Vector3; a: THREE.Vector4[]; b: THREE.Vector4[] }
+const korbS: Schattenkoerper[] = [];
+/** Körper der nächsten sichtbaren Figuren im Raum der Kamera, für die weichen Schatten unter und neben ihnen (siehe KOERPER_FS in nach.ts) */
+export function schattenkoerper(kamera: THREE.Camera, max: number, weit: number): Schattenkoerper[] {
+  const V = kamera.matrixWorldInverse, nahe: { f: Figur; d: number }[] = [];
+  for (const f of alle) {
+    if (!f.neu || !f.gruppe.visible || !f.gruppe.parent) continue;
+    tmpW.setFromMatrixPosition(f.gruppe.matrixWorld); tmpW.y += 0.9; tmpW.applyMatrix4(V);
+    const d = -tmpW.z; if (d < -0.8 || d > weit || Math.abs(tmpW.x) > d * 1.6 + 2) continue; nahe.push({ f, d });
+  }
+  nahe.sort((x, y) => x.d - y.d); nahe.length = Math.min(nahe.length, max);
+  return nahe.map(({ f, d }, i) => {
+    const s = (korbS[i] ??= { d: 0, mitte: new THREE.Vector3(), a: KAPSELN.map(() => new THREE.Vector4()), b: KAPSELN.map(() => new THREE.Vector4()) }), b = f.neu!.b, m = f.gruppe.scale.y; s.d = d;
+    KAPSELN.forEach(([von, bis, r, mehr], j) => {
+      tmpV.setFromMatrixPosition(b[von].matrixWorld).applyMatrix4(V); tmpW.setFromMatrixPosition(b[bis].matrixWorld).applyMatrix4(V); if (mehr) tmpW.lerpVectors(tmpV, tmpW, 1 + mehr);
+      s.a[j].set(tmpV.x, tmpV.y, tmpV.z, r * m); s.b[j].set(tmpW.x, tmpW.y, tmpW.z, r * m); if (von === 'pelvis') s.mitte.copy(tmpV);
+    });
+    return s;
+  });
+}
 /** Wie oft ein Fuß seit Beginn aufgesetzt hat (für Schrittgeräusche); -1 bei der Baukastenfigur */
 export function schritte(f: Figur) { return f.neu ? Math.floor(f.neu.takt * 2 + 0.92) : -1; }
 
@@ -784,47 +858,66 @@ function setzeImModell(bn: THREE.Bone, modell: THREE.Object3D, w: THREE.Quaterni
   bn.quaternion.slerp(q2.copy(q3).invert().multiply(w), anteil);
 }
 
+/**
+ * Jeder Mensch geht anders: eigener Gang und eigene Art zu stehen, aus Aufnahmen verschiedener Personen (werkzeuge/figuren/aufnahmen.mjs).
+ * Benannte Personen haben ihren festen Stil, alle anderen bekommen einen nach ihrem Aussehen.
+ */
+interface Stil { gang: string; ruhe: string; rede: string; tafel?: Float32Array }
+const stil = (gang: string, ruhe = 'stehen', rede = 'reden'): Stil => ({ gang, ruhe, rede });
+const STILE: Record<string, Stil> = {
+  eigen: stil('gehen'), mann: stil('g_mann', 's_halt'), frau: stil('g_frau', 'stehen', 'reden2'), ruhig: stil('g_ruhig', 's_stolz'), locker: stil('g_locker', 's_halt'), munter: stil('g_munter', 's_froh', 'reden2'), flink: stil('g_flink', 's_eilig'),
+  schlendern: stil('g_schlendern', 'stehen', 'reden2'), muede: stil('g_muede', 's_halt'), stolz: stil('g_stolz', 's_stolz'), schwer: stil('g_schwer', 'arme'), ruecken: stil('g_ruecken', 's_ruecken'),
+  weit: stil('g_weit', 's_stolz'), kind: stil('g_kind', 'stehen', 'reden2'), leicht: stil('g_leicht', 's_eilig', 'reden2'), telefon: stil('g_handy', 'handy'),
+};
+const PERSON: Record<string, string> = { ferdl: 'ruecken', pokorny: 'schwer', winkler: 'mann', brandl: 'ruhig', novak: 'flink', yildiz: 'frau', okafor: 'stolz', sanja: 'munter' };
+const JUNG = ['munter', 'schlendern', 'leicht', 'frau', 'locker', 'flink', 'kind', 'mann', 'weit', 'muede', 'ruhig'];
+/** Stil von Hand setzen (Figurenprüfung) */
+export function setzeStil(f: Figur, name: string) { if (f.neu) f.neu.stil = STILE[name]; }
+export const STILNAMEN = Object.keys(STILE);
+function stilVon(f: Figur, k: Koerper): Stil {
+  if (f.spieler) return STILE.eigen;
+  const o = f.opt; return STILE[PERSON[k.id] ?? JUNG[((o.haar * 3 + o.jacke * 11 + o.hose * 5 + o.haut * 7) >>> 3) % JUNG.length]];
+}
+const LAUFEND = (name: string) => name === 'gehen' || name === 'gehenFlott' || name === 'joggen' || name === 'rennen' || name === 'sprinten' || name.startsWith('g_');
+
 /** Gewichte der Laufbewegungen für ein Tempo (m/s, auf die Bibliotheksfigur bezogen); gibt die Dauer eines Doppelschritts zurück. */
-function gangart(v: number, g: Record<string, number>): number {
-  // Das Tempo richtet sich nach den Aufnahmen: Gehen bis etwa 1,4 m/s (Schritt höchstens ein Fünftel gestreckt, etwas rascher),
-  // dann ein lockerer Trab (die Laufaufnahme mit kleinerem Ausschlag und rascherem Schritt), ab 5,4 m/s der volle Lauf.
-  const c = bewegung!.clips, G = c.gehen, F = c.gehenFlott ?? c.gehen, J = c.joggen, S = c.sprinten, rGeh = 1.2, rTrab = 0.62;
+function gangart(v: number, g: Record<string, number>, art = 'gehen'): number {
+  // Das Tempo richtet sich nach den Aufnahmen: Gehen bis etwa 1,7 m/s (höchstens ein Fünftel rascher abgespielt), dann Trab, Lauf und Sprint.
+  const c = bewegung!.clips, G = c[art], schnell = G.tempo > 1.3 ? art : 'gehenFlott', F = c[schnell], J = c.joggen, L = c.rennen, S = c.sprinten, rGeh = 1.2, trabMin = J.tempo * 0.86, gehMax = F.tempo * rGeh;
   const geh = (t: number) => {
-    if (t <= G.tempo) { const a = t / G.tempo; g.gehen = a; g.stehen = 1 - a; return G.dauer; }
+    if (t <= G.tempo) { const a = Math.pow(t / G.tempo, 0.7); g[art] = a; g.stehen = 1 - a; return G.dauer; }
     const u = Math.min(1, (t - G.tempo) / Math.max(0.01, F.tempo * rGeh - G.tempo)), r = 1 + (rGeh - 1) * u;
     const w = F === G ? 0 : THREE.MathUtils.clamp((t / r - G.tempo) / (F.tempo - G.tempo), 0, 1);
-    g.gehenFlott = w; g.gehen = 1 - w; return G.dauer / r;
+    if (w > 0) g[schnell] = w; g[art] = 1 - w; return (G.dauer * (1 - w) + F.dauer * w) / r;
   };
-  // Trab: die Laufaufnahme mit etwa 70 % Ausschlag und kaum langsamer abgespielt; so bleiben Abdruck und Flugphase erhalten
-  const trab = (t: number) => { const a = THREE.MathUtils.lerp(rTrab, 1, THREE.MathUtils.clamp((t - 2.9) / (J.tempo - 2.9), 0, 1)), r = t / (J.tempo * a); g.joggen = a; g.stehen = 1 - a; return J.dauer / r; };
-  g.stehen = g.gehen = g.gehenFlott = g.joggen = g.sprinten = 0;
-  const gehMax = F.tempo * rGeh, trabMin = 2.9;
+  const trab = (t: number) => { const a = THREE.MathUtils.clamp(t / J.tempo, 0, 1); g.joggen = a; g.stehen = 1 - a; return J.dauer; };
+  // zwischen zwei Läufen: Schrittlänge mischen, damit die Füße nicht rutschen
+  const zwischen = (x: string, y: string) => { const A = c[x], B = c[y], sa = A.tempo * A.dauer - v * A.dauer, sb = B.tempo * B.dauer - v * B.dauer, w = sb / (sb - sa); g[x] = w; g[y] = 1 - w; return w * A.dauer + (1 - w) * B.dauer; };
+  g.stehen = g.gehenFlott = g.joggen = g.rennen = g.sprinten = 0; g[art] = 0;
   if (v < 0.04) { g.stehen = 1; return G.dauer; }
   if (v <= gehMax) return geh(v);
   if (v < trabMin) { // Übergang in gleicher Schrittphase
-    const x = (v - gehMax) / (trabMin - gehMax), t = x * x * (3 - 2 * x), d1 = geh(gehMax), g1 = g.gehen, f1 = g.gehenFlott, d2 = trab(trabMin);
-    g.gehen = g1 * (1 - t); g.gehenFlott = f1 * (1 - t); g.joggen *= t; g.stehen *= t; return d1 * (1 - t) + d2 * t;
+    const x = (v - gehMax) / (trabMin - gehMax), t = x * x * (3 - 2 * x), d1 = geh(gehMax), g1 = g[art], f1 = g[schnell], d2 = trab(trabMin);
+    g[art] = g1 * (1 - t); g[schnell] = f1 * (1 - t); g.joggen *= t; g.stehen *= t; return d1 * (1 - t) + d2 * t;
   }
   if (v <= J.tempo) return trab(v);
-  if (v < S.tempo) { // Schrittlänge mischen, damit die Füße nicht rutschen
-    const sj = J.tempo * J.dauer - v * J.dauer, ss = S.tempo * S.dauer - v * S.dauer, w = ss / (ss - sj);
-    g.joggen = w; g.sprinten = 1 - w; return w * J.dauer + (1 - w) * S.dauer;
-  }
+  if (v < L.tempo) return zwischen('joggen', 'rennen');
+  if (v < S.tempo) return zwischen('rennen', 'sprinten');
   g.sprinten = 1; return S.dauer * S.tempo / v;
 }
 
 /** Weg je Doppelschritt (in Metern der Bibliotheksfigur) für jedes Tempo, gemessen am Standfuß der gemischten Bewegung.
  *  Damit läuft der Schritt genau so schnell ab, wie der Boden unter dem Fuß vorbeizieht: Die Füße rutschen nicht. */
 const GANG_DV = 0.2, GANG_N = 48;
-let gangTafel: Float32Array | null = null;
-function eicheGang(k: Koerper) {
+function eicheGang(k: Koerper, st: Stil) {
+  const grund = st === STILE.eigen ? null : STILE.eigen.tafel ?? (eicheGang(k, STILE.eigen), STILE.eigen.tafel!), bis = grund ? 12 : GANG_N; // ab dem Trab laufen alle gleich
   const wurzel = k.wurzel.clone(true) as THREE.Bone, halter = new THREE.Group(); halter.add(wurzel);
-  const mixer = new THREE.AnimationMixer(halter), c = bewegung!.clips, namen = ['stehen', 'gehen', 'gehenFlott', 'joggen', 'sprinten'].filter((n) => k.clips[n]);
+  const mixer = new THREE.AnimationMixer(halter), c = bewegung!.clips, namen = ['stehen', 'gehenFlott', 'joggen', ...(grund ? [] : ['rennen', 'sprinten']), st.gang].filter((n) => k.clips[n]);
   const akt = namen.map((n) => { const a = mixer.clipAction(k.clips[n]); a.play(); return a; });
-  const fl = wurzel.getObjectByName('ball_l')!, fr = wurzel.getObjectByName('ball_r')!, g: Record<string, number> = {}, tafel = new Float32Array(GANG_N), P = 40;
+  const fl = wurzel.getObjectByName('ball_l')!, fr = wurzel.getObjectByName('ball_r')!, g: Record<string, number> = {}, tafel = grund ? grund.slice() : new Float32Array(GANG_N), P = 40;
   const l = new Float32Array((P + 1) * 3), r = new Float32Array((P + 1) * 3);
-  for (let i = 1; i < GANG_N; i++) {
-    const v = i * GANG_DV, dauer = gangart(v, g);
+  for (let i = 1; i < bis; i++) {
+    const v = i * GANG_DV, dauer = gangart(v, g, st.gang);
     namen.forEach((n, j) => akt[j].setEffectiveWeight(g[n] ?? 0));
     let tief = 1e9;
     for (let j = 0; j <= P; j++) {
@@ -842,17 +935,17 @@ function eicheGang(k: Koerper) {
     tafel[i] = anteil > 0.08 ? weg / anteil / k.info.bein : v * dauer;
   }
   tafel[0] = tafel[1]; mixer.stopAllAction(); mixer.uncacheRoot(halter);
-  gangTafel = tafel;
+  st.tafel = tafel;
 }
-function gangweite(v: number): number {
-  const t = gangTafel!, x = Math.min(GANG_N - 1.001, v / GANG_DV), i = Math.floor(x);
+function gangweite(v: number, t: Float32Array): number {
+  const x = Math.min(GANG_N - 1.001, v / GANG_DV), i = Math.floor(x);
   return Math.max(0.12, t[i] + (t[i + 1] - t[i]) * (x - i));
 }
 
 const ziel: Record<string, number> = {};
 /** modus 0 = sitzt, 1 = steht oder geht, 2 = in der Luft */
 function schritt(f: Figur, zeit: number, modus: number) {
-  const n = f.neu!, k = n.k, c = bewegung!.clips;
+  const n = f.neu!, k = n.k, c = bewegung!.clips, st = (n.stil ??= stilVon(f, k));
   const dt = n.zeit < 0 ? 0.016 : THREE.MathUtils.clamp(zeit - n.zeit, 0, 0.1); n.zeit = zeit;
   const ort = f.gruppe.getWorldPosition(tmpV), mass = f.gruppe.scale.y;
   const weg = Math.hypot(ort.x - n.ort.x, ort.z - n.ort.z); n.ort.copy(ort);
@@ -877,9 +970,9 @@ function schritt(f: Figur, zeit: number, modus: number) {
     if (f.sprung !== undefined) { f.sprung += dt; if (f.sprung < 0.42 && c.absprung) ziel.absprung = 1; else ziel.luft = 1; } else ziel.luft = 1;
   } else {
     const vB = n.tempo / (mass * k.info.bein);
-    dauer = gangart(vB, ziel);
-    if (!gangTafel) eicheGang(k);
-    const ruhe = f.zeigt !== undefined ? 'zeigen' : f.redet ? 'reden' : f.ruhe ?? 'stehen';
+    dauer = gangart(vB, ziel, st.gang);
+    if (!st.tafel) eicheGang(k, st);
+    const ruhe = f.zeigt !== undefined ? 'zeigen' : f.redet ? st.rede : f.ruhe && f.ruhe !== 'stehen' ? f.ruhe : st.ruhe;
     if (ruhe !== 'stehen') { ziel[ruhe] = ziel.stehen; ziel.stehen = 0; }
     if (f.landung && c.landen) { // Knie federn nach, je nach Wucht; im Lauf kürzer
       const l = f.landung, T = n.tempo > 1 ? 0.3 : 0.5; l.t += dt;
@@ -893,7 +986,7 @@ function schritt(f: Figur, zeit: number, modus: number) {
   const rate = 1 - Math.exp(-dt * (modus === 2 ? (f.sprung !== undefined && f.sprung < 0.2 ? 30 : 14) : ausLuft || f.landung ? 18 : modus === 1 && n.tempo > 0.5 ? (Math.abs(n.tempo - n.gangV) > 1 ? 15 : 11) : 7.5));
   // Der Schritt folgt dem zurückgelegten Weg, nicht der Uhr. Die Schrittlänge gehört zur Mischung, die gerade zu sehen ist:
   // Sie läuft dem Tempo nach, also beginnt der Antritt mit kurzen Schritten und die Füße bleiben am Boden stehen.
-  if (modus === 1) { n.gangV += (n.tempo - n.gangV) * rate; jeTakt = gangweite(n.gangV / (mass * k.info.bein)) * mass * k.info.bein; } else n.gangV = n.tempo;
+  if (modus === 1) { n.gangV += (n.tempo - n.gangV) * rate; jeTakt = gangweite(n.gangV / (mass * k.info.bein), st.tafel!) * mass * k.info.bein; } else n.gangV = n.tempo;
   n.takt += modus === 1 && n.tempo > 0.04 && weg < 1.5 ? weg / jeTakt : dt / dauer;
   for (const name in c) {
     const z = ziel[name] ?? 0; let g = n.gew[name] ?? 0;
@@ -908,7 +1001,7 @@ function schritt(f: Figur, zeit: number, modus: number) {
     if (!a) { a = n.akt[name] = n.mixer.clipAction(k.clips[name]); a.setLoop(c[name].schleife ? THREE.LoopRepeat : THREE.LoopOnce, Infinity); a.clampWhenFinished = true; }
     if (!a.isRunning()) { a.play(); n.zeiten[name] = name === 'zeigen' ? 0 : n.takt * c[name].dauer; }
     a.setEffectiveWeight(g / summe);
-    const lauf = name === 'gehen' || name === 'gehenFlott' || name === 'joggen' || name === 'sprinten';
+    const lauf = LAUFEND(name);
     n.zeiten[name] = lauf ? (n.takt % 1) * c[name].dauer : name === 'zeigen' ? (f.zeigt ?? c.zeigen.dauer) : name === 'absprung' ? 0.08 + (f.sprung ?? 1) : name === 'landen' ? 0.02 + (f.landung?.t ?? 1) * 1.5 : (n.zeiten[name] + dt * selten) % c[name].dauer;
     a.time = Math.min(n.zeiten[name], c[name].dauer - 1e-3);
   }
@@ -977,6 +1070,7 @@ function schritt(f: Figur, zeit: number, modus: number) {
     q1.setFromAxisAngle(Y, n.gier * 0.3).multiply(q2.setFromAxisAngle(X, -n.nick * 0.35)); dreheImModell(n.b.neck_01, n.modell, q1);
     q1.setFromAxisAngle(Y, n.gier * 0.5).multiply(q2.setFromAxisAngle(X, -n.nick * 0.5)); dreheImModell(n.b.Head, n.modell, q1);
   }
+  if (!n.istFern && n.abstand < 12) schwinge(f, n, dt * selten);
   if (f.boden) fuesse(f, n, dt, ganz > 0.25 ? 3 : modus);
   if (f.wurf) wurfArme(f, n, f.wurf, dt * selten);
 }

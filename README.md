@@ -9,7 +9,7 @@
 | [AUFGABEN-ANLEITUNG.md](AUFGABEN-ANLEITUNG.md) | wie Lehrkräfte ihr eigenes Material ins Spiel bringen, dahinter die Tabelle |
 | [HANDOFF.md](HANDOFF.md) | Ausgangslage und 3D-Modell |
 
-## Stand: Version 3.6
+## Stand: Version 3.7
 
 **„Sieben Seiten“** (Start ohne Paket): Auf dem Schuldach steht seit 1973 eine Zeitkapsel, die 1998 geöffnet hätte werden sollen. Aus dem Kapselbuch fehlen sieben Seiten. Wer die Stationen löst und mit den Leuten im Haus redet, setzt das Buch wieder zusammen und erfährt, warum.
 
@@ -74,7 +74,7 @@ grg15-spiel-handoff/            Originalmodell, Texturen, Vorschaubilder
 
 Schriften: Bricolage Grotesque und Atkinson Hyperlegible (SIL Open Font License), im Spiel enthalten. Schritte, Stimmengewirr, Ball und Krähen sind CC0-Aufnahmen von freesound.org (Liste in `game/public/ton/QUELLEN.md`), Musik und kleine Geräusche erzeugt das Spiel selbst.
 
-Materialien und Topfpflanzen: [Poly Haven](https://polyhaven.com) und [ambientCG](https://ambientcg.com). Figuren: [MakeHuman](http://www.makehumancommunity.org), gebaut mit Blender und MPFB. Bewegungen: Universal Animation Library von [Quaternius](https://quaternius.com). Alles CC0.
+Materialien und Topfpflanzen: [Poly Haven](https://polyhaven.com) und [ambientCG](https://ambientcg.com). Figuren: [MakeHuman](http://www.makehumancommunity.org), gebaut mit Blender und MPFB. Bewegungen: Universal Animation Library von [Quaternius](https://quaternius.com). Alles CC0. Gehen, Laufen, Stehen und Reden: Bewegungsaufnahmen aus [100STYLE](https://doi.org/10.5281/zenodo.8127870) (Ian Mason, Sebastian Starke, Taku Komura 2022, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), auf unser Skelett übertragen und zu Schleifen geschnitten) und aus der [CMU Graphics Lab Motion Capture Database](https://mocap.cs.cmu.edu) (gefördert von der NSF, EIA-0196217; BVH-Fassung von Bruce Hahne).
 
 Kartendaten: © OpenStreetMap-Mitwirkende (ODbL), Datenquelle: Stadt Wien – data.wien.gv.at, basemap.at (CC BY 4.0).
 

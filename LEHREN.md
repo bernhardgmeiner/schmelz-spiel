@@ -43,3 +43,12 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Auch in der Stufe „Niedrig“ braucht die Spielfigur den neuen Körper, sonst fehlen fast alle Bewegungen.
 - Zufallsläufe mit allen Manövern nur an Reisepunkten beginnen. Punkte vor Möbeln liegen teils hinter der Wand, dort fällt man durch.
 - Kurze Tipper (Sprung, Ball) merken, bis das nächste Bild sie abholt.
+
+## Echte Bewegungsaufnahmen
+- Quellen: 100STYLE (Stile, Stehen; im Studio langsam, um 0,9 m/s) und CMU (normales Gehen 1,1 bis 1,6 m/s, Laufen). `werkzeuge/figuren/aufnahmen.mjs` sucht die beste Schleife selbst und meldet den Fehler zwischen Anfang und Ende. Unter 0,08 sieht man nichts.
+- Bezug ist die T-Haltung der Aufnahme (100STYLE: Drehung null, CMU: erstes Bild), nie die Haltung unserer Figur.
+- Jede Gangart als Filmstreifen ansehen. „Hände in den Taschen“, „fröhlich“ und „federnd“ sahen an unseren Figuren falsch aus.
+- Alle Gangarten beginnen in derselben Schrittlage (linker Fuß zieht am rechten vorbei), sonst stolpert das Mischen.
+- Gelenke, die nachschwingen (Zopf, Rucksack), vor dem Zusammenfügen der Netze einbauen, sonst fehlen die Gewichte in der Fassung mit Rucksack.
+- Während Prüfungen am Entwicklungsserver laufen, keine Quelldatei ändern: Die Seite lädt mitten im Test neu.
+- Türkises Glas über dem Eingang ist Absicht (Foto).

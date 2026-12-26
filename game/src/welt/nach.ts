@@ -9,6 +9,8 @@
 
 import * as THREE from 'three';
 import { gehende } from './sicht';
+import { gemeinsam } from './stoffe';
+import { KAPSEL_ZAHL, schattenkoerper } from './figur2';
 
 /**
  * Tonwertkurve wie bei einer Kamera: AgX (Troy Sobotka, Näherung nach Benjamin Wrensch) mit
@@ -74,6 +76,22 @@ void main(){ float z0=textureLod(tZ,vUv,0.).x; if(z0>300.){ gl_FragColor=vec4(1.
     vec3 q=p+(t*cos(a)*r+b*sin(a)*r+n*(sqrt(1.-fi*.85)*(1.-r)*.9+.06))*rad; vec2 uv=(q.xy*uPr/-q.z)*.5+.5;
     float z=textureLod(tZ,uv,0.).x; float diff=-q.z-z; s+=step(.02*rad+.006,diff)*smoothstep(0.,1.,rad/(abs(z0-z)+1e-4)); }
   gl_FragColor=vec4(1.-s/float(PROBEN),z0,0.,1.); }`;
+/**
+ * Schatten der Figuren: Jede besteht für diesen Schritt aus Kapseln (Beine, Füße, Rumpf, Kopf, Arme). Für jeden Punkt in ihrer Nähe
+ * wird ausgerechnet, wie viel vom Raumlicht ihr Körper verdeckt: rundherum und, stärker, von den Lampen oben. So stehen Leute auch im
+ * Haus fest am Boden, und der Schatten folgt jedem Schritt. Gezeichnet wird nur der Ausschnitt um die Figur, malgenommen auf die Kontaktschatten.
+ */
+const KOERPER_FS = KOPF + /* glsl */ `uniform sampler2D tZ; uniform vec2 uPx, uPr; uniform vec3 uAuf, uMitte; uniform vec4 uA[KAPSELN], uB[KAPSELN]; uniform float uStark;
+vec3 ort(vec2 uv){ float z=textureLod(tZ,uv,0.).x; return vec3((uv*2.-1.)*z/uPr,-z); }
+void main(){ vec3 p=ort(vUv); vec3 zm=p-uMitte; if(dot(zm,zm)>4.) discard;
+  vec3 px=ort(vUv+vec2(uPx.x,0.))-p, mx=p-ort(vUv-vec2(uPx.x,0.)), py=ort(vUv+vec2(0.,uPx.y))-p, my=p-ort(vUv-vec2(0.,uPx.y));
+  vec3 n=normalize(cross(abs(px.z)<abs(mx.z)?px:mx,abs(py.z)<abs(my.z)?py:my)); float rund=1., oben=1., nu=max(dot(n,uAuf),0.);
+  for(int i=0;i<KAPSELN;i++){ vec3 a=uA[i].xyz, ba=uB[i].xyz-a, w=p-a; float r=uA[i].w, c=dot(ba,ba), e=dot(ba,w);
+    vec3 d=a+ba*clamp(e/c,0.,1.)-p; float l=max(dot(d,d),r*r); rund*=1.-.8*max(dot(n,d),0.)/sqrt(l)*r*r/l;
+    if(i==4||i==5) rund*=1.-.62*smoothstep(r+.055,r*.8,length(d))*smoothstep(-.012,.02,dot(d,uAuf)); // Sohle: auch der untere Rand des Schuhs liegt im Dunkeln, sonst bleibt ein heller Saum
+    float f=dot(uAuf,ba), g=dot(uAuf,w); vec3 q=a+ba*clamp((e-f*g)/max(c-f*f,1e-5),0.,1.)-p; float t=dot(q,uAuf);
+    if(t>0.){ float k=r+t*.42+.02, ab=length(q-uAuf*t); oben*=1.-nu*min(1.,r*1.5/k)*smoothstep(k*1.15,0.,ab)*.8; } }
+  gl_FragColor=vec4(mix(1.,max(rund*mix(1.,oben,.75),.16),uStark*smoothstep(4.,2.,dot(zm,zm))),1.,1.,1.); }`;
 /** Glätten in einer Richtung, ohne über Kanten zu wischen (zweimal: waagrecht, senkrecht) */
 const WEICH_FS = KOPF + /* glsl */ `uniform sampler2D tAo; uniform vec2 uPx;
 void main(){ vec2 m=texture2D(tAo,vUv).rg; float s=0., g=0.; for(int i=-2;i<=2;i++){ vec2 a=texture2D(tAo,vUv+float(i)*uPx).rg; float w=1./(1.+abs(a.g-m.g)*40./max(m.g*.2,.2)); s+=a.r*w; g+=w; } gl_FragColor=vec4(s/g,m.g,0.,1.); }`;
@@ -238,10 +256,13 @@ export class Nach {
   massstab = 1;
   /** Zeitliche Glättung an? (aus: einfache Kantenglättung wie in der niedrigen Stufe, zum Vergleichen) */
   zeitlich = true;
+  /** Echte Spiegelungen in glatten Böden (nur hohe Stufe) */
+  spiegelnd = true;
+  private vorDa = 0;
   private glatt: boolean;
-  private ziel!: Ziel; private z!: Ziel; private ao!: Ziel; private ao2!: Ziel; private b: Ziel[] = []; private bSumme!: Ziel; private mSumme!: THREE.ShaderMaterial; private mess!: Ziel; private bel: Ziel[] = [];
+  private ziel!: Ziel; /** das Bild davor, für die Spiegelungen im Boden */ private zielVor!: Ziel; private z!: Ziel; private ao!: Ziel; private ao2!: Ziel; private b: Ziel[] = []; private bSumme!: Ziel; private mSumme!: THREE.ShaderMaterial; private mess!: Ziel; private bel: Ziel[] = [];
   private k = new THREE.Camera(); private s = new THREE.Scene(); private netz!: THREE.Mesh;
-  private mTief!: THREE.ShaderMaterial; private mAo!: THREE.ShaderMaterial; private mWeich!: THREE.ShaderMaterial; private mHell!: THREE.ShaderMaterial; private mKlein!: THREE.ShaderMaterial; private mMess!: THREE.ShaderMaterial; private mBel!: THREE.ShaderMaterial;
+  private mTief!: THREE.ShaderMaterial; private mAo!: THREE.ShaderMaterial; private mWeich!: THREE.ShaderMaterial; private mKoerper!: THREE.ShaderMaterial; private mHell!: THREE.ShaderMaterial; private mKlein!: THREE.ShaderMaterial; private mMess!: THREE.ShaderMaterial; private mBel!: THREE.ShaderMaterial;
   private mEnde: THREE.ShaderMaterial[] = [];
   private gr = new THREE.Vector2(); private uhr = 0; private neu = true;
   // zeitliche Glättung: zwei Bilder in voller Auflösung (altes und neues Ergebnis), Blick des letzten Bildes
@@ -269,6 +290,7 @@ export class Nach {
     const ohne = { depthBuffer: false, generateMipmaps: false };
     try {
       this.ziel = new THREE.WebGLRenderTarget(4, 4, { ...hdr, generateMipmaps: false, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) });
+      this.zielVor = this.ziel.clone(); this.zielVor.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
       r.setRenderTarget(this.ziel);
       const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
       r.setRenderTarget(null);
@@ -283,6 +305,8 @@ export class Nach {
     this.mess = new THREE.WebGLRenderTarget(16, 8, eins); this.bel = [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, eins));
     this.mTief = m(TIEF_FS, { tTiefe: null, uNah: 0.1, uFern: 1000 });
     this.mAo = m(AO_FS, { tZ: null, uPx: new THREE.Vector2(), uPr: new THREE.Vector2(), uRadius: 0.5, uPhase: 0 }, { PROBEN: 6 });
+    this.mKoerper = m(KOERPER_FS, { tZ: null, uPx: new THREE.Vector2(), uPr: new THREE.Vector2(), uAuf: new THREE.Vector3(), uMitte: new THREE.Vector3(), uA: Array.from({ length: KAPSEL_ZAHL }, () => new THREE.Vector4()), uB: Array.from({ length: KAPSEL_ZAHL }, () => new THREE.Vector4()), uStark: 1 }, { KAPSELN: KAPSEL_ZAHL });
+    Object.assign(this.mKoerper, { blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, transparent: true });
     // Ohne eingebaute Kantenglättung der Zeichenfläche lässt sich das fertige Bild hineinkopieren: Dann erledigt ein Durchgang Glättung und Schluss
     this.vereint = !this.glatt;
     this.alt = [0, 1].map(() => {
@@ -325,7 +349,7 @@ export class Nach {
     if (!this.an) { r.compile(szene, kamera); return; }
     r.setRenderTarget(this.ziel); r.compile(szene, kamera);
     // Die Schritte genau so anmelden, wie sie laufen (in ein Zwischenbild oder auf den Schirm), sonst entstehen sie im ersten Bild noch einmal
-    for (const m of [this.mTief, this.mAo, this.mWeich, this.mHell, this.mKlein, this.mMess, this.mBel, this.mSumme, ...this.mZeit, ...this.mFigur]) { this.netz.material = m; r.compile(this.s, this.k); }
+    for (const m of [this.mTief, this.mAo, this.mWeich, this.mKoerper, this.mHell, this.mKlein, this.mMess, this.mBel, this.mSumme, ...this.mZeit, ...this.mFigur]) { this.netz.material = m; r.compile(this.s, this.k); }
     r.setRenderTarget(null);
     for (const m of this.vereint ? this.mEnde : [...this.mEnde, this.mEndeZ]) { this.netz.material = m; r.compile(this.s, this.k); }
   }
@@ -346,6 +370,19 @@ export class Nach {
     this.wahl.sort((a, b) => a.w - b.w); n = Math.min(FIGUREN, this.wahl.length); this.wahl.length = n; this.wahl.reverse();
     if (n) u.uInv.value.copy(this.vp).invert();
   }
+  /** Schatten der nächsten Figuren in das Bild der Kontaktschatten malen */
+  private koerper(k: THREE.PerspectiveCamera, w: number, h: number) {
+    const l = schattenkoerper(k, 9, 20); if (!l.length) return;
+    const r = this.r, leeren = r.autoClear, m = this.mKoerper, u = m.uniforms, pe = k.projectionMatrix.elements, ziel = this.ao; r.autoClear = false; ziel.scissorTest = true;
+    u.tZ.value = this.z.texture; u.uPr.value.set(pe[0], pe[5]); u.uPx.value.set(1 / w, 1 / h); u.uAuf.value.set(0, 1, 0).transformDirection(k.matrixWorldInverse);
+    for (const s of l) {
+      const nah = Math.max(0.35, s.d - 1.3), bx = 1.45 * pe[0] / nah, by = 1.5 * pe[5] / nah, t = Math.max(0.35, -s.mitte.z), mx = s.mitte.x * pe[0] / t, my = s.mitte.y * pe[5] / t;
+      const x0 = Math.max(0, Math.floor((mx - bx + 1) * 0.5 * w)), x1 = Math.min(w, Math.ceil((mx + bx + 1) * 0.5 * w)), y0 = Math.max(0, Math.floor((my - by + 1) * 0.5 * h)), y1 = Math.min(h, Math.ceil((my + by + 1) * 0.5 * h));
+      if (x1 <= x0 || y1 <= y0) continue;
+      ziel.scissor.set(x0, y0, x1 - x0, y1 - y0); u.uMitte.value = s.mitte; u.uA.value = s.a; u.uB.value = s.b; u.uStark.value = 1 - THREE.MathUtils.smoothstep(s.d, 13, 20); m.uniformsNeedUpdate = true; this.lauf(m, ziel);
+    }
+    ziel.scissorTest = false; ziel.scissor.set(0, 0, ziel.width, ziel.height); r.autoClear = leeren;
+  }
   private figurenLauf(m: THREE.ShaderMaterial, ziel: Ziel) {
     if (!this.wahl.length) return;
     const r = this.r, leeren = r.autoClear, u = m.uniforms; r.autoClear = false; ziel.scissorTest = true;
@@ -361,7 +398,7 @@ export class Nach {
     r.getDrawingBufferSize(this.gr); const W = this.gr.x, H = this.gr.y, ms = zeitlich ? this.massstab : Math.max(this.massstab, 0.8);
     const w = Math.max(2, Math.round(W * ms)), h = Math.max(2, Math.round(H * ms)), w2 = Math.ceil(w / 2), h2 = Math.ceil(h / 2);
     if (this.ziel.width !== w || this.ziel.height !== h) {
-      this.ziel.setSize(w, h); this.z.setSize(w2, h2); this.ao.setSize(w2, h2); this.ao2.setSize(w2, h2);
+      this.ziel.setSize(w, h); this.zielVor.setSize(w, h); this.vorDa = 0; this.z.setSize(w2, h2); this.ao.setSize(w2, h2); this.ao2.setSize(w2, h2);
       this.b.forEach((b, i) => b.setSize(Math.max(1, w2 >> (i + 1)), Math.max(1, h2 >> (i + 1)))); this.bSumme.setSize(this.b[0].width, this.b[0].height);
     }
     if (zeitlich && (this.alt[0].width !== W || this.alt[0].height !== H)) { this.alt.forEach((a) => a.setSize(W, H)); this.frisch = true; }
@@ -369,7 +406,12 @@ export class Nach {
     // Kamerazittern: 16 Lagen innerhalb eines Bildpunkts (Halton 2, 3), nur für dieses eine Bild in die Projektion eingetragen
     let jx = 0, jy = 0; const pe = k.projectionMatrix.elements, p8 = pe[8], p9 = pe[9];
     if (zeitlich) { const i = (this.nr = (this.nr + 1) % 16) + 1; jx = halton(i, 2) - 0.5; jy = halton(i, 3) - 0.5; pe[8] += (jx * 2) / w; pe[9] += (jy * 2) / h; }
-    r.setRenderTarget(this.ziel); this.zeichne(szene, kamera);
+    { // Das vorige Bild steht den Spiegelungen zur Verfügung, solange es zum jetzigen Blick passt
+      const v = this.ziel; this.ziel = this.zielVor; this.zielVor = v; const e = k.matrixWorld.elements;
+      gemeinsam.tVor.value = this.zielVor.texture; gemeinsam.tVorZ.value = this.z.texture; gemeinsam.uVorVP.value = this.vp;
+      gemeinsam.uVorAn.value = this.spiegelnd && st > 1 && zeitlich && this.vorDa > 1 && Math.hypot(e[12] - this.ort.x, e[13] - this.ort.y, e[14] - this.ort.z) < 1.5 ? this.nr + 1 : 0; this.vorDa++;
+    }
+    r.setRenderTarget(this.ziel); this.zeichne(szene, kamera); gemeinsam.uVorAn.value = 0;
     pe[8] = p8; pe[9] = p9;
     let bild = this.ziel.texture, bw = w, bh = h;
     // Belichtung messen und nachführen
@@ -383,6 +425,7 @@ export class Nach {
       this.lauf(this.mAo, this.ao);
       const v = this.mWeich.uniforms; v.tAo.value = this.ao.texture; v.uPx.value.set(1 / w2, 0); this.lauf(this.mWeich, this.ao2);
       v.tAo.value = this.ao2.texture; v.uPx.value.set(0, 1 / h2); this.lauf(this.mWeich, this.ao);
+      this.koerper(k, w2, h2);
     }
     const hof = () => {
       const hl = this.mHell.uniforms; hl.tBild.value = bild; hl.tBel.value = bel; hl.uBel.value = this.belichtung; hl.uPx.value.set(1 / bw, 1 / bh); this.lauf(this.mHell, this.b[0]);

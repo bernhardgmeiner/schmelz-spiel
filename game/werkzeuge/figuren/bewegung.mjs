@@ -109,9 +109,33 @@ for (const [name, [q, original, schleife]] of Object.entries(CLIPS)) {
   if (gemessen) messung[name] = gemessen;
   console.log(name, original, dauer.toFixed(2), 's', spuren, 'Spuren', 'Tempo', info.clips[name].tempo);
 }
-// Tempo des flotten Schritts: im Verhältnis der gemessenen Schrittlängen
-info.clips.gehenFlott.tempo = +(info.clips.gehen.tempo * messung.gehenFlott / messung.gehen).toFixed(3);
-console.log('gehenFlott Tempo', info.clips.gehenFlott.tempo, messung);
+// ---- Echte Aufnahmen: Gangarten, Ruhehaltungen und Gespräch (siehe aufnahmen.mjs)
+import { liesBVH, uebertraeger, sucheSchritt, sucheRuhe, schneide } from './aufnahmen.mjs';
+/** Lage im Schritt, in der der linke Fuß am rechten vorbeizieht (alle Gangarten laufen im gleichen Takt) */
+const vorbei = (name) => {
+  const a = quellen[1].getRoot().listAnimations().find((x) => x.getName() === name), D = {}; for (const k of a.listChannels()) if (k.getTargetPath() === 'rotation') D[k.getTargetNode().getName()] = k.getSampler().getOutput().getArray();
+  const n = D.thigh_l.length / 4, T = (g) => nodes[g].getTranslation(), q = (g, i) => [...D[g].subarray(i * 4, i * 4 + 4)], z = (i, s) => { const wP = qmul(nodes.root.getRotation(), q('pelvis', i)), wT = qmul(wP, q('thigh_' + s, i)), wC = qmul(wT, q('calf_' + s, i)); return qdreh(wP, T('thigh_' + s))[2] + qdreh(wT, T('calf_' + s))[2] + qdreh(wC, T('foot_' + s))[2]; };
+  for (let i = 1; i < n; i++) if (z(i - 1, 'l') < z(i - 1, 'r') && z(i, 'l') >= z(i, 'r')) return i / (n - 1); return 0;
+};
+const phase = vorbei('Walk_Loop'); console.log('Schrittlage', phase.toFixed(3), 'Lauf', vorbei('Sprint_Loop').toFixed(3));
+const U = uebertraeger(ual), loecker = quellen[1].getRoot().listAnimations().find((x) => x.getName() === 'Walk_Loop').listChannels().filter((k) => FINGER.test(k.getTargetNode().getName()) && k.getTargetPath() === 'rotation' && nodes[k.getTargetNode().getName()]);
+function schreibe(name, s, schleife = true) {
+  for (const x of doc.getRoot().listAnimations()) if (x.getName() === name) x.dispose(); // ersetzt die Bewegung der Bibliothek
+  const neu = doc.createAnimation(name), ein = doc.createAccessor().setType('SCALAR').setArray(s.zeiten).setBuffer(buffer), null0 = doc.createAccessor().setType('SCALAR').setArray(new Float32Array([0])).setBuffer(buffer);
+  const spur = (g, art, aus, e = ein) => { const sam = doc.createAnimationSampler().setInterpolation('LINEAR').setInput(e).setOutput(doc.createAccessor().setType(art === 'rotation' ? 'VEC4' : 'VEC3').setArray(aus).setBuffer(buffer)); neu.addSampler(sam).addChannel(doc.createAnimationChannel().setTargetNode(nodes[g]).setTargetPath(art).setSampler(sam)); };
+  for (const g in s.aus) spur(g, 'rotation', s.aus[g]); spur('pelvis', 'translation', s.bahn);
+  // Finger: leicht gekrümmt wie bei einer hängenden Hand
+  for (const k of loecker) { const z = k.getTargetNode().getName(), q = [...k.getSampler().getOutput().getArray().slice(0, 4)]; spur(z, 'rotation', new Float32Array(qmisch(q, nodes[z].getRotation(), z.startsWith('thumb') ? 0.4 : 0.42)), null0); }
+  info.clips[name] = { dauer: +s.dauer.toFixed(4), schleife, tempo: +s.tempo.toFixed(3) };
+}
+const SCHRITTE = { gehen: '16_15', gehenFlott: '39_04', joggen: '16_36', rennen: '09_01', g_mann: '07_02', g_frau: '35_02', g_ruhig: '12_03', g_locker: '49_01', g_munter: '43_01', g_flink: '38_02', g_schlendern: '16_16',
+  g_muede: 'Depressed_FW', g_stolz: 'Proud_FW', g_schwer: 'Heavyset_FW', g_handy: 'OnPhoneRight_FW', g_ruecken: 'ArmsBehindBack_FW', g_weit: '08_01', g_kind: '69_01', g_leicht: '55_04' };
+for (const [name, datei] of Object.entries(SCHRITTE)) {
+  const b = liesBVH(datei), r = sucheSchritt(b, 30, 100), s = r.beste; if (!s) throw new Error('kein Schritt in ' + datei);
+  schreibe(name, schneide(U, ual, b, s, { geht: true, phase })); console.log(name, datei, s.v.toFixed(2), 'm/s', (s.T / 60).toFixed(2), 's Fehler', s.e.toFixed(3));
+}
+const RUHE = { stehen: ['Neutral_ID', 7], s_froh: ['Elated_ID', 6], s_eilig: ['Rushed_ID', 6], s_halt: ['StartStop_ID', 7], arme: ['ArmsFolded_ID', 7], s_ruecken: ['ArmsBehindBack_ID', 7], s_stolz: ['Proud_ID', 6], handy: ['OnPhoneRight_ID', 8], reden: ['18_08', 9], reden2: ['18_08', 6, 7] };
+for (const [name, [datei, sek, ab = 0]] of Object.entries(RUHE)) { const b = liesBVH(datei), s = sucheRuhe(b, sek, ab); schreibe(name, schneide(U, ual, b, s, { fps: name.startsWith('reden') ? 20 : 10 })); console.log(name, datei, (s.T / 60).toFixed(1), 's Fehler', s.e.toFixed(3)); }
 doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER });
 await doc.transform(fn.resample({ tolerance: 2e-4 }));
 fs.mkdirSync(ZIEL, { recursive: true });

@@ -201,7 +201,7 @@ export class Kleinigkeiten {
       case 'beet': if (jahreszeit() === 'winter') { this.fx('schnee schnee:12', o); this.melde(k.art, k.id, () => this.entdecke(`hochbeet.${nr}`)); this.blase(l({ de: 'Alles zugeschneit. Darunter schläft der Garten.', en: 'All snowed in. The garden is asleep underneath.' }), mk, ich); return; } break;
       case 'globus': case 'zeigen': case 'tuer': case 'uhr': zeige(ich); if (t.tu === 'tuer') warte = 0.8; break;
       case 'bus': winke(ich, 2.4); this.welt.leben.verkehr.winken(); break;
-      case 'katze': this.welt.leben.katzeSchaut = 5; if (nr % 2) this.nach(0.7, () => laut.miau()); break;
+      case 'katze': this.welt.leben.streichle(5); if (nr % 2) this.nach(0.7, () => laut.miau()); break;
       case 'kruemel': this.welt.leben.fuettere(o); this.teilchen.streue('kreide', o, 14, 1.2); break;
       case 'rutsche': { const x = s.x + 1.6; this.spieler.rutsche([new THREE.Vector3(x + 0.6, 0.95, s.z), new THREE.Vector3(x + 3.7, -0.45, s.z), new THREE.Vector3(x + 4.5, -0.5, s.z)], 1.7); break; }
     }

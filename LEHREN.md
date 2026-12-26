@@ -62,3 +62,10 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Neue Tische über `tisch()` bauen: Nur dann wissen Sitzende, wo die Platte ist.
 - Ein `//` in einer Shaderzeile verschluckt den Rest der Zeile, und das Haus ist schwarz.
 - Leute erscheinen nur zur Pause: im Test `spiel.takt.fest = true; spiel.takt.phase = 'pause'`.
+
+## Draußen: Hecken, Hütten, Winter (3.9)
+- Kleinteile im Freien nur in der nahen Fassung bauen (`nah: true`, grobe Fassung für die Ferne). Ohne das kosteten Hecken und Hütten auf dem Mini-PC bis zu 20 ms je Bild, damit rund 5 ms.
+- Runde Kanten brauchen eigene Bildkoordinaten entlang des Umfangs (`uv` in `BauOpt`). Das Weltraster verschmiert bei 45 Grad.
+- Das Alter eines Teilchens begrenzen, bevor es in eine Potenz geht: `(1 - a / 1.7) ** 1.5` wird knapp nach dem Ende NaN, und das Nachbild macht daraus schwarze Kästen.
+- Fußspuren und Schneegeräusch fragen dieselbe Bodenmaske (`aufWiese`).
+- „0 Fehler“ heißt nichts, wenn der Test nichts gefunden hat. `klein.cjs` braucht die Teile `0 .5` und `.5 1`, und nach Änderungen an Quelldateien einen neu gestarteten Entwicklungsserver, sonst ist die Ortsliste leer.

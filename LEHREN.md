@@ -111,3 +111,9 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Fensterblicke dürfen hell sein, brauchen aber dunkle Stellen: Fenster, Dächer und Kamine der Häuser geben ihnen Tiefe.
 - Linoleum liegt in Bahnen. Die Schweißnähte machen aus einer beigen Fläche einen Boden.
 - Bodenlagen: Wer unter etwas anderem enden soll, bekommt die kleinere Ebene, nicht ein kürzeres Rechteck.
+
+## Sport und Bewegung im Hintergrund (3.16)
+- Alle Bewegungen aus `koennen.glb` stehen auch den Statist:innen offen: `spiele(f, name)`. `takt.ts` kennt dafür `uebt` (Programm auf Matten) und `laeuft` (Laufrunde als Rechteck mit runden Ecken, weicht nach innen aus).
+- Gelieferte Normalen und Gewichte sind auf acht Bit gerundet. `computeVertexNormals` auf so einem Feld ergibt null, also schwarz: zuerst das Merkmal löschen, dann rechnen.
+- Stoff, der auf anderem Stoff liegt (Kopftuch), braucht dieselben Gelenkgewichte wie die Lage darunter. Sonst steht er ab, sobald sich der Arm bewegt.
+- Bodenlagen draußen liegen höchstens 2 cm über null. Gegen Flimmern hilft der Tiefenversatz, nicht die Höhe: Sonst stecken Bälle im Boden.

@@ -251,7 +251,7 @@ function* baueKoerper(id: string, info: KoerperInfo, szene: THREE.Group, karte: 
   wurzel.updateMatrixWorld(true);
   const knoechel = wurzel.getObjectByName('foot_l')?.matrixWorld.elements[13] ?? 0.08;
   const ki = skelett.bones.findIndex((x) => x.name === 'Head'), raum = new THREE.Matrix4().multiplyMatrices(skelett.bones[ki].matrixWorld, skelett.boneInverses[ki]);
-  return { id, info, sackAussen, kopfRein, kopfMass: kopfS.x || 1, leib: leib(G('koerper'), raum, skelett.bones.map((x) => x.name), info.auge), schopf: new Map(), nah: G('koerper'), fern: G('koerper_fern'), mitSack: eins([G('koerper'), G('rucksack')]), mitSackFern: eins([G('koerper_fern'), G('rucksack_fern')]), haare, kittel: netze.kittel ? [G('kittel'), G('kittel_fern')] : null, kittelTuch: netze.kittel_tuch ? [G('kittel_tuch'), G('kittel_tuch_fern')] : null, wurzel, namen: skelett.bones.map((x) => x.name), invers: skelett.boneInverses, bind, mat: material(karte, false), clips, sitzY, knoechel, mund, kieferAb };
+  return { id, info, sackAussen, kopfRein, kopfMass: kopfS.x || 1, leib: leib(G('koerper'), raum, skelett.bones.map((x) => x.name), info.auge), schopf: new Map(), nah: G('koerper'), fern: G('koerper_fern'), mitSack: eins([G('koerper'), G('rucksack')]), mitSackFern: eins([G('koerper_fern'), G('rucksack_fern')]), haare, kittel: netze.kittel ? [G('kittel'), G('kittel_fern')] : null, kittelTuch: netze.kittel_tuch ? [G('kittel_tuch'), G('kittel_tuch_fern')] : null, wurzel, namen: skelett.bones.map((x) => x.name), invers: skelett.boneInverses, bind, mat: ((x) => { x.userData.raum = raum; x.userData.hoch = info.groesse / 1.75; x.userData.oben = ['am', 'winkler', 'pokorny', 'ferdl'].includes(id) ? 1 : ['aw', 'brandl'].includes(id) ? 2 : 0; return x; })(material(karte, false)), clips, sitzY, knoechel, mund, kieferAb };
 }
 
 // ---------------------------------------------------------------- Können: Bewegungen nur für die Spielfigur, geladen nach dem Start
@@ -414,6 +414,7 @@ function faerbe(basis: THREE.BufferGeometry, k: Koerper | null, o: FigurOpt, haa
       const nah = Math.abs(f.getX(i) * 255 - hautton[0]) < 2.5 && Math.abs(f.getY(i) * 255 - hautton[1]) < 2.5;
       const art = !b ? 0 : b.name === 'auge' ? 128 : x > 0.5 && !nah ? 204 : (Math.abs(f.getX(i) * 255 - hautton[0]) < 2.5 && Math.abs(f.getY(i) * 255 - hautton[1]) < 2.5) ? 255 : 0;
       if (!art && augen) { w3.fromBufferAttribute(lage, i).applyMatrix4(k.leib.raum); if (augen.some(([ax, ay, az]) => w3.z > az && w3.y < ay - ra * 0.12 && w3.y > ay - ra * 1.6 && Math.abs(w3.x - ax) < ra * 1.6)) { t.set([br[0], br[1], br[2], 48], i * 4); continue; } } // untere Wimpern
+      if (!art) { const w = i >= n ? '' : k.info.bereiche.find(({ rahmen: r }) => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3])?.name; t.set([w === '' ? 204 : w === 'hose' ? 51 : w === 'rucksack' || w === 'riemen' ? 102 : w === 'schuhe' ? 153 : warm ? 26 : 0, 0, 0, 0], i * 4); continue; } // Kleidung: welcher Stoff (siehe haut.ts)
       t.set([br[0], br[1], br[2], art], i * 4);
     }
     g.setAttribute('ton', new THREE.BufferAttribute(t, 4, true));

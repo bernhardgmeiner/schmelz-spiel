@@ -547,7 +547,7 @@ export function fensterMaterial(): THREE.MeshBasicMaterial {
 
 /** Fensterscheiben von außen: Einblick ins Zimmer mit Tiefe, Spiegelung von Himmel und Bäumen, nachts Licht. */
 export function scheibenMaterial(): THREE.MeshBasicMaterial {
-  const m = new THREE.MeshBasicMaterial({ vertexColors: true });
+  const m = new THREE.MeshBasicMaterial({ vertexColors: true }), jz = jahreszeit(), laub = { sommer: '.20,.25,.13', fruehling: '.25,.30,.16', herbst: '.34,.25,.13', winter: '.33,.32,.33' }[jz];
   m.onBeforeCompile = (s) => {
     for (const k of ['uHimmelF', 'uNacht', 'uSonneR', 'uSonneF'] as const) s.uniforms[k] = gemeinsam[k];
     s.vertexShader = 'varying vec3 vWP; varying vec3 vWN;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vWP=(modelMatrix*vec4(transformed,1.)).xyz; vWN=normal;');
@@ -559,14 +559,18 @@ export function scheibenMaterial(): THREE.MeshBasicMaterial {
         float vn=max(-dot(V,N),.02), vt=dot(V,T); float d=6./vn, dk=V.y>.001?(3.5-y)/V.y:V.y<-.001?-y/V.y:99.; bool ruck=d<dk; float w=min(d,dk); float U=u+vt*w, Y=y+V.y*w, tief=vn*w;
         vec3 wandf=mix(vec3(.62,.60,.55),mix(vec3(.55,.62,.42),vec3(.60,.42,.26),step(.6,h2)),step(.45,h2)*.7); float hell=.30*exp(-tief*.25)+.05; vec3 c=wandf*hell;
         if(!ruck&&V.y>0.){ c=vec3(.7)*(hell+.04); float la=smoothstep(.16,.13,abs(fract(U/2.6)-.5)*2.6-.02)*smoothstep(.75,.7,abs(fract(tief/2.6)-.5)*2.); float an=step(.35,h); c+=la*vec3(1.,.95,.85)*mix(.35,1.6,uNacht)*an; }
-        else if(!ruck) c=vec3(.20,.22,.24)*hell; else { float bild=step(abs(fract(U/3.1)-.5),.27)*step(abs(Y-1.7),.5); c=mix(c,mix(vec3(.10,.22,.16),vec3(.75),step(.5,h))*hell*1.2,bild); }
-        c*=uHimmelF*1.6*(1.-uNacht); float an=step(hz(z+3.1),.4)*uNacht; c+=an*wandf*vec3(1.,.78,.48)*(1.25-tief*.1)*(ruck?1.:V.y>0.?1.4:.6);
+        else if(!ruck) c=vec3(.20,.22,.24)*hell; else { float bk=floor(U/1.05), bh=hz(vec2(bk,z.x+3.)), bm=abs(fract(U/1.05)-.5)*1.05, bw=.18+.2*bh, bo=.24+.16*hz(vec2(bk,9.)), weich=.012+tief*.004; float bild=step(.34,bh)*smoothstep(bw+weich,bw-weich,bm)*smoothstep(bo+weich,bo-weich,abs(Y-1.65-.15*bh));
+          vec3 bf=mix(vec3(.66,.63,.56),mix(vec3(.42,.30,.22),vec3(.28,.38,.42),step(.5,hz(vec2(bk,5.)))),step(.55,hz(vec2(bk,2.)))*.75); bf*=.8+.3*rz(vec2(U*9.,Y*11.)); c=mix(c,bf*hell*1.15,bild);
+          float moebel=smoothstep(.02,-.02,Y-(.72+.38*step(.6,hz(vec2(floor(U/1.7),z.x))))); c=mix(c,vec3(.34,.27,.20)*hell*(.7+.5*hz(vec2(floor(U/1.7),2.))),moebel*.85); }
+        c*=mix(uHimmelF,vec3(1.04,1.,.92)*dot(uHimmelF,vec3(.333)),.72)*1.6*(1.-uNacht); float an=step(hz(z+3.1),.4)*uNacht; c+=an*wandf*vec3(1.,.78,.48)*(1.25-tief*.1)*(ruck?1.:V.y>0.?1.4:.6);
         float r0=1.3+1.6*hz(z+1.7); float roll=step(.62,hz(z+vec2(floor(u/1.45),4.)))*smoothstep(-.01,.01,y-r0); c=mix(c,vec3(.80,.78,.72)*(uHimmelF*.62*(1.-uNacht)+an*vec3(.75,.6,.4)+.015),roll*.92);
         vec3 R=reflect(V,N); float az=atan(R.x,R.z)*9., ho=R.y*9.+.1+vWP.y*.06; float kr=.5+1.1*rz(vec2(az*.8,1.))+.5*rz(vec2(az*2.6,4.))+.2*rz(vec2(az*9.,7.)); vec3 sp=uHimmelF*mix(1.05,.62,clamp(R.y*1.6,0.,1.)); sp+=vec3(.22)*smoothstep(.45,.75,rz(R.xz/(R.y+.25)*2.))*(1.-uNacht);
-        sp=mix(sp,uHimmelF*vec3(.20,.24,.14)*(.7+.6*rz(vec2(az*7.,ho*7.))),smoothstep(kr,kr-.22,ho)); float F=.14+.86*pow(1.-vn,4.); sp+=uSonneF*pow(max(dot(R,uSonneR),0.),900.)*9.;
+        
+        { float hk=floor(az*.42), hh=.42+.5*hz(vec2(hk,6.)), wf=smoothstep(.30,.24,abs(fract(az*3.2)-.5))*smoothstep(.33,.27,abs(fract(ho*5.)-.5)); vec3 hf=mix(vec3(.60,.54,.44),vec3(.55,.56,.55),hz(vec2(hk,8.)))*(1.-.42*wf); sp=mix(sp,uHimmelF*hf*.85,smoothstep(hh+.02,hh-.02,ho)*.9); }
+        float kk=${jz === 'winter' ? 'smoothstep(kr*1.05,kr*.35,ho+(rz(vec2(az*16.,ho*9.))-.5)*.5)*(.30+.38*smoothstep(.62,.38,abs(rz(vec2(az*21.+ho*3.,ho*6.))-.5)*2.))' : 'smoothstep(kr+.05,kr-.10,ho+(rz(vec2(az*9.,ho*9.))-.5)*.35)'}; sp=mix(sp,uHimmelF*vec3(${laub})*(.7+.6*rz(vec2(az*7.,ho*7.))),kk); float F=.14+.86*pow(1.-vn,4.); sp+=uSonneF*pow(max(dot(R,uSonneR),0.),900.)*9.;
         outgoingLight=mix(c,sp,clamp(F,0.,1.)); }
       #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'st-scheibe';
+  m.customProgramCacheKey = () => 'st-scheibe' + jz;
   return m;
 }

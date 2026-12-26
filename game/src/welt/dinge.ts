@@ -30,15 +30,15 @@ const setze = (b: Bauer, d: { g: THREE.BufferGeometry; farben: Float32Array }, x
 const SCHWARZ = 0x1d2024, GUMMI = 0x26282b, SILBER = 0xb9bec2, CHROM = 0xd2d6d8;
 /** Stadtrad, Vorderrad Richtung +z. fein: Speichen, Kette, Bremsen */
 function rad(farbe: number, fein: boolean, schnee: boolean, lenk: number) {
-  const d = new Ding(), H = 0.345, HZ = -0.52, VZ = 0.53, um = fein ? 40 : 16, q = fein ? 9 : 5;
+  const d = new Ding(), H = 0.345, HZ = -0.52, VZ = 0.53, um = fein ? 32 : 14, q = fein ? 6 : 4;
   const laufrad = (z: number, w: number) => {
     const ort: P = [0, H, z], n: P = [0, Math.PI / 2 + w, 0];
     d.teil(new THREE.TorusGeometry(0.325, 0.02, q, um), GUMMI, ort, n); if (!fein) return;
-    d.teil(new THREE.TorusGeometry(0.302, 0.0095, 6, um), SILBER, ort, n, [1, 1, 1.5]); d.teil(new THREE.CylinderGeometry(0.02, 0.02, 0.09, 12), SILBER, ort, [0, w, Math.PI / 2]);
-    for (let i = 0; i < 24; i++) { const v = (i / 24) * 6.283, s = i % 2 ? 1 : -1, t = v + (i % 4 < 2 ? 0.5 : -0.5), p = (r: number, u: number, x: number): P => { const zz = Math.cos(u) * r; return [x * Math.cos(w) + zz * Math.sin(w), H + Math.sin(u) * r, z + zz * Math.cos(w) - x * Math.sin(w)]; }; d.rohr(p(0.02, t, s * 0.03), p(0.3, v, 0), 0.0013, CHROM, 3); }
+    d.teil(new THREE.TorusGeometry(0.302, 0.0095, 4, um), SILBER, ort, n, [1, 1, 1.5]); d.teil(new THREE.CylinderGeometry(0.02, 0.02, 0.09, 12), SILBER, ort, [0, w, Math.PI / 2]);
+    for (let i = 0; i < 20; i++) { const v = (i / 20) * 6.283, s = i % 2 ? 1 : -1, t = v + (i % 4 < 2 ? 0.5 : -0.5), p = (r: number, u: number, x: number): P => { const zz = Math.cos(u) * r; return [x * Math.cos(w) + zz * Math.sin(w), H + Math.sin(u) * r, z + zz * Math.cos(w) - x * Math.sin(w)]; }; d.rohr(p(0.02, t, s * 0.03), p(0.3, v, 0), 0.0013, CHROM, 3); }
   };
   laufrad(HZ, 0); laufrad(VZ, lenk);
-  const T: P = [0, 0.31, -0.08], S: P = [0, 0.8, -0.24], KO: P = [0, 0.92, 0.3], KU: P = [0, 0.75, 0.36], r = 0.0165, s = fein ? 12 : 6;
+  const T: P = [0, 0.31, -0.08], S: P = [0, 0.8, -0.24], KO: P = [0, 0.92, 0.3], KU: P = [0, 0.75, 0.36], r = 0.0165, s = fein ? 8 : 5;
   d.rohr(T, S, r, farbe, s).rohr([0, 0.76, -0.227], [0, 0.87, 0.318], r * 0.95, farbe, s).rohr(T, [0, 0.79, 0.345], r * 1.2, farbe, s).rohr(KU, KO, r * 1.25, farbe, s);
   for (const x of [-0.055, 0.055]) d.rohr([x * 0.6, 0.31, -0.1], [x, H, HZ], 0.009, farbe, s).rohr([x * 0.3, 0.76, -0.227], [x, H, HZ], 0.0075, farbe, s);
   const cs = Math.cos(lenk), sn = Math.sin(lenk), dr = (x: number, y: number, z: number): P => [x * cs + z * sn, y, VZ - 0.1 + z * cs - x * sn]; // alles, was sich mitlenkt
@@ -47,15 +47,15 @@ function rad(farbe: number, fein: boolean, schnee: boolean, lenk: number) {
   d.bogen([dr(-0.29, 0.995, -0.28), dr(-0.23, 1.01, -0.17), dr(-0.1, 1.0, -0.13), dr(0.1, 1.0, -0.13), dr(0.23, 1.01, -0.17), dr(0.29, 0.995, -0.28)], 0.011, SILBER, fein ? 26 : 10, s);
   for (const x of [-1, 1]) d.rohr(dr(x * 0.25, 1.005, -0.2), dr(x * 0.297, 0.993, -0.295), 0.0165, SCHWARZ, s);
   d.rohr(S, [0, 0.92, -0.279], 0.0125, SILBER, s); // Stütze und Sattel
-  const sattel = new THREE.SphereGeometry(1, fein ? 20 : 8, fein ? 12 : 6), p = sattel.getAttribute('position'); for (let i = 0; i < p.count; i++) { const z = p.getZ(i), b = THREE.MathUtils.lerp(0.085, 0.022, THREE.MathUtils.smoothstep(z, -0.6, 0.75)); p.setXYZ(i, p.getX(i) * b, p.getY(i) * (p.getY(i) > 0 ? 0.028 : 0.04) * (1 - 0.35 * Math.max(0, z)), z * 0.135); } sattel.computeVertexNormals(); d.teil(sattel, SCHWARZ, [0, 0.945, -0.27]);
-  for (const [z, von, bis, w] of [[HZ, 0.8, 3.05, 0], [VZ, 0.75, 2.9, lenk]]) d.teil(new THREE.TorusGeometry(0.362, 0.026, fein ? 6 : 4, fein ? 22 : 8, bis - von).rotateZ(von), 0x2b2f33, [0, H, z], [0, -Math.PI / 2 + w, 0], [1, 1, 1]); // Kotflügel
+  const sattel = new THREE.SphereGeometry(1, fein ? 14 : 8, fein ? 9 : 5), p = sattel.getAttribute('position'); for (let i = 0; i < p.count; i++) { const z = p.getZ(i), b = THREE.MathUtils.lerp(0.085, 0.022, THREE.MathUtils.smoothstep(z, -0.6, 0.75)); p.setXYZ(i, p.getX(i) * b, p.getY(i) * (p.getY(i) > 0 ? 0.028 : 0.04) * (1 - 0.35 * Math.max(0, z)), z * 0.135); } sattel.computeVertexNormals(); d.teil(sattel, SCHWARZ, [0, 0.945, -0.27]);
+  for (const [z, von, bis, w] of [[HZ, 0.8, 3.05, 0], [VZ, 0.75, 2.9, lenk]]) d.teil(new THREE.TorusGeometry(0.362, 0.026, fein ? 5 : 4, fein ? 18 : 7, bis - von).rotateZ(von), 0x2b2f33, [0, H, z], [0, -Math.PI / 2 + w, 0], [1, 1, 1]); // Kotflügel
   d.rohr([-0.05, 0.725, -0.36], [-0.05, 0.725, -0.74], 0.006, SCHWARZ, 6).rohr([0.05, 0.725, -0.36], [0.05, 0.725, -0.74], 0.006, SCHWARZ, 6).rohr([-0.05, 0.72, -0.62], [-0.06, H, HZ], 0.005, SCHWARZ, 6).rohr([0.05, 0.72, -0.62], [0.06, H, HZ], 0.005, SCHWARZ, 6);
   if (fein) {
     for (let i = 0; i < 5; i++) d.rohr([-0.05, 0.728, -0.4 - i * 0.08], [0.05, 0.728, -0.4 - i * 0.08], 0.005, SCHWARZ, 6);
     d.teil(new THREE.TorusGeometry(0.085, 0.006, 6, 30), 0x54585c, [0.055, 0.31, -0.08], [0, Math.PI / 2, 0]); for (let i = 0; i < 5; i++) { const v = i * 1.257; d.rohr([0.055, 0.31, -0.08], [0.055, 0.31 + Math.sin(v) * 0.085, -0.08 + Math.cos(v) * 0.085], 0.006, 0x54585c, 6); }
     d.teil(new THREE.TorusGeometry(0.036, 0.007, 6, 18), 0x54585c, [0.05, H, HZ], [0, Math.PI / 2, 0]); d.rohr([0.055, 0.396, -0.09], [0.052, H + 0.037, HZ], 0.0042, 0x3a3d40, 5).rohr([0.055, 0.225, -0.085], [0.052, H - 0.037, HZ], 0.0042, 0x3a3d40, 5);
     d.rohr([-0.075, 0.31, -0.08], [0.075, 0.31, -0.08], 0.012, SILBER, 10); for (const x of [-1, 1]) { const y = 0.31 - x * 0.12, z = -0.08 + x * 0.12; d.rohr([x * 0.075, 0.31, -0.08], [x * 0.085, y, z], 0.0085, SILBER, 8); d.teil(new THREE.BoxGeometry(0.09, 0.02, 0.07), SCHWARZ, [x * 0.135, y, z]); }
-    for (const x of [-1, 1]) d.bogen([dr(x * 0.2, 0.995, -0.14), dr(x * 0.24, 0.985, -0.14), dr(x * 0.285, 0.972, -0.23)], 0.004, SILBER, 6, 6).bogen([dr(x * 0.19, 1.0, -0.14), dr(x * 0.1, 1.05, 0.02), dr(x * 0.02, 0.9, 0.02), dr(x * 0.012, 0.75, -0.04)], 0.0024, SCHWARZ, 12, 5);
+    for (const x of [-1, 1]) d.bogen([dr(x * 0.2, 0.995, -0.14), dr(x * 0.24, 0.985, -0.14), dr(x * 0.285, 0.972, -0.23)], 0.004, SILBER, 6, 6).bogen([dr(x * 0.19, 1.0, -0.14), dr(x * 0.1, 1.05, 0.02), dr(x * 0.02, 0.9, 0.02), dr(x * 0.012, 0.75, -0.04)], 0.0024, SCHWARZ, 9, 4);
     d.dreh([[0, 0], [0.03, 0.004], [0.034, 0.03], [0.02, 0.06], [0, 0.065]], SCHWARZ, dr(0, 0.86, 0.01), 16, [-Math.PI / 2, 0, 0]).teil(new THREE.CylinderGeometry(0.03, 0.03, 0.004, 18), 0xe9eef0, dr(0, 0.86, 0.018), [Math.PI / 2, 0, 0]);
     d.teil(new THREE.BoxGeometry(0.075, 0.035, 0.02), 0xb3202a, [0, 0.715, -0.755]); d.rohr([-0.06, 0.3, -0.3], [-0.17, 0.012, -0.24], 0.008, SILBER, 8); // Rücklicht, Ständer
     d.teil(new THREE.SphereGeometry(0.026, 14, 8, 0, 6.29, 0, 1.57), CHROM, dr(-0.14, 1.012, -0.14)); // Klingel

@@ -128,3 +128,10 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Katze und Krähe entstehen in `werkzeuge/tiere/bau.mjs` aus weich verschmolzenen Körpern (Abstandsfunktion, Surface Nets) und liegen als `public/modelle/tiere.bin`. Form, Zeichnung und Gelenkgewichte stehen dort als Formeln: ändern, `node werkzeuge/tiere/bau.mjs`, fertig.
 - Fell sind neun Hüllen über demselben Netz, nur unter 5,5 m Abstand sichtbar. Alle Hüllen teilen sich ein Programm (`customProgramCacheKey`), sonst stockt es beim ersten Anblick.
 - Kleine Tiere brauchen einen eigenen Bodenschatten und müssen 1 cm über null stehen, sonst verschwinden Zehen und Pfoten im Belag.
+
+## Dinge aus der Nähe (3.19)
+- `welt/dinge.ts`: Ein Ding aus vielen Teilen wird erst zu einem Netz mit Eckfarben verschmolzen (`Ding`), dann einmal dem Bauer gegeben (`farben`). Das kostet beim Start fast nichts.
+- Landesgrenzen für Globus und Weltkarte: Natural Earth, umgerechnet mit `werkzeuge/karte/welt.mjs`. Die Wandkarte ist absichtlich kein flächentreuer Entwurf, ein Spruch im Spiel spielt darauf an.
+- Der Schulgarten liegt auf einer Straße der offenen Karte. `boden.ts` legt dort das gespiegelte Luftbild der Wiese darüber, eine einfarbige Fläche gab eine sichtbare Kante.
+- Tests, die Module mit `import('/src/…')` holen, bekommen nach Änderungen eine zweite Kopie: vorher den Entwicklungsserver neu starten.
+- Bildzeiten nur im Wechsel mit der alten Fassung vergleichen, der Rechner schwankt um mehrere Millisekunden.

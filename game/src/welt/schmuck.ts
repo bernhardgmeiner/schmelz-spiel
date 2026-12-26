@@ -1,6 +1,7 @@
 // Schmuck und Bilder: Formen unter dem Oberlicht, Christbaum, Pinnwand, Karten, Plakate.
 
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ladeWelt, maleWelt } from './dinge';
 import { heckenzug } from './hecken';
 import { Bauer, bildSpaeter, NICHT_DRAUF, pseudoZufall, SCHRIFT, type BauOpt } from './bauer';
@@ -60,20 +61,26 @@ export function christbaum(b: Bauer, x: number, y: number, z: number, g: number)
   }
   // Glaskugeln in Rot und Gold hängen knapp unter den Zweigspitzen, dazwischen kleine warme Lämpchen
   spitzen.forEach((s, i) => { if (i % 4 === 0 && i < spitzen.length - 8) b.kugel(s.x, s.y - 0.075 * g, s.z, (0.05 + (i % 2) * 0.012) * g, [0x9c2f28, 0xb98a3c, 0x8a2a2a, 0xc9a45c][(i / 4) % 4 | 0], { ...o, stoff: 'glatt' }); });
-  const lampe = new THREE.OctahedronGeometry(0.022 * g, 0);
+  const lampe = new THREE.SphereGeometry(0.02 * g, 10, 8).scale(1, 1.5, 1);
   for (let i = 0; i < 110; i++) { const s = spitzen[Math.floor(r() * spitzen.length)], u = 0.55 + r() * 0.4; b.form(lampe, m.makeTranslation(x + (s.x - x) * u, s.y + (0.05 + r() * 0.05) * g, z + (s.z - z) * u), 0xffdf9e, licht); }
   const stern = new THREE.Shape(); for (let i = 0; i < 10; i++) { const w = (i / 10) * 6.283 + Math.PI / 2, q0 = (i % 2 ? 0.085 : 0.2) * g; if (i) stern.lineTo(Math.cos(w) * q0, Math.sin(w) * q0); else stern.moveTo(Math.cos(w) * q0, Math.sin(w) * q0); }
   b.form(new THREE.ExtrudeGeometry(stern, { depth: 0.03 * g, bevelEnabled: true, bevelSize: 0.012 * g, bevelThickness: 0.02 * g, bevelSegments: 1 }), new THREE.Matrix4().makeRotationY(-0.7).setPosition(x, y + H + 0.12 * g, z), 0xc9a045, { ...o, stoff: 'metall' });
 }
 
-/** Lichterkette um eine Tanne (Baum aus baeume.ts: x, z, Höhe): kleine warmweiße Lämpchen, die in den Zweigen sitzen, dazu ein schlichter Stern */
+/** Lichterkette um eine Tanne (Baum aus baeume.ts: x, z, Höhe): Lämpchen in Tropfenform mit Fassung an einem dunkelgrünen Kabel, dazu ein Stern */
 export function lichterkette(b: Bauer, [x, z, h]: readonly number[]) {
-  const n = 150, g = new THREE.OctahedronGeometry(0.03, 0), r = pseudoZufall(12);
+  const n = 210, r = pseudoZufall(12), birne = new THREE.LatheGeometry([[0, 0.034], [0.006, 0.031], [0.0125, 0.02], [0.0165, 0.006], [0.0155, -0.006], [0.0095, -0.018], [0.0075, -0.024]].reverse().map(([q, y]) => new THREE.Vector2(q, y)), 10), fassung = new THREE.CylinderGeometry(0.0095, 0.0085, 0.024, 8);
+  const birnen = [0, 1, 2].map(() => [] as THREE.BufferGeometry[]), dunkel: THREE.BufferGeometry[] = [], kabel: THREE.Vector3[] = [], m = new THREE.Matrix4(), q0 = new THREE.Quaternion();
   for (let i = 0; i < n; i++) {
-    const t = (i + 0.5) / n, k = 1 - Math.sqrt(1 - t * 0.985), y = h * (0.13 + 0.79 * k), w = i * 0.62 + r() * 0.2, q = h * (0.232 * (1 - k) + 0.016) * (0.9 + r() * 0.12); // unten mehr Lampen als oben, wie der Umfang
-    b.form(g, new THREE.Matrix4().makeTranslation(x + Math.cos(w) * q, y - r() * 0.05, z + Math.sin(w) * q), [0xffe3ae, 0xffdc9c, 0xffeac2][i % 3], licht);
+    const t = (i + 0.5) / n, k = 1 - Math.sqrt(1 - t * 0.985), y = h * (0.13 + 0.79 * k), w = i * 0.44 + r() * 0.14, q = h * (0.232 * (1 - k) + 0.016) * (0.9 + r() * 0.12); // unten mehr Lampen als oben, wie der Umfang
+    const p = new THREE.Vector3(x + Math.cos(w) * q, y - r() * 0.05, z + Math.sin(w) * q); q0.setFromEuler(new THREE.Euler((r() - 0.5) * 1.6 + (r() < 0.4 ? Math.PI : 0), r() * 6.28, (r() - 0.5) * 1.2)); m.makeRotationFromQuaternion(q0).setPosition(p);
+    birnen[i % 3].push(birne.clone().applyMatrix4(m)); const unten = new THREE.Vector3(0, -0.036, 0).applyMatrix4(m); dunkel.push(fassung.clone().applyMatrix4(m.clone().setPosition(unten))); kabel.push(unten);
+    if (i) kabel.splice(-1, 0, kabel[kabel.length - 2].clone().lerp(unten, 0.5).add(new THREE.Vector3(0, -0.035 - r() * 0.03, 0))); // das Kabel hängt zwischen den Lampen durch
   }
-  b.form(new THREE.OctahedronGeometry(0.11, 0), new THREE.Matrix4().makeScale(0.8, 1.5, 0.8).setPosition(x, h * 1.02, z), 0xffe6b0, licht);
+  dunkel.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(kabel), n * 5, 0.0035, 4)); const eins = new THREE.Matrix4();
+  birnen.forEach((g, i) => b.form(mergeGeometries(g)!, eins, [0xffe3ae, 0xffdc9c, 0xffeac2][i], licht)); b.form(mergeGeometries(dunkel)!, eins, 0x1d3323, { ...deko, verlauf: false, schatten: false });
+  const stern = new THREE.Shape(); for (let i = 0; i < 10; i++) { const w = (i / 10) * 6.2832 + Math.PI / 2, q = i % 2 ? 0.075 : 0.18; if (i) stern.lineTo(Math.cos(w) * q, Math.sin(w) * q); else stern.moveTo(Math.cos(w) * q, Math.sin(w) * q); }
+  b.form(new THREE.ExtrudeGeometry(stern, { depth: 0.01, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.045, bevelOffset: -0.03, bevelSegments: 1 }).translate(0, 0, -0.005), new THREE.Matrix4().makeRotationY(0.65).setPosition(x, h * 1.02, z), 0xffe6b0, licht);
 }
 
 /** Schneemann, wie ihn eine Klasse in der großen Pause baut: kniehohe, unrunde Kugeln, Karotte, Kohlen, zwei Äste */

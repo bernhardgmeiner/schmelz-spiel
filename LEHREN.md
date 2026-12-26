@@ -163,3 +163,9 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Knochen, die der Mixer nicht neu schreibt, von einer gemerkten Grundhaltung aus drehen (`standQ`), sonst summiert sich die Drehung.
 - Sitzmöbel und Sitzhöhe gehören zusammen: Nach jedem neuen Möbel jemanden hineinsetzen und von beiden Seiten ansehen.
 - Prüfungen, die neben einem zweiten Browser laufen, brauchen eine großzügige Zeitgrenze.
+
+## Hecken, Kiefern, Lichterkette (3.25)
+- Hecken brauchen ein eigenes Blattmaterial (`laub` in `stoffe.ts`, vier Schichten Blätter, gerechnet). Mit der Rasentextur sehen sie wie Kunstrasen aus. Einzelne Blätter vor allem an die Schultern setzen, dort sieht man den Umriss.
+- Neue Stoffe vor `schnee` und `buch` einfügen und deren Nummern im Shader (`i==20`, `i==21`) mitziehen.
+- Maßstab prüfen: Ein Nadeltrieb ist rund 25 cm lang. Auf einem 14-m-Baum müssen die gezeichneten Triebe entsprechend klein sein.
+- Schnee auf Zweigflächen nach der wirklichen Lage der Fläche richten (Ableitung der Weltposition), nicht nach Vorder- und Rückseite: Senkrechte Karten sind sonst von unten weiß.

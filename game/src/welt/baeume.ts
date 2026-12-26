@@ -46,17 +46,20 @@ function kahlerAst(): THREE.CanvasTexture {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
-/** Nadelpolster der Schwarzkiefer: Triebe strahlen von der Mitte aus, an jedem sitzen lange, feine Nadeln wie an einer Flaschenbürste */
+/** Nadelpolster der Schwarzkiefer von oben: viele kurze Triebe, jeder ein Büschel langer Nadeln, das nach außen aufgeht. Zum Rand hin wird es locker */
 function polster(): THREE.CanvasTexture {
-  const S = 512, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d')!, r = pseudoZufall(17);
-  g.fillStyle = 'rgba(105,105,105,0.004)'; g.fillRect(0, 0, S, S); g.lineCap = 'round';
-  const N = 34; for (let i = 0; i < N; i++) {
-    const w = i * 2.39996 + r() * 0.3, d = Math.sqrt((i + 0.5) / N) * S * 0.36 * (0.82 + 0.18 * Math.sin(w * 3 + 1)), x = S / 2 + Math.cos(w) * d, y = S / 2 + Math.sin(w) * d, hell = 62 + ((i * 7) % N) / N * 70, zx = Math.cos(w + (r() - 0.5) * 0.9), zy = Math.sin(w + (r() - 0.5) * 0.9), tl = 34 + r() * 26;
-    g.strokeStyle = 'rgb(74,74,74)'; g.lineWidth = 3; g.beginPath(); g.moveTo(x - zx * tl, y - zy * tl); g.lineTo(x, y); g.stroke();
-    for (let k = 0; k < 120; k++) { const u = k / 120, bx = x - zx * tl * (1 - u), by = y - zy * tl * (1 - u), s = k % 2 ? 1 : -1, a = Math.atan2(zy, zx) + s * (1.15 - u * 0.95) * (0.6 + r() * 0.7), l = 24 + r() * 20, h = Math.round(hell + u * 45 + r() * 65); g.strokeStyle = `rgb(${h},${h},${h})`; g.lineWidth = 1.5; g.beginPath(); g.moveTo(bx, by); g.quadraticCurveTo(bx + Math.cos(a) * l * 0.55, by + Math.sin(a) * l * 0.55, bx + Math.cos(a - s * 0.18) * l, by + Math.sin(a - s * 0.18) * l); g.stroke(); }
+  const S = 1024, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d')!, r = pseudoZufall(17);
+  g.fillStyle = 'rgba(80,80,80,0.004)'; g.fillRect(0, 0, S, S); g.lineCap = 'round';
+  for (let i = 0; i < 7; i++) { const w = i * 0.9 + r() * 0.5; g.strokeStyle = 'rgb(58,58,58)'; g.lineWidth = 7; g.beginPath(); g.moveTo(S / 2, S / 2); g.quadraticCurveTo(S / 2 + Math.cos(w + 0.3) * S * 0.2, S / 2 + Math.sin(w + 0.3) * S * 0.2, S / 2 + Math.cos(w) * S * 0.38, S / 2 + Math.sin(w) * S * 0.38); g.stroke(); }
+  const N = 120, punkte = Array.from({ length: N }, (_, i) => { const w = i * 2.39996 + r() * 0.5; return { w, d: Math.sqrt((i + 0.5) / N) * S * (0.4 + 0.045 * Math.sin(w * 3 + 1) + 0.03 * Math.sin(w * 7)) * (0.9 + r() * 0.16), hell: r() }; }).sort((p, q) => p.hell - q.hell);
+  for (const { w, d, hell } of punkte) {
+    const x = S / 2 + Math.cos(w) * d, y = S / 2 + Math.sin(w) * d, ri = w + (r() - 0.5) * 1.3, zx = Math.cos(ri), zy = Math.sin(ri), tl = 26 + r() * 16, grund = 78 + hell * 92;
+    g.strokeStyle = `rgb(${Math.round(grund * 0.6)},${Math.round(grund * 0.6)},${Math.round(grund * 0.6)})`; g.lineWidth = 15; g.beginPath(); g.moveTo(x - zx * tl, y - zy * tl); g.lineTo(x + zx * 4, y + zy * 4); g.stroke();
+    for (let k = 0; k < 52; k++) { const u = k / 52, bx = x - zx * tl * (1 - u), by = y - zy * tl * (1 - u), s = k % 2 ? 1 : -1, a = ri + s * (1.35 - u * 0.95) * (0.35 + r() * 0.85), l = 25 + r() * 17, h = Math.round(grund * (0.76 + u * 0.4) + r() * 58); g.strokeStyle = `rgb(${h},${h},${h})`; g.lineWidth = 2.1; g.beginPath(); g.moveTo(bx, by); g.quadraticCurveTo(bx + Math.cos(a) * l * 0.55, by + Math.sin(a) * l * 0.55, bx + Math.cos(a - s * 0.2) * l, by + Math.sin(a - s * 0.2) * l); g.stroke(); }
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
+
 
 function bueschel(): THREE.CanvasTexture {
   const S = 512, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d')!, r = pseudoZufall(3);
@@ -199,7 +202,7 @@ function wind(m: THREE.Material, staerke: number, duckt = false, schnee = false,
     if (schnee) s.fragmentShader = `varying float vSchnee;
       float sz(vec3 p){ return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453); }
       float schneeFleck(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(mix(sz(i),sz(i+vec3(1,0,0)),f.x),mix(sz(i+vec3(0,1,0)),sz(i+vec3(1,1,0)),f.x),f.y),mix(mix(sz(i+vec3(0,0,1)),sz(i+vec3(1,0,1)),f.x),mix(sz(i+vec3(0,1,1)),sz(i+1.),f.x),f.y),f.z); }
-` + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.9,.93,.97),smoothstep(.5,.95,vSchnee)*smoothstep(.40,.66,sampledDiffuseColor.r*.62+schneeFleck(vWP*1.3)*.30+schneeFleck(vWP*9.)*.22)*(gl_FrontFacing?.86:.22));');
+` + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.9,.93,.97),smoothstep(.5,.95,vSchnee)*smoothstep(.40,.66,sampledDiffuseColor.r*.62+schneeFleck(vWP*1.3)*.30+schneeFleck(vWP*9.)*.22)*mix(.16,.86,smoothstep(-.2,.35,normalize(cross(dFdx(vWP),dFdy(vWP))).y)));');
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal=normalize(vNormal);').replace('#include <alphatest_fragment>', `${zweige ? STREUEN('diffuseColor.a', '.30') : 'diffuseColor.a=clamp((diffuseColor.a-.42)/max(fwidth(diffuseColor.a),.0001)+.5,0.,1.);'}\n#include <alphatest_fragment>`);
   };
   m.customProgramCacheKey = () => `wind${staerke}${duckt}${schnee}${zweige}`;

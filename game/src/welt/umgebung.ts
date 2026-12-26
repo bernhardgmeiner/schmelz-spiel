@@ -344,13 +344,13 @@ function kleingaerten(b: Bauer, k: Karte, zufall: () => number, winter: boolean)
     }
   }
   // Hecken und Zäune entlang der echten Parzellengrenzen
-  const HF = winter ? 0x5f6a4e : 0x4a6f38;
+  const HF = winter ? [0x56604a, 0x4f5c44, 0x6e5a42, 0x5c6650] : [0x4c6238, 0x43582f, 0x5e7040, 0x536a3c]; /* im Winter behält die Hainbuche ihr braunes Laub */
   for (const z of k.zaeune) for (let i = 0; i < z.g.length - 1; i++) {
     const [a, e] = [z.g[i], z.g[i + 1]], l = Math.hypot(e[0] - a[0], e[1] - a[1]), mx = (a[0] + e[0]) / 2, mz = (a[1] + e[1]) / 2, d = -Math.atan2(e[1] - a[1], e[0] - a[0]); if (l < 0.6 || (mx < 50 && z.k === 1 && Math.abs(mx) < 45 && mz > -30)) continue;
     const nah = Math.hypot(mx - 60, mz - 40) < 130, q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), d), art = z.k === 0 || (mx > 56 && zufall() < 0.62) ? 'hecke' : 'zaun';
     if (z.k === 2) { b.box(mx, 0, mz, l, 1.8, 0.25, 0xb9b3a6, { drehung: d, stoff: 'beton' }); continue; }
     if (mx > 40 && mx < 200) b.kollision(mx, 0.7, mz, l, 1.4, 0.3, q, true);
-    if (art === 'hecke') heckenzug(b, a, e, 1.2 + zufall() * 0.35, 0.62 + zufall() * 0.16, { laub: nah && mx > 40 ? 20 : 0, schritt: nah ? 0.55 : 2, winter, gruen: HF + (Math.floor(zufall() * 3) << 9) });
+    if (art === 'hecke') heckenzug(b, a, e, 1.2 + zufall() * 0.35, 0.62 + zufall() * 0.16, { laub: nah && mx > 40 ? 20 : 0, schritt: nah ? 0.55 : 2, winter, gruen: HF[Math.floor(zufall() * 4)] });
     else if (nah) { const n = Math.max(1, Math.round(l / 2.4)); for (let j = 0; j <= n; j++) b.box(a[0] + ((e[0] - a[0]) * j) / n, 0, a[1] + ((e[1] - a[1]) * j) / n, 0.07, 1.2, 0.07, 0x5f6a62, { ...deko, drehung: d }); for (const y of [0.1, 0.6, 1.12]) b.box(mx, y, mz, l, 0.035, 0.03, 0x5f6a62, { ...deko, drehung: d, schatten: false }); }
   }
 }

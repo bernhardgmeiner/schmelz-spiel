@@ -10,9 +10,9 @@ import { KARTE } from './masse';
 export const STOFFE = {
   glatt: [0, 1.5], beton: [1, 2.4], lino: [2, 3], holz: [3, 1.2], akustik: [4, 1.6], raster: [5, 1.24], putz: [6, 2],
   gewebe: [7, 0.5], gras: [8, 3], tartan: [9, 1.6], pflaster: [10, 2], metall: [11, 0.8], rinde: [12, 1], erde: [13, 2], parkett: [14, 2], fliesen: [15, 1.2],
-  asphalt: [16, 3], kies: [17, 1.5], ziegel: [18, 3],
-  /** Schnee hat keine eigene Ebene: Er liest das Korn vom Putz, Wellen und Mulden kommen aus dem Bild der Gebrauchsspuren */ schnee: [19, 2],
-  /** Bücher haben auch keine Ebene: buchLesen druckt Titel, Zierlinien und Signaturschild auf den Rücken. uv = (Nummer + Lage quer, Höhe in Metern), Höhe -1 = unbedruckt */ buch: [20, 1],
+  asphalt: [16, 3], kies: [17, 1.5], ziegel: [18, 3], /** dichtes Heckenlaub: Blätter in vier Schichten übereinander */ laub: [19, 0.72],
+  /** Schnee hat keine eigene Ebene: Er liest das Korn vom Putz, Wellen und Mulden kommen aus dem Bild der Gebrauchsspuren */ schnee: [20, 2],
+  /** Bücher haben auch keine Ebene: buchLesen druckt Titel, Zierlinien und Signaturschild auf den Rücken. uv = (Nummer + Lage quer, Höhe in Metern), Höhe -1 = unbedruckt */ buch: [21, 1],
 } as const;
 export type Stoff = keyof typeof STOFFE;
 export const stoffNr = (s: Stoff) => STOFFE[s][0];
@@ -51,6 +51,12 @@ vec3 m(vec2 u){
   else if(art==12){ float s=r(vec2(u.x*18.+n*5.,u.y*4.),64.); h=s; c=.22+.42*s; g=0.; }
   else if(art==13){ float k=fbm(u,24.); h=k; c=.3+.34*k+.12*fleck(u,40.,.35,.3); g=0.; }
   else if(art==14){ float y=u.y*16., i=floor(y); float xo=u.x*2.+z(vec2(i,4.)); float br=z(vec2(mod(floor(xo),2.),i)); float ma=r(vec2(u.x*5.+br*30.,u.y*120.),256.); float fu=max(smoothstep(.47,.5,abs(fract(y)-.5)),smoothstep(.494,.5,abs(fract(xo)-.5))); h=.5+.08*ma-.25*fu; c=.38+.13*br+.1*ma-.16*fu; g=.5; }
+  else if(art==19){ // Blätter: je Schicht ein versetztes Gitter, das oberste Blatt gewinnt
+    h=.04; c=.10; for(int s=0;s<4;s++){ float P=s==0?17.:s==1?19.:s==2?20.:18.; vec2 q=u*P+float(s)*vec2(3.37,7.13), i=floor(q), f=fract(q); float unten=float(s)*.2;
+      for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 o=vec2(x,y), k=mod(i+o,P)+float(s)*31.; vec2 d=f-o-.5-.55*(vec2(z(k),z(k+5.3))-.5); float w=6.2832*z(k+9.1), gr=.5+.28*z(k+2.7); d=vec2(d.x*cos(w)+d.y*sin(w),d.y*cos(w)-d.x*sin(w))/gr;
+        float br=.5*(1.-d.x*d.x)*(1.-.25*d.x), a=abs(d.y); if(abs(d.x)<1.&&a<br){ float ho=unten+.13*z(k+4.4)+.10*(1.-a/br)+.05*d.x; if(ho>h){ h=ho; float rippe=1.-smoothstep(.015,.05,a), seite=smoothstep(.75,.95,abs(sin((d.x+a*.8)*15.)))*.5;
+          c=(.17+.13*float(s))*(.78+.5*z(k+6.6))*(.86+.22*step(0.,d.y))*(.8+.2*smoothstep(0.,.25,1.-a/br))+.05*rippe+.018*seite; g=.16+.1*z(k+1.9); } } } }
+    h=clamp(h,0.,1.); }
   else if(art>15){ float k=r(u*180.,180.); h=k; c=.4+.18*k+.06*(n-.5); }
   else { vec2 q=u*8.; float fu=max(smoothstep(.47,.49,abs(fract(q.x)-.5)),smoothstep(.47,.49,abs(fract(q.y)-.5))); h=.6-.4*fu; c=.49+.03*z(mod(floor(q),8.))-.12*fu; g=.7*(1.-fu); }
   return vec3(h,c,g);
@@ -355,9 +361,9 @@ void stoffLesen(){
   if(vStoff<-.5){ gTex=vec4(.5,.5,.5,0.); gFarbe=vec3(1.); return; }
   int i=int(vStoff+.5); 
   #ifdef SPIEGEL
-  if(i==20){ buchLesen(); return; } // Bücher stehen nur drinnen: Alle anderen Programme bleiben schlank
+  if(i==21){ buchLesen(); return; } // Bücher stehen nur drinnen: Alle anderen Programme bleiben schlank
   #endif
-  bool schnee=i==19; if(schnee) i=6; vec2 u=vS/uKachel[i];
+  bool schnee=i==20; if(schnee) i=6; vec2 u=vS/uKachel[i];
   gTex=texture(uStapel,vec3(u,float(i)));
   gFarbe=texture(uFarbe,vec3(u,float(i))).rgb; gFarbe*=gFarbe*4.;
   float gross=texture(uFarbe,vec3(u*.137+.31,float(i)),3.).g; gFarbe*=mix(1.,gross*gross*4.,.5); // große, weiche Flecken gegen sichtbare Wiederholung

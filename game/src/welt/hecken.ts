@@ -51,14 +51,14 @@ function zug(b: Bauer, a: number[], e: number[], h: number, t: number, o: Hecken
     }
     for (let k = 0; k < reihen; k++) for (let q = 0; q < Q; q++) { const A = erste + k * (Q + 1) + q, B = A + Q + 1; if (i) ix.push(A, B, A + 1, A + 1, B, B + 1); else ix.push(A, A + 1, B, A + 1, B + 1, B); }
   }
-  const g = netz(pos, ix), weg: BauOpt = { kollision: false, verlauf: false, stoff: 'gras', schatten: o.schatten };
+  const g = netz(pos, ix), weg: BauOpt = { kollision: false, verlauf: false, stoff: 'laub', schatten: o.schatten };
   b.form(g, m, 0xffffff, { ...weg, farben: new Float32Array(far), uv }, weite);
 
   // Laub: kleine Blätter, die aus der Oberfläche stehen und den Umriss auflösen
   const flaeche = l * (2 * h + t), blaetter = Math.round(flaeche * o.laub), lp: number[] = [], li: number[] = [], lf: number[] = [], N = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), saat = a[0] * 3.1 + a[1] * 1.7;
   const anStirn = Math.round(t * h * o.laub);
   for (let i = 0; i < blaetter + 2 * anStirn; i++) {
-    const r = (k: number) => h3(i * 0.731 + k * 3.17, saat, k), u = r(1) * l, weit = r(2) * (2 * h + t), p = weit < h ? [-t / 2, weit, -1, 0] : weit < h + t ? [weit - h - t / 2, h, 0, 1] : [t / 2, 2 * h + t - weit, 1, 0];
+    const r = (k: number) => h3(i * 0.731 + k * 3.17, saat, k), u = r(1) * l, rand = o.laub < 100 && r(13) < 0.62, /* wenige Blätter: die meisten an die Schultern, wo sie den Umriss auflösen */ weit = rand ? (r(2) < 0.5 ? h - R * 0.9 + r(14) * R * 1.8 : h + t + R * 0.9 - r(14) * R * 1.8) : r(2) * (2 * h + t), p = weit < h ? [-t / 2, weit, -1, 0] : weit < h + t ? [weit - h - t / 2, h, 0, 1] : [t / 2, 2 * h + t - weit, 1, 0];
     if (i < blaetter && o.winter && (p[3] || p[1] > h - R * 1.15)) continue; // darüber liegt Schnee
     const kante = p[3] === 0 && p[1] > h - R ? R - Math.sqrt(Math.max(0, R * R - (p[1] - h + R) ** 2)) : 0;
     const ueber = p[3] ? Math.max(0, Math.abs(p[0]) - (t / 2 - R)) : 0, q = punkt(u, [p[0] - p[2] * kante, p[1] - (R - Math.sqrt(Math.max(0, R * R - ueber * ueber))), p[2], p[3]]); // der runden Schulter folgen
@@ -66,9 +66,9 @@ function zug(b: Bauer, a: number[], e: number[], h: number, t: number, o: Hecken
     if (i >= blaetter) { const e = (i - blaetter) % 2, s = 0.04 + 0.92 * r(1), y = r(2) * (h - (o.winter ? R * 1.1 : R * 0.4)), [ox, , oz] = stirn(e, s, y), [x, z] = welt(e ? l : 0, (s - 0.5) * t); q.x = x + ox; q.y = y; q.z = z + oz; N.set(e ? dx : -dx, 0, e ? dz : -dz); }
     N.add(A.set(r(3) - 0.5, r(4) * 0.7 - 0.1, r(5) - 0.5).multiplyScalar(1.3)).normalize();
     A.set(r(6) - 0.5, r(7) * 0.8, r(8) - 0.5).addScaledVector(N, -A.dot(N)).normalize(); B.crossVectors(N, A);
-    const g0 = 0.017 + r(10) * 0.017, br = g0 * 0.55, x = q.x + N.x * 0.012, y = q.y + N.y * 0.012, z = q.z + N.z * 0.012, s = lp.length / 3;
+    const g0 = (0.017 + r(10) * 0.017) * (rand ? 1.15 : 1), br = g0 * (rand ? 0.42 : 0.55), ab = rand ? 0.006 + r(15) * r(15) * 0.034 : 0.012, x = q.x + N.x * ab, y = q.y + N.y * ab, z = q.z + N.z * ab, s = lp.length / 3;
     lp.push(x - A.x * g0, y - A.y * g0, z - A.z * g0, x + B.x * br, y + B.y * br, z + B.z * br, x + A.x * g0, y + A.y * g0, z + A.z * g0, x - B.x * br, y - B.y * br, z - B.z * br); li.push(s, s + 2, s + 1, s, s + 3, s + 2);
-    c.copy(basis).multiplyScalar((0.7 + r(11) * 1.1) * (0.6 + 0.4 * S(q.y / h, 0, 0.5))); if (r(12) < 0.12) c.lerp(new THREE.Color(0x7a6a3a), 0.5); for (let k = 0; k < 4; k++) lf.push(c.r, c.g, c.b);
+    c.copy(basis).multiplyScalar((0.7 + r(11) * 1.1) * (0.6 + 0.4 * S(q.y / h, 0, 0.5))); if (r(12) < (rand ? 0.03 : 0.12)) c.lerp(new THREE.Color(0x7a6a3a), 0.5); for (let k = 0; k < 4; k++) lf.push(c.r, c.g, c.b);
   }
   if (li.length) b.form(netz(lp, li), m, 0xffffff, { ...weg, stoff: 'glatt', schatten: false, farben: new Float32Array(lf) }, 'nah');
   if (!o.winter) return;

@@ -36,7 +36,7 @@ export interface Figur extends alt.Figur {
   fein: number;
   neu?: Neu;
   /** Zustand, den beide Arten von Figur kennen */
-  sitzt?: boolean; sitzhoehe?: number; /** sitzt im Unterricht */ lernt?: boolean; redet?: boolean; /** der Satz dazu, für die Lippen (lippen.ts) */ rede?: Rede; mundZu?: boolean; winkt?: number; zeigt?: number; ruhe?: Haltung; /** Sekunden, die noch gelacht wird */ lacht?: number;
+  sitzt?: boolean; sitzhoehe?: number; /** sitzt im Unterricht */ lernt?: boolean; redet?: boolean; /** der Satz dazu, für die Lippen (lippen.ts) */ rede?: Rede; mundZu?: boolean; /** nickt beim Zuhören: Sekunden seit Beginn (negativ = wartet noch) */ nickt?: number; winkt?: number; zeigt?: number; ruhe?: Haltung; /** Sekunden, die noch gelacht wird */ lacht?: number;
   blick?: THREE.Vector3 | null; spieler?: boolean; weg?: boolean;
   /** Sekunden seit dem Absprung, solange die Figur springt */
   sprung?: number;
@@ -157,6 +157,11 @@ function material(karte: THREE.Texture, haar: boolean, seite: THREE.Side = haar 
   karte.colorSpace = THREE.SRGBColorSpace; karte.flipY = false; karte.anisotropy = 4;
   const m = belege(new THREE.MeshLambertMaterial({ map: karte, vertexColors: true, alphaTest: haar ? 0.06 : 0.5, transparent: haar, side: seite }), { art: 'beide', stoff: null });
   m.color.setScalar(1 / GRUND);
+  if (haar) { // Langes Haar liegt auf dem Rücken auf: Beim Bewegen drückt sonst der Stoff durch. Dort zählt es in der Tiefe drei Zentimeter näher
+    const vor = m.onBeforeCompile, schluessel = m.customProgramCacheKey.bind(m);
+    m.onBeforeCompile = (s, r) => { vor.call(m, s, r); s.vertexShader = 'attribute float vorn;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n if(vorn>0.){ vec4 nq=projectionMatrix*vec4(mvPosition.xyz*(1.-.032*vorn/max(.3,length(mvPosition.xyz))),1.); gl_Position.z=nq.z/nq.w*gl_Position.w; }'); };
+    m.customProgramCacheKey = () => schluessel() + 'vorn';
+  }
   return haar ? m : haut(m);
 }
 /** Das Kopftuch trägt denselben Stoff wie die Kleidung, einmal je Körper */
@@ -441,6 +446,15 @@ function faerbe(basis: THREE.BufferGeometry, k: Koerper | null, o: FigurOpt, haa
   return g;
 }
 
+/** Wo das Haar auf Rücken und Schultern aufliegt (siehe material). Einmal je Körper. */
+function liegtAuf(h: THREE.BufferGeometry[], k: Koerper) {
+  const v = new THREE.Vector3(), S = THREE.MathUtils.smoothstep;
+  for (const g of h) {
+    if (g.getAttribute('vorn')) continue; const p = g.getAttribute('position'), w = new Uint8Array(p.count);
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(k.leib.raum); w[i] = 255 * S(k.info.auge - v.y, 0.12, 0.19) * (1 - S(v.z, 0.0, 0.05)); }
+    g.setAttribute('vorn', new THREE.BufferAttribute(w, 1, true));
+  }
+}
 /** Das Tuch stand hinten als Spitze vom Rücken ab: dort weich anlegen. Einmal je Körper. */
 function legeAn(h: THREE.BufferGeometry[], k: Koerper) {
   const v = new THREE.Vector3(), zu = k.leib.raum.clone().invert();
@@ -552,7 +566,7 @@ function* mache(f: Figur, k: Koerper): Generator<void, void> {
   const n: Neu = {
     standQ: {}, k, modell, nah: [], fern: [], mixer: new THREE.AnimationMixer(modell), akt: {}, gew: {}, zeiten: {}, b, zeit: -1, ort: new THREE.Vector3(), tempo: 0, gangV: 0, takt: (f.takt * 0.37) % 1, abstand: 0, gesehen: performance.now(), istFern: false, gier: 0, nick: 0, winkMass: 0, bild: 0, blinzel: -(f.takt * 1.7) % 4, takt0: f.takt % 6.28, augeG: 0, augeN: 0, lider: [], mund: null, sitzQ: {}, ueber: {}, sitzAkt: 0, ikY: 0, wechsel: 0, fuss: null, kleid: [], warmesKleid: null, warm: false,
   };
-  if (frisur && h && o.frisur === 'tuch') legeAn(h, k);
+  if (frisur && h && o.frisur === 'tuch') legeAn(h, k); else if (h) liegtAuf(h, k);
   const mitKittel = !!o.kittel && !!k.kittel, mantel = o.frisur === 'tuch' && k.kittelTuch ? k.kittelTuch : k.kittel; // unter dem Kopftuch die Fassung ohne verdeckte Flächen
   const dazu = (g: THREE.BufferGeometry, i: 0 | 1) => (mitKittel ? mergeGeometries([g, mantel![i]], false)! : g);
   const nahG = dazu(sack ? k.mitSack : k.nah, 0), fernG = dazu(sack ? k.mitSackFern : k.fern, 1), art = `${frisur}${sack}${mitKittel}`;
@@ -909,6 +923,8 @@ export function winke(f: Figur, dauer = 2.2) { f.winkt = dauer; }
 export function zeige(f: Figur) { f.zeigt = 0; }
 export function haltung(f: Figur, h: Haltung) { f.ruhe = h; }
 export function lache(f: Figur, dauer = 1.8) { f.lacht = dauer; }
+/** Zustimmend nicken, nach einer kurzen Pause */
+export function nicke(f: Figur, warte = 0) { f.nickt = -warte; }
 /** Fester Blickpunkt (Welt) oder null für den selbstständigen Blick */
 export function blickZu(f: Figur, p: THREE.Vector3 | null) { f.blick = p; }
 /** Dreht die ganze Figur weich zu einem Punkt. */
@@ -1219,6 +1235,7 @@ function schritt(f: Figur, zeit: number, modus: number) {
     }
   }
   standbein(f, n, dt * selten, zeit, modus === 1 && n.tempo < 0.06 && ganz < 0.02 && !f.wurf && !f.landung && f.ruhe !== 'lehnen');
+  if (modus === 1 && n.tempo < 0.6 && ganz < 0.02 && !f.wurf) haendeWeg(n);
   if (f.lacht !== undefined && (f.lacht -= dt * selten) <= 0) f.lacht = undefined;
   blinzle(f, n, dt * selten, zeit); sprich(f, n, zeit);
   if (n.flasche) { const da = f.ruhe === 'flasche' && !n.istFern && modus === 1; n.flasche.netz.visible = da; if (da) halteFlasche(f, n); }
@@ -1271,13 +1288,18 @@ function schritt(f: Figur, zeit: number, modus: number) {
     gier += (0.07 * Math.sin(zeit * 0.31 + s * 9) + 0.035 * Math.sin(zeit * 0.83 + s * 5)) * ruhe;
     nick += 0.025 * Math.sin(zeit * 0.47 + s * 7) * ruhe + (f.redet && !f.mundZu && n.laut ? 0.075 * n.laut.akzent - 0.05 * n.laut.frage : f.redet ? 0.045 * Math.sin(zeit * 3.3 + s) * (0.5 + 0.5 * Math.sin(zeit * 0.9 + s * 3)) : 0);
   }
+  if (f.nickt !== undefined) { // zwei bis vier kleine Nicker, der erste am tiefsten
+    f.nickt += dt * selten; const D = 0.75 + wuerfel(n.takt0, 2.6) * 0.8; if (f.nickt > D) f.nickt = undefined; else if (f.nickt > 0) nick -= 0.34 * (1 - f.nickt / D) * Math.max(0, Math.sin(f.nickt * (10 + wuerfel(n.takt0, 9.1) * 3)));
+  }
   if (f.lacht !== undefined) { const h = Math.min(1, f.lacht * 2) * (0.6 + wuerfel(n.takt0, 1.3) * 0.6); nick += h * 0.2; tmpE.set(h * (0.05 + 0.028 * Math.sin(zeit * 27 + n.takt0)), 0, 0); dreheImModell(n.b.spine_02, n.modell, q1.setFromEuler(tmpE)); }
   if (n.abstand < 9 && !n.istFern) { schaue(n, gier - n.gier, nick - n.nick, zeit, !!p); mimik(f, n, dt * selten, zeit, !!p && !insHeft); }
   const nach = Math.min(1, dt * selten * 5); n.gier += (gier - n.gier) * nach; n.nick += (nick - n.nick) * nach;
   if (Math.abs(n.gier) > 0.004 || Math.abs(n.nick) > 0.004) {
-    q1.setFromAxisAngle(Y, n.gier * 0.2).multiply(q2.setFromAxisAngle(X, -n.nick * 0.15)); dreheImModell(n.b.spine_03, n.modell, q1);
-    q1.setFromAxisAngle(Y, n.gier * 0.3).multiply(q2.setFromAxisAngle(X, -n.nick * 0.35)); dreheImModell(n.b.neck_01, n.modell, q1);
-    q1.setFromAxisAngle(Y, n.gier * 0.5).multiply(q2.setFromAxisAngle(X, -n.nick * 0.5)); dreheImModell(n.b.Head, n.modell, q1);
+    // Schaut jemand weiter zur Seite, dreht der ganze Oberkörper mit, nicht nur der Hals
+    const weit = modus === 1 && n.tempo < 0.3 && ganz < 0.05 ? THREE.MathUtils.smoothstep(Math.abs(n.gier), 0.25, 0.9) : 0; if (weit > 0.01) dreheImModell(n.b.spine_02, n.modell, q1.setFromAxisAngle(Y, n.gier * 0.16 * weit));
+    q1.setFromAxisAngle(Y, n.gier * (0.2 + 0.04 * weit)).multiply(q2.setFromAxisAngle(X, -n.nick * 0.15)); dreheImModell(n.b.spine_03, n.modell, q1);
+    q1.setFromAxisAngle(Y, n.gier * (0.3 - 0.06 * weit)).multiply(q2.setFromAxisAngle(X, -n.nick * 0.35)); dreheImModell(n.b.neck_01, n.modell, q1);
+    q1.setFromAxisAngle(Y, n.gier * (0.5 - 0.14 * weit)).multiply(q2.setFromAxisAngle(X, -n.nick * 0.5)); dreheImModell(n.b.Head, n.modell, q1);
   }
   if (!n.istFern && n.abstand < 12) schwinge(f, n, dt * selten);
   if (f.boden) fuesse(f, n, dt, ganz > 0.25 ? 3 : modus);
@@ -1496,6 +1518,34 @@ function standbein(f: Figur, n: Neu, dt: number, zeit: number, steht: boolean) {
   for (let i = 0; i < 2; i++) beinZu(n, i, STAND_ZIEL[i], STAND_Q[i], gier);
   for (const bn of [becken, rumpf, ...beine]) n.standQ[bn.name].zuletzt.copy(bn.quaternion);
 }
+/** Umfang von Gesäß und Oberschenkeln je Höhe über dem Becken (Stufen von 3 cm): [halbe Breite, hinten, vorn], einmal je Körper aus dem Netz gelesen */
+const umfaenge = new WeakMap<Koerper, Float32Array>(), UMFANG_AB = -0.36, UMFANG_N = 22;
+function umfang(k: Koerper): Float32Array {
+  let u = umfaenge.get(k); if (u) return u; u = new Float32Array(UMFANG_N * 3); umfaenge.set(k, u);
+  const p = k.nah.getAttribute('position'), si = k.nah.getAttribute('skinIndex'), sw = k.nah.getAttribute('skinWeight'), v = new THREE.Vector3(), zaehlt = k.namen.map((n) => n === 'pelvis' || n === 'spine_01' || n.startsWith('thigh_')), by = k.info.becken[2];
+  for (let i = 0; i < p.count; i++) {
+    if (!zaehlt[si.getX(i)] || sw.getX(i) < 0.5) continue; v.fromBufferAttribute(p, i).applyMatrix4(k.leib.raum); const j = Math.floor((v.y - by - UMFANG_AB) / 0.03); if (j < 0 || j >= UMFANG_N) continue;
+    u[j * 3] = Math.max(u[j * 3], Math.abs(v.x)); u[j * 3 + 1] = Math.max(u[j * 3 + 1], -v.z); u[j * 3 + 2] = Math.max(u[j * 3 + 2], v.z);
+  }
+  return u;
+}
+/** Beim Wechsel der Haltung führt der gerade Weg der Hände durch die Hüfte. Hier gleiten sie außen herum: Der Arm dreht in der Schulter, bis Handballen und Finger frei sind. */
+function haendeWeg(n: Neu) {
+  const u = umfang(n.k), b = n.b.pelvis; n.modell.updateMatrixWorld(true); const M = R4.copy(n.modell.matrixWorld).invert(); H.setFromMatrixPosition(b.matrixWorld).applyMatrix4(M);
+  for (const s of ['l', 'r']) {
+    const arm = n.b['upperarm_' + s], hand = n.b['hand_' + s], finger = n.b['middle_02_' + s] ?? n.b['middle_01_' + s]; if (!arm || !hand || !finger) continue;
+    { const m = (n.standQ[arm.name] ??= { basis: new THREE.Quaternion(), zuletzt: new THREE.Quaternion(9, 9, 9, 9) }); if (arm.quaternion.equals(m.zuletzt)) { arm.quaternion.copy(m.basis); arm.updateMatrixWorld(true); } else m.basis.copy(arm.quaternion); }
+    let tief = 0;
+    for (const bn of [finger, hand]) {
+      A.setFromMatrixPosition(bn.matrixWorld).applyMatrix4(M); const j = Math.round((A.y - H.y - UMFANG_AB) / 0.03 - 0.5); if (j < 0 || j >= UMFANG_N || !u[j * 3]) continue;
+      const x = A.x - H.x, z = A.z, rx = u[j * 3] + 0.028, rz = (z < 0 ? u[j * 3 + 1] : u[j * 3 + 2]) + 0.024, d = Math.hypot(x / rx, z / rz); if (d >= 1 || d < 0.05) continue;
+      const w = 1 / d; if ((w - 1) * Math.hypot(x, z) > tief) { tief = (w - 1) * Math.hypot(x, z); B.copy(A); T.set(H.x + x * w, A.y, z * w); }
+    }
+    if (tief > 0.001) { K.setFromMatrixPosition(arm.matrixWorld).applyMatrix4(M); dreheImModell(arm, n.modell, R1.setFromUnitVectors(U.subVectors(B, K).normalize(), V.subVectors(T, K).normalize())); }
+    n.standQ[arm.name].zuletzt.copy(arm.quaternion);
+  }
+}
+const R4 = new THREE.Matrix4();
 /** Stellt ein Bein so ein, dass der Knöchel am Ziel steht und der Fuß die Weltdrehung q hat (Zwei-Gelenk-Lösung). */
 function beinZu(n: Neu, s: number, ziel: THREE.Vector3, q: THREE.Quaternion, gier: number) {
   const th = n.b[s ? 'thigh_r' : 'thigh_l'], ca = n.b[s ? 'calf_r' : 'calf_l'], fb = n.b[s ? 'foot_r' : 'foot_l'];

@@ -169,3 +169,9 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Neue Stoffe vor `schnee` und `buch` einfügen und deren Nummern im Shader (`i==20`, `i==21`) mitziehen.
 - Maßstab prüfen: Ein Nadeltrieb ist rund 25 cm lang. Auf einem 14-m-Baum müssen die gezeichneten Triebe entsprechend klein sein.
 - Schnee auf Zweigflächen nach der wirklichen Lage der Fläche richten (Ableitung der Weltposition), nicht nach Vorder- und Rückseite: Senkrechte Karten sind sonst von unten weiß.
+
+## Gespräche, Hände, langes Haar (3.26)
+- In einer Gruppe wirkt das Zuhören mindestens so stark wie das Reden: nicken, überlegen, Schultern zucken (`hoerenZu` in `takt.ts`). Wer etwas in der Hand hält, macht diese Gesten nicht.
+- Beim Blick zur Seite dreht der Oberkörper mit, sonst sieht der Hals verdreht aus.
+- Wechselt eine Armhaltung, führt die Überblendung die Hände durch den Körper. `haendeWeg` schiebt sie außen herum, mit dem Umfang aus dem Netz des jeweiligen Körpers.
+- Langes Haar, das am Rücken aufliegt, in der Tiefe drei Zentimeter näher rechnen (`vorn`), statt die Geometrie zu verschieben.

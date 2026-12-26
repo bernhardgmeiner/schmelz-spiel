@@ -151,6 +151,11 @@ function relief(n: Netz, a: P2, e: P2, l: number, nx: number, nz: number, H: num
   if (wohn && l > 5) { const z = Math.max(1, Math.round(l / 2.75)), br = l / z; // Fensterbänke und Verdachungen
     for (let y = 4.1; y < H - 3; y += GESCHOSS) for (let i = 0; i < z; i++) { const m = (i + 0.5) * br, s = (w: number): [P2, P2] => [[a[0] + dx * (m - w), a[1] + dz * (m - w)], [a[0] + dx * (m + w), a[1] + dz * (m + w)]];
       const [p, q] = s(0.74), [u, v] = s(0.88); leiste(n, p, q, nx, nz, y + 0.6, y + 0.7, 0.13, hell, schnee); if (y < 9) leiste(n, u, v, nx, nz, y + 3.0, y + 3.16, 0.19, hell, schnee); } }
+  if (!wohn && l > 5) { const z = Math.max(1, Math.round(l / 3)), alu = new THREE.Color(0xa9aeb0); // Pfeiler vor den Achsen, Sonnenschutz über den Fensterbändern
+    for (let i = 0; i <= z; i++) { const m = Math.min(l - 0.09, Math.max(0.09, (i / z) * l)), p: P2 = [a[0] + dx * (m - 0.09), a[1] + dz * (m - 0.09)], q: P2 = [a[0] + dx * (m + 0.09), a[1] + dz * (m + 0.09)];
+      n.viereck([p[0] + nx * 0.16, 0.4, p[1] + nz * 0.16], [q[0] + nx * 0.16, 0.4, q[1] + nz * 0.16], [q[0] + nx * 0.16, H - 0.3, q[1] + nz * 0.16], [p[0] + nx * 0.16, H - 0.3, p[1] + nz * 0.16], [nx, 0, nz], hell, N0, -2);
+      for (const [s, v] of [[p, -1], [q, 1]] as [P2, number][]) n.viereck([s[0], 0.4, s[1]], [s[0] + nx * 0.16, 0.4, s[1] + nz * 0.16], [s[0] + nx * 0.16, H - 0.3, s[1] + nz * 0.16], [s[0], H - 0.3, s[1]], [dx * v, 0, dz * v], hell, N0, -2); }
+    for (let y = 0; y < H - 3; y = y ? y + GESCHOSS : 3.6) { leiste(n, a, e, nx, nz, y + 2.76, y + 2.83, 0.5, alu, schnee); leiste(n, a, e, nx, nz, y + 1.08, y + 1.16, 0.1, alu, schnee); } }
   const achse = l / Math.max(1, Math.round(l / (wohn ? 2.75 : 3))); // Fallrohre stehen zwischen den Fensterachsen
   for (let k = 0; k * achse < l - 0.1; k += 5) { const t = Math.max(0.12, k * achse), x = a[0] + dx * t, z = a[1] + dz * t, w = 0.055; // Fallrohr
     const p: P2 = [x - dx * w, z - dz * w], q: P2 = [x + dx * w, z + dz * w], o = 0.17;

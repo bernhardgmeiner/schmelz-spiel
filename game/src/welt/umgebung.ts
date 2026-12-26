@@ -222,6 +222,13 @@ function universitaet(b: Bauer, l: Lagen, gruppe: THREE.Group, winter: boolean) 
   for (const x of [7.6, 14.4]) b.box(x, 0, -35.2, 0.14, 3.1, 0.14, 0x4b535a, { stoff: 'metall' }); b.box(11, 1.35, -35.2, 7.2, 1.75, 0.1, 0x9e2f2a, { rund: 0.03 });
   tafel(['Universität Schmelz', 'Sport und Bewegung · Laufbahn'], 11, 2.22, -35.13, 6.9, 1.6, 0, '#9e2f2a', '#fff7ea'); tafel(['Universität Schmelz', 'Auf Wiedersehen!'], 11, 2.22, -35.27, 6.9, 1.6, Math.PI, '#9e2f2a', '#fff7ea');
   tafel(['UNIVERSITÄT SCHMELZ'], -70.75, 7.6, -72, 20, 1.5, Math.PI / 2, '#e9e6de', '#1d3557');
+  { // Eingang der Universität unter der Tafel: verglaster Windfang mit Vordach
+    const ux = -70.9, uz = -72; for (const s of [-1, 1]) { b.zylinder(ux + 2.9, 0, uz + s * 3.6, 0.09, 0.09, 3.15, 0x8f979b, { kollision: true, stoff: 'metall', seiten: 12 }); }
+    b.box(ux + 1.6, 3.15, uz, 3.4, 0.22, 8.6, 0x9e2f2a, { stoff: 'metall', rund: 0.03, kollision: false }); if (winter) b.box(ux + 1.6, 3.37, uz, 3.3, 0.09, 8.5, 0xf1f4f7, { stoff: 'schnee', kollision: false, schatten: false });
+    for (let i = 0; i < 4; i++) { const z = uz - 2.55 + i * 1.7; b.box(ux + 0.62, 0.12, z, 0.03, 2.9, 1.6, 0x9fb6bd, { art: 'scheibe', kollision: false }); if (i === 1 || i === 2) b.stab([ux + 0.72, 0.95, z + (i === 1 ? 0.62 : -0.62)], [ux + 0.72, 1.45, z + (i === 1 ? 0.62 : -0.62)], 0.035, 0xd5dadc, { ...deko, stoff: 'metall' }); }
+    for (let i = 0; i <= 4; i++) b.box(ux + 0.62, 0.02, uz - 3.4 + i * 1.7, 0.09, 3.1, 0.09, 0x4b535a, { stoff: 'metall', kollision: false }); for (const y of [0.02, 2.3, 3.04]) b.box(ux + 0.62, y, uz, 0.09, 0.09, 6.8, 0x4b535a, { stoff: 'metall', kollision: false });
+    b.kollision(ux + 0.4, 1.6, uz, 0.6, 3.2, 6.9); b.box(ux + 1.7, 0, uz, 2.2, 0.035, 5, 0x3a3d40, { stoff: 'glatt', kollision: false });
+  }
   // Flutlicht, Geländer um die Bahn
   for (const [x, z] of [[47, -75], [-47, -75], [47, -178], [-47, -178]]) { LAMPEN.push(new THREE.Vector4(SX + x * 0.98, 16.4, z, 2)); b.zylinder(SX + x, 0, z, 0.12, 0.24, 17, 0x9aa3a8, { kollision: true, stoff: 'metall' }); for (let i = 0; i < 6; i++) b.box(SX + x + ((i % 3) - 1) * 0.75 * Math.cos(0.7), 16.2 + Math.floor(i / 3) * 0.7, z - Math.sign(x) * ((i % 3) - 1) * 0.75 * Math.sin(0.7), 0.6, 0.5, 0.28, 0xdfe5e6, { ...deko, drehung: Math.sign(x) * 0.7, rund: 0.04 }); }
   const g = ring(R + 3.4); for (let i = 0; i < 128; i += 2) { const [x, z] = g[i], [x2, z2] = g[(i + 2) % 128]; if (z > -62 && x > SX + 8 && x < SX + 46) continue; b.stab([x, 0, z], [x, 1.05, z], 0.05, 0xb9c0c2, { ...deko, stoff: 'metall' }); for (const y of [0.55, 1.05]) b.stab([x, y, z], [x2, y, z2], 0.04, 0xb9c0c2, { ...deko, stoff: 'metall' }); }

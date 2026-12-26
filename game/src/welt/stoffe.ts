@@ -12,11 +12,12 @@ export const STOFFE = {
   gewebe: [7, 0.5], gras: [8, 3], tartan: [9, 1.6], pflaster: [10, 2], metall: [11, 0.8], rinde: [12, 1], erde: [13, 2], parkett: [14, 2], fliesen: [15, 1.2],
   asphalt: [16, 3], kies: [17, 1.5], ziegel: [18, 3],
   /** Schnee hat keine eigene Ebene: Er liest das Korn vom Putz, Wellen und Mulden kommen aus dem Bild der Gebrauchsspuren */ schnee: [19, 2],
+  /** Bücher haben auch keine Ebene: buchLesen druckt Titel, Zierlinien und Signaturschild auf den Rücken. uv = (Nummer + Lage quer, Höhe in Metern), Höhe -1 = unbedruckt */ buch: [20, 1],
 } as const;
 export type Stoff = keyof typeof STOFFE;
 export const stoffNr = (s: Stoff) => STOFFE[s][0];
 const KACHEL = Object.values(STOFFE).map((s) => s[1]);
-const EBENEN = KACHEL.length - 1; // ohne Schnee
+const EBENEN = KACHEL.length - 2; // ohne Schnee und Bücher
 /** Für diese Stoffe gibt es Fotos (gebaut mit werkzeuge/material/packe.cjs). */
 const FOTOS: Stoff[] = ['beton', 'holz', 'putz', 'gewebe', 'gras', 'pflaster', 'metall', 'rinde', 'erde', 'parkett', 'asphalt', 'kies', 'ziegel'];
 
@@ -271,7 +272,7 @@ varying vec3 vWP; varying vec3 vWN; varying vec2 vS; flat varying float vStoff; 
 #ifdef TRAUFE
 varying vec2 vKante;
 #endif
-vec4 gTex; vec3 gN, gFarbe; float gSchnee=0.;
+vec4 gTex, gDruck=vec4(0.); vec3 gN, gFarbe; float gSchnee=0.;
 vec3 raumlicht(vec3 p, vec3 n){ vec3 q=(p+n*.24-uGMin)/uGGr; vec3 a=texture(uL0,q).rgb; a*=a*3.; vec3 d=texture(uL1,q).rgb*2.-1.; a*=max(.12,1.+1.7*dot(d,n)); return pow(a+.003,vec3(.84))*1.08; } // leichte Kurve: Ecken unter den Galerien bleiben lesbar, das Licht behält sein Gefälle
 // Lesen ohne Ableitungen, wo eine Verzweigung davorsteht: Sonst liest Direct3D auch dann, wenn der Zweig gar nicht gilt. gStufe = Meter je Bildpunkt, logarithmisch.
 float gStufe;
@@ -327,10 +328,31 @@ float sonnenfleck(vec3 p, vec3 n){
   else if(p.z>57.&&p.z<82.8&&a<9.8&&d.z>.05){ // Glaswand des Turnsaals im Süden
     float t=(82.85-p.z)/d.z, w=.02+.012*t; vec3 h=p+d*t; float q=abs(fract(h.x*.5)-.5)*2.; s=rk(h.y,.3,3.9,w)*rk(h.x,-9.8,9.8,w)*smoothstep(.06,.1+w,1.-q)*(1.-.8*rk(h.y,1.38,1.46,w)); }
   return s*nl; }
+#ifdef SPIEGEL
+float bz(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x*97.31); }
+void buchLesen(){
+  gTex=vec4(.5,.5,.5,.22); gFarbe=vec3(1.); gStufe=0.; float v=vS.y; if(v<-.5) return;
+  float id=floor(vS.x), u=fract(vS.x), pix=max(fwidth(v),1e-5); float a=bz(vec2(id,1.)), b=bz(vec2(id,2.)), c=bz(vec2(id,3.)), d=bz(vec2(id,4.));
+  vec3 tinte=a<.45?vec3(.80,.76,.66):a<.7?vec3(.62,.46,.18):a<.85?vec3(.05,.05,.06):vec3(.75,.75,.73); float m=0., scharf=1.-smoothstep(.0008,.0022,pix);
+  // Titel läuft den Rücken hinauf: Zellen mit zufälligen Strichen, dazwischen Wortlücken
+  float g=.0036+.0022*b, v0=.068, t=(v-v0)/g, n=10.+floor(c*13.), z=floor(t), quer=(u-.5)/(.20+.12*d)*.5+.5;
+  if(t>0.&&t<n&&quer>0.&&quer<1.){ float wort=step(.17,bz(vec2(id*3.+7.,z))); vec2 s=vec2(floor(fract(t)*4.),floor(quer*5.)); float strich=s.x>2.5?0.:step(.42,bz(vec2(id+z*17.,s.x+s.y*5.))); m=wort*mix(.42,strich,scharf); }
+  // Zierlinien oder ein Farbfeld
+  float linie=1.-smoothstep(.0007,.0007+pix,min(abs(v-.061),abs(v-v0-n*g-.006))); if(b>.45) m=max(m,linie);
+  if(d>.78&&v>v0+n*g+.010&&v<v0+n*g+.026) m=1.;
+  gDruck=vec4(tinte,m*.9);
+  // Signaturschild der Bibliothek
+  if(c<.8){ float s=step(.016,v)*step(v,.048)*step(.07,u)*step(u,.93); if(s>.5){ float r=floor((v-.016)/.0055), q=fract((v-.016)/.0055); float schrift=step(.5,r)*step(r,4.5)*step(.3,q)*step(q,.8)*step(.18,u)*step(u,.45+.35*bz(vec2(id,r)))*mix(.5,step(.4,bz(vec2(floor(u*14.),id+r))),scharf); gDruck=vec4(mix(vec3(.78,.76,.70),vec3(.10),schrift*.8),.96); } }
+}
+#endif
 void stoffLesen(){
   gN=normalize(vWN);
   if(vStoff<-.5){ gTex=vec4(.5,.5,.5,0.); gFarbe=vec3(1.); return; }
-  int i=int(vStoff+.5); bool schnee=i==19; if(schnee) i=6; vec2 u=vS/uKachel[i];
+  int i=int(vStoff+.5); 
+  #ifdef SPIEGEL
+  if(i==20){ buchLesen(); return; } // Bücher stehen nur drinnen: Alle anderen Programme bleiben schlank
+  #endif
+  bool schnee=i==19; if(schnee) i=6; vec2 u=vS/uKachel[i];
   gTex=texture(uStapel,vec3(u,float(i)));
   gFarbe=texture(uFarbe,vec3(u,float(i))).rgb; gFarbe*=gFarbe*4.;
   float gross=texture(uFarbe,vec3(u*.137+.31,float(i)),3.).g; gFarbe*=mix(1.,gross*gross*4.,.5); // große, weiche Flecken gegen sichtbare Wiederholung
@@ -404,7 +426,7 @@ export function belege<T extends THREE.MeshBasicMaterial | THREE.MeshLambertMate
       ${fest === null ? 'vStoff=stoff; vS=uv;' : o.rund ? `vStoff=float(${fest}); vS=uv;` : `vStoff=float(${fest}); { vec3 a=abs(vWN); vS=a.y>a.x&&a.y>a.z?vWP.xz:a.x>a.z?vWP.zy:vWP.xy; }`}
       vec3 mi=mm[3].xyz; ${o.welt ? 'mi=vWP;' : ''} vDrin=drin(mi); }`);
     s.fragmentShader = KOPF_F + '\n' + s.fragmentShader
-      .replace('#include <color_fragment>', '#include <color_fragment>\n stoffLesen(); diffuseColor.rgb*=gFarbe; diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.6,.1))),diffuseColor.rgb,.86); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.70,.78,.88),gSchnee);')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n stoffLesen(); diffuseColor.rgb*=gFarbe; diffuseColor.rgb=mix(diffuseColor.rgb,gDruck.rgb,gDruck.a); diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.6,.1))),diffuseColor.rgb,.86); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.70,.78,.88),gSchnee);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal=normalize((viewMatrix*vec4(gN,0.)).xyz)*(gl_FrontFacing?1.:-1.);')
       .replace(/vec3 outgoingLight = [^;]+;/, (alt) => /* glsl */ `${lambert ? alt : 'vec3 outgoingLight = vec3(0.);'}
         ${o.art === 'innen' ? '' : 'if(uNacht>.05) outgoingLight+=diffuseColor.rgb*laternen(vWP,gl_FrontFacing?gN:-gN)*uNacht*1.25;'}

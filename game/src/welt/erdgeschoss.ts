@@ -9,7 +9,7 @@ import { garderobe, papierkorb, stapel, TASCHEN, topfpflanze } from './bewohnt';
 import { boden, decke, fensterwand, Flucht, glastueren, mauer, prisma, quadrat, scheibe, schienen, LEISTE, RAHMEN } from './flucht';
 import { torMass, TUER_BREITE, TUER_HOEHE } from './gebaeude';
 import { BODEN, RAUM_X, RH, type P2 } from './masse';
-import { bank, buchruecken, computer, deko, F, kram, moebel, nummernschild, pflanze, raum, regal, rucksack, schriftzug, sofa, stuhl, tafel, tisch, tuerblatt, tuerZu, uhr, type Haenge } from './moebel';
+import { bank, buch, buchreihe, buecher, stelleBuecher, computer, deko, F, kram, moebel, nummernschild, pflanze, raum, regal, rucksack, schriftzug, sofa, stuhl, tafel, tisch, tuerblatt, tuerZu, uhr, type Haenge } from './moebel';
 import { plakat, type Plakat } from './plakate';
 import { reihen } from './raeume';
 import { oesterreichkarte, weltkarte } from './schmuck';
@@ -233,7 +233,7 @@ function bibliothek(b: Bauer, haenge: Haenge) {
   fensterwand(b, [24.5, 0], [34, 0], m, 3, { farbe: WAND }); fensterwand(b, [34, 7.3], [24.5, 7.3], m, 3, { farbe: WAND, heiz: true }); fensterwand(b, [34, 0], [34, 7.3], m, 0, { farbe: WAND });
   // Fünf freistehende Metallregale hintereinander (auf dem Foto aus dem Umbau noch leer), Wandregal am Giebel
   for (let i = 0; i < 5; i++) stahlregal(b, 25.9 + i * 1.42 + (i > 1 ? 0.2 : 0), 4.75, 2.1, i, r);
-  regal(b, WX - 0.17, Y, 3.7, 2.8, 'z', false, 2.2, r);
+  regal(b, WX - 0.17, Y, 3.7, 2.8, 'z', false, 2.2, r, -1);
   // Ausleihe beim Eingang: weißes Pult, abgeschrägt
   b.box(25.35, Y, 1.75, 2.5, 1.0, 0.6, 0xe9e8e3, { ...moebel, stoff: 'glatt' }); b.box(25.35, Y + 1.0, 1.75, 2.62, 0.04, 0.72, F.ERLE, { ...deko, stoff: 'holz' }); b.box(24.05, Y, 1.45, 0.9, 1.0, 0.55, 0xe9e8e3, { ...moebel, drehung: Math.PI / 4, stoff: 'glatt' }); b.box(24.05, Y + 1.0, 1.45, 0.98, 0.04, 0.66, F.ERLE, { ...deko, drehung: Math.PI / 4, stoff: 'holz' });
   computer(b, 25.1, Y + 1.04, 1.7, 0); stuhl(b, 25.1, Y, 1.05, S, 0x2f69a8, F.ALU);
@@ -252,22 +252,16 @@ function bibliothek(b: Bauer, haenge: Haenge) {
 }
 /** Doppelseitiges Regal aus hellem Metall */
 function stahlregal(b: Bauer, x: number, z: number, l: number, nr: number, r: () => number) {
-  const h = 1.95, t = 0.56, ME: BauOpt = { ...deko, stoff: 'metall' }, HE = 0xd3d3cf, buch = [0x7d3f38, 0x3f5873, 0xb39a5e, 0x47624f, 0x574a63, 0xcfc6b0, 0x2f363f, 0xa0683f, 0x4b6b69, 0xd8d0bd];
+  const h = 1.95, t = 0.56, ME: BauOpt = { ...deko, stoff: 'metall' }, HE = 0xd3d3cf;
   merke('regal', x, Y, z - 0.5, 1.2); merke('regal', x, Y, z + 0.5, 1.2);
   for (const k of [-1, 0, 1]) b.box(x, Y, z + (k * (l - 0.03)) / 2, k ? t : t - 0.1, h, 0.03, k ? 0xe4e3df : HE, ME);
   b.box(x, Y + h, z, t, 0.025, l, 0xe4e3df, ME); b.kollision(x, Y + h / 2, z, t, h, l, undefined, true);
+  const alle = buecher();
   for (let e = 0; e < 5; e++) {
     const y = Y + 0.08 + e * 0.37; b.box(x, y, z, t - 0.02, 0.022, l - 0.06, HE, ME); b.box(x, y + 0.02, z, 0.02, 0.09, l - 0.06, HE, ME);
-    for (const s of [-1, 1]) for (let p = -l / 2 + 0.06; p < l / 2 - 0.1;) {
-      if (r() < 0.16) { p += 0.12 + r() * 0.3; continue; }
-      const c = buch[Math.floor(r() * buch.length)], reihe = r() < 0.16, n = reihe ? 5 : 1 + Math.floor(r() * 2), h0 = 0.19 + r() * 0.085, b0 = 0.015 + r() * 0.026; let br = b0;
-      for (let k = 0; k < n && p < l / 2 - 0.09; k++, p += br) { // einzelne Bände, jeder anders, dazwischen selten eine gleiche Reihe
-        br = reihe ? b0 : b0 * (0.72 + r() * 0.56); const h1 = reihe ? h0 : h0 + (r() - 0.5) * 0.04, tt = 0.165 + r() * 0.035, f = new THREE.Color(c).multiplyScalar(reihe ? 0.95 + r() * 0.1 : 0.72 + r() * 0.5).getHex(), a1 = r(), a2 = r();
-        if (Math.abs(p + br / 2) > 0.04) { b.box(x + s * 0.14, y + 0.022, z + p + br / 2, tt, h1, br - 0.002, f); buchruecken(b, x, y + 0.022, z + p + br / 2, false, s, s * 0.14, tt, br, h1, a1, a2); }
-      }
-      if (r() < 0.28 && p < l / 2 - 0.22 && Math.abs(p + 0.06) > 0.1) { b.box(x + s * 0.14, y + 0.02, z + p + 0.045, 0.17, 0.21, 0.022, c, { ...deko, kippX: -0.28 }); p += 0.11; }
-    }
+    for (const s of [-1, 1]) for (const k of [-1, 0]) buchreihe((k * l) / 2 + 0.035, ((k + 1) * l) / 2 - 0.035, r, (p, br, hh, tt, f, kipp) => buch(alle, x + s * (t / 2 - 0.025 - tt / 2), y + 0.022, z + p, (s * Math.PI) / 2, br, hh, tt, f, s > 0 ? -kipp : kipp));
   }
+  stelleBuecher(b, alle);
   b.box(x, Y + 1.62, z + l / 2 + 0.004, 0.2, 0.14, 0.008, [0x2f9c95, 0xc9502f, 0x3f77b5, 0xd9a432, 0x6a9a4a][nr], deko);
 }
 
@@ -285,7 +279,7 @@ function nachmittag(b: Bauer, haenge: Haenge) {
   for (let i = 0; i < 9; i++) { const a = -0.5 + i * 0.5; wuerfel(cx + Math.cos(a) * 1.75, cz + Math.sin(a) * 1.75, W - a, i % 4 === 2 ? 0xd9a432 : ROT, W - a); }
   for (const [x, z] of [[17.6, 11.1], [18.02, 11.1], [17.6, 11.52], [19.6, 11.3]]) wuerfel(x, z, 0, x > 19 ? 0x3f658c : ROT);
   // Bücherbord, gelber Tisch, Schaukelstuhl, Sofa
-  regal(b, 16.4, Y, z1 - 0.18, 2.6, 'x', false, 1.5, r); tisch(b, 20.1, Y, 12.7, 0.8, 1.5, 0xe0b63a, F.ALU, 0.62); for (const k of [-0.4, 0.4]) stuhl(b, 19.45, Y, 12.7 + k, -W, 0x4a7a8a, F.ALU);
+  regal(b, 16.4, Y, z1 - 0.18, 2.6, 'x', false, 1.5, r, -1); tisch(b, 20.1, Y, 12.7, 0.8, 1.5, 0xe0b63a, F.ALU, 0.62); for (const k of [-0.4, 0.4]) stuhl(b, 19.45, Y, 12.7 + k, -W, 0x4a7a8a, F.ALU);
   for (let i = 0; i < 5; i++) b.box(20 + (i % 2) * 0.2, Y + 0.63, 12.2 + i * 0.22, 0.12, 0.05 + (i % 3) * 0.03, 0.08, [0xc9502f, 0x3f77b5, 0x4a8a5a][i % 3], deko);
   sofa(b, 19.2, Y, z1 - 0.5, 0, 2, 0x7a8f5a);
   { const x = 20.45, z = 17.6; for (const k of [-0.24, 0.24]) { b.form(new THREE.TorusGeometry(0.9, 0.022, 6, 14, 1.1), new THREE.Matrix4().makeRotationZ(-S / 2 - 0.55).premultiply(new THREE.Matrix4().makeRotationY(W)).setPosition(x + k, Y + 0.92, z), F.ERLE, deko); b.stab([x + k, Y + 0.08, z - 0.2], [x + k, Y + 0.62, z - 0.22], 0.035, F.ERLE, deko); b.stab([x + k, Y + 0.08, z + 0.24], [x + k, Y + 1.15, z + 0.4], 0.035, F.ERLE, deko); b.stab([x + k, Y + 0.62, z - 0.24], [x + k, Y + 0.64, z + 0.32], 0.035, F.ERLE, deko); } b.box(x, Y + 0.4, z, 0.46, 0.03, 0.46, F.ERLE, { ...deko, stoff: 'holz' }); for (let i = 0; i < 5; i++) b.box(x, Y + 0.55 + i * 0.12, z + 0.3 + i * 0.018, 0.46, 0.05, 0.02, F.ERLE, { ...deko, stoff: 'holz' }); b.kollision(x, Y + 0.4, z, 0.55, 0.8, 0.7, undefined, true); }

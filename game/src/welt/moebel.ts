@@ -317,37 +317,55 @@ export function waschplatz(b: Bauer, x: number, y: number, z: number, n: number)
   q(0.62, 0, 0.3, 0.26, 0.36, 0.26, 0x3a4048);
 }
 
-/** Titelstreifen auf dem Buchrücken: an jedem zweiten Band, schmal und in Papierfarbe oder Dunkel. tt = Tiefe des Bands, s = Seite (0 = von beiden Seiten zu sehen) */
-export function buchruecken(b: Bauer, x: number, y: number, z: number, laengsX: boolean, s: number, c: number, tt: number, br: number, hh: number, a: number, e: number) {
-  if (a > 0.55 || br < 0.016) return;
-  const w = br - 0.006, h = e < 0.5 ? 0.022 : 0.05 + e * 0.03, dy = hh * (e < 0.5 ? 0.72 : 0.42), f = a < 0.36 ? 0xd2c9b2 : 0x23262a;
-  for (const k of s ? [s] : [-1, 1]) { const d = c + k * (tt / 2 + 0.0012); b.form(STREIFEN, new THREE.Matrix4().compose(new THREE.Vector3(x + (laengsX ? 0 : d), y + dy, z + (laengsX ? d : 0)), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), laengsX ? (k > 0 ? 0 : Math.PI) : (k * Math.PI) / 2), new THREE.Vector3(w, h, 1)), f, deko); }
+let buchNr = 0;
+/** Alle Bücher eines Regals wandern in ein einziges Netz: Einzeln eingereiht kosteten sie gut zwei Sekunden beim Laden */
+export interface Buecher { pos: number[]; nor: number[]; uv: number[]; f: number[]; ix: number[] }
+export const buecher = (): Buecher => ({ pos: [], nor: [], uv: [], f: [], ix: [] });
+export function stelleBuecher(b: Bauer, s: Buecher) {
+  if (!s.ix.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(s.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(s.nor, 3)); g.setIndex(s.ix);
+  b.form(g, new THREE.Matrix4(), 0xffffff, { ...deko, stoff: 'buch', uv: s.uv, farben: new Float32Array(s.f), schatten: false });
 }
-const STREIFEN = new THREE.PlaneGeometry(1, 1);
+const SEITEN = new THREE.Color(0xd9cfb4), EINBAND = new THREE.Color();
+export const BUCHFARBEN = [0x7d3f38, 0x3f5873, 0xb39a5e, 0x47624f, 0x574a63, 0xcfc6b0, 0x2f363f, 0xa0683f, 0x4b6b69, 0x6d3f4b, 0xd8d0bd, 0x5b6469, 0xe4dfd2, 0x27496b, 0x9c2f2a, 0xc9a23e, 0x1f3d33, 0x8a8f94];
+/** Ein stehendes Buch: gerundeter Rücken mit gedrucktem Titel (Stoff „buch“), Einband, Papier oben etwas tiefer und hinten.
+ *  vorn = Richtung, in die der Rücken schaut (0 = +z), kipp = Neigung zur Seite; x, y, z = Mitte unten */
+export function buch(s: Buecher, x: number, y: number, z: number, vorn: number, br: number, hh: number, tt: number, farbe: number, kipp = 0) {
+  const { pos, nor, uv, f, ix } = s, cv = Math.cos(vorn), sv = Math.sin(vorn), ck = Math.cos(kipp), sk = Math.sin(kipp), id = ++buchNr, w = br / 2, B = Math.min(0.006, br * 0.22), N = br > 0.02 ? 5 : 4;
+  EINBAND.set(farbe); const grau = 0.3 * EINBAND.r + 0.6 * EINBAND.g + 0.1 * EINBAND.b; EINBAND.r += (grau - EINBAND.r) * 0.28; EINBAND.g += (grau - EINBAND.g) * 0.28; EINBAND.b += (grau - EINBAND.b) * 0.28; EINBAND.multiplyScalar(0.86);
+  const ecke = (px: number, py: number, pz: number, n: number[], u: number, v: number, c: THREE.Color, m = 1) => { const kx = px * ck - py * sk, ky = px * sk + py * ck, nx = n[0] * ck - n[1] * sk, ny = n[0] * sk + n[1] * ck; pos.push(x + kx * cv + pz * sv, y + ky, z - kx * sv + pz * cv); nor.push(nx * cv + n[2] * sv, ny, -nx * sv + n[2] * cv); uv.push(u, v); f.push(c.r * m, c.g * m, c.b * m); return pos.length / 3 - 1; };
+  for (let i = 0; i < N; i++) { const q = (i / (N - 1)) * 2 - 1, win = q * 0.95, n = [Math.sin(win), 0, Math.cos(win)], d = tt / 2 - B * q * q, m = 1 - 0.22 * Math.abs(q) ** 3; let k = 0; for (const h of [0, hh]) k = ecke(q * w, h, d, n, id + 0.02 + 0.96 * (i / (N - 1)), h, EINBAND, m); if (i) { k--; ix.push(k - 2, k, k - 1, k, k + 1, k - 1); } }
+  const viereck = (p: number[][], n: number[], c: THREE.Color, m = 1) => { const s = p.map((e) => ecke(e[0], e[1], e[2], n, id + 0.5, -1, c, m)); ix.push(s[0], s[1], s[2], s[0], s[2], s[3]); }, v = tt / 2 - B, h = -tt / 2;
+  viereck([[w, 0, v], [w, 0, h], [w, hh, h], [w, hh, v]], [1, 0, 0], EINBAND, 0.92); viereck([[-w, 0, h], [-w, 0, v], [-w, hh, v], [-w, hh, h]], [-1, 0, 0], EINBAND, 0.92);
+  viereck([[-w, hh - 0.003, tt / 2 - 0.002], [w, hh - 0.003, tt / 2 - 0.002], [w, hh - 0.003, h], [-w, hh - 0.003, h]], [0, 1, 0], SEITEN); viereck([[w, 0, h + 0.003], [-w, 0, h + 0.003], [-w, hh - 0.003, h + 0.003], [w, hh - 0.003, h + 0.003]], [0, 0, -1], SEITEN, 0.9);
+}
+/** Eine Reihe Bücher von a bis e: dicht gestellt, ab und zu eine Lücke, das letzte lehnt sich an. setz bekommt Mitte, Breite, Höhe, Tiefe, Farbe, Neigung */
+export function buchreihe(a: number, e: number, r: () => number, setz: (p: number, br: number, hh: number, tt: number, f: number, kipp: number) => void) {
+  let p = a, grund = 0.2 + r() * 0.03; const ende = r() < 0.55 ? e - r() * (e - a) * 0.35 : e;
+  while (p < ende - 0.02) {
+    const reihe = r() < 0.12, n = reihe ? 4 + Math.floor(r() * 5) : 1, c = BUCHFARBEN[Math.floor(r() * BUCHFARBEN.length)], b0 = 0.014 + r() ** 1.6 * 0.034; if (reihe) grund = 0.2 + r() * 0.05;
+    for (let k = 0; k < n; k++) { const br = Math.min(0.055, reihe ? b0 : b0 * (0.85 + r() * 0.3)); if (p + br > ende) return; const hh = reihe ? grund : THREE.MathUtils.clamp(grund + (r() - 0.5) * 0.075, 0.165, 0.29), tt = 0.125 + hh * 0.2 + (reihe ? 0 : (r() - 0.5) * 0.02); setz(p + br / 2, br - 0.0012, hh, tt, new THREE.Color(c).multiplyScalar(reihe ? 1 : 0.8 + r() * 0.4).getHex(), 0); p += br; }
+    if (r() < 0.035 && p < ende - 0.16) { const hh = 0.21; setz(p + 0.062, 0.022, hh, 0.16, c, 0.24); p += 0.076 + r() * 0.05; }
+  }
+  if (p < e - 0.09 && p > a) setz(p + 0.06, 0.02, 0.215, 0.165, BUCHFARBEN[Math.floor(r() * BUCHFARBEN.length)], 0.22); // das letzte lehnt
+}
 /** Regal mit Büchern. */
-export function regal(b: Bauer, x: number, y: number, z: number, l: number, laengs: 'x' | 'z', beidseitig: boolean, h: number, r: () => number) {
+export function regal(b: Bauer, x: number, y: number, z: number, l: number, laengs: 'x' | 'z', beidseitig: boolean, h: number, r: () => number, vorn: 1 | -1 = 1) {
   for (let i = 0, k = Math.max(1, Math.round(l / 1.8)); i < k; i++) { const p = ((i + 0.5) / k - 0.5) * l; merke('regal', x + (laengs === 'x' ? p : 0), y, z + (laengs === 'x' ? 0 : p), 1.2, 0); }
-  const buch = [0x7d3f38, 0x3f5873, 0xb39a5e, 0x47624f, 0x574a63, 0xcfc6b0, 0x2f363f, 0xa0683f, 0x4b6b69, 0x6d3f4b, 0xd8d0bd, 0x5b6469];
   const t = beidseitig ? 0.6 : 0.32, X = laengs === 'x', H: BauOpt = { ...deko, stoff: 'holz' };
   const q = (p: number, yy: number, c: number, lx: number, hh: number, tt: number, f: number, o: BauOpt = deko) => b.box(x + (X ? p : c), yy, z + (X ? c : p), X ? lx : tt, hh, X ? tt : lx, f, o);
   q(0, y, 0, l - 0.01, h - 0.012, beidseitig ? 0.03 : 0.02, 0xb07c44, H);
   b.kollision(x, y + h / 2, z, X ? l : t, h, X ? t : l, undefined, true);
   const seg = Math.max(1, Math.round(l / 0.95));
   for (let i = 0; i <= seg; i++) q(-l / 2 + (i * l) / seg, y, 0, 0.03, h, t, F.ERLE, H);
-  const f = Math.round(h / 0.37);
+  const f = Math.round(h / 0.37), alle = buecher();
   for (let i = 0; i <= f; i++) {
     const yy = y + 0.05 + (i * (h - 0.08)) / f; q(0, yy, 0, l, 0.025, t, F.ERLE, H);
     if (i === f) break;
-    for (const s of beidseitig ? [-1, 1] : [0]) for (let p = -l / 2 + 0.04; p < l / 2 - 0.08;) {
-      if (r() < 0.07) { p += 0.1 + r() * 0.22; continue; }
-      const c = buch[Math.floor(r() * buch.length)], n = r() < 0.18 ? 4 : 1 + Math.floor(r() * 2), h0 = 0.18 + r() * 0.1, b0 = 0.016 + r() * 0.026, reihe = n === 4; // meist einzelne Bände, ab und zu eine Reihe
-      for (let k = 0; k < n && p < l / 2 - 0.07; k++) {
-        const hh = reihe ? h0 : h0 + (r() - 0.5) * 0.04, br = reihe ? b0 : b0 * (0.75 + r() * 0.5), ton = new THREE.Color(c).multiplyScalar(reihe ? 0.95 + r() * 0.1 : 0.72 + r() * 0.5).getHex();
-        const pf = -l / 2 + (Math.round((p + br / 2 + l / 2) / (l / seg)) * l) / seg; if (p < pf + 0.017 && p + br > pf - 0.017) { p = pf + 0.018; if (p > l / 2 - 0.07) break; } // nicht durch die Zwischenwand
-        const tt = 0.17 + r() * 0.03; q(p + br / 2, yy + 0.025, s * 0.15, br - 0.002, hh, tt, ton); buchruecken(b, x + (X ? p + br / 2 : 0), yy + 0.025, z + (X ? 0 : p + br / 2), X, s, s * 0.15, tt, br, hh, r(), r()); p += br; }
-      if (r() < 0.3 && p < l / 2 - 0.2 && Math.abs(((p + 0.06 + l / 2) / (l / seg)) % 1 - 0.5) < 0.36) { q(p + 0.045, yy + 0.022, s * 0.15, 0.022, 0.215, 0.18, c, { ...deko, [X ? 'kippZ' : 'kippX']: X ? 0.28 : -0.28 }); p += 0.1; } // der letzte lehnt schräg
-    }
+    const fach = l / seg, seiten = beidseitig ? [-1, 1] : [vorn];
+    for (const s of seiten) for (let j = 0; j < seg; j++) buchreihe(-l / 2 + j * fach + 0.018, -l / 2 + (j + 1) * fach - 0.018, r, (p, br, hh, tt, fa, kipp) => {
+      const v = s, c = v * (t / 2 - 0.03 - tt / 2); buch(alle, x + (X ? p : c), yy + 0.025, z + (X ? c : p), X ? (v > 0 ? 0 : Math.PI) : (v * Math.PI) / 2, br, hh, tt, fa, X ? (v > 0 ? kipp : -kipp) : v > 0 ? -kipp : kipp); });
   }
+  stelleBuecher(b, alle);
 }
 
 /** Sessel und Sofas mit weichen Kanten. */

@@ -69,3 +69,10 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Das Alter eines Teilchens begrenzen, bevor es in eine Potenz geht: `(1 - a / 1.7) ** 1.5` wird knapp nach dem Ende NaN, und das Nachbild macht daraus schwarze Kästen.
 - Fußspuren und Schneegeräusch fragen dieselbe Bodenmaske (`aufWiese`).
 - „0 Fehler“ heißt nichts, wenn der Test nichts gefunden hat. `klein.cjs` braucht die Teile `0 .5` und `.5 1`, und nach Änderungen an Quelldateien einen neu gestarteten Entwicklungsserver, sonst ist die Ortsliste leer.
+
+## Häuser, Haar, Losgehen (3.10)
+- Eingebackenes Licht im Haarbild sieht im Spiel wie Schmutz aus. `werkzeuge/figuren/haarputz.mjs` gleicht es aus und rechnet Strähnen neu; `skelett.mjs` ruft es beim Bauen auf.
+- Statisten gehen über `s.v` (antreten, in Kurven langsamer, ausrollen). Nie direkt mit vollem Tempo versetzen.
+- Relief an Hausfassaden (Gesimse, Fensterbänke, Fallrohre) als wenige Vierecke im selben Netz: kein zusätzlicher Zeichenaufruf, Bildzeit gleich.
+- Bilder von Fassaden nur von außen machen: Wände sind beidseitig sichtbar, eine Kamera im Haus zeigt scheinbar gültige, aber falsche Bilder.
+- Messungen an Figuren brauchen `qualitaet: 'hoch'` und ein paar Sekunden Ladezeit, sonst prüft man die einfachen Ersatzfiguren.

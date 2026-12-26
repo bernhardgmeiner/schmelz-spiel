@@ -271,7 +271,7 @@ varying vec3 vWP; varying vec3 vWN; varying vec2 vS; flat varying float vStoff; 
 #ifdef TRAUFE
 varying vec2 vKante;
 #endif
-vec4 gTex; vec3 gN, gFarbe;
+vec4 gTex; vec3 gN, gFarbe; float gSchnee=0.;
 vec3 raumlicht(vec3 p, vec3 n){ vec3 q=(p+n*.24-uGMin)/uGGr; vec3 a=texture(uL0,q).rgb; a*=a*3.; vec3 d=texture(uL1,q).rgb*2.-1.; a*=max(.12,1.+1.7*dot(d,n)); return pow(a+.003,vec3(.84))*1.08; } // leichte Kurve: Ecken unter den Galerien bleiben lesbar, das Licht behält sein Gefälle
 // Lesen ohne Ableitungen, wo eine Verzweigung davorsteht: Sonst liest Direct3D auch dann, wenn der Zweig gar nicht gilt. gStufe = Meter je Bildpunkt, logarithmisch.
 float gStufe;
@@ -353,6 +353,9 @@ void stoffLesen(){
   float det=ux.x*uy.y-ux.y*uy.x;
   if(abs(det)>1e-12){ vec3 T=normalize((dx*uy.y-dy*ux.y)*sign(det)), B=normalize((dy*ux.x-dx*uy.x)*sign(det)); vec2 nn=(gTex.gb-.5)*1.5; gN=normalize(gN+T*nn.x+B*nn.y); }
   #ifdef WINTER
+  if(i==12&&abs(vWN.y)<.75){ // Rinde: angewehter Schnee am Stammfuß und ein Streifen auf der Wetterseite
+    vec4 g=texture(uStapel,vec3(vec2(vWP.x+vWP.z,vWP.y)*.9,6.)); float n=gFarbe.g*.35+g.r*.8, wetter=dot(normalize(vWN.xz),vec2(-.8,-.6));
+    gSchnee=max(smoothstep(.30,.10,vWP.y+(n-.5)*.24-wetter*.07), smoothstep(.55,.98,wetter+(n-.6)*.9)*smoothstep(7.,1.5,vWP.y)*.75); }
   if(schnee&&uSpuren.y>.5) schneeLesen(); else
   #endif
   {
@@ -401,7 +404,7 @@ export function belege<T extends THREE.MeshBasicMaterial | THREE.MeshLambertMate
       ${fest === null ? 'vStoff=stoff; vS=uv;' : o.rund ? `vStoff=float(${fest}); vS=uv;` : `vStoff=float(${fest}); { vec3 a=abs(vWN); vS=a.y>a.x&&a.y>a.z?vWP.xz:a.x>a.z?vWP.zy:vWP.xy; }`}
       vec3 mi=mm[3].xyz; ${o.welt ? 'mi=vWP;' : ''} vDrin=drin(mi); }`);
     s.fragmentShader = KOPF_F + '\n' + s.fragmentShader
-      .replace('#include <color_fragment>', '#include <color_fragment>\n stoffLesen(); diffuseColor.rgb*=gFarbe; diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.6,.1))),diffuseColor.rgb,.86);')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n stoffLesen(); diffuseColor.rgb*=gFarbe; diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.6,.1))),diffuseColor.rgb,.86); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.70,.78,.88),gSchnee);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal=normalize((viewMatrix*vec4(gN,0.)).xyz)*(gl_FrontFacing?1.:-1.);')
       .replace(/vec3 outgoingLight = [^;]+;/, (alt) => /* glsl */ `${lambert ? alt : 'vec3 outgoingLight = vec3(0.);'}
         ${o.art === 'innen' ? '' : 'if(uNacht>.05) outgoingLight+=diffuseColor.rgb*laternen(vWP,gl_FrontFacing?gN:-gN)*uNacht*1.25;'}

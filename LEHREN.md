@@ -84,3 +84,8 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Statisten lassen sich mit kleinem Versatz von `gruppe.position` führen: Die Füße setzen dann von selbst um (`stelleHin` in `takt.ts`). Zuerst den Ball bewegen, dann die Hände danach greifen lassen.
 - Lange Rechnungen im laufenden Spiel als Generator schreiben und mit `inScheiben` laufen lassen (`figur2.ts`). Rundumbilder entstehen Seite für Seite (`naechsteSeite` in `welt/index.ts`).
 - Das erste gezeichnete Bild dauert bis zu 2 s, weil alles in den Grafikspeicher wandert. Es gehört hinter den Ladebalken (`grafikDa` in `main.ts`), auch wenn der dadurch länger läuft. Gemessen wird mit dem längsten Bild nach dem Start, nicht nur mit der Ladezeit.
+
+## Bäume und Schnee (3.12)
+- Ein Stamm, der als glattes Rohr im Boden endet, verrät das Modell sofort. `rohr` in `baeume.ts` baut Stamm und Äste entlang einer Linie, `anlauf` und `wurzel` formen den Fuß.
+- Schnee an der Rinde sitzt in `stoffLesen` (`gSchnee`): Kragen am Stammfuß, Streifen auf der Wetterseite. Er überblendet die fertige Farbe, damit helle Birken nicht überstrahlen.
+- Schnee auf Nadeln nach der Helligkeit der Nadeln verteilen (`sampledDiffuseColor`), nicht nur nach Rauschen: sonst sieht es wie Tarnmuster aus.

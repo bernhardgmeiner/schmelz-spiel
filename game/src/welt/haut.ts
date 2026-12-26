@@ -30,6 +30,7 @@ export function haut<T extends THREE.MeshLambertMaterial>(m: T): T {
       if(vArt>.75){
         vec2 fu=fwidth(vMapUv)*vec2(textureSize(map,0)); float fein=1.-smoothstep(.9,3.2,max(fu.x,fu.y));
         if(vMapUv.x>.5){ gHaar=clamp((1.-diffuseColor.a)/.45,0.,1.); diffuseColor.a=1.; diffuseColor.rgb=mix(diffuseColor.rgb,vTon.rgb,gHaar); }
+        if(vMapUv.x>.5){ float tl=dot(texture2D(map,vMapUv).rgb,vec3(.3,.6,.1))/.6; diffuseColor.rgb*=mix(clamp(pow(max(tl,.02),.45),.55,1.08),1.,gHaar); } // Falten, Augenhöhlen und Nasenflügel kräftiger
         float an=clamp((1.-vTon.a)*5.,0.,1.);
         if(an>.004){ // Haaransatz: einzelne Wurzeln laufen in die Stirn aus, statt einer geraden Kante
           vec3 pw=fwidth(vRuh); float weit=smoothstep(.0008,.0024,max(pw.x,max(pw.y,pw.z))), quer=smoothstep(.45,.75,abs(normalize(vRuhN).x));
@@ -75,6 +76,8 @@ export function haut<T extends THREE.MeshLambertMaterial>(m: T): T {
       }
       #include <alphatest_fragment>`)
       .replace('#include <opaque_fragment>', /* glsl */ `
+      if(vDrin<.5){ // Der Himmel ist auf der Sonnenseite heller als gegenüber und unten dunkler: Auch im Schatten bekommt das Gesicht Form
+        float form=.56+.62*pow(.5+.5*dot(gN,normalize(uSonneR*vec3(1.,.5,1.)+vec3(0.,.55,0.))),1.4); outgoingLight+=reflectedLight.indirectDiffuse*(min(form,1.1)-1.); }
       if(vArt<.1){ // Stoff: feine Fasern fangen am Rand Licht, matt und in der eigenen Farbe; Leder und dunkler Stoff glänzen ganz leicht
         vec3 V=normalize(cameraPosition-vWP); float nv=clamp(dot(gN,V),0.,1.), d=pow(1.-nv,3.); vec3 E=outgoingLight/max(diffuseColor.rgb,vec3(.02));
         outgoingLight+=E*(sqrt(max(diffuseColor.rgb,vec3(0.)))*.10+.012)*d; }

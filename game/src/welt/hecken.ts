@@ -38,21 +38,33 @@ function zug(b: Bauer, a: number[], e: number[], h: number, t: number, o: Hecken
   const uv: number[] = [], pos: number[] = [], ix: number[] = [], far: number[] = [], c = new THREE.Color(), basis = new THREE.Color(o.gruen), hell = new THREE.Color(o.gruen).multiplyScalar(1.5), dunkel = new THREE.Color(o.gruen).multiplyScalar(0.5);
   for (let i = 0; i <= n; i++) for (const [k, p] of P.entries()) { const q = punkt((i / n) * l, p); uv.push((i / n) * l + a[0], umfang[k] + a[1]); pos.push(q.x, q.y, q.z); c.copy(basis).lerp(q.w > 0 ? hell : dunkel, Math.min(1, Math.abs(q.w) * 16)).multiplyScalar(0.62 + 0.38 * S(q.y / h, 0, 0.5)); far.push(c.r, c.g, c.b); }
   for (let i = 0; i < n; i++) for (let k = 0; k < K - 1; k++) { const A = i * K + k, B = A + K; ix.push(A, A + 1, B, A + 1, B + 1, B); }
-  for (const i of [0, n]) { // Stirnseite: leicht gewölbt
-    const mitte = pos.length / 3, [x, z] = welt(i ? l + 0.05 : -0.05, 0); pos.push(x, h * 0.55, z); far.push(basis.r, basis.g, basis.b); uv.push((i ? l : 0) + a[0] + t / 2, umfang[K >> 1] + a[1]);
-    for (let k = 0; k < K - 1; k++) { const A = i * K + k; if (i) ix.push(mitte, A, A + 1); else ix.push(mitte, A + 1, A); }
+  // Stirnseiten: leicht gewölbte Fläche aus Querreihen, bis zum Boden geschlossen, mit denselben Wellen und Blättern wie die Seiten
+  const stirn = (i: number, s: number, y: number): [number, number, number] => {
+    const [x0, z0] = welt(i ? l : 0, (s - 0.5) * t), aus = Math.sin(Math.PI * s) * (0.05 + 0.04 * rausch(x0 * 3.1, y * 3.1, z0 * 3.1)) * (y > h - R ? (h - y) / R : 1), [x, z] = welt(i ? l + aus : -aus, 0); return [x - welt(i ? l : 0, 0)[0], y, z - welt(i ? l : 0, 0)[1]];
+  };
+  for (const i of [0, n]) {
+    const Q = grob ? 2 : 6, reihen = (K - 1) >> 1, erste = pos.length / 3;
+    for (let k = 0; k <= reihen; k++) for (let q = 0; q <= Q; q++) {
+      const L = (i * K + k) * 3, M = (i * K + K - 1 - k) * 3, s = q / Q, y = pos[L + 1] + (pos[M + 1] - pos[L + 1]) * s, [ox, , oz] = stirn(i, s, Math.max(0, y));
+      pos.push(pos[L] + (pos[M] - pos[L]) * s + ox, y, pos[L + 2] + (pos[M + 2] - pos[L + 2]) * s + oz); uv.push(s * t + a[0] + (i ? l : 0), y + a[1]);
+      c.copy(basis).lerp(rausch(ox * 40 + s * 5, y * 4.3, i) > 0 ? hell : dunkel, 0.25).multiplyScalar(0.62 + 0.38 * S(y / h, 0, 0.5)); far.push(c.r, c.g, c.b);
+    }
+    for (let k = 0; k < reihen; k++) for (let q = 0; q < Q; q++) { const A = erste + k * (Q + 1) + q, B = A + Q + 1; if (i) ix.push(A, B, A + 1, A + 1, B, B + 1); else ix.push(A, A + 1, B, A + 1, B + 1, B); }
   }
   const g = netz(pos, ix), weg: BauOpt = { kollision: false, verlauf: false, stoff: 'gras', schatten: o.schatten };
   b.form(g, m, 0xffffff, { ...weg, farben: new Float32Array(far), uv }, weite);
 
   // Laub: kleine Blätter, die aus der Oberfläche stehen und den Umriss auflösen
   const flaeche = l * (2 * h + t), blaetter = Math.round(flaeche * o.laub), lp: number[] = [], li: number[] = [], lf: number[] = [], N = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), saat = a[0] * 3.1 + a[1] * 1.7;
-  for (let i = 0; i < blaetter; i++) {
+  const anStirn = Math.round(t * h * o.laub);
+  for (let i = 0; i < blaetter + 2 * anStirn; i++) {
     const r = (k: number) => h3(i * 0.731 + k * 3.17, saat, k), u = r(1) * l, weit = r(2) * (2 * h + t), p = weit < h ? [-t / 2, weit, -1, 0] : weit < h + t ? [weit - h - t / 2, h, 0, 1] : [t / 2, 2 * h + t - weit, 1, 0];
-    if (o.winter && (p[3] || p[1] > h - R * 1.15)) continue; // darüber liegt Schnee
+    if (i < blaetter && o.winter && (p[3] || p[1] > h - R * 1.15)) continue; // darüber liegt Schnee
     const kante = p[3] === 0 && p[1] > h - R ? R - Math.sqrt(Math.max(0, R * R - (p[1] - h + R) ** 2)) : 0;
     const ueber = p[3] ? Math.max(0, Math.abs(p[0]) - (t / 2 - R)) : 0, q = punkt(u, [p[0] - p[2] * kante, p[1] - (R - Math.sqrt(Math.max(0, R * R - ueber * ueber))), p[2], p[3]]); // der runden Schulter folgen
-    N.set(-dz * p[2], p[3], dx * p[2]).add(A.set(r(3) - 0.5, r(4) * 0.7 - 0.1, r(5) - 0.5).multiplyScalar(1.3)).normalize();
+    N.set(-dz * p[2], p[3], dx * p[2]);
+    if (i >= blaetter) { const e = (i - blaetter) % 2, s = 0.04 + 0.92 * r(1), y = r(2) * (h - (o.winter ? R * 1.1 : R * 0.4)), [ox, , oz] = stirn(e, s, y), [x, z] = welt(e ? l : 0, (s - 0.5) * t); q.x = x + ox; q.y = y; q.z = z + oz; N.set(e ? dx : -dx, 0, e ? dz : -dz); }
+    N.add(A.set(r(3) - 0.5, r(4) * 0.7 - 0.1, r(5) - 0.5).multiplyScalar(1.3)).normalize();
     A.set(r(6) - 0.5, r(7) * 0.8, r(8) - 0.5).addScaledVector(N, -A.dot(N)).normalize(); B.crossVectors(N, A);
     const g0 = 0.017 + r(10) * 0.017, br = g0 * 0.55, x = q.x + N.x * 0.012, y = q.y + N.y * 0.012, z = q.z + N.z * 0.012, s = lp.length / 3;
     lp.push(x - A.x * g0, y - A.y * g0, z - A.z * g0, x + B.x * br, y + B.y * br, z + B.z * br, x + A.x * g0, y + A.y * g0, z + A.z * g0, x - B.x * br, y - B.y * br, z - B.z * br); li.push(s, s + 2, s + 1, s, s + 3, s + 2);

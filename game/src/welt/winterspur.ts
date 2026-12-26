@@ -24,8 +24,13 @@ export class Winterspur {
     const p = new THREE.BufferGeometry(); p.setAttribute('position', new THREE.BufferAttribute(this.ort, 3).setUsage(THREE.DynamicDrawUsage)); p.setAttribute('art', new THREE.BufferAttribute(this.art, 2).setUsage(THREE.DynamicDrawUsage));
     const m = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, uniforms: { uH: { value: 900 } },
-      vertexShader: 'attribute vec2 art; uniform float uH; varying float vA; void main(){ vec4 p=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*p; vA=art.y*smoothstep(.35,.9,-p.z); gl_PointSize=min(art.x*uH*projectionMatrix[1][1]*.5/max(-p.z,.1),420.); }',
-      fragmentShader: 'varying float vA; void main(){ float r=length(gl_PointCoord-.5)*2.; float a=vA*pow(max(0.,1.-r*r),1.6); if(a<.004) discard; gl_FragColor=vec4(.86,.89,.93,a); }',
+      vertexShader: 'attribute vec2 art; uniform float uH; varying float vA; varying vec2 vR; void main(){ vR=vec2(float(gl_VertexID)*7.31,art.x); vec4 p=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*p; vA=art.y*smoothstep(.35,.9,-p.z); gl_PointSize=min(art.x*uH*projectionMatrix[1][1]*.5/max(-p.z,.1),420.); }',
+      fragmentShader: `varying float vA; varying vec2 vR;
+        float z(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+        float w(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(z(i),z(i+vec2(1,0)),f.x),mix(z(i+vec2(0,1)),z(i+1.),f.x),f.y); }
+        void main(){ // Schwaden statt Kugeln: Der Rand zerfranst, innen reißt der Hauch auf
+          vec2 p=gl_PointCoord-.5; float c=cos(vR.x),s=sin(vR.x); vec2 q=mat2(c,s,-s,c)*p*3.4+vR.x+vR.y*2.2; float n=w(q)*.6+w(q*2.3+3.)*.4;
+          float r=length(p)*2.+(n-.5)*.75; float a=vA*.42*pow(max(0.,1.-r*r),1.3)*smoothstep(.22,.72,n)*smoothstep(1.,.8,length(p)*2.); if(a<.003) discard; gl_FragColor=vec4(.86,.89,.93,a); }`,
     });
     this.wolken = new THREE.Points(p, m); this.wolken.frustumCulled = false; this.wolken.renderOrder = 5;
     const groesse = new THREE.Vector4(); this.wolken.onBeforeRender = (r) => { r.getCurrentViewport(groesse); m.uniforms.uH.value = groesse.w; };

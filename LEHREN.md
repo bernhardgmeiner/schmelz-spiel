@@ -97,3 +97,10 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Der Haaransatz ist keine Kante: `schopf` gibt nur an, wie weit er reicht, die einzelnen Wurzeln zeichnet `haut.ts`.
 - Gebräunte Haut in warmem Licht wird schnell orange. `ton('haut')` nimmt Sättigung zurück, je weiter Rot und Blau auseinanderliegen.
 - Nahaufnahmen der Figuren am Kopfknochen ausrichten, nicht an der Gruppe: Die Leute drehen und neigen sich.
+
+## Gespräche (3.14)
+- Der Mund folgt dem Text: `lippen.ts` macht aus jedem Satz eine Folge von Mundformen (m, b, p schließen, a öffnet, o und u runden, i zieht breit) mit Akzenten für Brauen und Kopf. Wer etwas sagt, bekommt `f.rede = redeZu(text)`. Ohne Text plaudert die Figur mit einem Satz aus `PLAUDEREI`.
+- Mundformen prüft man mit angehaltenen Lauten nebeneinander, nicht im laufenden Bild.
+- Im Schatten draußen kommt das Himmelslicht nicht von überall gleich: Ohne Richtung wirken Gesichter flach und dunstig (`form` in `haut.ts`).
+- Teilchen, die von weitem gut aussehen (Atem), werden in der Nahaufnahme zu Kugeln. Rauschen im Teilchen macht Schwaden daraus.
+- Wer die Kamera näher holt, muss auch den Hintergrund aus dieser Nähe prüfen.

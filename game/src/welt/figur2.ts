@@ -12,6 +12,7 @@ import * as alt from './figur';
 import { tragesack } from './tragesack';
 import { belege } from './stoffe';
 import { haut } from './haut';
+import { lautJetzt, redetNoch, redeZu, type Laut, type Rede } from './lippen';
 import { gehende } from './sicht';
 import { imHaus } from './masse';
 import { tischVor } from './stellen';
@@ -35,7 +36,7 @@ export interface Figur extends alt.Figur {
   fein: number;
   neu?: Neu;
   /** Zustand, den beide Arten von Figur kennen */
-  sitzt?: boolean; sitzhoehe?: number; /** sitzt im Unterricht */ lernt?: boolean; redet?: boolean; mundZu?: boolean; winkt?: number; zeigt?: number; ruhe?: Haltung; /** Sekunden, die noch gelacht wird */ lacht?: number;
+  sitzt?: boolean; sitzhoehe?: number; /** sitzt im Unterricht */ lernt?: boolean; redet?: boolean; /** der Satz dazu, für die Lippen (lippen.ts) */ rede?: Rede; mundZu?: boolean; winkt?: number; zeigt?: number; ruhe?: Haltung; /** Sekunden, die noch gelacht wird */ lacht?: number;
   blick?: THREE.Vector3 | null; spieler?: boolean; weg?: boolean;
   /** Sekunden seit dem Absprung, solange die Figur springt */
   sprung?: number;
@@ -71,7 +72,7 @@ interface Neu {
   mimik?: { lach: number; braue: number; ruhe: Record<string, THREE.Vector3> }; flasche?: { netz: THREE.Mesh; durst: number; zug: number };
   k: Koerper; stil?: Stil; pendel?: Pendel[]; sitzend?: Sitzend; modell: THREE.Group; nah: THREE.SkinnedMesh[]; fern: THREE.SkinnedMesh[]; mixer: THREE.AnimationMixer; akt: Record<string, THREE.AnimationAction>; gew: Record<string, number>; zeiten: Record<string, number>;
   b: Record<string, THREE.Bone>; zeit: number; ort: THREE.Vector3; tempo: number; takt: number; abstand: number; gesehen: number; istFern: boolean; gier: number; nick: number; dreh?: number; drehAlt?: number; winkMass: number; bild: number;
-  blinzel: number; /** Blickrichtung der Augen gegenüber dem Kopf */ augeG: number; augeN: number; takt0: number; lider: THREE.Mesh[]; mund: THREE.Mesh | null; sitzQ: Record<string, { basis: THREE.Quaternion; zuletzt: THREE.Quaternion }>;
+  laut?: Laut; /** Geplauder ohne Untertitel */ eigen?: Rede; blinzel: number; /** Blickrichtung der Augen gegenüber dem Kopf */ augeG: number; augeN: number; takt0: number; lider: THREE.Mesh[]; mund: THREE.Mesh | null; sitzQ: Record<string, { basis: THREE.Quaternion; zuletzt: THREE.Quaternion }>;
   /** Sitzhöhe des Modells (weich nachgeführt) und Absenkung des Beckens durch die Fußstellung */
   sitzAkt: number; ikY: number; wechsel: number; fuss: [Fuss, Fuss] | null;
   /** Tempo, zu dem die gerade gemischte Bewegung passt: läuft der Mischung nach, nicht dem Körper */
@@ -353,6 +354,11 @@ function senkeLider(basis: THREE.BufferGeometry, k: Koerper) {
   basis.setAttribute('position', p);
 }
 /** haar = Haarnetz über diesem Körper (färbt die Kopfhaut), warm = Winterkleidung */
+/** Gebräunte Haut ist nie orange: Sättigung zurücknehmen, je weiter Rot und Blau auseinanderliegen */
+function natuerlich(c: THREE.Color) {
+  const l = 0.21 * c.r + 0.72 * c.g + 0.07 * c.b, z = THREE.MathUtils.clamp((c.r / Math.max(c.b, 0.01) - 2) * 0.13, 0, 0.38);
+  c.r += (l - c.r) * z; c.g += (l - c.g) * z; c.b += (l - c.b) * z; return c;
+}
 function faerbe(basis: THREE.BufferGeometry, k: Koerper | null, o: FigurOpt, haar?: [THREE.BufferGeometry, string], warm = false, tuch?: Koerper): THREE.BufferGeometry {
   if (k) senkeLider(basis, k);
   let g = new THREE.BufferGeometry(); const uv = basis.getAttribute('uv'), n = uv.count, c = new Uint8Array(n * 3);
@@ -370,7 +376,7 @@ function faerbe(basis: THREE.BufferGeometry, k: Koerper | null, o: FigurOpt, haa
     const hsl = { h: 0, s: 0, l: 0 }; farbe.getHSL(hsl); if (name !== 'haut') { const erw = (k?.info.alter ?? 0) > 20; farbe.setHSL(hsl.h, Math.min(hsl.s, name === 'haar' ? 0.72 : erw ? 0.42 : 0.62), Math.min(hsl.l, erw ? 0.62 : 0.78)); if (name === 'haar' && hsl.h < 0.07 && hsl.s > 0.6) farbe.setHSL(Math.max(hsl.h, 0.05), 0.75, hsl.l * 0.62); } // rotes Haar: ins Kupfer und dunkler, sonst bleicht das Licht es rosa aus
     // Auch schwarzer Stoff wirft Licht zurück: sehr dunkle Kleidung etwas heben, sonst verschwinden Falten und Nähte
     if (name !== 'haut' && name !== 'haar') { const l = 0.21 * farbe.r + 0.72 * farbe.g + 0.07 * farbe.b, soll = name === 'riemen' ? 0.05 : 0.085; if (l < soll) { const q = (soll * Math.sqrt((l + 0.004) / soll)) / (l + 0.004); farbe.multiplyScalar(Math.min(4, q)); } }
-    if (name === 'haut') { const l = 0.21 * farbe.r + 0.72 * farbe.g + 0.07 * farbe.b, z = THREE.MathUtils.clamp((farbe.r / Math.max(farbe.b, 0.01) - 2) * 0.13, 0, 0.38); farbe.r += (l - farbe.r) * z; farbe.g += (l - farbe.g) * z; farbe.b += (l - farbe.b) * z; } // gebräunte Haut ist nie orange
+    if (name === 'haut') natuerlich(farbe);
     return [Math.min(255, farbe.r * 255), Math.min(255, farbe.g * 255), Math.min(255, farbe.b * 255)];
   };
   if (!k) {
@@ -416,7 +422,7 @@ function faerbe(basis: THREE.BufferGeometry, k: Koerper | null, o: FigurOpt, haa
     const silber = Math.max(...h) > 45 && Math.max(...h) - Math.min(...h) < 0.3 * Math.max(...h), grau = silber ? 0.5 : (h[0] + h[1] + h[2]) / 3 > 90 ? 0.6 : 0.95;
     // Brauen sind matter und wärmer als das Kopfhaar, sonst wirkt Grau auf der Haut blau
     const mitte = (h[0] + h[1] + h[2]) / 3, br = h.map((x, j) => (x * 0.45 + mitte * 0.55 * (silber ? [1.3, 0.95, 0.68] : [1.06, 0.98, 0.9])[j]) * grau);
-    const wurzel = h.map((x) => (x * 0.75 + mitte * 0.25) * 0.68);
+    const wurzel = h.map((x) => (x * 0.75 + mitte * 0.25) * (silber ? 0.58 : 0.68));
     for (let i = 0; i < m; i++) {
       const x = u.getX(i), y = 1 - u.getY(i), b = ber.find(({ rahmen: r }) => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3]);
       const nah = Math.abs(f.getX(i) * 255 - hautton[0]) < 2.5 && Math.abs(f.getY(i) * 255 - hautton[1]) < 2.5;
@@ -710,13 +716,14 @@ function mimik(f: Figur, n: Neu, dt: number, zeit: number, angeschaut: boolean) 
   const saat = wuerfel(n.takt0, 9.1), lacht = f.lacht !== undefined, w = Math.sin(zeit * 0.23 + n.takt0 * 5);
   const soll = lacht ? 1 : Math.max(0, 0.08 + saat * 0.22 + w * 0.1 + (angeschaut ? 0.3 + saat * 0.25 : 0)) * (f.redet ? 0.6 : 1);
   m.lach += (soll - m.lach) * (1 - Math.exp(-dt * (lacht ? 7 : 2.2)));
-  const hebt = lacht ? 0.35 : f.redet ? Math.max(0, Math.sin(zeit * 1.9 + n.takt0 * 3)) ** 3 * 0.9 : Math.max(0, Math.sin(zeit * 0.41 + n.takt0 * 7)) ** 14 * 0.8 + (angeschaut ? 0.12 : 0);
+  const la = f.redet && !f.mundZu ? n.laut : undefined;
+  const hebt = lacht ? 0.35 : la ? Math.min(1, la.akzent * 0.75 + la.frage) : f.redet ? Math.max(0, Math.sin(zeit * 1.9 + n.takt0 * 3)) ** 3 * 0.9 : Math.max(0, Math.sin(zeit * 0.41 + n.takt0 * 7)) ** 14 * 0.8 + (angeschaut ? 0.12 : 0);
   m.braue += (hebt - m.braue) * (1 - Math.exp(-dt * 9));
-  const spricht = f.redet && !f.mundZu ? 0.5 + 0.5 * Math.sin(zeit * 9.7 + n.takt0) * Math.sin(zeit * 4.3) : 0; // Laute: Mundwinkel wandern zwischen breit und rund
+  const zieht = la ? la.breit * (0.35 + 0.65 * Math.min(1, Math.max(0, la.auf) * 2)) : 0, spricht = la ? Math.max(0, -zieht) * 1.35 : f.redet && !f.mundZu ? 0.5 + 0.5 * Math.sin(zeit * 9.7 + n.takt0) * Math.sin(zeit * 4.3) : 0; // Laute: Mundwinkel wandern zwischen breit und rund
   const setz = (name: string, x: number, y: number, z: number) => { const b = n.b[name]; if (b) b.position.copy(m.ruhe[name]).add(mV.set(x, y, z).applyQuaternion(n.k.kopfRein).divideScalar(n.k.kopfMass)); };
   for (const s of [1, -1]) {
     const e = s > 0 ? 'L' : 'R', schief = 1 + s * (saat - 0.5) * 0.3, l = m.lach * schief;
-    setz('Winkel' + e, s * (l * 0.0052 - spricht * 0.0045), l * 0.0062, -l * 0.0035 + spricht * 0.002);
+    setz('Winkel' + e, s * (l * 0.0052 - spricht * 0.0045 + Math.max(0, zieht) * 0.0026), l * 0.0062 + Math.max(0, zieht) * 0.0006, -l * 0.0035 + spricht * 0.002);
     setz('Braue' + e, 0, m.braue * 0.0042 * (1 + s * (saat - 0.5) * 0.5), 0);
   }
 }
@@ -751,15 +758,19 @@ function baueMund(n: Neu) {
   const zahn = new THREE.Mesh(zahnGeo, zahnMat); zahn.castShadow = false; m.add(zahn);
   halter.add(m); n.b.Head.add(halter); n.mund = m;
 }
-/** Silben: rasches Auf und Zu mit kurzen Pausen, bei jeder Figur anders. */
+/** Was jemand sagt, wenn man es nur sieht und nicht liest */
+const PLAUDEREI = ['Und dann hat sie gesagt, das geht heute nicht mehr.', 'Weißt du, wann wir morgen anfangen?', 'Ich hab das Buch schon wieder zu Hause vergessen.', 'Echt? Das glaub ich dir nicht!', 'Mama kommt um vier, bis dahin muss ich fertig sein.', 'Am Wochenende fahren wir zu meiner Oma.', 'Warum müssen wir das überhaupt lernen?', 'Nein, warte, ich zeig es dir gleich.'];
+/** Die Lippen folgen dem Satz (lippen.ts), beim Lachen zittert der Kiefer. */
 function sprich(f: Figur, n: Neu, zeit: number) {
   const m = n.mund; if (!m) return;
   const kiefer = n.b.Kiefer;
   const lacht = f.lacht !== undefined;
-  if ((!f.redet && !lacht) || f.mundZu || n.abstand > 7 || n.istFern) { if (m.visible) { m.visible = false; kiefer.position.set(0, 0, 0); } return; }
-  const s = n.takt0, satz = THREE.MathUtils.smoothstep(Math.sin(zeit * 1.1 + s) + Math.sin(zeit * 0.37 + s * 2), -0.9, -0.3);
-  const auf = lacht ? Math.min(1, f.lacht! * 2.5) * (0.72 + 0.2 * Math.sin(zeit * 27 + s)) : satz * (0.5 - 0.5 * Math.cos(zeit * 15.5 + s)) * (0.6 + 0.4 * Math.sin(zeit * 3.1 + s * 3));
-  m.visible = true; kiefer.position.copy(n.k.kieferAb!).multiplyScalar(0.0058 * auf);
+  if ((!f.redet && !lacht) || f.mundZu || n.abstand > 7 || n.istFern) { if (m.visible) { m.visible = false; kiefer.position.set(0, 0, 0); } n.laut = undefined; return; }
+  const s = n.takt0;
+  if (!f.rede && !redetNoch(n.eigen)) n.eigen = redeZu(PLAUDEREI[Math.floor(wuerfel(s, zeit) * PLAUDEREI.length)], performance.now() + 250 + wuerfel(s, zeit + 1) * 700);
+  const la = lacht ? null : (n.laut = lautJetzt(f.rede ?? n.eigen!, n.laut));
+  const auf = la ? (la.auf < 0 ? la.auf * 0.14 : la.auf * 1.05) : Math.min(1, f.lacht! * 2.5) * (0.72 + 0.2 * Math.sin(zeit * 27 + s));
+  m.visible = auf > 0.03; kiefer.position.copy(n.k.kieferAb!).multiplyScalar(0.0058 * auf);
   if (m.children[0]) m.children[0].visible = auf > 0.45; // Zähne erst, wenn der Mund wirklich offen ist: im Spalt der geschlossenen Lippen bleibt es dunkel
 }
 
@@ -770,7 +781,7 @@ function baueLider(f: Figur, n: Neu) {
   const k = n.k; if (k.info.augen?.length !== 2 || !k.info.augenradius) return;
   lidGeo ??= new THREE.SphereGeometry(1, 8, 4, Math.PI / 2 - 0.72, 1.44, 1.02, 0.74);
   let m = lidMat.get(f.opt.haut);
-  if (!m) { m = belege(new THREE.MeshLambertMaterial({ color: new THREE.Color(f.opt.haut).multiplyScalar(0.7) }), { art: 'beide', stoff: null }); lidMat.set(f.opt.haut, m); }
+  if (!m) { m = belege(new THREE.MeshLambertMaterial({ color: natuerlich(new THREE.Color(f.opt.haut)).multiplyScalar(0.62) }), { art: 'beide', stoff: null }); lidMat.set(f.opt.haut, m); }
   k.wurzel.updateMatrixWorld(true);
   const zurueck = k.wurzel.getObjectByName('Head')!.matrixWorld.clone().invert();
   for (const a of k.info.augen) {
@@ -1085,7 +1096,7 @@ function schritt(f: Figur, zeit: number, modus: number) {
     const ruhe = f.zeigt !== undefined ? 'zeigen' : f.redet ? st.rede : f.ruhe === 'flasche' ? (n.flasche && n.flasche.zug >= 0 ? 'trinken' : st.ruhe) : f.ruhe && f.ruhe !== 'stehen' ? f.ruhe : st.ruhe;
     if (f.redet && ruhe === st.rede && ruhe !== 'stehen') { // große Gesten nur ab und zu, sonst klein und nah am Körper; jede Person spricht anders lebhaft
       const lebhaft = 0.36 + 0.24 * wuerfel(n.takt0, 4.7) + 0.24 * THREE.MathUtils.smoothstep(Math.sin(zeit * 0.7 + n.takt0 * 9), 0.55, 0.95);
-      ziel[ruhe] = ziel.stehen * lebhaft; ziel.stehen *= 1 - lebhaft;
+      const gibt = lebhaft * (f.mundZu ? 0.25 : 1); ziel[ruhe] = ziel.stehen * gibt; ziel.stehen *= 1 - gibt; // nach dem Satz kommen die Hände zur Ruhe
     } else if (ruhe !== 'stehen') { ziel[ruhe] = ziel.stehen; ziel.stehen = 0; }
     if (f.ruhe === 'flasche' && c.trinken) { // hält die Flasche vor dem Bauch, trinkt ab und zu
       const fl = (n.flasche ??= { netz: baueFlasche(n), durst: 3 + wuerfel(n.takt0, 2.2) * 14, zug: -1 });
@@ -1201,7 +1212,7 @@ function schritt(f: Figur, zeit: number, modus: number) {
   { // der Kopf steht nie ganz still; beim Reden nickt er leicht
     const s = n.takt0, ruhe = p ? 0.35 : 1;
     gier += (0.07 * Math.sin(zeit * 0.31 + s * 9) + 0.035 * Math.sin(zeit * 0.83 + s * 5)) * ruhe;
-    nick += 0.025 * Math.sin(zeit * 0.47 + s * 7) * ruhe + (f.redet ? 0.045 * Math.sin(zeit * 3.3 + s) * (0.5 + 0.5 * Math.sin(zeit * 0.9 + s * 3)) : 0);
+    nick += 0.025 * Math.sin(zeit * 0.47 + s * 7) * ruhe + (f.redet && !f.mundZu && n.laut ? 0.075 * n.laut.akzent - 0.05 * n.laut.frage : f.redet ? 0.045 * Math.sin(zeit * 3.3 + s) * (0.5 + 0.5 * Math.sin(zeit * 0.9 + s * 3)) : 0);
   }
   if (f.lacht !== undefined) { const h = Math.min(1, f.lacht * 2) * (0.6 + wuerfel(n.takt0, 1.3) * 0.6); nick += h * 0.2; tmpE.set(h * (0.05 + 0.028 * Math.sin(zeit * 27 + n.takt0)), 0, 0); dreheImModell(n.b.spine_02, n.modell, q1.setFromEuler(tmpE)); }
   if (n.abstand < 9 && !n.istFern) { schaue(n, gier - n.gier, nick - n.nick, zeit, !!p); mimik(f, n, dt * selten, zeit, !!p && !insHeft); }

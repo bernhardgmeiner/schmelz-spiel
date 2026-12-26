@@ -12,7 +12,7 @@ import { stand } from '../kern/stand';
 import { Kapselinhalt } from './kapsel';
 import { LEXIKON } from './lexikon';
 import { bereich, bereichBei, CHARAKTERE, FUNDE, PLAETZE, PUNKTE, TAFELN, type Charakter, type Fundstueck, type P3 } from './orte';
-import { mundOffen } from '../ui/gespraech';
+import { mundOffen, satzJetzt } from '../ui/gespraech';
 
 export interface Station {
   aufgabe: Aufgabe;
@@ -183,7 +183,7 @@ export function animiereCharaktere(liste: Bewohner[], zeit: number, pos: THREE.V
     b.f.gruppe.visible = sichtbar;
     const r = ruft(b.c.id) && !imGespraech;
     if (!sichtbar) return;
-    rede(b.f, imGespraech === b.c.id); b.f.mundZu = !mundOffen();
+    rede(b.f, imGespraech === b.c.id); b.f.mundZu = !mundOffen(); if (imGespraech === b.c.id) b.f.rede = satzJetzt() ?? undefined;
     bewege(b.f, 0, 0, zeit + i * 1.7);
     if (d < 6) dreheZu(b.f, b.pos, pos, 0.08);
     // Winkt einmal kurz, wenn man in die Nähe kommt

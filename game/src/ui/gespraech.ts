@@ -6,6 +6,7 @@ import { l, t } from '../i18n';
 import { stand } from '../kern/stand';
 import { klang, setzeSprechen } from '../kern/ton';
 import type { Charakter, Zweisprachig } from '../spiel/orte';
+import { redetNoch, redeZu, type Rede } from '../welt/lippen';
 import { el, istOben, knopf, oeffneFenster, raeumePapier } from './dom';
 
 export interface Antwort {
@@ -24,9 +25,10 @@ export type Gespraechsart = 'schulter' | 'kapsel';
 let beiGespraech: (c: Charakter | null, art: Gespraechsart) => void = () => {};
 export const setzeGespraechKamera = (f: (c: Charakter | null, art: Gespraechsart) => void) => { beiGespraech = f; };
 
-/** Der Mund bewegt sich ungefähr so lang, wie der Satz gesprochen dauern würde; beim Vorlesen eines fremden Texts gar nicht. */
-let redetBis = 0;
-export const mundOffen = () => performance.now() < redetBis;
+/** Der Mund spricht den Satz, der gerade dasteht; beim Vorlesen eines fremden Texts bleibt er zu. */
+let satz: Rede | null = null;
+export const satzJetzt = () => satz;
+export const mundOffen = () => redetNoch(satz);
 
 const sagt = (text: Zweisprachig, wer?: Zweisprachig): Schritt => ({ text, wer });
 export { sagt };
@@ -60,7 +62,7 @@ export function sprich(c: Charakter, schritte: Schritt[], ende: () => void = () 
     name.textContent = s.wer ? l(s.wer) : c.name;
     name.classList.toggle('fremd', !!s.wer);
     ganz = l(s.text); zeichen = 0;
-    redetBis = s.wer ? 0 : performance.now() + 400 + ganz.length * 48;
+    satz = s.wer ? null : redeZu(ganz);
     ton.textContent = `${name.textContent}: ${ganz}`;
     clearInterval(timer);
     if (stand.einst.ruhig) { zeichen = ganz.length; zeige(zeichen); return; }
@@ -74,7 +76,7 @@ export function sprich(c: Charakter, schritte: Schritt[], ende: () => void = () 
   };
   const zeigeWahl = (antworten: Antwort[]) => {
     const seit = performance.now();
-    waehlt = true; weiter.hidden = true; redetBis = 0;
+    waehlt = true; weiter.hidden = true; satz = null;
     w.wurzel.classList.add('waehlt');
     wahl.replaceChildren(...antworten.map((a, i) => {
       const b = el('button', 'gespraech-antwort', el('kbd', '', String(i + 1)), el('span', '', l(a.text)));

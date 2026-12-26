@@ -10,6 +10,7 @@ import { el } from '../ui/dom';
 import type { Welt } from '../welt';
 import { raumBei } from '../welt';
 import { augenhoehe, blickZu, dreheZu, rede, springe, winke, zeige, type Figur } from '../welt/figur2';
+import { redeZu } from '../welt/lippen';
 import { SCHWAERME } from '../welt/leben';
 import { merke, STELLEN, type Stelle } from '../welt/stellen';
 import { LEUTE, ORTE, TATEN, VONSELBST, type Zeile } from './taten';
@@ -161,7 +162,7 @@ export class Kleinigkeiten {
     for (const b of this.blasen) if (f ? b.f === f : !b.f) b.rest = Math.min(b.rest, 0.01);
     while (this.blasen.length > 2) this.blasen.shift()!.e.remove();
     const e = el('div', 'blase', text); this.huelle.append(e); document.getElementById('ansage')!.textContent = text;
-    this.blasen.push({ e, p, rest: 1.9 + text.length * 0.05, f }); if (f) { rede(f, true); this.nach(Math.min(2.4, 0.5 + text.length * 0.05), () => rede(f, false)); }
+    this.blasen.push({ e, p, rest: 1.9 + text.length * 0.05, f }); if (f) { rede(f, true); const r = f.rede = redeZu(text); this.nach(r.dauer + 0.15, () => { if (f.rede === r) { rede(f, false); f.rede = undefined; } }); }
   }
   private kopf = (f: Figur) => () => this.v2.copy(f.gruppe.position).setY(f.gruppe.position.y + (f.sitzt ? 1.75 : augenhoehe(f) + 0.33));
   private fx(s: string | undefined, o: THREE.Vector3) {

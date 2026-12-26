@@ -14,22 +14,25 @@ const kreis = (g: G, x: number, y: number, r: number, f?: string, s?: string, lw
 const oval = (g: G, x: number, y: number, a: number, b: number, f: string, d = 0) => { g.beginPath(); g.ellipse(x, y, a, b, d, 0, V); g.fillStyle = f; g.fill(); };
 const eck = (g: G, x: number, y: number, b: number, h: number, f: string) => { g.fillStyle = f; g.fillRect(x, y, b, h); };
 const verlauf = (g: G, y0: number, y1: number, ...f: string[]) => { const v = g.createLinearGradient(0, y0, 0, y1); f.forEach((c, i) => v.addColorStop(i / (f.length - 1), c)); return v; };
+/** Jede neue Schriftgröße kostet etwa eine Millisekunde. Darum wird immer in 10 Punkt gemessen und gezeichnet und nur die Fläche gestreckt. */
+const breite = (g: G, t: string, d: number) => { g.font = `${d} 10px ${SCHRIFT}`; return g.measureText(t).width / 10; };
+const schreib = (g: G, t: string, x: number, y: number, gr: number) => { g.save(); g.translate(x, y); g.scale(gr / 10, gr / 10); g.fillText(t, 0, 0); g.restore(); };
 /** Eine Zeile, notfalls kleiner, damit sie in die Breite passt */
 const zeile = (g: G, t: string, x: number, y: number, gr: number, o: { f?: string; d?: number; mitte?: boolean; rechts?: boolean; max?: number } = {}) => {
-  g.fillStyle = o.f ?? T; g.textAlign = o.mitte ? 'center' : o.rechts ? 'right' : 'left'; let q = gr; do { g.font = `${o.d ?? 500} ${q}px ${SCHRIFT}`; q *= 0.96; } while (g.measureText(t).width > (o.max ?? 90) && q > 1); g.fillText(t, x, y); g.textAlign = 'left';
+  g.fillStyle = o.f ?? T; g.textAlign = o.mitte ? 'center' : o.rechts ? 'right' : 'left'; const br = breite(g, t, o.d ?? 500), max = o.max ?? 90; schreib(g, t, x, y, br * gr > max ? max / br : gr); g.textAlign = 'left';
 };
 /** Umbrochener Text, liefert die nächste freie Höhe */
 const text = (g: G, t: string, x: number, y: number, gr: number, b: number, o: { f?: string; d?: number } = {}) => {
-  g.fillStyle = o.f ?? T; g.font = `${o.d ?? 500} ${gr}px ${SCHRIFT}`; g.textAlign = 'left'; let z = '';
-  for (const w of t.split(' ')) { if (z && g.measureText(z + w).width > b) { g.fillText(z.trim(), x, y); y += gr * 1.28; z = ''; } z += w + ' '; }
-  g.fillText(z.trim(), x, y); return y + gr * 1.28;
+  g.fillStyle = o.f ?? T; g.font = `${o.d ?? 500} 10px ${SCHRIFT}`; g.textAlign = 'left'; let z = '';
+  for (const w of t.split(' ')) { if (z && g.measureText(z + w).width * gr > b * 10) { schreib(g, z.trim(), x, y, gr); y += gr * 1.28; z = ''; } z += w + ' '; }
+  schreib(g, z.trim(), x, y, gr); return y + gr * 1.28;
 };
 const pfeil = (g: G, x0: number, y0: number, x1: number, y1: number, f: string, lw = 1, k = 3) => { const w = Math.atan2(y1 - y0, x1 - x0); poly(g, [[x0, y0], [x1 - cos(w) * k * 0.7, y1 - sin(w) * k * 0.7]], undefined, f, lw); poly(g, [[x1, y1], [x1 - cos(w - 0.45) * k, y1 - sin(w - 0.45) * k], [x1 - cos(w + 0.45) * k, y1 - sin(w + 0.45) * k]], f); };
 const fuelle = (g: G, H: number, f: string) => eck(g, 0, 0, 100, H, f);
 /** Gedrucktes Lehrplakat: Farbbalken, Überschrift, unten eine Aussage */
 const lehr = (g: G, H: number, papier: string, balken: string, titel: string, unten: string, gr = 4.6) => {
   fuelle(g, H, papier); eck(g, 0, 0, 100, 15, balken); zeile(g, titel, 6, 10.6, 9, { d: 800, f: '#fff', max: 88 });
-  g.font = `500 ${gr}px ${SCHRIFT}`; let z = 1, l = ''; for (const w of unten.split(' ')) { if (l && g.measureText(l + w).width > 88) { z++; l = ''; } l += w + ' '; }
+  let z = 1, l = ''; for (const w of unten.split(' ')) { if (l && breite(g, l + w, 500) * gr > 88) { z++; l = ''; } l += w + ' '; }
   text(g, unten, 6, H - 4 - (z - 1) * gr * 1.28, gr, 88);
 };
 /** Von Hand beschriftetes Plakat auf farbigem Karton, Überschrift auf aufgeklebtem Streifen */

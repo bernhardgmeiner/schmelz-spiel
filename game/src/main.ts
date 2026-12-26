@@ -257,7 +257,8 @@ async function laden() {
   // Alle Grafikprogramme auf einmal anmelden, die Grafikkarte übersetzt sie gleichzeitig
   nach.bereite(szene, kamera);
   await programmeFertig(renderer, (a) => balken(0.8 + a * 0.19));
-  welt.licht(true);
+  if (stand.einst.qualitaet !== 'niedrig') { const o = new THREE.Vector3(0, 2, 13); welt.sichtbarkeit(o); welt.licht(true); welt.sichtbarkeit(kamera.position); } // ins Atrium gehen alle zuerst
+  welt.licht(true); // Spiegelbilder der sichtbaren Räume: Das schickt sie zum ersten Mal zur Grafikkarte und würde im Spiel stocken
   balken(1); vorab?.clear(); vorab = null;
   // Die ersten Bilder laden alles in den Grafikspeicher und dauern lange: noch hinter dem Ladebalken zeichnen, sonst steht der Startbildschirm still
   for (let i = 0; i < 2; i++) { bild(1 / 60); await grafikDa(); }
@@ -266,7 +267,6 @@ async function laden() {
   baueStart();
   baueHud();
   schleife();
-  setTimeout(() => void welt?.bereiteSpiegel(kamera), 1500);
 }
 
 // ---------- Startbildschirm ----------

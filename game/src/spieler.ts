@@ -31,7 +31,7 @@ const TAKT = 1 / 60;
 const GANG = { an: 9, anZug: 5, brems: 13, bremsZug: 6, luft: 7, luftLos: 1.5, drehStand: 12.5, drehLauf: 8.5 };
 const FALL = { hoch: -20, runter: -26, kurz: 0.45 };
 /** Abstand, den die Figur zu anderen Figuren hält */
-const NEBEN = 0.62;
+const NEBEN = 0.68, _stufe = new THREE.Vector3();
 /** Kapsel in der Hocke: 1,15 m hoch statt 1,64 m, die Füße bleiben, wo sie sind */
 const HOCKE_HALB = 0.255, AUGE = 1.62;
 const wickel = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -460,7 +460,7 @@ export class Spieler {
     this.gedraenge += (eng - this.gedraenge) * Math.min(1, dt * (eng > this.gedraenge ? 10 : 2.5));
     if (ax || az) {
       const l = Math.hypot(ax, az), nx = ax / l, nz = az / l, hinein = t.x * nx + t.z * nz;
-      if (hinein < 0) { t.x -= nx * hinein * Math.min(1, l * 2.5); t.z -= nz * hinein * Math.min(1, l * 2.5); }
+      if (hinein < 0) { const m = Math.min(1, l * 4.5); const quer = t.z * nx - t.x * nz, s = (quer < 0 ? -1 : 1) * -hinein * m * 0.6; t.x += -nx * hinein * m - nz * s; t.z += -nz * hinein * m + nx * s; /* was vorne fehlt, geht zum Teil zur Seite: So kommt man auch frontal vorbei */ }
       ax = nx * Math.min(l, 1) * 1.6 * dt; az = nz * Math.min(l, 1) * 1.6 * dt;
     }
 
@@ -538,6 +538,7 @@ export class Spieler {
     if (hoch < 0.05 || hoch > 0.42) return;
     if (this.physik.castShape(p, DREH0, { x: 0, y: 1, z: 0 }, this.kapsel, 0, hoch + 0.05, true, undefined, undefined, ich, k)) return;
     if (this.physik.castShape({ x: p.x, y: p.y + hoch + 0.05, z: p.z }, DREH0, { x: dx, y: 0, z: dz }, this.kapsel, 0, weit, true, undefined, undefined, ich, k)) return;
+    let besetzt = false; figurenNahe(_stufe.set(p.x + dx * (weit + 0.1), fuss + hoch, p.z + dz * (weit + 0.1)), 0.5, this.figur, (ex, ez) => { if (ex * dx + ez * dz < 0.3) besetzt = true; }); if (besetzt) return; // dort sitzt oder steht schon jemand
     this.steig = { x0: p.x, y0: p.y, z0: p.z, x1: p.x + dx * weit, y1: p.y + hoch + 0.02, z1: p.z + dz * weit, t: 0, dauer: weit / Math.max(1.2, v) };
   }
 

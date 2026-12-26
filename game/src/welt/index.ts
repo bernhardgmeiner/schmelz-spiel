@@ -17,7 +17,7 @@ import { stunde } from '../kern/stand';
 import { raumImErdgeschoss } from './erdgeschoss';
 import { imDachhof, imHaus, stockwerk } from './masse';
 import { festsetzen } from './matrizen';
-import { gemeinsam, ladeStoffe, programmeFertig, spurenAn } from './stoffe';
+import { gemeinsam, ladeStoffe, spurenAn } from './stoffe';
 
 export interface Welt {
   himmel: Himmel;
@@ -29,7 +29,6 @@ export interface Welt {
   licht: (sofort?: boolean) => void;
   spiegelung: (an: boolean) => void;
   /** Übersetzt die Programme für die Spiegelbilder im Hintergrund. */
-  bereiteSpiegel: (k: THREE.Camera) => Promise<void>;
   /** Könnte man etwas an dieser Stelle gerade sehen? (für Figuren und Stationen) */
   zeigt: (p: THREE.Vector3) => boolean;
   /** Gehört diese Stelle zu einem Raum, der gerade gezeichnet wird? (für Tafeln und andere feste Dinge) */
@@ -141,12 +140,12 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
   // ---------- Spiegelungen ----------
   // Jeder Raum bekommt ein Rundumbild von sich selbst, aufgenommen beim ersten Betreten.
   const bilder = new Map<string, { ziel: THREE.WebGLCubeRenderTarget; stand: number }>();
-  let lichtStand = 1, spiegelAn = true, spiegelBereit = false;
+  let lichtStand = 1, spiegelAn = true;
   /** Laufende Aufnahme: je Bild eine der sechs Seiten, alle zusammen in einem Bild würden sichtbar stocken */
   let aufnahme: { n: string; ziel: THREE.WebGLCubeRenderTarget; kam: THREE.CubeCamera; seite: number } | null = null;
   const nimmAuf = (n: string) => {
     const zone = `innen-${n}`, sp = bauer.spiegel.get(zone);
-    if (!sp || !spiegelAn || !spiegelBereit) return false;
+    if (!sp || !spiegelAn) return false;
     let e = bilder.get(n);
     if (e && e.stand === lichtStand) return false;
     const neu = !e;
@@ -207,12 +206,6 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
       if (nimmAuf(raum) && !sofort) return;
       if (sofort) while (aufnahme) naechsteSeite();
       for (const n of sichtbar) if (n !== 'aussen' && n !== 'dachhof' && nimmAuf(n)) { if (!sofort) return; while (aufnahme) naechsteSeite(); }
-    },
-    bereiteSpiegel: async (k) => {
-      // Rundumbilder brauchen eigene Fassungen der Grafikprogramme. Die entstehen nebenher, während man schon spielt.
-      const probe = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }), alt = renderer.getRenderTarget();
-      renderer.setRenderTarget(probe); renderer.compile(szene, k); renderer.setRenderTarget(alt); probe.dispose();
-      await programmeFertig(renderer); spiegelBereit = true;
     },
     spiegelung: (an) => { spiegelAn = an; spurenAn(an); gemeinsam.uSpiegelAn.value = an ? 1 : 0; },
   };

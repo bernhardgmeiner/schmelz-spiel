@@ -146,3 +146,9 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Der seitlich versetzte Drehpunkt (Schulterblick) muss mit einer Kugel geprüft werden. Mit einem Strahl lag er im Türstock, und der Abstand fiel auf 0,5 m.
 - Eine Kapsel bleibt mit dem Rand auf Bankkanten hängen, die Figur schwebt dann daneben. Im Stillstand wird sie weggeschoben; der Tastkreis muss größer sein als die Kapsel (0,35 statt 0,27 m).
 - Prüfung: alle Kanten des Wegenetzes in beide Richtungen ablaufen, je Bild Abstand und Sichtbarkeit der Figur mitschreiben.
+
+## Ruckler nach dem Start, Vorbeigehen (3.22)
+- Lange Bilder erst durch Weglassen eingrenzen (`ohne.cjs`), dann bauen. Schuld waren nicht die Grafikprogramme, sondern die Rundumbilder: Sie schicken Räume zum ersten Mal zur Grafikkarte. Startort und Atrium werden jetzt beim Laden aufgenommen, das kostet kaum Ladezeit.
+- Ruckler immer in der gebauten Fassung messen. Im Entwicklungsmodus prüft three.js jedes Programm einzeln und verfälscht das Bild.
+- Auf der Zeichenfläche kostet jede neue Schriftgröße etwa 1 ms. Plakate messen und zeichnen in 10 Punkt und strecken die Fläche.
+- Vor Personen geht ein Teil des Tempos zur Seite, sonst bleibt man frontal stehen. Stufen, auf denen jemand sitzt, sind gesperrt.

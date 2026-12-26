@@ -31,6 +31,10 @@ export interface BauOpt {
   verlauf?: boolean;
   /** Tropfkante für Regenläufer (nur draußen): Höhe der Kante und Breite des Teils im Verhältnis zum Fensterblech darüber (0 = überall) */
   traufe?: [number, number];
+  /** eigene Bildkoordinaten in Metern, statt des Weltrasters */
+  uv?: number[];
+  /** gehört nur zur nahen Fassung der Kachel (Kleinteile im Freien) */
+  nah?: boolean;
 }
 
 // Kollisionsgruppen: 1 = Wände/Boden, 2 = Möbel
@@ -218,6 +222,7 @@ export class Bauer {
   /** Beliebige Geometrie einfärben und einreihen. weite: gehört nur zur nahen oder nur zur fernen Fassung der Kachel (nur im Freien) */
   form(geo: THREE.BufferGeometry, m: THREE.Matrix4, farbe: number, opt: BauOpt = {}, weite: '' | 'nah' | 'fern' = '') {
     if (!geo.index) geo = schweisse(geo);
+    if (opt.nah && this.zone === 'aussen') { if (weite === 'fern') return; weite = 'nah'; }
     const art = opt.art ?? this.standard, stoff = opt.stoff ?? this.stoff, matt = art === 'matt' || art === 'mast';
     // Nur Ort, Richtung und Reihenfolge übernehmen (ein ganzes clone() kopiert alles doppelt)
     const kopie = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute) => (a as THREE.BufferAttribute).isBufferAttribute && !(a as unknown as { isInterleavedBufferAttribute?: boolean }).isInterleavedBufferAttribute
@@ -248,6 +253,7 @@ export class Bauer {
       else if (a > c) { uv[i * 2] = pos.getZ(i); uv[i * 2 + 1] = pos.getY(i); }
       else { uv[i * 2] = pos.getX(i); uv[i * 2 + 1] = pos.getY(i); }
     }
+    if (opt.uv) uv.set(opt.uv);
     g.computeBoundingBox();
     const bb = g.boundingBox!, hoehe = bb.max.y - bb.min.y;
     const verlauf = matt && (opt.verlauf ?? hoehe > 0.4);

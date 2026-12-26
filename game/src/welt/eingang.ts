@@ -52,7 +52,7 @@ export function baueEingang(b: Bauer, haenge: Haenge) {
   for (const z of [-1, -3.4]) b.box(0, 4.42 - (z + 2.3) * 0.277, z, 9.4, 0.12, 0.12, STAHL, deko);
   // Hecken und Pflanztröge
   const winter = jahreszeit() === 'winter';
-  for (const s of [-1, 1]) hecke(b, s * 7.1, -1.05, 4.8, 1.05, 1.1, s + 2, winter);
+  for (const s of [-1, 1]) hecke(b, s * 7.1, -1.05, 4.8, 1.05, 1.1, winter);
   for (const x of [-9.5, -7.6, 7.6, 9.5]) {
     b.box(x, 0, -7.4, 1.6, 0.55, 0.75, 0xb9b4a9, { ...moebel, stoff: 'beton', rund: 0.03 }); b.box(x, 0.54, -7.4, 1.44, 0.02, 0.6, 0x4a3626, { ...deko, stoff: 'erde' });
     blumen(b, x, 0.55, -7.4, 1.4, 0.55, 26, winter, Math.round(x * 3) + 40);

@@ -11,6 +11,7 @@ import { FILTER_KAMERA, SCHMAL } from './welt/bauer';
 import { SICHT } from './welt/sicht';
 import { stand } from './kern/stand';
 import { klang, laut, type Untergrund } from './kern/ton';
+import { aufWiese } from './welt/umgebung';
 import { BODEN, GALERIE, imDachhof, KLETTERWAENDE, STADION, type Kletterwand } from './welt/masse';
 import type { P3 } from './spiel/orte';
 
@@ -70,6 +71,8 @@ export class Spieler {
   private amBoden = true;
   private luftzeit = 0;
   private aktAbstand = 4.6;
+  /** Meldet jeden Schritt am Boden (Fußspuren) */
+  beiTritt: ((u: Untergrund, tempo: number) => void) | null = null;
   private schritt = 0;
   private staerke = 0;
   private blickpunkt = new THREE.Vector3();
@@ -396,7 +399,7 @@ export class Spieler {
     this.figur.koerper.rotation.z = this.neigt;
     this.figur.koerper.rotation.x = this.figur.neu ? -this.beugt : 0;
     const tritt = schritte(this.figur), nr = tritt >= 0 ? tritt : Math.floor(this.schritt / Math.PI); // die neue Figur zählt ihre Schritte selbst
-    if (this.amBoden && this.staerke > 0.2 && nr !== this.zuletztSchritt) { this.zuletztSchritt = nr; klang.schritt(this.untergrund(), 0.65 + 0.35 * this.staerke); }
+    if (this.amBoden && this.staerke > 0.2 && nr !== this.zuletztSchritt) { this.zuletztSchritt = nr; const u = this.untergrund(); klang.schritt(u, 0.65 + 0.35 * this.staerke); this.beiTritt?.(u, this.geschwindigkeit); }
 
     if (!this.kameraFrei) this.kameraNachziehen(dt); else SICHT.uSicht.value.w = 0;
   }
@@ -535,7 +538,7 @@ export class Spieler {
     if (imDachhof(x, y, z)) return 'gras';
     if (this.innen) return z > 57 && y < BODEN + 2 ? 'holz' : 'lino';
     if (Math.hypot(x - STADION.x, (z < STADION.zS ? z - STADION.zS : z > STADION.zN ? z - STADION.zN : 0)) < 31.5 && z < -45) return 'gras';
-    return Math.abs(x) < 17 && z > 90 && z < 113 ? 'gras' : 'stein';
+    return (Math.abs(x) < 17 && z > 90 && z < 113) || (y < 0.6 && aufWiese(x, z)) ? 'gras' : 'stein';
   }
 
   private kameraNachziehen(dt: number) {

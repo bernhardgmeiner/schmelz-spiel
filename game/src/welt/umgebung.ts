@@ -8,6 +8,7 @@ import { Bauer, bildflaeche, NICHT_DRAUF, pseudoZufall, schild, SCHRIFT, type Ba
 import { Baeume, Gras, type Baum } from './baeume';
 import { bodenPhysik, Lagen, wiese } from './boden';
 import { baueHaeuser } from './haeuser';
+import { heckenzug } from './hecken';
 import type { Himmel } from './himmel';
 import { ladeBild, ladeKarte, Maske, type Karte, type P2 } from './karte';
 import { gemeinsam, LAMPEN } from './stoffe';
@@ -47,6 +48,8 @@ export interface Draussen { gruppe: THREE.Group; update: (p: THREE.Vector3) => v
 /** Karte und Luftbild schon beim Start anfordern. */
 export const ladeDraussen = () => Promise.all([ladeKarte(), ladeBild('daten/boden.jpg')]);
 
+/** Liegt hier Wiese (im Winter Schnee) und kein Weg oder Platz? */
+export let aufWiese: (x: number, z: number) => boolean = () => false;
 export async function baueUmgebung(b: Bauer, physik: RAPIER.World, himmel: Himmel, renderer: THREE.WebGLRenderer, daten = ladeDraussen()): Promise<Draussen> {
   const [karte, luft] = await daten;
   const zeit = jahreszeit(), winter = zeit === 'winter', zufall = pseudoZufall(15), gruppe = new THREE.Group(), lagen = new Lagen(), maske = new Maske();
@@ -63,7 +66,7 @@ export async function baueUmgebung(b: Bauer, physik: RAPIER.World, himmel: Himme
   gruppe.add(lagen.fertig());
   const liste = sportplatzBaeume(baumliste(karte), zeit).concat(winter ? [CHRISTBAUM] : []), baeume = new Baeume(renderer, physik, liste, zeit), gras = new Gras(maske, zeit, liste);
   for (const [x, z] of liste) if (x > -140 && x < 60 && z > -60 && z < 125) merke('baum', x, 0, z, 1.4);
-  gemeinsam.uMaske.value = maske.textur();
+  gemeinsam.uMaske.value = maske.textur(); aufWiese = (x, z) => maske.frei(x, z);
   gruppe.add(baeume.gruppe, gras.gruppe); huegel(gruppe, winter);
   return { gruppe, update: (p) => { baeume.update(p); gras.update(p); } };
 }
@@ -306,15 +309,31 @@ function kleingaerten(b: Bauer, k: Karte, zufall: () => number, winter: boolean)
     const df = winter ? 0xeef3f6 : dachF[Math.floor(zufall() * 5)], l = Math.hypot(D / 2 + 0.35, G), win = Math.atan2(G, D / 2);
     if (D < 2.6 || B > 14) b.box(x, H, z, B + 0.4, 0.14, D + 0.4, df, { ...deko, drehung: d });
     else {
-      for (const e of [-1, 1]) { const [px, pz] = P(0, e * (D / 4 + 0.09)); b.box(px, H + G / 2 - 0.1, pz, B + 0.5, 0.09, l, df, { ...deko, drehung: d, kippX: e * win, stoff: 'glatt' }); }
+      const zi = dachF[Math.floor(zufall() * 5)];
+      for (const e of [-1, 1]) {
+        const [px, pz] = P(0, e * (D / 4 + 0.09)); b.box(px, H + G / 2 - 0.1, pz, B + 0.5, 0.09, l, winter ? zi : df, { ...deko, drehung: d, kippX: e * win, stoff: 'glatt' });
+        if (winter) { const [sx, sz] = P(0, e * (D / 4 + 0.05)); b.box(sx, H + G / 2 - 0.02, sz, B + 0.42, 0.13, l - 0.1, df, { ...deko, drehung: d, kippX: e * win, stoff: 'schnee', rund: fern ? undefined : 0.05 }); }
+        if (!fern) { const y = H - 0.24, q = e * (D / 2 + 0.37), [ax, az] = P(-B / 2 - 0.25, q), [bx, bz] = P(B / 2 + 0.25, q), [fx, fz] = P(B / 2 + 0.12, e * (D / 2 + 0.06)), [gx, gz] = P(B / 2 + 0.12, q); // Rinne und Fallrohr
+          b.stab([ax, y, az], [bx, y, bz], 0.11, 0x8b9296, { ...deko, nah: true, stoff: 'metall', seiten: 6 }); b.stab([gx, y, gz], [fx, y - 0.3, fz], 0.07, 0x8b9296, { ...deko, nah: true, schatten: false, stoff: 'metall', seiten: 5 }); b.stab([fx, y - 0.3, fz], [fx, 0.05, fz], 0.07, 0x8b9296, { ...deko, nah: true, schatten: false, stoff: 'metall', seiten: 5 }); }
+      }
+      if (!fern && B > 4.5) { const [kx, kz] = P(B * 0.28, D * 0.12); b.box(kx, H + G * 0.55, kz, 0.42, G * 0.45 + 0.55, 0.42, 0xb7a592, { ...deko, drehung: d, stoff: 'putz' }); b.box(kx, H + G + 0.55, kz, 0.54, 0.07, 0.54, winter ? 0xeef2f5 : 0x8f8b84, { ...deko, drehung: d }); }
       const gf = new THREE.Shape([[-D / 2, 0], [D / 2, 0], [0, G]].map(([p, q]) => new THREE.Vector2(p, q))); b.form(new THREE.ExtrudeGeometry(gf, { depth: B, bevelEnabled: false }).translate(0, 0, -B / 2).rotateY(Math.PI / 2), new THREE.Matrix4().makeRotationY(d).setPosition(x, H, z), f, { ...deko, stoff: holz ? 'holz' : 'putz' });
     }
     if (fern) continue;
     // Türen und Fenster auf beiden Längsseiten
     for (const e of [-1, 1]) {
-      const auf = (p: number, y: number, bb: number, h: number, t: number, farbe: number) => { const [px, pz] = P(p, e * (D / 2 + t / 2)); b.box(px, y, pz, bb, h, t, farbe, { ...deko, drehung: d }); };
-      if (e > 0) auf(-B * 0.22, 0, 0.9, 2, 0.05, T[Math.floor(zufall() * 4)]);
-      for (const p of e > 0 ? [B * 0.2] : [-B * 0.22, B * 0.22]) { auf(p, 0.95, 1.05, 1.05, 0.05, 0xf2efe8); auf(p - 0.24, 1.02, 0.42, 0.9, 0.07, 0x5d7f8f); auf(p + 0.24, 1.02, 0.42, 0.9, 0.07, 0x5d7f8f); }
+      const auf = (p: number, y: number, bb: number, h: number, t: number, farbe: number, opt: BauOpt = {}) => { const [px, pz] = P(p, e * (D / 2 + t / 2)); b.box(px, y, pz, bb, h, t, farbe, { ...deko, drehung: d, ...opt }); };
+      const tf0 = T[Math.floor(zufall() * 4)], klein: BauOpt = { nah: true, schatten: false }, holzig: BauOpt = { stoff: 'holz', ...klein }; auf(0, 0, B + 0.03, 0.22, 0.03, 0x8a857c, { stoff: 'beton' }); // Sockel
+      if (e > 0) { // Brettertür mit Zarge, Beschlag und Stufe
+        const p = -B * 0.22; for (const s0 of [-1, 1]) auf(p + s0 * 0.51, 0, 0.09, 2.12, 0.09, 0xe9e4d8, holzig); auf(p, 2.03, 1.11, 0.09, 0.09, 0xe9e4d8, holzig);
+        auf(p, 0.04, 0.93, 1.98, 0.04, tf0, { stoff: 'holz' }); for (let j = 0; j < 5; j++) auf(p + (j - 2) * 0.186, 0.04, 0.178, 1.98, 0.05 + (j % 2) * 0.006, tf0, holzig); for (const y of [0.35, 1.6]) auf(p, y, 0.86, 0.11, 0.075, tf0, holzig);
+        auf(p + 0.36, 1, 0.03, 0.16, 0.085, 0x4a4c4e, { ...klein, stoff: 'metall' }); auf(p + 0.32, 1.05, 0.13, 0.025, 0.12, 0x4a4c4e, { ...klein, stoff: 'metall' }); auf(p, 0, 1.15, 0.1, 0.45, 0xa39d92, { stoff: 'beton' });
+        auf(p + 0.78, 1.85, 0.12, 0.2, 0.13, 0x3a3d40, klein); }
+      for (const p of e > 0 ? [B * 0.2] : [-B * 0.22, B * 0.22]) { // Fenster mit Kreuz, Läden und Blech
+        auf(p, 1.0, 0.94, 0.94, 0.02, 0xffffff, { art: 'scheibe' }); const W0 = 0xf2efe8;
+        for (const s0 of [-1, 1]) { auf(p + s0 * 0.49, 0.95, 0.08, 1.05, 0.07, W0, holzig); auf(p + s0 * 0.79, 0.95, 0.48, 1.05, 0.045, tf0, { stoff: 'holz' }); for (const y of [1.1, 1.72]) auf(p + s0 * 0.79, y, 0.4, 0.08, 0.065, tf0, holzig); }
+        for (const y of [0.95, 1.92]) auf(p, y, 1.05, 0.08, 0.07, W0, holzig); auf(p, 1.0, 0.055, 0.94, 0.055, W0, holzig); auf(p, 1.55, 0.94, 0.04, 0.05, W0, holzig);
+        auf(p, 0.9, 1.16, 0.035, 0.15, 0x9aa0a3, { ...klein, stoff: 'metall' }); if (winter) auf(p, 0.93, 1.1, 0.045, 0.13, 0xf1f4f7, { ...klein, stoff: 'schnee' }); }
     }
     if (x < 135 && zufall() < 0.8) { // Beete, Regentonne, Gartentisch
       const [px, pz] = P((zufall() - 0.5) * B, D / 2 + 2.6 + zufall() * 1.5);
@@ -329,7 +348,7 @@ function kleingaerten(b: Bauer, k: Karte, zufall: () => number, winter: boolean)
     const nah = Math.hypot(mx - 60, mz - 40) < 130, q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), d), art = z.k === 0 || (mx > 56 && zufall() < 0.62) ? 'hecke' : 'zaun';
     if (z.k === 2) { b.box(mx, 0, mz, l, 1.8, 0.25, 0xb9b3a6, { drehung: d, stoff: 'beton' }); continue; }
     if (mx > 40 && mx < 200) b.kollision(mx, 0.7, mz, l, 1.4, 0.3, q, true);
-    if (art === 'hecke') { const n = Math.max(1, Math.round(l / 2.2)); for (let j = 0; j < n; j++) { const t = (j + 0.5) / n; b.box(a[0] + (e[0] - a[0]) * t, 0, a[1] + (e[1] - a[1]) * t, l / n + 0.12, 1.15 + zufall() * 0.4, 0.62 + zufall() * 0.18, HF + (Math.floor(zufall() * 3) << 9), { ...deko, drehung: d + (zufall() - 0.5) * 0.05, stoff: 'gras', rund: nah ? 0.14 : undefined }); } }
+    if (art === 'hecke') heckenzug(b, a, e, 1.2 + zufall() * 0.35, 0.62 + zufall() * 0.16, { laub: nah && mx > 40 ? 20 : 0, schritt: nah ? 0.55 : 2, winter, gruen: HF + (Math.floor(zufall() * 3) << 9) });
     else if (nah) { const n = Math.max(1, Math.round(l / 2.4)); for (let j = 0; j <= n; j++) b.box(a[0] + ((e[0] - a[0]) * j) / n, 0, a[1] + ((e[1] - a[1]) * j) / n, 0.07, 1.2, 0.07, 0x5f6a62, { ...deko, drehung: d }); for (const y of [0.1, 0.6, 1.12]) b.box(mx, y, mz, l, 0.035, 0.03, 0x5f6a62, { ...deko, drehung: d, schatten: false }); }
   }
 }

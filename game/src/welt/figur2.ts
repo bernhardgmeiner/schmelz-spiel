@@ -890,6 +890,20 @@ export function schattenkoerper(kamera: THREE.Camera, max: number, weit: number)
   });
 }
 /** Wie oft ein Fuß seit Beginn aufgesetzt hat (für Schrittgeräusche); -1 bei der Baukastenfigur */
+const aM = new THREE.Vector3(), aV = new THREE.Vector3();
+/** Ruft cb für jede Figur auf, die im Freien steht und näher als weit an der Kamera ist: Mund in der Welt, Blickrichtung des Kopfs, Tempo */
+export function atmende(weit: number, cb: (f: Figur, mund: THREE.Vector3, vor: THREE.Vector3, tempo: number) => void) {
+  for (const f of alle) {
+    const n = f.neu; if (!n || !n.warm || !n.mund || n.abstand > weit || !f.gruppe.visible || !f.gruppe.parent || performance.now() - n.gesehen > 400) continue;
+    const h = n.mund.parent!; h.updateWorldMatrix(true, false); aV.setFromMatrixColumn(h.matrixWorld, 2).normalize(); aM.setFromMatrixPosition(h.matrixWorld).addScaledVector(aV, 0.045); cb(f, aM, aV, n.tempo);
+  }
+}
+/** Der Fuß, der gerade aufsetzt: Ort und Richtung der Sohle */
+export function aufsetzer(f: Figur, aus: THREE.Vector3): { links: boolean } | null {
+  const b = f.neu?.b; if (!b?.ball_l || !b.ball_r || !b.foot_l || !b.foot_r) return null;
+  const w = f.gruppe.rotation.y, vorn = (x: THREE.Bone) => { const e = x.matrixWorld.elements; return -Math.sin(w) * e[12] - Math.cos(w) * e[14]; }, links = vorn(b.foot_l) > vorn(b.foot_r);
+  const e = (links ? b.foot_l : b.foot_r).matrixWorld.elements, g = (links ? b.ball_l : b.ball_r).matrixWorld.elements; aus.set((e[12] + g[12]) / 2, 0, (e[14] + g[14]) / 2); return { links };
+}
 export function schritte(f: Figur) { return f.neu ? Math.floor(f.neu.takt * 2 + 0.92) : -1; }
 
 /** hoehe: wie hoch die Sitzfläche über dem Boden für die Füße liegt (Stufe 0,35, Bank 0,45) */

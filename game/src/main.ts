@@ -40,7 +40,9 @@ import { baueWelt, type Welt } from './welt';
 import { DACH_Y, stockwerk } from './welt/masse';
 import { bildketteMoeglich, bildtonEinrichten, Nach } from './welt/nach';
 import { SICHT } from './welt/sicht';
-import { augenhoehe, blickZu, figurenEingesetzt, figurenVorladen, raeumeSicht, setzeFigurenStufe, winke } from './welt/figur2';
+import { aufsetzer, augenhoehe, blickZu, figurenEingesetzt, figurenVorladen, raeumeSicht, setzeFigurenStufe, winke } from './welt/figur2';
+import { Winterspur } from './welt/winterspur';
+import { aufWiese } from './welt/umgebung';
 import { matrizen } from './welt/matrizen';
 import { programmeFertig, schattenFilter } from './welt/stoffe';
 
@@ -133,6 +135,7 @@ eingabe.aktiv = false;
 let welt: Welt | null = null;
 let physik: RAPIER.World;
 let spieler: Spieler;
+let winterspur: Winterspur | undefined;
 let fortschritt: Fortschritt;
 let geschichte: Geschichte;
 let mini: Minispiele;
@@ -233,6 +236,8 @@ async function laden() {
   funde = new Funde(szene, () => stand.fund);
   kapsel = new Kapsel(szene); nachlass = new Nachlass(szene);
   spieler = new Spieler(szene, physik, kamera, BEREICHE[0].reise, BEREICHE[0].blick);
+  winterspur = new Winterspur(); szene.add(winterspur.gruppe); const fussOrt = new THREE.Vector3();
+  spieler.beiTritt = (u, tempo) => { if (u !== 'gras' || !winterspur!.an) return; const f = spieler.figur, a = aufsetzer(f, fussOrt); if (a && aufWiese(fussOrt.x, fussOrt.z)) winterspur!.tritt(fussOrt.x, f.gruppe.position.y, fussOrt.z, f.gruppe.rotation.y, a.links, Math.min(1, tempo / 6)); };
   spieler.sichtfeld = kamera.fov;
   geschichte = new Geschichte(mitGeschichte && stationen.length > 0, () => stationen, fortschritt.istGeloest, () => { buehne(); hud(); }, regie, quest?.quest ?? null);
   mini = new Minispiele({ szene, kamera, spieler, eingabe, nachher: () => { const neu = neueAbzeichen(); geschichte.pruefeSeiten(); hud(); return neu; } });
@@ -1007,6 +1012,7 @@ function bild(dt: number) {
   klein ??= new Kleinigkeiten(szene, welt!, spieler, kamera, $('hud'), () => [...welt!.leben.personen.map((p) => p.f.gruppe.position), ...bewohner.map((b) => b.pos)], (art, ding, neu) => { auftragTat(art, ding, ortId, neu); zielNeu = 0; hud(); });
   if (gestartet && !koennen) koennen = new Koennen(szene, physik, spieler, eingabe, welt!, (s) => klein!.blase(s, () => spieler.position.setY(spieler.position.y + 2.05), spieler.figur));
   koennen?.update(dt, gestartet && spielBereit() && !mini.laeuft && !foto.an, mini.laeuft);
+  winterspur?.update(dt);
   klein.update(dt, pos, gestartet && spielBereit() && !mini.laeuft); klein.zeichne2d(dt, stand.einst.ruhig);
   welt!.sichtbarkeit(kamera.position, gestartet && !mini.laeuft ? pos.y : undefined);
   // Kleine Dinge, die man von hier nicht sieht oder nicht erkennt, kosten sonst je zwei bis zwanzig Zeichenaufrufe

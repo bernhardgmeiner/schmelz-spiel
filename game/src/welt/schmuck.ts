@@ -1,6 +1,7 @@
 // Schmuck und Bilder: Formen unter dem Oberlicht, Christbaum, Pinnwand, Karten, Plakate.
 
 import * as THREE from 'three';
+import { heckenzug } from './hecken';
 import { Bauer, bildSpaeter, NICHT_DRAUF, pseudoZufall, SCHRIFT, type BauOpt } from './bauer';
 
 const deko: BauOpt = { kollision: false };
@@ -171,15 +172,8 @@ export function blumen(b: Bauer, x: number, y: number, z: number, br: number, t:
     for (let k = 0; k < 2; k++) { const bx = px + (r() - 0.5) * 0.12, bz = pz + (r() - 0.5) * 0.12, by = y + h * (0.7 + r() * 0.5), gr = 0.85 + r() * 0.8; q.setFromEuler(new THREE.Euler((r() - 0.5) * 0.9, r() * 6, (r() - 0.5) * 0.9)); m.compose(new THREE.Vector3(bx, by, bz), q, new THREE.Vector3(gr, gr, gr)); b.form(K, m, f, o); m.setPosition(bx, by + 0.004, bz); b.form(M, m, 0xe9b52c, o); b.stab([px, y, pz], [bx, by, bz], 0.008, 0x4f8a3e, { ...o, seiten: 3 }); }
   }
 }
-/** Geschnittene Hecke mit Blättern an der Oberfläche */
-export function hecke(b: Bauer, x: number, z: number, br: number, h: number, t: number, saat = 1, winter = false) {
-  const r = pseudoZufall(saat * 31 + 2), o: BauOpt = { kollision: false, verlauf: false, schatten: false };
-  b.box(x, 0, z, br, h, t, 0x39592f, { stoff: 'gras', rund: 0.12, kollision: false }); b.kollision(x, NICHT_DRAUF / 2, z, br, NICHT_DRAUF, t, undefined, true);
-  if (winter) { // Schneehaube: unregelmäßige, weiche Polster, die an den Rändern verschieden weit überstehen
-    const k = pseudoZufall(saat * 71 + 5), teile = Math.round(br / 0.42);
-    for (let i = 0; i < teile; i++) { const d = 0.05 + k() * 0.05, b0 = (br / teile) * (1.5 + k() * 0.5), px = Math.max(-br / 2 + b0 / 2 - 0.02, Math.min(br / 2 - b0 / 2 + 0.02, ((i + 0.5) / teile - 0.5) * br)); b.box(x + px, h - 0.03, z + (k() - 0.5) * 0.08, b0, 0.03 + d, t - 0.02 - k() * 0.16, 0xf1f4f7, { stoff: 'schnee', rund: 0.035, kollision: false, verlauf: false }); }
-  }
-  const s = new THREE.Shape(); s.moveTo(0, -0.05); s.quadraticCurveTo(0.036, 0, 0, 0.055); s.quadraticCurveTo(-0.036, 0, 0, -0.05); const G0 = new THREE.ShapeGeometry(s, 2), m = new THREE.Matrix4(), q = new THREE.Quaternion(), n = Math.round((br * h * 2 + br * t + h * t * 2) * 62);
-  for (let i = 0; i < n; i++) { const u = r() * (br * h * 2 + br * t + h * t * 2), p = new THREE.Vector3(), a = new THREE.Vector3(); if (u < br * h * 2) { a.set(0, 0, u < br * h ? 1 : -1); p.set((r() - 0.5) * br, r() * h, (a.z * t) / 2); } else if (u < br * h * 2 + br * t) { a.set(0, 1, 0); p.set((r() - 0.5) * br, h, (r() - 0.5) * t); } else { a.set(r() > 0.5 ? 1 : -1, 0, 0); p.set((a.x * br) / 2, r() * h, (r() - 0.5) * t); }
-    const d = a.clone().add(new THREE.Vector3(r() - 0.5, r() - 0.2, r() - 0.5)).normalize(); q.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), r() * 6)); m.compose(p.addScaledVector(a, 0.02 + r() * 0.04).add(new THREE.Vector3(x, 0, z)), q, new THREE.Vector3(1.1, 1.1, 1.1)); const f = [0x4f8240, 0x629a4a, 0x41703a, 0x74a653][Math.floor(r() * 4)]; if (winter && a.y > 0.5) continue; b.form(G0, m, winter ? (r() < 0.22 ? 0xdfe6ea : [0x41603a, 0x4a6b42, 0x38553a][Math.floor(r() * 3)]) : f, o); }
+/** Geschnittene Hecke am Eingang, dicht belaubt */
+export function hecke(b: Bauer, x: number, z: number, br: number, h: number, t: number, winter = false) {
+  b.kollision(x, NICHT_DRAUF / 2, z, br, NICHT_DRAUF, t, undefined, true);
+  heckenzug(b, [x - br / 2, z], [x + br / 2, z], h, t, { laub: 420, schritt: 0.14, winter, gruen: 0x3d5034 });
 }

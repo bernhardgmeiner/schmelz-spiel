@@ -125,6 +125,7 @@ export class Kleinigkeiten {
 
   suche(vx: number, vz: number, vorher: string): Kleines | null {
     if (this.spieler.sitz) return this.spieler.sitz.seit < 0.4 ? null : { id: 'klein:auf', p: this.pos, h: 1.1, d: 0, wert: 0, text: l({ de: 'Aufstehen', en: 'Stand up' }), f: () => this.spieler.stehAuf() };
+    if (this.spieler.wand) return { id: 'klein:los', p: this.pos, h: 1.1, d: 0, wert: 0, text: l({ de: 'Loslassen', en: 'Let go' }), f: () => this.spieler.beende() };
     if (this.sperre > 0) return null;
     let best: Kandidat | null = null, wert = Infinity, bd = 0;
     for (const k of this.kand) {
@@ -189,6 +190,7 @@ export class Kleinigkeiten {
       case 'rede': case 'jubel': winke(ich, 2.4); for (const p of this.nahe(12)) winke(p, 1.6 + Math.random()); if (t.tu === 'jubel') springe(ich); break;
       case 'rufen': for (const p of this.nahe(16)) { blickZu(p, this.pos.clone().setY(this.pos.y + 1.5)); this.nach(2.5, () => blickZu(p, null)); } break;
       case 'springen': springe(ich); break;
+      case 'klettern': if (!this.spieler.klettere()) springe(ich); break;
       case 'schuss': this.ball(o, 0.11, 0xf5f5f0, new THREE.Vector3(s.x + (Math.random() - 0.5) * s.g * 0.6, 0.4 + Math.random() * 1.1, s.z), 17, () => { laut.klatsch(); if (nr !== 2) { laut.applaus(); winke(ich, 1.6); } }); warte = 0.9; break;
       case 'korb': this.ball(o, 0.12, 0xc8692c, this.korbOrt(s, nr === 2), 7.4, () => { if (nr === 2) laut.metall(); else { laut.stoff(); winke(ich, 1.4); } }); warte = 1.1; break;
       case 'schneeball': this.ball(o, 0.06, 0xffffff, o, 11, (z) => { laut.schnee(); this.teilchen.streue('schnee', z, 18); }, true); warte = 0.6; break;
@@ -202,7 +204,7 @@ export class Kleinigkeiten {
       case 'kruemel': this.welt.leben.fuettere(o); this.teilchen.streue('kreide', o, 14, 1.2); break;
       case 'rutsche': { const x = s.x + 1.6; this.spieler.rutsche([new THREE.Vector3(x + 0.6, 0.95, s.z), new THREE.Vector3(x + 3.7, -0.45, s.z), new THREE.Vector3(x + 4.5, -0.5, s.z)], 1.7); break; }
     }
-    if (t.tu !== 'schuss' && t.tu !== 'korb' && !/^sitz|^stufe/.test(t.tu ?? '') && !ich.winkt) zeige(ich);
+    if (t.tu !== 'schuss' && t.tu !== 'korb' && !/^sitz|^stufe|^klettern/.test(t.tu ?? '') && !ich.winkt) zeige(ich);
     this.fx(fx, o);
     this.nach(warte, () => this.melde(k.art, k.id, () => this.sage(t.z, k.art, mk, ich, ersatz, nr)));
   }

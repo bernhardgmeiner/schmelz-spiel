@@ -41,12 +41,16 @@ export interface Figur extends alt.Figur {
   landung?: { t: number; w: number };
   /** Wurf mit beiden Händen am Ball (Freiwürfe) */
   wurf?: Wurf;
+  /** Eigene Bewegung über der Gangart: Turnen, Klettern, Gesten (nur die Spielfigur, siehe koennen.glb) */
+  tat?: Tat;
   /** Bodenhöhe und Bodenneigung unter einem Punkt (nur die Spielfigur): damit stehen die Füße auf Stufen und Schrägen */
   boden?: Bodenfrage;
 }
 /** ball = Ballmitte in der Welt, hoch = 0 vor der Brust bis 1 über der Stirn, frei = 0 Ball in den Händen bis 1 losgelassen, knie = wie tief sie einsinkt (m).
  *  masse führt die Figur selbst: so weich kommen die Arme in die Haltung und mit aus wieder heraus. */
 export interface Wurf { ball: THREE.Vector3; hoch: number; frei: number; knie: number; aus?: boolean; masse?: number }
+/** name = Bewegung aus koennen.glb oder bewegung.glb, t = Zeit darin, rate = Tempo (0 = der Aufrufer führt t selbst), haelt = bleibt am Ende stehen statt auszublenden, rasch = Geschwindigkeit des Überblendens (1/s) */
+export interface Tat { name: string; t: number; rate: number; haelt?: boolean; rasch?: number }
 export interface Bodentreffer { y: number; nx: number; ny: number; nz: number }
 export type Bodenfrage = (x: number, y: number, z: number, aus: Bodentreffer) => boolean;
 interface Fuss { fest: boolean; w: number; hebt: number; ort: THREE.Vector3; gier: number; tritt: number; von: THREE.Vector3; hoch: number; kipp: THREE.Quaternion; neu: boolean }
@@ -68,6 +72,8 @@ interface Neu {
   sitzAkt: number; ikY: number; wechsel: number; fuss: [Fuss, Fuss] | null;
   /** Tempo, zu dem die gerade gemischte Bewegung passt: läuft der Mischung nach, nicht dem Körper */
   gangV: number;
+  /** Bewegungen über der Gangart: wie stark jede gerade zu sehen ist */
+  ueber: Record<string, number>;
   /** Kleidung: [Körper nah, Körper fern, Haare nah, Haare fern] für drinnen und für den Winter draußen */
   kleid: (THREE.BufferGeometry | null)[]; warmesKleid: (THREE.BufferGeometry | null)[] | null; warm: boolean;
 }
@@ -88,9 +94,15 @@ const alle = new Set<Figur>();
 // ?figuren=alt in der Adresse lässt die Baukastenfiguren stehen (zum Vergleichen und Messen)
 let geladen: Promise<void> | null = null, aus = new URLSearchParams(location.search).get('figuren') === 'alt', geplant = false;
 let spielerFigur: Figur | null = null;
+/** Niedrige Stufe: Nur die Spielfigur bekommt den neuen Körper, denn ohne ihn gäbe es die meisten Bewegungen nicht */
+let sparsam = false;
+const dran = (f: Figur) => !sparsam || f === spielerFigur;
 
-/** Stufe 0 = niedrig: Baukastenfiguren behalten. Darf jederzeit gerufen werden. */
-export function setzeFigurenStufe(n: number) { aus = n <= 0; if (!aus && wartend.size) lade(); }
+/** Stufe 0 = niedrig: Baukastenfiguren behalten, außer der Spielfigur. Darf jederzeit gerufen werden. */
+export function setzeFigurenStufe(n: number) {
+  sparsam = n <= 0; if (aus || sparsam || !wartend.size) return;
+  void lade().then(async () => { for (const id of new Set([...wartend].map((f) => waehle(f.opt)))) { if (sparsam) return; await holeKoerper(id); await ruesteAuf(); } });
+}
 /** Dateien schon holen, während die Welt gebaut wird */
 export function figurenVorladen() { if (!aus && stand.einst.qualitaet !== 'niedrig') { mitStart = true; void lade(); } }
 /** Beim Start: Vor dem ersten Bild kommen nur die Körper, die man dort sieht. Alle anderen folgen, wenn das Spiel läuft, die nächsten zuerst. */
@@ -104,7 +116,7 @@ const spaeter = (id: string) => id !== 'brandl' && !!verzeichnis?.koerper[id]?.e
 /** Wartet, bis alle Figuren vom Anfang eingesetzt sind, höchstens ms. So werden ihre Grafikprogramme mit den übrigen gebündelt übersetzt. */
 export async function figurenEingesetzt(ms: number) {
   const ende = performance.now() + ms; weltSteht();
-  while (!aus && (!verzeichnis || [...wartend].some(zumStart)) && wartend.size && performance.now() < ende) await new Promise((r) => setTimeout(r, 30));
+  while (!aus && (!verzeichnis || [...wartend].some((f) => dran(f) && zumStart(f))) && wartend.size && performance.now() < ende) await new Promise((r) => setTimeout(r, 30));
 }
 export const figurenBereit = () => !!verzeichnis && !!bewegung;
 
@@ -150,6 +162,16 @@ const bild = async (name: string) => {
   return t;
 };
 
+/** Die Reihe beim Laden ist durch. Nach dem Start in „Niedrig“ fehlen Körper: Wer später einen braucht, holt ihn selbst. Vorher nicht, sonst lädt der Start alles auf einmal. */
+let fertig = false;
+const geholt = new Map<string, Promise<void>>();
+function holeKoerper(id: string) { let p = geholt.get(id); if (!p) geholt.set(id, p = holeJetzt(id)); return p; }
+async function holeJetzt(id: string) {
+  try {
+    const [datei, karte] = await Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${BASIS}${id}.glb`), bild(`${id}.webp`)]);
+    koerper[id] ??= baueKoerper(id, verzeichnis!.koerper[id], datei.scene, karte);
+  } catch (e) { console.warn('Figur', id, 'nicht geladen', e); }
+}
 function lade(): Promise<void> {
   if (geladen) return geladen;
   const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -158,18 +180,19 @@ function lade(): Promise<void> {
     rohClips = g.animations; haarMat = material(h, true); haarInnen = material(h, true, THREE.BackSide); haarAussen = material(h, true, THREE.FrontSide); haarMat.forceSinglePass = true; bewegung = b; verzeichnis = v;
     // Körper nacheinander holen, damit das Spiel dazwischen flüssig bleibt. Erst die Welt, dann wer vor einem steht, dann der Rest nach Entfernung.
     if (mitStart) await weltDa;
-    const offen = new Set(Object.keys(v.koerper));
+    const offen = new Set(sparsam ? [...wartend].filter(dran).map((f) => waehle(f.opt)) : Object.keys(v.koerper));
+    const alleKoerper = !sparsam;
     while (offen.size && !aus) {
+      if (sparsam && alleKoerper) for (const id of offen) if (![...wartend].some((f) => f === spielerFigur && waehle(f.opt) === id)) offen.delete(id);
+      if (!offen.size) break;
       const weit = new Map<string, number>(); let start = false;
       for (const f of wartend) { const w = waehle(f.opt), z = zumStart(f), d = abstandZu(f) - (z ? 1e4 : 0); if (!offen.has(w)) continue; start ||= z; weit.set(w, Math.min(weit.get(w) ?? 1e9, d)); }
       if (mitStart && !start && !document.body.classList.contains('geladen')) { await new Promise((r) => setTimeout(r, 250)); continue; }
       const id = [...offen].reduce((a, b) => ((weit.get(b) ?? 1e9) < (weit.get(a) ?? 1e9) ? b : a)); offen.delete(id);
-      try {
-        const [datei, karte] = await Promise.all([gltf.loadAsync(`${BASIS}${id}.glb`), bild(`${id}.webp`)]);
-        koerper[id] = baueKoerper(id, v.koerper[id], datei.scene, karte);
-      } catch (e) { console.warn('Figur', id, 'nicht geladen', e); }
+      await holeKoerper(id);
       await ruesteAuf();
     }
+    fertig = true;
   })().catch((e) => { console.warn('Figuren nicht geladen, Baukastenfiguren bleiben', e); aus = true; });
   return geladen;
 }
@@ -190,14 +213,8 @@ function baueKoerper(id: string, info: KoerperInfo, szene: THREE.Group, karte: T
   const bind: Record<string, THREE.Quaternion> = {}, p = new THREE.Vector3(), s = new THREE.Vector3();
   skelett.bones.forEach((bn, i) => { const q = new THREE.Quaternion(); new THREE.Matrix4().copy(skelett.boneInverses[i]).invert().decompose(p, q, s); bind[bn.name] = q; });
   // Bewegungen: Weg des Beckens auf die Beinlänge dieser Figur umrechnen
-  const clips: Record<string, THREE.AnimationClip> = {}, B = bewegung!.becken;
-  for (const c of rohClips) {
-    clips[c.name] = new THREE.AnimationClip(c.name, c.duration, c.tracks.map((t) => {
-      if (t.name !== 'pelvis.position') return t;
-      const w = Float32Array.from(t.values); for (let i = 0; i < w.length; i += 3) for (let a = 0; a < 3; a++) w[i + a] = info.becken[a] + (w[i + a] - B[a]) * info.bein;
-      return new THREE.VectorKeyframeTrack(t.name, t.times as unknown as number[], w as unknown as number[]);
-    }));
-  }
+  const clips: Record<string, THREE.AnimationClip> = {};
+  for (const c of rohClips) clips[c.name] = passeAn(c, info);
   const sitz = clips.sitzen?.tracks.find((t) => t.name === 'pelvis.position');
   const sitzY = sitz ? new THREE.Vector3(sitz.values[0], sitz.values[1], sitz.values[2]).applyQuaternion(wurzel.quaternion).y : 0.5;
   wurzel.updateMatrixWorld(true);
@@ -207,6 +224,51 @@ function baueKoerper(id: string, info: KoerperInfo, szene: THREE.Group, karte: T
   const heran = new THREE.Vector3(), zurueck = raum.clone().invert();
   for (const n of ['rucksack', 'rucksack_fern']) { const a = G(n).getAttribute('position'); for (let i = 0; i < a.count; i++) { heran.fromBufferAttribute(a, i).applyMatrix4(raum); heran.z += 0.026 * THREE.MathUtils.smoothstep(-heran.z, 0.03, 0.13); heran.applyMatrix4(zurueck); a.setXYZ(i, heran.x, heran.y, heran.z); } }
   return { id, info, leib: leib(G('koerper'), raum, skelett.bones.map((x) => x.name), info.auge), schopf: new Map(), nah: G('koerper'), fern: G('koerper_fern'), mitSack: eins([G('koerper'), G('rucksack')]), mitSackFern: eins([G('koerper_fern'), G('rucksack_fern')]), haare, kittel: netze.kittel ? [G('kittel'), G('kittel_fern')] : null, kittelTuch: netze.kittel_tuch ? [G('kittel_tuch'), G('kittel_tuch_fern')] : null, wurzel, namen: skelett.bones.map((x) => x.name), invers: skelett.boneInverses, bind, mat: material(karte, false), clips, sitzY, knoechel, mund, kieferAb };
+}
+
+// ---------------------------------------------------------------- Können: Bewegungen nur für die Spielfigur, geladen nach dem Start
+interface TatInfo { dauer: number; schleife: boolean; oben: boolean; tempo: number }
+let koennenInfo: Record<string, TatInfo> | null = null, koennenRoh: THREE.AnimationClip[] = [], koennenLaedt = false;
+export async function ladeKoennen() {
+  if (koennenLaedt) return; koennenLaedt = true;
+  try {
+    const [i, g] = await Promise.all([fetch(BASIS + 'koennen.json').then((r) => r.json()), new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(BASIS + 'koennen.glb')]);
+    koennenRoh = g.animations; koennenInfo = i.clips;
+  } catch (e) { console.warn('Bewegungen nicht geladen', e); koennenLaedt = false; }
+}
+/** Dauer und Tempo einer Bewegung; null, solange sie (oder die neue Figur) noch nicht da ist */
+export function tatInfo(f: Figur, name: string): TatInfo | null { if (!f.neu) return null; const b = bewegung?.clips[name]; return koennenInfo?.[name] ?? (b ? { ...b, oben: false } : null); }
+export function spiele(f: Figur, name: string, o: Partial<Tat> = {}): boolean { if (!tatInfo(f, name)) return false; f.tat = { name, t: 0, rate: 1, ...o }; return true; }
+/** Weg des Beckens auf die Beinlänge dieser Figur umrechnen */
+function passeAn(c: THREE.AnimationClip, info: KoerperInfo): THREE.AnimationClip {
+  const B = bewegung!.becken;
+  return new THREE.AnimationClip(c.name, c.duration, c.tracks.map((t) => {
+    if (t.name !== 'pelvis.position') return t;
+    const w = Float32Array.from(t.values); for (let i = 0; i < w.length; i += 3) for (let a = 0; a < 3; a++) w[i + a] = info.becken[a] + (w[i + a] - B[a]) * info.bein;
+    return new THREE.VectorKeyframeTrack(t.name, t.times as unknown as number[], w as unknown as number[]);
+  }));
+}
+/** Legt die eigene Bewegung über die Gangart. Der Mischer teilt die Gewichte je Gelenk: Eine Geste nur für den Oberkörper lässt die Beine weitergehen.
+ *  Gibt zurück, wie stark der ganze Körper gerade der eigenen Bewegung folgt (0 bis 1). */
+function ueberlagere(f: Figur, n: Neu, dt: number): number {
+  const T = f.tat; let ganz = 0, alles = 0; const da: [THREE.AnimationAction, number][] = [];
+  if (T) {
+    const c = tatInfo(f, T.name);
+    if (!c) f.tat = undefined;
+    else { n.ueber[T.name] ??= 0; T.t += dt * T.rate; if (c.schleife) T.t = ((T.t % c.dauer) + c.dauer) % c.dauer; else if (!T.haelt && T.t > c.dauer - 0.14) f.tat = undefined; }
+  }
+  for (const name in n.ueber) {
+    const c = tatInfo(f, name)!, an = f.tat?.name === name, m = n.ueber[name] + ((an ? 1 : 0) - n.ueber[name]) * (1 - Math.exp(-dt * (an ? f.tat!.rasch ?? 12 : T && f.tat ? T.rasch ?? 12 : 10)));
+    const id = 'tat:' + name; let a = n.akt[id];
+    if (!an && m < 0.01) { a?.stop(); delete n.ueber[name]; continue; }
+    if (!a) { const roh = koennenRoh.find((x) => x.name === name); const clip = roh ? passeAn(roh, n.k.info) : n.k.clips[name].clone(); clip.name = id; a = n.akt[id] = n.mixer.clipAction(clip); a.setLoop(THREE.LoopRepeat, Infinity); }
+    if (!a.isRunning()) a.play();
+    n.ueber[name] = m; if (an) n.zeiten[id] = T!.t; a.time = THREE.MathUtils.clamp(n.zeiten[id] ?? 0, 0, c.dauer - 1e-3);
+    da.push([a, m]); alles += m; if (!c.oben) ganz += m;
+  }
+  // Gemeinsam gewichtet: Geht eine eigene Bewegung in die nächste über, scheint die Gangart darunter nicht durch
+  for (const [a, m] of da) a.setEffectiveWeight(m / Math.max(0.002, 1 - alles));
+  return Math.min(1, ganz);
 }
 
 /** Sucht den Grundkörper für eine Figur aus. */
@@ -393,7 +455,7 @@ function mache(f: Figur, k: Koerper) {
   };
   const sack = o.rucksack !== undefined, frisur = f.opt.frisur in FRISUR ? FRISUR[f.opt.frisur] : 'short02', h = frisur ? (k.haare[frisur] ?? k.haare.short02 ?? Object.values(k.haare)[0] ?? null) : null;
   const n: Neu = {
-    k, modell, nah: [], fern: [], mixer: new THREE.AnimationMixer(modell), akt: {}, gew: {}, zeiten: {}, b, zeit: -1, ort: new THREE.Vector3(), tempo: 0, gangV: 0, takt: (f.takt * 0.37) % 1, abstand: 0, gesehen: performance.now(), istFern: false, gier: 0, nick: 0, winkMass: 0, bild: 0, blinzel: -(f.takt * 1.7) % 4, takt0: f.takt % 6.28, augeG: 0, augeN: 0, lider: [], mund: null, sitzQ: {}, sitzAkt: 0, ikY: 0, wechsel: 0, fuss: null, kleid: [], warmesKleid: null, warm: false,
+    k, modell, nah: [], fern: [], mixer: new THREE.AnimationMixer(modell), akt: {}, gew: {}, zeiten: {}, b, zeit: -1, ort: new THREE.Vector3(), tempo: 0, gangV: 0, takt: (f.takt * 0.37) % 1, abstand: 0, gesehen: performance.now(), istFern: false, gier: 0, nick: 0, winkMass: 0, bild: 0, blinzel: -(f.takt * 1.7) % 4, takt0: f.takt % 6.28, augeG: 0, augeN: 0, lider: [], mund: null, sitzQ: {}, ueber: {}, sitzAkt: 0, ikY: 0, wechsel: 0, fuss: null, kleid: [], warmesKleid: null, warm: false,
   };
   if (frisur && h && o.frisur === 'tuch') legeAn(h, k);
   const mitKittel = !!o.kittel && !!k.kittel, mantel = o.frisur === 'tuch' && k.kittelTuch ? k.kittelTuch : k.kittel; // unter dem Kopftuch die Fassung ohne verdeckte Flächen
@@ -602,6 +664,7 @@ async function ruesteAuf() {
   let i = 0;
   for (const f of [...wartend]) {
     if (aus) return;
+    if (!dran(f)) continue;
     const k = koerper[waehle(f.opt)]; if (!k) continue;
     wartend.delete(f);
     if (!f.weg) { mache(f, k); i++; if (document.body.classList.contains('geladen')) await new Promise((r) => setTimeout(r, 34)); else if (i % 3 === 0) await new Promise((r) => setTimeout(r, 0)); } // im laufenden Spiel nie zwei Figuren in einem Bild
@@ -614,7 +677,7 @@ export function baueFigur(o: FigurOpt, fein = 1): Figur {
   f.opt = { ...o }; f.fein = fein; alle.add(f);
   if (!aus && stand.einst.qualitaet !== 'niedrig') {
     wartend.add(f);
-    if (verzeichnis) void ruesteAuf(); else if (!geladen && !geplant) { geplant = true; if ('requestIdleCallback' in window) requestIdleCallback(() => void lade(), { timeout: 2500 }); else setTimeout(() => void lade(), 400); }
+    if (verzeichnis) { if (!fertig) void ruesteAuf(); else void holeKoerper(waehle(f.opt)).then(ruesteAuf); } else if (!geladen && !geplant) { geplant = true; if ('requestIdleCallback' in window) requestIdleCallback(() => void lade(), { timeout: 2500 }); else setTimeout(() => void lade(), 400); }
   }
   return f;
 }
@@ -629,7 +692,12 @@ export function entsorge(f: Figur) {
 }
 
 /** Die Spielfigur schaut Leute in der Nähe an, und sie schauen zurück. */
-export function alsSpieler(f: Figur) { spielerFigur = f; f.spieler = true; }
+export function alsSpieler(f: Figur) {
+  spielerFigur = f; f.spieler = true;
+  if (aus || f.neu || stand.einst.qualitaet !== 'niedrig') return;
+  wartend.add(f); const id = () => waehle(f.opt);
+  void lade().then(() => holeKoerper(id())).then(ruesteAuf);
+}
 export function rede(f: Figur, an = true) { f.redet = an; }
 export function winke(f: Figur, dauer = 2.2) { f.winkt = dauer; }
 export function zeige(f: Figur) { f.zeigt = 0; }
@@ -806,7 +874,7 @@ function schritt(f: Figur, zeit: number, modus: number) {
   if (modus === 0) ziel[f.redet ? 'sitzenReden' : 'sitzen'] = 1;
   else if (modus === 2) {
     // Absprung: abstoßen und Beine anziehen, danach die Flughaltung
-    if (f.sprung !== undefined) { f.sprung += dt; if (f.sprung < 0.42 && c.absprung) { ziel.absprung = 0.55; ziel.luft = 0.45; } else ziel.luft = 1; } // nur halb angehockt: es ist ein Hüpfer, kein Weitsprung else ziel.luft = 1;
+    if (f.sprung !== undefined) { f.sprung += dt; if (f.sprung < 0.42 && c.absprung) ziel.absprung = 1; else ziel.luft = 1; } else ziel.luft = 1;
   } else {
     const vB = n.tempo / (mass * k.info.bein);
     dauer = gangart(vB, ziel);
@@ -844,6 +912,7 @@ function schritt(f: Figur, zeit: number, modus: number) {
     n.zeiten[name] = lauf ? (n.takt % 1) * c[name].dauer : name === 'zeigen' ? (f.zeigt ?? c.zeigen.dauer) : name === 'absprung' ? 0.08 + (f.sprung ?? 1) : name === 'landen' ? 0.02 + (f.landung?.t ?? 1) * 1.5 : (n.zeiten[name] + dt * selten) % c[name].dauer;
     a.time = Math.min(n.zeiten[name], c[name].dauer - 1e-3);
   }
+  const ganz = f.tat || f.spieler ? ueberlagere(f, n, dt * selten) : 0;
   n.mixer.update(0);
   // Sitzhöhe: die Gruppe steht 0,81 m unter der Sitzfläche (wie bei der Baukastenfigur)
   n.sitzAkt += ((modus === 0 ? (alt.SITZ + 0.085) / mass - k.sitzY : 0) - n.sitzAkt) * (n.zeit < 0.05 ? 1 : Math.min(1, dt * 8 * selten));
@@ -865,7 +934,7 @@ function schritt(f: Figur, zeit: number, modus: number) {
   if (f.arme[1].rotation.z > 1) { f.winkt = Math.max(f.winkt ?? 0, 0.12); f.arme[1].rotation.set(0, 0, 0); }
   if (f.winkt !== undefined) { f.winkt -= dt * selten; if (f.winkt <= 0) f.winkt = undefined; }
   n.winkMass += ((f.winkt !== undefined ? 1 : 0) - n.winkMass) * Math.min(1, dt * selten * 9);
-  if (n.winkMass > 0.01 && modus !== 2) {
+  if (n.winkMass > 0.01 && modus !== 2 && ganz < 0.4) {
     const m = n.winkMass * n.winkMass * (3 - 2 * n.winkMass);
     q1.setFromAxisAngle(Z, -0.5).multiply(q2.setFromAxisAngle(X, -Math.PI / 2 - 0.1)); // Oberarm: heben und auswärts drehen
     const ober = q1.clone();
@@ -888,6 +957,7 @@ function schritt(f: Figur, zeit: number, modus: number) {
     }
   }
   let gier = 0, nick = 0;
+  if (ganz > 0.3) p = null; // im Handstand schaut man niemanden an
   if (p) {
     const blickY = tmpE.setFromQuaternion(f.gruppe.getWorldQuaternion(q1), 'YXZ').y;
     const dx = p.x - ort.x, dz = p.z - ort.z, dy = p.y - (ort.y + (modus === 0 ? alt.SITZ + 0.62 * mass : k.info.auge * mass));
@@ -907,7 +977,7 @@ function schritt(f: Figur, zeit: number, modus: number) {
     q1.setFromAxisAngle(Y, n.gier * 0.3).multiply(q2.setFromAxisAngle(X, -n.nick * 0.35)); dreheImModell(n.b.neck_01, n.modell, q1);
     q1.setFromAxisAngle(Y, n.gier * 0.5).multiply(q2.setFromAxisAngle(X, -n.nick * 0.5)); dreheImModell(n.b.Head, n.modell, q1);
   }
-  if (f.boden) fuesse(f, n, dt, modus);
+  if (f.boden) fuesse(f, n, dt, ganz > 0.25 ? 3 : modus);
   if (f.wurf) wurfArme(f, n, f.wurf, dt * selten);
 }
 

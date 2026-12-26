@@ -19,6 +19,7 @@ import { klang, setzeInnen, setzeRaum, tonStart } from './kern/ton';
 import { Nachlass } from './spiel/nachlass';
 import { auftragHier, auftragStand, auftragTat } from './spiel/auftraege';
 import { Kleinigkeiten } from './spiel/kleinigkeiten';
+import { Koennen } from './spiel/koennen';
 import { Geschichte, SEITEN, type Kapselsicht } from './spiel/geschichte';
 import type { Ding } from './spiel/kapsel';
 import { paketName } from './paketname';
@@ -454,8 +455,8 @@ function baueHud() {
     b.onclick = () => { klang.klick(); b.blur(); f(); };
     return b;
   };
-  $('hud-knoepfe').replaceChildren(...(imRundgang() ? [rund(t().karte, 'karte', 'M', () => taste('KeyM'))] : eingabe.touch ? [rund(t().buch, 'journal', 'J', () => taste('KeyJ'))] : []), rund(t().menue, 'menue', 'Esc', () => taste('Escape')));
-  $('sprung').replaceChildren(symbol('sprung'));
+  $('hud-knoepfe').replaceChildren(...(imRundgang() ? [rund(t().karte, 'karte', 'M', () => taste('KeyM'))] : eingabe.touch ? [rund(t().buch, 'journal', 'J', () => taste('KeyJ'))] : []), ...(eingabe.touch ? [] : [rund(l({ de: 'Bewegungen', en: 'Moves' }), 'turnen', 'G', () => taste('KeyG'))]), rund(t().menue, 'menue', 'Esc', () => taste('Escape')));
+  $('sprung').replaceChildren(symbol('sprung')); koennen?.beschrifte();
   $('hud-ziel').onclick = () => { if (spielBereit()) { klang.klick(); zeigeWeg(); } };
 }
 // Meldungen und Tipps stehen am Touchgerät immer unter dem Ziel, egal wie viele Zeilen es hat
@@ -804,11 +805,13 @@ function lift() {
 }
 
 // ---------- Tasten ----------
+let koennen: Koennen | null = null;
 function starteFoto() { if (!gestartet || mini.laeuft) return; foto.starte(); document.body.classList.add('foto-an'); }
 function taste(c: string) {
   if (foto.an) { if (c === 'Escape' || c === 'KeyP') foto.ende(); else if (c === 'Space') foto.ausloesen(); return; }
   if (mini.laeuft) { if (c === 'Escape') mini.abbrechen(); return; }
   if (!spielBereit()) return;
+  if (koennen?.taste(c)) return;
   if (c === 'KeyM') zeigeKarte(sicht);
   if (c === 'KeyJ') zeigeJournal(sicht);
     if (c === 'KeyH') zeigeWeg();
@@ -1002,6 +1005,8 @@ function bild(dt: number) {
   welt!.leben.update(dt, zeit, mitte, welt!.zeigt);
   if (gestartet) welt!.leben.takt.update(dt, zeit, mitte, kamera, stufe, spielBereit() && !mini.laeuft && !gespraech && !kapselSicht, warten, welt!.zeigt);
   klein ??= new Kleinigkeiten(szene, welt!, spieler, kamera, $('hud'), () => [...welt!.leben.personen.map((p) => p.f.gruppe.position), ...bewohner.map((b) => b.pos)], (art, ding, neu) => { auftragTat(art, ding, ortId, neu); zielNeu = 0; hud(); });
+  if (gestartet && !koennen) koennen = new Koennen(szene, physik, spieler, eingabe, welt!, (s) => klein!.blase(s, () => spieler.position.setY(spieler.position.y + 2.05), spieler.figur));
+  koennen?.update(dt, gestartet && spielBereit() && !mini.laeuft && !foto.an, mini.laeuft);
   klein.update(dt, pos, gestartet && spielBereit() && !mini.laeuft); klein.zeichne2d(dt, stand.einst.ruhig);
   welt!.sichtbarkeit(kamera.position, gestartet && !mini.laeuft ? pos.y : undefined);
   // Kleine Dinge, die man von hier nicht sieht oder nicht erkennt, kosten sonst je zwei bis zwanzig Zeichenaufrufe
@@ -1044,7 +1049,7 @@ laden().catch((e) => {
   get spieler() { return spieler; }, get stationen() { return stationen; }, get fortschritt() { return fortschritt; }, get geschichte() { return geschichte; },
   get mini() { return mini; }, get stufe() { return stufe; }, get nahe() { return nahe?.id ?? null; }, get physik() { return physik; }, get info() { return renderer.info.render; },
   get welt() { return welt; }, get nach() { return nach; }, renderer, szene, kamera,
-  get takt() { return welt?.leben.takt; }, get klein() { return klein; }, get kapsel() { return kapsel; }, get bewohner() { return bewohner; },
+  get takt() { return welt?.leben.takt; }, get klein() { return klein; }, get koennen() { return koennen; }, get kapsel() { return kapsel; }, get bewohner() { return bewohner; },
   stand, eingabe, oeffne, starte, reise,
   weg: (p: THREE.Vector3, z: P3) => wegsuche.suche(p, z),
   anhalten: (a: boolean) => { angehalten = a; },

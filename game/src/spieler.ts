@@ -5,13 +5,13 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { Eingabe } from './eingabe';
-import { sitze, SITZ, alsSpieler, ausWahl, baueFigur, bewege, entsorge, figurenNahe, lande, schritte, springe, type Bodentreffer, type Figur } from './welt/figur2';
+import { sitze, SITZ, alsSpieler, ausWahl, baueFigur, bewege, entsorge, figurenNahe, lande, schritte, spiele, springe, tatInfo, type Bodentreffer, type Figur } from './welt/figur2';
 import { hinaus } from './welt/hindernis';
 import { FILTER_KAMERA, SCHMAL } from './welt/bauer';
 import { SICHT } from './welt/sicht';
 import { stand } from './kern/stand';
-import { klang, type Untergrund } from './kern/ton';
-import { BODEN, GALERIE, imDachhof, STADION } from './welt/masse';
+import { klang, laut, type Untergrund } from './kern/ton';
+import { BODEN, GALERIE, imDachhof, KLETTERWAENDE, STADION, type Kletterwand } from './welt/masse';
 import type { P3 } from './spiel/orte';
 
 const RADIUS = 0.32;
@@ -21,7 +21,7 @@ const GEHEN = 3.4;
 const LAUFEN = 7.0;
 /** Tempo und Kamera im freien Spiel: drinnen ruhiger als draußen */
 /** schritt = natürliches Gehen (Taste C, halber Stick, enge Stellen), trab = volle Taste oder voller Stick, lauf = mit Umschalt */
-const FREI = { schritt: 1.4, trabInnen: 3.2, laufInnen: 4.8, trabAussen: 3.5, laufAussen: 6.2, sprung: 5.2, schulter: 0.38, folgt: 0.9, folgtMax: 1.1, abstandInnen: 3.0, abstand: 3.8 };
+const FREI = { schritt: 1.4, trabInnen: 3.2, laufInnen: 4.8, trabAussen: 3.5, laufAussen: 6.2, hocke: 1.15, sprung: 5.8, sprungAussen: 6.5, schulter: 0.38, folgt: 0.9, folgtMax: 1.1, abstandInnen: 3.0, abstand: 3.8 };
 /** Fester Rechenschritt der Bewegung */
 /** Stockwerkshöhe und Stufen je Treppenlauf, wie in welt/innen.ts gebaut */
 const STOCK = 4, STUFEN = 23;
@@ -31,6 +31,8 @@ const GANG = { an: 9, anZug: 5, brems: 13, bremsZug: 6, luft: 7, luftLos: 1.5, d
 const FALL = { hoch: -20, runter: -26, kurz: 0.45 };
 /** Abstand, den die Figur zu anderen Figuren hält */
 const NEBEN = 0.62;
+/** Kapsel in der Hocke: 1,15 m hoch statt 1,64 m, die Füße bleiben, wo sie sind */
+const HOCKE_HALB = 0.255, AUGE = 1.62;
 const wickel = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const KUGEL = 0.17, DREH0 = { x: 0, y: 0, z: 0, w: 1 };
 
@@ -85,7 +87,7 @@ export class Spieler {
     if (g & 1) return true;
     const halb = f.halfExtents ? f.halfExtents.y : f.halfHeight;
     if (halb === undefined) return false;
-    const y = c.translation().y, fuss = this.blickpunkt.y - 1.62;
+    const y = c.translation().y, fuss = this.blickpunkt.y - this.auge;
     return y + halb > fuss + 1.4 && y - halb < fuss + 1.9;
   };
   private sprungMerker = 0;
@@ -95,10 +97,30 @@ export class Spieler {
   private fahrt: { p: THREE.Vector3[]; t: number; dauer: number; n: number } | null = null;
   private davor: P3 = [0, 0, 0];
   /** y = Boden, hoehe = Sitzfläche darüber, n = Blickrichtung */
-  setzeDich(x: number, y: number, z: number, n: number, hoehe: number, beine = hoehe) { const p = this.position; this.davor = [p.x, p.y, p.z]; this.tempo.set(0, 0, 0); this.sitz = { x, y: y + hoehe + 0.03 - SITZ, z, n, hoehe: beine, seit: 0 }; }
+  setzeDich(x: number, y: number, z: number, n: number, hoehe: number, beine = hoehe) { this.beende(); if (this.hocke) this.stelleEin(false); const p = this.position; this.davor = [p.x, p.y, p.z]; this.tempo.set(0, 0, 0); this.sitz = { x, y: y + hoehe + 0.03 - SITZ, z, n, hoehe: beine, seit: 0 }; }
   stehAuf() { if (!this.sitz) return; const a = this.aktAbstand; this.sitz = null; this.versetze(this.davor); this.aktAbstand = a; }
   rutsche(p: THREE.Vector3[], dauer: number) { const a = p[0], b = p[p.length - 1]; this.fahrt = { p, t: 0, dauer, n: Math.atan2(b.x - a.x, b.z - a.z) + Math.PI }; }
   private gesprungen = false;
+  /** Absprungtempo des laufenden Sprungs */
+  private absprungV = FREI.sprung;
+  // ---------- Können ----------
+  /** geduckt: kleiner, langsam, passt unter Tische */
+  hocke = false;
+  private kapselKlein = false;
+  /** Bewegung mit eigenem Weg (Rolle, Rutschen, Rad): seit = Winkel zur Blickrichtung */
+  private aktion: { name: string; t: number; dauer: number; v0: number; v1: number; winkel: number; dreh: boolean; danach?: () => void } | null = null;
+  /** Haltung am Platz (Turnen, Liegen, Tanzen); jeder Schritt beendet sie */
+  private pose: { name: string; seit: number; auf: boolean } | null = null;
+  /** hängt an einer Kletterwand */
+  wand: Kletterwand | null = null;
+  private wandOben = false;
+  private hinauf: { von: THREE.Vector3; nach: THREE.Vector3; t: number } | null = null;
+  /** Augenhöhe, der die Kamera folgt */
+  private auge = AUGE;
+  /** Meldet, was gerade gelungen ist (für Zuschauer:innen und Abzeichen) */
+  beiTat: (name: string) => void = () => {};
+  /** Hände voll (Ball): kein Turnen auf den Händen */
+  haendeVoll = false;
   // feste Schritte: Ort vor und nach dem letzten Schritt, Rest der Zeit, Richtung der Figur
   private rest = 0;
   private ortVor = new THREE.Vector3();
@@ -152,7 +174,7 @@ export class Spieler {
 
   /** Sofort an einen Ort setzen. blick = Drehung der Figur (0 = Norden). */
   versetze([x, y, z]: P3, blick?: number) {
-    this.steig = null; this.sitz = null; this.fahrt = null;
+    this.steig = null; this.sitz = null; this.fahrt = null; this.wand = null; this.hinauf = null; this.aktion = null; this.pose = null; if (this.figur) this.figur.tat = undefined; this.hocke = false; this.kapselHoehe(false);
     const m = { x, y: y + HALBE_HOEHE + RADIUS + 0.03, z };
     this.koerper.setTranslation(m, true);
     this.fallen = 0; this.tempo.set(0, 0, 0); this.rest = 0; this.vVor = 0; this.drehrate = 0;
@@ -160,9 +182,117 @@ export class Spieler {
     this.ortVor.set(x, y + 0.03, z); this.ortNach.copy(this.ortVor); this.ort.copy(this.ortVor);
     if (blick !== undefined) { this.gierwinkel = blick; this.figur.gruppe.rotation.y = blick; }
     this.richtung = this.richtungVor = this.figur.gruppe.rotation.y;
-    this.blickpunkt.set(x, y + 1.62, z); this.nick = this.sturz = 0; this.neigt = this.beugt = 0;
+    this.auge = AUGE; this.blickpunkt.set(x, y + AUGE, z); this.nick = this.sturz = 0; this.neigt = this.beugt = 0;
     this.aktAbstand = 2;
     this.physik.propagateModifiedBodyPositionsToColliders();
+  }
+
+  /** Alles Besondere beenden, zum Beispiel vor einem Gespräch oder Minispiel */
+  beende() {
+    if (this.wand) this.lasseLos(false);
+    this.aktion = null; this.pose = null; this.figur.tat = undefined; if (this.kapselKlein) this.nachKlein();
+  }
+  get beschaeftigt() { return !!(this.sitz || this.fahrt || this.aktion || this.wand || this.hinauf); }
+  get inPose() { return this.pose?.name ?? ''; }
+  private kapselHoehe(klein: boolean) {
+    if (klein === this.kapselKlein) return true;
+    if (!klein) { const p = this.koerper.translation(); if (this.physik.castShape({ x: p.x, y: p.y - HALBE_HOEHE + HOCKE_HALB, z: p.z }, DREH0, { x: 0, y: 1, z: 0 }, new RAPIER.Capsule(HOCKE_HALB, RADIUS - 0.05), 0, 2 * (HALBE_HOEHE - HOCKE_HALB), true, undefined, undefined, this.form, this.koerper)) return false; }
+    this.form.setHalfHeight(klein ? HOCKE_HALB : HALBE_HOEHE); this.form.setTranslationWrtParent({ x: 0, y: klein ? HOCKE_HALB - HALBE_HOEHE : 0, z: 0 });
+    this.physik.propagateModifiedBodyPositionsToColliders(); this.kapselKlein = klein; return true;
+  }
+  /** Taste X: aus dem Lauf rutschen, sonst in die Hocke und wieder hoch */
+  duck() {
+    if (this.sitz || this.fahrt || this.wand || this.hinauf || this.aktion || !this.steuerbar) return;
+    if (!this.hocke && this.amBoden && this.geschwindigkeit > 4.1) { this.rutsch(); return; }
+    this.stelleEin(!this.hocke);
+  }
+  private stelleEin(h: boolean) { this.pose = null; this.hocke = h; if (!h && !this.kapselHoehe(false)) this.hocke = true; else if (h) this.kapselHoehe(true); }
+  private starte(name: string, v0: number, v1: number, o: { rate?: number; winkel?: number; dreh?: boolean; ab?: number; bis?: number; klein?: boolean; danach?: () => void } = {}): boolean {
+    const i = tatInfo(this.figur, name), rate = o.rate ?? 1; if (!i || !this.amBoden || this.sitz || this.fahrt || this.wand || this.hinauf || !this.steuerbar) return false;
+    this.pose = null; if (o.klein) this.kapselHoehe(true);
+    spiele(this.figur, name, { t: o.ab ?? 0, rate, rasch: 16 });
+    this.aktion = { name, t: 0, dauer: ((o.bis ?? i.dauer) - (o.ab ?? 0)) / rate, v0, v1, winkel: o.winkel ?? 0, dreh: !!o.dreh, danach: o.danach }; return true;
+  }
+  rolle() { if (this.aktion || this.haendeVoll) return; if (this.starte('rolle', 3.6, 3, { rate: 1.35, ab: 0.05, bis: 1.32, klein: true, danach: () => this.nachKlein() })) { klang.sprung(); this.beiTat('rolle'); } }
+  /** Nach Rolle und Rutscher: unter einem Tisch bleibt man geduckt */
+  private nachKlein() { if (!this.hocke && !this.kapselHoehe(false)) this.hocke = true; }
+  private rutsch() {
+    if (!this.starte('rutschAn', this.geschwindigkeit + 0.6, 5, { rate: 2.1, klein: true, danach: () => {
+      if (!this.starte('rutscht', 5, 2.2, { bis: 0.55, klein: true, danach: () => { if (!this.starte('rutschAus', 1.8, 1.4, { rate: 1.1, klein: true, danach: () => this.nachKlein() })) this.nachKlein(); } })) this.nachKlein();
+    } })) return;
+    laut.stoff(); this.beiTat('rutschen');
+  }
+  /** Turnen, Gesten und Haltungen aus der Liste in spiel/koennen.ts */
+  mach(name: string, art: 'pose' | 'geste' | 'rad', rate = 1): boolean {
+    if (this.beschaeftigt || !this.steuerbar || !this.amBoden) return false;
+    if (art === 'geste') { if (this.pose) this.pose = null; if (!spiele(this.figur, name, { rate, rasch: 10 })) return false; }
+    else {
+      if (this.hocke) { this.stelleEin(false); if (this.hocke) return false; }
+      if (art === 'rad') { if (!this.starte('rad', 1.5, 1.5, { rate: 1.05, winkel: -Math.PI / 2, bis: 1.5 })) return false; }
+      else {
+        if (!tatInfo(this.figur, name === 'hinlegen' ? 'liegenAuf' : name)) return false;
+        if (name === 'hinlegen') { const l = tatInfo(this.figur, 'liegenAuf')!; spiele(this.figur, 'liegenAuf', { t: l.dauer - 0.05, rate: -1, haelt: true, rasch: 9 }); }
+        else spiele(this.figur, name, { rate, rasch: 9 });
+        this.pose = { name, seit: 0, auf: name === 'hinlegen' || name === 'schlafen' };
+      }
+    }
+    this.beiTat(name); return true;
+  }
+  /** Kletterwand in Reichweite, vor der die Figur steht */
+  private wandHier(): Kletterwand | null {
+    const p = this.position, F = -Math.sin(this.richtung);
+    return KLETTERWAENDE.find((w) => { const d = (p.x - w.x) * w.n; return d > 0 && d < 1.15 && p.z > w.z0 && p.z < w.z1 && Math.abs(p.y - w.y0) < 0.7 && F * w.n < -0.35; }) ?? null;
+  }
+  /** An die Wand greifen; ohne Angabe die, vor der man steht */
+  klettere(w = this.wandHier()): boolean {
+    if (!w || !this.steuerbar || this.sitz || this.fahrt || this.aktion || this.wand || this.haendeVoll || !tatInfo(this.figur, 'klettern')) return false;
+    if (this.hocke) this.stelleEin(false);
+    this.pose = null; this.wand = w; this.wandOben = false; this.tempo.set(0, 0, 0); this.fallen = 0; this.steig = null; spiele(this.figur, 'klettern', { rate: 0, rasch: 10 }); klang.sprung(); this.beiTat('klettern'); return true;
+  }
+  private lasseLos(ab: boolean) {
+    const w = this.wand; if (!w) return; this.wand = null; this.figur.tat = undefined; this.amBoden = false; this.luftzeit = 1; this.gesprungen = ab; this.rest = 0;
+    this.fallen = ab ? 2.2 : 0; this.tempo.set(ab ? w.n * 2.4 : 0, 0, 0); this.regler.disableSnapToGround(); if (ab) { springe(this.figur); klang.sprung(); }
+  }
+  /** Hindernis vor der Figur, auf das sie steigen kann: Tisch, Kasten, Mauer von 0,45 bis 1,35 m, breit genug und oben frei */
+  private hindernis(): THREE.Vector3 | null {
+    if (this.haendeVoll) return null;
+    const p = this.koerper.translation(), fuss = p.y - HALBE_HOEHE - RADIUS, dx = -Math.sin(this.richtung), dz = -Math.cos(this.richtung), ich = this.form, k = this.koerper;
+    let nah = 9; for (const h of [0.3, 0.6, 0.95, 1.2]) { const t = this.physik.castRay(new RAPIER.Ray({ x: p.x, y: fuss + h, z: p.z }, { x: dx, y: 0, z: dz }), RADIUS + 0.6, true, undefined, undefined, ich, k); if (t) nah = Math.min(nah, t.timeOfImpact); }
+    if (nah > 5) return null;
+    const oben = (weit: number, tief: number) => this.physik.castRayAndGetNormal(new RAPIER.Ray({ x: p.x + dx * weit, y: fuss + 1.75, z: p.z + dz * weit }, { x: 0, y: -1, z: 0 }), tief, true, undefined, undefined, ich, k);
+    const t = oben(nah + 0.32, 1.75); if (!t || t.normal.y < 0.9) return null;
+    const hoch = 1.75 - t.timeOfImpact; if (hoch < 0.45 || hoch > 1.35) return null;
+    // Dahinter geht es tief hinunter: Brüstungen und Geländer sind zum Festhalten da
+    const h = oben(nah + 1.1, 3.6); if (!h) return null;
+    const z = new THREE.Vector3(p.x + dx * (nah + 0.32), fuss + hoch + 0.03, p.z + dz * (nah + 0.32)), m = z.y + HALBE_HOEHE + RADIUS;
+    if (this.physik.castShape(p, DREH0, { x: 0, y: 1, z: 0 }, this.kapsel, 0, hoch + 0.05, true, undefined, undefined, ich, k)) return null;
+    if (this.physik.castShape({ x: p.x, y: m + 0.03, z: p.z }, DREH0, { x: dx, y: 0, z: dz }, this.kapsel, 0, nah + 0.32, true, undefined, undefined, ich, k)) return null;
+    return z;
+  }
+  /** Weg, den die Figur selbst nimmt: hinauf aufs Hindernis oder an der Wand. true = dieses Bild ist erledigt */
+  private besonders(dt: number, e: Eingabe, zeit: number): boolean {
+    const g = this.figur.gruppe;
+    if (this.hinauf) {
+      const h = this.hinauf; h.t = Math.min(1, h.t + dt / 0.72); const auf = THREE.MathUtils.smoothstep(h.t, 0.05, 0.62), vor = THREE.MathUtils.smoothstep(h.t, 0.42, 0.95);
+      this.ort.set(h.von.x + (h.nach.x - h.von.x) * vor, h.von.y + (h.nach.y - h.von.y) * auf, h.von.z + (h.nach.z - h.von.z) * vor);
+      if (h.t >= 1) { this.hinauf = null; this.fallen = -1; this.amBoden = true; this.sturz = 0; }
+    } else if (this.wand) {
+      const w = this.wand, vor = this.steuerbar ? e.vor : 0, seite = this.steuerbar ? e.seite : 0, o = this.ort, y0 = w.y0 + 0.12, y1 = w.y1 - 1.75;
+      const zx = w.x + w.n * 0.42, y = o.y + vor * 1.15 * dt, z = THREE.MathUtils.clamp(o.z - seite * w.n * 0.95 * dt, w.z0, w.z1), k = 1 - Math.exp(-dt * 10);
+      if (e.springen && this.steuerbar) { this.lasseLos(true); return false; }
+      if (vor < -0.3 && o.y <= y0 + 0.01) { this.lasseLos(false); return false; }
+      const weg = Math.abs(THREE.MathUtils.clamp(y, y0, y1) - o.y) + Math.abs(z - o.z), hoch = o.y < y0 - 0.02 ? o.y + (y0 - o.y) * k + 0.004 : THREE.MathUtils.clamp(y, y0, y1);
+      o.set(o.x + (zx - o.x) * k, hoch, z); this.richtung = this.richtungVor += wickel((w.n < 0 ? -Math.PI / 2 : Math.PI / 2) - this.richtung) * k;
+      const T = this.figur.tat; if (T) { const vorher = Math.floor(T.t / 0.6); T.t += weg / 0.62; if (Math.floor(T.t / 0.6) !== vorher) klang.schritt('holz', 0.5); }
+      if (!this.wandOben && o.y >= y1 - 0.02) { this.wandOben = true; this.beiTat('oben'); }
+    } else return false;
+    this.geschwindigkeit = 0; this.vVor = 0; this.rest = 0;
+    g.position.copy(this.ort); g.rotation.y = this.richtung; this.figur.koerper.rotation.set(0, 0, 0);
+    this.ortVor.copy(this.ort); this.ortNach.copy(this.ort);
+    this.koerper.setTranslation({ x: this.ort.x, y: this.ort.y + HALBE_HOEHE + RADIUS, z: this.ort.z }, true); this.physik.propagateModifiedBodyPositionsToColliders();
+    bewege(this.figur, this.schritt, 0, zeit, false);
+    if (!this.kameraFrei) this.kameraNachziehen(dt); else SICHT.uSicht.value.w = 0;
+    return true;
   }
 
   get position(): THREE.Vector3 {
@@ -182,8 +312,24 @@ export class Spieler {
     const rechts = new THREE.Vector3(-vor.z, 0, vor.x);
     const wunsch = this.wunsch.set(0, 0, 0);
     if (an) wunsch.addScaledVector(vor, e.vor).addScaledVector(rechts, e.seite);
-    const s = Math.min(1, wunsch.length());
+    let s = Math.min(1, wunsch.length());
     if (s > 0.01) wunsch.normalize();
+    if (!an && (this.aktion || this.pose || this.wand)) this.beende();
+    this.auge += ((this.wand ? 1.5 : this.aktion && this.kapselKlein ? 1.0 : this.hocke ? 1.15 : this.pose ? POSENHOEHE[this.pose.name] ?? 1.5 : AUGE) - this.auge) * (1 - Math.exp(-dt * 6));
+    if (this.besonders(dt, e, zeit)) return;
+    if (this.pose) { // am Platz: erst nach einem Augenblick beendet der nächste Schritt die Haltung
+      const p = this.pose; p.seit += dt;
+      if (p.seit > 0.3 && (s > 0.25 || e.springen)) { this.pose = null; if (p.auf) this.starte('liegenAuf', 0, 0, { rate: 1.9 }); else this.figur.tat = undefined; }
+      else { s = 0; if (p.seit > 0.4 && !this.figur.tat) this.pose = null; }
+    }
+    if (this.aktion && (this.aktion.t += dt) >= this.aktion.dauer) { const a = this.aktion; this.aktion = null; if (a.danach) a.danach(); }
+    const akt = this.aktion;
+    if (akt) { const w = this.richtung + akt.winkel; wunsch.set(-Math.sin(w), 0, -Math.cos(w)); s = akt.v0 + akt.v1 > 0 ? 1 : 0; }
+    // Hocke und Schleichen: die Aufnahme läuft im Tempo des Wegs
+    if (!akt && !this.pose && this.hocke) {
+      const name = this.geschwindigkeit > 0.12 ? 'schleichen' : 'hocke', T = this.figur.tat, i = tatInfo(this.figur, name);
+      if (i && (!T || T.name === 'hocke' || T.name === 'schleichen')) { if (T?.name !== name) spiele(this.figur, name, { rasch: 9 }); this.figur.tat!.rate = name === 'schleichen' ? this.geschwindigkeit / 0.75 : 1; }
+    } else if (!this.hocke && (this.figur.tat?.name === 'hocke' || this.figur.tat?.name === 'schleichen')) this.figur.tat = undefined;
     if (this.sitz && this.sitz.seit > 0.35 && an && (s > 0.25 || e.springen)) this.stehAuf();
     if (this.sitz || this.fahrt) {
       const g = this.figur.gruppe, q = this.sitz, f = this.fahrt; this.geschwindigkeit = 0; this.figur.koerper.rotation.set(0, 0, 0);
@@ -203,9 +349,17 @@ export class Spieler {
     // Dicht neben anderen Figuren wird aus dem Trab ein Gehen
     const trab = THREE.MathUtils.lerp(this.innen ? FREI.trabInnen : FREI.trabAussen, FREI.schritt, this.gedraenge);
     const stufen = e.langsam ? FREI.schritt * s : s <= 0.6 ? FREI.schritt * (s / 0.6) : THREE.MathUtils.lerp(FREI.schritt, trab, THREE.MathUtils.smoothstep(s, 0.6, 0.85));
-    const v = frei ? (e.laufen && !e.langsam ? (this.innen ? FREI.laufInnen : FREI.laufAussen) * s : stufen) : (e.laufen ? LAUFEN : GEHEN) * s * this.tempoFaktor;
+    const v = akt ? THREE.MathUtils.lerp(akt.v0, akt.v1, akt.t / akt.dauer) : this.hocke ? FREI.hocke * s : frei ? (e.laufen && !e.langsam ? (this.innen ? FREI.laufInnen : FREI.laufAussen) * s : stufen) : (e.laufen ? LAUFEN : GEHEN) * s * this.tempoFaktor;
     this.ohneBlick = Math.abs(e.blickX) + Math.abs(e.blickY) > 1e-4 ? 0 : this.ohneBlick + dt;
-    if (e.springen) this.sprungMerker = 0.12;
+    if (e.springen && !akt && !this.pose) {
+      if (this.hocke) this.stelleEin(false); // aus der Hocke zuerst aufstehen
+      else {
+        const w = frei && this.amBoden ? this.wandHier() : null, h = frei && this.amBoden && !w && !this.steig ? this.hindernis() : null;
+        if (w && this.klettere(w)) return;
+        if (h && spiele(this.figur, 'hinauf', { rate: 0.95, rasch: 14 })) { this.hinauf = { von: this.ortNach.clone(), nach: h, t: 0 }; this.tempo.set(0, 0, 0); klang.sprung(); this.beiTat('hinauf'); }
+        else this.sprungMerker = 0.12;
+      }
+    }
 
     // Feste Schritte; bei sehr langen Bildern höchstens fünf, der Rest verfällt
     this.rest += dt;
@@ -223,7 +377,7 @@ export class Spieler {
     g.rotation.y = this.richtungVor + wickel(this.richtung - this.richtungVor) * a;
     this.amTouch = e.touch;
     // Am Touchgerät dreht die Kamera früher und schon im Gehen nach: so reicht ein Daumen zum Spielen
-    if (s > 0.01 && stand.einst.kameraFolgt && !this.kameraFrei && this.ohneBlick > (e.touch ? 0.8 : 0.7) && this.amBoden) {
+    if (s > 0.01 && !akt?.winkel && stand.einst.kameraFolgt && !this.kameraFrei && this.ohneBlick > (e.touch ? 0.8 : 0.7) && this.amBoden) {
       // Kamera dreht sich sanft hinter die Figur, wenn man nicht selbst schaut; in einer Runde zum nächsten Tor
       const z = this.kameraZiel, ab = wickel((z ? Math.atan2(z.x - pos.x, z.z - pos.z) : Math.atan2(wunsch.x, wunsch.z)) + Math.PI - this.gierwinkel), f = z ? 2 : 1;
       if (Math.abs(ab) < 2.5 || z) this.gierwinkel += THREE.MathUtils.clamp(ab * FREI.folgt * f, -FREI.folgtMax * f, FREI.folgtMax * f) * dt * Math.min(1, this.geschwindigkeit / (e.touch ? 1.3 : 2.5)) * (e.touch && !z ? 1.5 : 1);
@@ -254,7 +408,7 @@ export class Spieler {
     // dreht sich zuerst und zieht dann an; kleine Richtungswechsel kosten kein Tempo.
     this.richtungVor = this.richtung;
     let zielV = v;
-    if (s > 0.01) {
+    if (s > 0.01 && !this.aktion?.winkel) {
       const ab = wickel(Math.atan2(wunsch.x, wunsch.z) + Math.PI - this.richtung), betrag = Math.abs(ab);
       const tempoJetzt = Math.hypot(t.x, t.z), rate = THREE.MathUtils.lerp(GANG.drehStand, GANG.drehLauf, THREE.MathUtils.clamp(tempoJetzt / 6, 0, 1));
       const dreh = Math.sign(ab) * Math.min(betrag, Math.min(rate, betrag * 16 + 1.5) * dt);
@@ -273,10 +427,13 @@ export class Spieler {
     this.luftzeit = this.amBoden ? 0 : this.luftzeit + dt;
     this.sprungMerker -= dt;
     if (an && this.sprungMerker > 0 && this.luftzeit < 0.12 && !this.gesprungen) {
-      this.fallen = FREI.sprung; this.sprungMerker = 0; this.gesprungen = true; klang.sprung(); springe(this.figur); this.regler.disableSnapToGround();
+      // draußen höher; aus dem vollen Lauf ein weiter Satz
+      const lauf = Math.hypot(t.x, t.z), weit = lauf > 4.2; this.absprungV = (this.innen ? FREI.sprung : FREI.sprungAussen) + (weit ? 0.25 : 0);
+      if (weit && !this.figur.tat) { spiele(this.figur, 'weitLuft', { haelt: true, rasch: 11 }); this.beiTat('weitsprung'); }
+      this.fallen = this.absprungV; this.sprungMerker = 0; this.gesprungen = true; klang.sprung(); springe(this.figur); this.regler.disableSnapToGround();
     } else if (this.amBoden && this.fallen <= 0) { this.fallen = -1; this.gesprungen = false; this.regler.enableSnapToGround(0.4); }
     else {
-      if (this.gesprungen && !haelt && this.fallen > FREI.sprung * FALL.kurz) this.fallen = FREI.sprung * FALL.kurz;
+      if (this.gesprungen && !haelt && this.fallen > this.absprungV * FALL.kurz) this.fallen = this.absprungV * FALL.kurz;
       this.fallen = Math.max(this.fallen + (this.fallen > 0 ? FALL.hoch : FALL.runter) * dt, -30);
     }
 
@@ -330,7 +487,10 @@ export class Spieler {
     const vorher = this.amBoden;
     this.amBoden = this.regler.computedGrounded();
     if (this.amBoden && !vorher) {
-      if (this.sturz < -2.5) lande(this.figur, (-this.sturz - 2) / 11);
+      if (this.figur.tat?.name === 'weitLuft') this.figur.tat = undefined;
+      // Aus großer Höhe im Lauf: abrollen statt aufschlagen
+      if (this.sturz < -9 && s > 0.3 && !this.hocke) this.rolle();
+      else if (this.sturz < -2.5) lande(this.figur, (-this.sturz - 2) / 11);
       if (this.sturz < -4) { this.nick = Math.min(0.24, -this.sturz * 0.017); klang.schritt(this.untergrund(), 1.8); }
     }
     this.sturz = this.amBoden ? 0 : this.fallen;
@@ -379,7 +539,7 @@ export class Spieler {
   }
 
   private kameraNachziehen(dt: number) {
-    const g = this.figur.gruppe, bp = this.blickpunkt, zx = g.position.x, zy = g.position.y + 1.62, zz = g.position.z;
+    const g = this.figur.gruppe, bp = this.blickpunkt, zx = g.position.x, zy = g.position.y + this.auge, zz = g.position.z;
     // Weich folgen, aber nie weiter als ein kleines Stück zurückhängen
     const folge = 1 - Math.exp(-dt * 15);
     bp.x += (zx - bp.x) * folge; bp.z += (zz - bp.z) * folge;
@@ -439,6 +599,9 @@ export class Spieler {
     bp.addScaledVector(re, -this.seiteAkt);
   }
 }
+
+/** Augenhöhe der Kamera bei Haltungen am Boden */
+const POSENHOEHE: Record<string, number> = { hinlegen: 0.75, schlafen: 0.75, bodensitz: 0.95, liegestuetz: 0.85, situps: 0.75, knien: 1.15, handstand: 1.1 };
 
 /** Fühler der Kamera: Abweichung von der Blickachse (Gier, Neigung) und wie stark ein Treffer zählt (größer = schwächer) */
 const FUEHLER: [number, number, number][] = [[0.2, 0, 1.1], [-0.2, 0, 1.1], [0.42, 0, 1.7], [-0.42, 0, 1.7], [0, -0.16, 1.1]];

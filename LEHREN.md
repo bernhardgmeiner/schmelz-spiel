@@ -36,3 +36,10 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Ein neues Feld in den Fensteroptionen muss auch in den Fensterstapel.
 - Schrift in SVG-Plänen aus der Bildschirmgröße berechnen, nicht aus Karteneinheiten.
 - Vor neuen Schlüsseln in `i18n.ts` nach dem Namen suchen.
+
+## Bewegungen der Spielfigur
+- Neue Bewegung: in `werkzeuge/figuren/koennen.mjs` bauen, in `spiel/koennen.ts` in die Liste eintragen, dann im Bild ansehen. Haltungen, die in Zahlen stimmen, sehen oft falsch aus.
+- Jeden Eintrag der Liste wirklich auslösen und prüfen, ob sich etwas tut. „Hinlegen“ hat keine eigene Bewegung und blieb darum zuerst wirkungslos.
+- Auch in der Stufe „Niedrig“ braucht die Spielfigur den neuen Körper, sonst fehlen fast alle Bewegungen.
+- Zufallsläufe mit allen Manövern nur an Reisepunkten beginnen. Punkte vor Möbeln liegen teils hinter der Wand, dort fällt man durch.
+- Kurze Tipper (Sprung, Ball) merken, bis das nächste Bild sie abholt.

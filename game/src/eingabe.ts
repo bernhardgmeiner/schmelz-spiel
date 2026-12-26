@@ -15,6 +15,8 @@ export class Eingabe {
   halten = false;
   /** wie halten, aber ohne Maustaste: Die dreht in der Uni-Runde den Blick */
   haltenOhneMaus = false;
+  /** Balltaste (F, Ballknopf, linker Abzug) */
+  ballHalten = false;
   blickX = 0;
   blickY = 0;
   zoom = 0;
@@ -35,6 +37,9 @@ export class Eingabe {
   private sprungWunsch = false;
   private knopfHalten = false;
   private sprungKnopf = false;
+  private ballKnopf = false;
+  /** Balltaste seit dem letzten Bild gedrückt: auch ein ganz kurzer Tipp zählt */
+  private ballWunsch = false;
   private padLaufFest = false;
   private padZeit = 0;
   private zeiger = false;
@@ -54,6 +59,7 @@ export class Eingabe {
         if (e.code === 'KeyE' || e.code === 'Enter') { e.preventDefault(); this.beiAktion(); }
         else this.beiTaste(e.code);
         if (e.code === 'Space') this.sprungWunsch = true;
+        if (e.code === 'KeyF') this.ballWunsch = true;
       }
       this.tasten.add(e.code);
       if (e.code.startsWith('Arrow') || e.code.startsWith('Page') || e.code === 'Space') e.preventDefault();
@@ -73,9 +79,10 @@ export class Eingabe {
     };
     knopf('aktion', (an) => { this.knopfHalten = an; if (an) this.beiAktion(); });
     // Die Aufgabe geht schon beim Berühren auf. Ohne das hier träfe der nachgereichte Klick den Knopf, der dann unter dem Finger liegt („Prüfen“).
-    for (const id of ['aktion', 'sprung']) document.getElementById(id)!.addEventListener('touchend', (e) => { if (e.cancelable) e.preventDefault(); });
+    for (const id of ['aktion', 'sprung', 'hocke', 'ballknopf']) document.getElementById(id)!.addEventListener('touchend', (e) => { if (e.cancelable) e.preventDefault(); });
     // mit der Tastatur ausgelöst (Enter oder Leertaste auf dem Knopf)
     document.getElementById('aktion')!.addEventListener('click', (e) => { if (e.detail === 0 && this.aktiv) this.beiAktion(); });
+    knopf('ballknopf', (an) => { this.ballKnopf = an; if (an) this.ballWunsch = true; });
     knopf('sprung', (an) => { this.sprungKnopf = an; if (an) this.sprungWunsch = true; });
   }
 
@@ -146,13 +153,13 @@ export class Eingabe {
   loslassen() {
     this.tasten.clear();
     this.stickWeg();
-    this.ziehen = this.zweiter = null; this.zeiger = this.knopfHalten = this.sprungWunsch = this.sprungKnopf = this.padLaufFest = false;
+    this.ziehen = this.zweiter = null; this.zeiger = this.knopfHalten = this.sprungWunsch = this.sprungKnopf = this.ballKnopf = this.padLaufFest = false;
     if (document.pointerLockElement) document.exitPointerLock();
   }
 
   /** Gamepad: linker Stick geht (halber Ausschlag = langsam), rechter schaut, A springt, X handelt, B oder RT läuft,
-   *  Druck auf den linken Stick läuft bis zum Loslassen, Y öffnet das Kapselbuch, Start das Menü, Back die Karte. */
-  private gamepad(): { x: number; y: number; lauf: boolean; hold: boolean; sprung: boolean } {
+   *  Druck auf den linken Stick läuft bis zum Loslassen, LB duckt, RB rollt, LT ist die Balltaste, das Steuerkreuz winkt, tanzt, jubelt und holt den Ball, Y öffnet das Kapselbuch, Start das Menü, Back die Karte. */
+  private gamepad(): { x: number; y: number; lauf: boolean; hold: boolean; sprung: boolean; ball?: boolean } {
     const jetzt = performance.now(), dt = Math.min(0.1, (jetzt - (this.padZeit || jetzt)) / 1000); this.padZeit = jetzt;
     const alle = navigator.getGamepads?.() ?? [], g = alle.find((p) => p && p.connected && p.mapping === 'standard') ?? alle.find((p) => p && p.connected && p.axes.length >= 4 && p.buttons.length >= 10);
     if (!g) { this.padLaufFest = false; return { x: 0, y: 0, lauf: false, hold: false, sprung: false }; }
@@ -168,13 +175,16 @@ export class Eingabe {
       if (neu(0)) this.sprungWunsch = true;
       if (neu(2)) this.beiAktion();
       if (neu(3)) this.beiTaste('KeyJ');
+      if (neu(4)) this.beiTaste('KeyX');
+      if (neu(5)) this.beiTaste('KeyV');
+      [12, 13, 14, 15].forEach((k, i) => { if (neu(k)) this.beiTaste(['Digit1', 'Digit6', 'Digit4', 'KeyB'][i]); });
       if (neu(8)) this.beiTaste('KeyM');
       if (neu(9)) this.beiTaste('Escape');
       if (neu(10)) this.padLaufFest = !this.padLaufFest;
     }
     if (!x && !y) this.padLaufFest = false;
     this.pad = g.buttons.map((b) => b.pressed);
-    return { x, y, lauf: knopf(1) || (g.buttons[7]?.value ?? 0) > 0.35 || this.padLaufFest, hold: knopf(2), sprung: knopf(0) };
+    return { x, y, lauf: knopf(1) || (g.buttons[7]?.value ?? 0) > 0.35 || this.padLaufFest, hold: knopf(2), sprung: knopf(0), ball: (g.buttons[6]?.value ?? 0) > 0.35 };
   }
 
   /** Einmal pro Bild aufrufen. */
@@ -193,13 +203,14 @@ export class Eingabe {
     this.springen = an && this.sprungWunsch;
     this.haltenOhneMaus = an && (k('KeyE', 'Space', 'Enter') || this.knopfHalten || pad.hold);
     this.sprungHalten = an && (k('Space') || this.sprungKnopf || pad.sprung);
+    this.ballHalten = an && (k('KeyF') || this.ballKnopf || this.ballWunsch || !!pad.ball);
     this.halten = an && (k('KeyE', 'Space', 'Enter') || this.knopfHalten || pad.hold || this.zeiger);
     // Umsehen nur mit Tastatur: Q und R drehen, Bild auf und Bild ab neigen
     const jetzt = performance.now(), dt = Math.min(0.05, (jetzt - (this.blickZeit || jetzt)) / 1000); this.blickZeit = jetzt;
     this.sX += ((k('KeyR') ? 1 : 0) - (k('KeyQ') ? 1 : 0)) * 2.2 * dt; this.sY += ((k('PageDown') ? 1 : 0) - (k('PageUp') ? 1 : 0)) * 1.3 * dt;
     this.blickX = an ? this.sX : 0; this.blickY = an ? this.sY : 0; this.zoom = an ? this.sZoom : 0;
     this.sX = this.sY = this.sZoom = 0;
-    this.sprungWunsch = false;
+    this.sprungWunsch = this.ballWunsch = false;
   }
 }
 

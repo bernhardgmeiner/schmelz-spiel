@@ -9,7 +9,7 @@
 | [AUFGABEN-ANLEITUNG.md](AUFGABEN-ANLEITUNG.md) | wie Lehrkräfte ihr eigenes Material ins Spiel bringen, dahinter die Tabelle |
 | [HANDOFF.md](HANDOFF.md) | Ausgangslage und 3D-Modell |
 
-## Stand: Version 3.1
+## Stand: Version 3.6
 
 **„Sieben Seiten“** (Start ohne Paket): Auf dem Schuldach steht seit 1973 eine Zeitkapsel, die 1998 geöffnet hätte werden sollen. Aus dem Kapselbuch fehlen sieben Seiten. Wer die Stationen löst und mit den Leuten im Haus redet, setzt das Buch wieder zusammen und erfährt, warum.
 
@@ -20,6 +20,7 @@
 - Menschen verschiedenen Alters mit Skelett und aufgenommenen Bewegungen; Geschlecht und Alter der eigenen Figur wählt man vor dem ersten Start, alles Weitere im Figureneditor
 - Sportplätze neben der Schule nach echten Aufnahmen gestaltet
 - 38 Aufgaben aus vielen Fächern, dazu eigenes Material der Lehrkräfte als Quest: einfügen, benennen, als Link, QR-Code oder Datei weitergeben (ohne Konto, ohne Server)
+- Die Spielfigur kann springen (auch weit), sich ducken und schleichen, rutschen, rollen, auf Tische, Kästen und Mauern steigen, an Boulderwand und Sprossenwand klettern, turnen, tanzen und gestikulieren; dazu ein Ball zum Prellen, Werfen, Zuspielen und Schießen. Übersicht im Spiel mit Taste G oder dem Männchen-Knopf
 - 3 Minispiele: Freiwürfe, Uni-Runde, Klavier-Echo
 - 12 Fundstücke, 12 Wissenstafeln mit Lexikon
 - Karte mit Schnellreise, Kapselbuch, Wegweiser auf Wunsch (Taste H), Figureneditor, Fotomodus, Tages- und Jahreszeiten
@@ -56,6 +57,7 @@ game/
   public/daten/umgebung.json, boden.jpg  Häuser, Wege, Bäume und Boden aus offenen Karten (`tools/karte.mjs`)
   public/stoffe/                Materialien (`werkzeuge/material/packe.cjs`)
   public/figuren/               Körper, Frisuren, Bewegungen (`werkzeuge/figuren/alle.sh`, braucht Blender)
+  public/figuren/koennen.glb    Bewegungen nur für die Spielfigur (`node werkzeuge/figuren/koennen.mjs`)
   public/licht/                 vorberechnetes Raumlicht (`npm run licht`, nach Umbauten im Haus neu rechnen)
   src/main.ts                   Start, Schleife, Verbindung aller Teile
   src/welt/                     Gebäude, Räume, Umgebung, Himmel, Figuren

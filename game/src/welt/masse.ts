@@ -19,6 +19,12 @@ export const FREIWURF_Z = 80.6 - 4.225;
 export const DACH_Y = OG2;
 /** Laufbahn der Universität Schmelz */
 export const STADION = { x: -12, r: 42, gerade: 90, zN: -80, zS: -170 };
+/** Wände zum Hinaufklettern: Ebene x, von z0 bis z1, unten y0 (Stand), oben y1; n = Seite, auf der man hängt */
+export interface Kletterwand { art: string; x: number; z0: number; z1: number; y0: number; y1: number; n: 1 | -1 }
+export const KLETTERWAENDE: Kletterwand[] = [
+  { art: 'kletterwand', x: -34.19, z0: 36.95, z1: 43.55, y0: 0.28, y1: 4.17, n: -1 },
+  ...[63, 65.2, 74, 76.2].flatMap((z) => ([1, -1] as const).map((s) => ({ art: 'sprossenwand', x: s * 9.435, z0: z - 0.95, z1: z + 0.95, y0: 0.3, y1: 3.6, n: -s as 1 | -1 }))),
+];
 export const HARTPLATZ = { x: -80.9, z: 33.55, b: 35.2, l: 65.3 };
 
 /** 0 = Erdgeschoß, 1 = 1. Stock, 2 = 2. Stock und Dachgarten */

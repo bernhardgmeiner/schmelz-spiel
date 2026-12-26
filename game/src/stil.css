@@ -742,3 +742,32 @@ body:is(.im-gespraech, .an-der-kapsel) #meldungen { visibility: hidden; }
   .plan { height: auto; max-height: calc(100dvh - 8rem); }
   .fenster-titel { font-size: 1.15rem; }
 }
+
+/* ---------- Können: Knöpfe und Tafel ---------- */
+.griff { display: none; place-items: center; position: fixed; z-index: 5; width: 54px; height: 54px; padding: 0; border: 0; border-radius: 50%; background: rgba(12, 20, 30, .5); color: #fff; touch-action: none; cursor: pointer; }
+.griff.aktiv { background: var(--orange); color: var(--tinte); }
+.touch:not(.im-start) .griff { display: grid; }
+.touch:not(.im-start) #ballknopf:not(.an) { display: none; }
+#hocke, #ballknopf, .touch #mehr { left: var(--gl); bottom: calc(var(--gu) + var(--aktion-hoehe, 62px) + var(--unten)); }
+#hocke { --gl: calc(90px + var(--links)); --gu: 40px; }
+.touch #mehr { --gl: calc(22px + var(--links)); --gu: 110px; }
+#ballknopf { --gl: calc(90px + var(--links)); --gu: 106px; }
+.touch.stick-links .griff { left: auto; right: var(--gl); }
+.im-start .griff, .fenster-offen .griff, .im-gespraech .griff, .minispiel .griff, .foto-an .griff, body:has(.seitlich) .griff { display: none !important; }
+#koennen { position: fixed; z-index: 30; left: calc(16px + var(--links)); top: calc(16px + var(--oben)); bottom: calc(16px + var(--unten)); width: min(25rem, 100vw - 32px); overflow: auto; overscroll-behavior: contain; padding: .9rem 1.1rem 1.1rem; border-radius: 14px; background: var(--papier); color: var(--tinte); box-shadow: var(--schatten); }
+#koennen[hidden] { display: none; }
+.koennen-kopf { display: flex; align-items: center; justify-content: space-between; font: 700 1.25rem var(--titel); }
+#koennen h3 { margin: .9rem 0 .4rem; font: 700 1rem var(--titel); }
+.koennen-liste { display: flex; flex-wrap: wrap; gap: .4rem; }
+#koennen button { display: inline-flex; align-items: center; gap: .45em; min-height: 2.75rem; padding: .35em .8em; border: 1px solid rgba(15, 32, 48, .35); border-radius: 9px; background: #fff; color: inherit; font: inherit; font-size: 1rem; cursor: pointer; }
+#koennen button:hover { background: var(--papier2); }
+#koennen kbd { min-width: 1.5em; height: 1.5em; font-size: .8rem; }
+.touch #koennen kbd { display: none; }
+#koennen .koennen-zu { width: 2.75rem; justify-content: center; padding: 0; border: 0; background: none; }
+#koennen ul { margin: 1rem 0 0; padding-left: 1.1rem; font-size: .95rem; line-height: 1.4; }
+.koennen-offen #stick, .koennen-offen .griff, .koennen-offen #sprung, .koennen-offen #aktion { visibility: hidden; }
+@media (max-height: 480px) {
+  #hocke { --gl: calc(84px + var(--links)); --gu: 34px; }
+  .touch #mehr { --gl: calc(148px + var(--links)); --gu: 34px; }
+  #ballknopf { --gl: calc(22px + var(--links)); --gu: 98px; }
+}

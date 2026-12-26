@@ -169,11 +169,11 @@ export function liesSpielDatei(text: string, paket: string, aufgaben: Aufgabe[])
     else if (Object.hasOwn(fe, a.id) && ganz(fe[a.id])) m.fehler[a.id] = ganz(fe[a.id]);
   }
   s.siegel = menge(r.siegel, RAEUME); s.gesprochen = menge(r.gesprochen, LEUTE); s.spuren = menge(r.spuren, RAEUME); s.besucht = menge(r.besucht, [...BESUCHT, ...BESUCHT_NEU]);
-  s.fund = menge(r.fund, FUND); s.tafeln = menge(r.tafeln, TAFEL); s.gespielt = menge(r.gespielt, SPIELE); s.auftraege = menge(r.auftraege, AUFTRAG);
+  s.fund = menge(r.fund, FUND); s.tafeln = menge(r.tafeln, TAFEL); s.gespielt = menge(r.gespielt, [...SPIELE, 'takt']); s.auftraege = menge(r.auftraege, AUFTRAG);
   s.stufe = leseStufe(r.stufe); s.kapsel = r.kapsel === true; s.wende = r.wende === true;
   s.entscheidung = WEGE.find((w) => w === r.entscheidung) ?? ''; s.beitrag = BEITRAG.find((b) => b === r.beitrag) ?? ''; s.finale = Math.min(9, ganz(r.finale));
   s.best = {};
-  for (const k of SPIELE) { const w = objekt(r.best)[k]; if (typeof w === 'number' && w > 0 && w < 10000) s.best[k] = w; }
+  for (const k of [...SPIELE, 'takt']) { const w = objekt(r.best)[k]; if (typeof w === 'number' && w > 0 && w < 10000) s.best[k] = w; }
   if (Array.isArray(r.ort) && r.ort.length === 4 && r.ort.every((x) => Number.isFinite(x) && Math.abs(x as number) < 400)) s.ort = r.ort as SpielStand['ort'];
   const figur = Object.entries(objekt(r.figur)).filter(([k, v]) => (Object.hasOwn(FARBEN, k) ? Number.isInteger(v) && (v as number) >= 0 && (v as number) < FARBEN[k]
     : k === 'frisur' ? FRISUREN.includes(v as string) : k === 'koerper' ? KOERPER.includes(v as string) : ['ohne', 'gefragt', 'selbst'].includes(k) && typeof v === 'boolean'));

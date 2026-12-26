@@ -445,7 +445,7 @@ export function belege<T extends THREE.MeshBasicMaterial | THREE.MeshLambertMate
           li+=uSonneF*sonnenfleck(vWP,nr);
           outgoingLight=diffuseColor.rgb*li*mix(1.,ao,.92) ${lambert ? '+totalEmissiveRadiance' : ''};
           #ifdef SPIEGEL
-          { vec3 V=normalize(vWP-cameraPosition); vec3 nn=normalize(mix(normalize(vWN),nr,.35)); float nv=clamp(-dot(V,nn),0.,1.);
+          { vec3 V=normalize(vWP-cameraPosition); vec3 nn=normalize(mix(normalize(vWN),nr,vWN.y>.9?.1:.35)); /* Lack füllt die Fugen: Am Boden folgt das Spiegelbild der Maserung kaum, sonst franst es aus */ float nv=clamp(-dot(V,nn),0.,1.);
             float gl=gTex.a;
             #ifdef SPUREN
             if(vWN.y>.9) gl*=mix(1.,mix(1.12,.96,smoothstep(.62,.92,ao)),uSpuren.x); // wo man geht, ist der Boden matter als am Rand

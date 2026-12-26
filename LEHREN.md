@@ -117,3 +117,9 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Gelieferte Normalen und Gewichte sind auf acht Bit gerundet. `computeVertexNormals` auf so einem Feld ergibt null, also schwarz: zuerst das Merkmal löschen, dann rechnen.
 - Stoff, der auf anderem Stoff liegt (Kopftuch), braucht dieselben Gelenkgewichte wie die Lage darunter. Sonst steht er ab, sobald sich der Arm bewegt.
 - Bodenlagen draußen liegen höchstens 2 cm über null. Gegen Flimmern hilft der Tiefenversatz, nicht die Höhe: Sonst stecken Bälle im Boden.
+
+## Turnen im Takt (3.17)
+- Gemeinsame Bewegungen laufen über eine Uhr: `takt.vorgabe` gibt Name und Zeit vor, alle Figuren setzen `tat.t` mit `rate: 0` selbst. Eigene Uhren laufen auseinander.
+- Rucksack abnehmen heißt nur `setDrawRange`: Seine Flächen stehen im gemeinsamen Netz hinter denen des Körpers (`legeSackAb`).
+- Ein neuer Bestwert braucht drei Stellen: Code (hinten anhängen, die Bitfolge davor bleibt gleich), Datei und Abzeichen. `SPIELE` in `mitnehmen.ts` nie verlängern, sonst sind alte Codes unlesbar.
+- Lack füllt die Fugen: Am Boden folgt die Spiegelung der Maserung nur zu 10 Prozent, sonst franst sie aus.

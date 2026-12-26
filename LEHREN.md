@@ -104,3 +104,10 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Im Schatten draußen kommt das Himmelslicht nicht von überall gleich: Ohne Richtung wirken Gesichter flach und dunstig (`form` in `haut.ts`).
 - Teilchen, die von weitem gut aussehen (Atem), werden in der Nahaufnahme zu Kugeln. Rauschen im Teilchen macht Schwaden daraus.
 - Wer die Kamera näher holt, muss auch den Hintergrund aus dieser Nähe prüfen.
+
+## Bücher, Böden, Ausblicke (3.15)
+- Kleinteile in großer Zahl (Bücher) nie einzeln in den `Bauer` geben: `buecher()` sammelt ein ganzes Regal, `stelleBuecher` reiht es als ein Netz ein. Titel und Signaturschild druckt der Stoff `buch` im Shader.
+- Neue Teile von `stoffLesen`, die nur drinnen vorkommen, hinter `#ifdef SPIEGEL` stellen. Sonst muss jedes Programm im Freien sie mit übersetzen, und der Start wird messbar länger.
+- Fensterblicke dürfen hell sein, brauchen aber dunkle Stellen: Fenster, Dächer und Kamine der Häuser geben ihnen Tiefe.
+- Linoleum liegt in Bahnen. Die Schweißnähte machen aus einer beigen Fläche einen Boden.
+- Bodenlagen: Wer unter etwas anderem enden soll, bekommt die kleinere Ebene, nicht ein kürzeres Rechteck.

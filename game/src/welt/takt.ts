@@ -28,7 +28,7 @@ export interface Platz {
   /** Weg aus der Klassentür hierher: der erste Punkt liegt im Raum dahinter */
   weg: [number, number][] | null; wer: Statist | null; wert: number;
 }
-interface Statist { f: Figur; erw: boolean; nr: number; platz: Platz | null; blick: THREE.Vector3; uhr: number; frisch: number; gang: { i: number; heim: boolean } | null; phase: number }
+interface Statist { f: Figur; erw: boolean; nr: number; platz: Platz | null; blick: THREE.Vector3; uhr: number; frisch: number; gang: { i: number; heim: boolean } | null; phase: number; v?: number }
 interface Ballspiel { a: Platz; b: Platz; netz: THREE.Mesh; wurf: [Wurf, Wurf]; t: number; hat: 0 | 1; geprallt: boolean; ort: THREE.Vector3 }
 
 const S = Math.PI, W = S / 2, O = -S / 2, KOPF = 1.45, HALTEN = 1.15, FLUG = 0.64;
@@ -207,7 +207,7 @@ export class Takt {
     return false;
   }
   private setze(s: Statist, p: Platz) {
-    s.platz = p; p.wer = s; s.gang = null; s.frisch = 45; s.f.blick = undefined; rede(s.f, false); if (p.tun === 'lehrt') p.gruppe.uhr = 0.6;
+    s.platz = p; p.wer = s; s.gang = null; s.v = 0; s.frisch = 45; s.f.blick = undefined; rede(s.f, false); if (p.tun === 'lehrt') p.gruppe.uhr = 0.6;
     s.f.gruppe.position.set(p.x, p.sitz ? p.y + p.sitz - SITZ : p.y, p.z); s.f.gruppe.rotation.y = p.n;
     haltung(s.f, p.sitz || p.tun === 'ball' || p.tun === 'lehrt' ? 'stehen' : (['arme', 'stehen', 'handy', 'flasche', 'stehen'] as const)[(p.rang * 2 + s.nr) % 5]);
   }
@@ -270,12 +270,16 @@ export class Takt {
     const o = s.f.gruppe.position, w = p.weg!, ziel = g.i >= w.length ? null : w[g.i], versatz = ((s.nr % 3) - 1) * 0.18, zx = ziel ? ziel[0] : p.x, zz = ziel ? ziel[1] + (g.i > 0 && g.i < 3 ? versatz : 0) : p.z;
     const dx = zx - o.x, dz = zz - o.z, d = Math.hypot(dx, dz) || 1e-6, sx = pos.x - o.x, sz = pos.z - o.z;
     const imWeg = Math.hypot(sx, sz) < 1.1 && sx * dx + sz * dz > 0 && Math.abs(pos.y - p.y) < 1.5; // die Spieler:in steht davor: warten
-    const schritt = imWeg ? 0 : Math.min(d, (1.15 + (s.nr % 4) * 0.06) * dt); o.x += (dx / d) * schritt; o.z += (dz / d) * schritt; s.phase += schritt * 4.4;
-    const w0 = Math.atan2(dx, dz) + S - s.f.gruppe.rotation.y, dreh = Math.atan2(Math.sin(w0), Math.cos(w0)); if (!imWeg) s.f.gruppe.rotation.y += dreh * Math.min(1, dt * 6);
+    const w0 = Math.atan2(dx, dz) + S - s.f.gruppe.rotation.y, dreh = Math.atan2(Math.sin(w0), Math.cos(w0));
+    // antreten, in Kurven langsamer, vor dem Platz ausrollen
+    const flott = (1.15 + (s.nr % 4) * 0.06) * THREE.MathUtils.clamp(1.2 - Math.abs(dreh) * 0.6, 0.15, 1), wunsch = imWeg ? 0 : ziel ? flott : Math.min(flott, Math.sqrt(2 * 0.9 * d) + 0.08);
+    s.v = (s.v ?? 0) + THREE.MathUtils.clamp(wunsch - (s.v ?? 0), -3 * dt, 1.6 * dt);
+    const schritt = Math.min(d, s.v * dt); o.x += (dx / d) * schritt; o.z += (dz / d) * schritt; s.phase += schritt * 4.4;
+    if (!imWeg) s.f.gruppe.rotation.y += Math.sign(dreh) * Math.min(Math.abs(dreh), 3.2 * dt, Math.abs(dreh) * 6 * dt + 0.15 * dt);
     s.f.blick = null; bewege(s.f, s.phase, schritt > 0 ? 0.8 : 0, zeit);
-    if (d < 0.12) {
+    if (d < (ziel ? 0.12 : 0.02)) {
       if (g.heim) { if (g.i > 0) g.i--; } // drinnen angekommen: verteile() holt sie weg, sobald niemand hinschaut
-      else if (++g.i > w.length) { s.gang = null; s.f.blick = undefined; }
+      else if (++g.i > w.length) { s.gang = null; s.v = 0; s.f.blick = undefined; }
     }
   }
 

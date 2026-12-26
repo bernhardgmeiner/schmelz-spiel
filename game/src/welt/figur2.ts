@@ -70,7 +70,7 @@ interface Neu {
   /** Mimik: Lächeln und Brauen (0 bis 1), dazu die Flasche in der Hand */
   mimik?: { lach: number; braue: number; ruhe: Record<string, THREE.Vector3> }; flasche?: { netz: THREE.Mesh; durst: number; zug: number };
   k: Koerper; stil?: Stil; pendel?: Pendel[]; sitzend?: Sitzend; modell: THREE.Group; nah: THREE.SkinnedMesh[]; fern: THREE.SkinnedMesh[]; mixer: THREE.AnimationMixer; akt: Record<string, THREE.AnimationAction>; gew: Record<string, number>; zeiten: Record<string, number>;
-  b: Record<string, THREE.Bone>; zeit: number; ort: THREE.Vector3; tempo: number; takt: number; abstand: number; gesehen: number; istFern: boolean; gier: number; nick: number; winkMass: number; bild: number;
+  b: Record<string, THREE.Bone>; zeit: number; ort: THREE.Vector3; tempo: number; takt: number; abstand: number; gesehen: number; istFern: boolean; gier: number; nick: number; dreh?: number; drehAlt?: number; winkMass: number; bild: number;
   blinzel: number; /** Blickrichtung der Augen gegenüber dem Kopf */ augeG: number; augeN: number; takt0: number; lider: THREE.Mesh[]; mund: THREE.Mesh | null; sitzQ: Record<string, { basis: THREE.Quaternion; zuletzt: THREE.Quaternion }>;
   /** Sitzhöhe des Modells (weich nachgeführt) und Absenkung des Beckens durch die Fußstellung */
   sitzAkt: number; ikY: number; wechsel: number; fuss: [Fuss, Fuss] | null;
@@ -1162,6 +1162,11 @@ function schritt(f: Figur, zeit: number, modus: number) {
     const dx = p.x - ort.x, dz = p.z - ort.z, dy = p.y - (ort.y + (modus === 0 ? alt.SITZ + 0.62 * mass : k.info.auge * mass));
     const w = Math.atan2(dx, dz) + Math.PI - blickY - f.koerper.rotation.y, rel = Math.atan2(Math.sin(w), Math.cos(w));
     if (Math.abs(rel) < 1.75) { gier = THREE.MathUtils.clamp(rel, -1.15, 1.15); nick = THREE.MathUtils.clamp(Math.atan2(dy, Math.hypot(dx, dz)), -0.45, 0.4); }
+  }
+  { // beim Abbiegen und Umdrehen gehen Augen und Kopf dem Körper voraus
+    const jetzt = f.gruppe.rotation.y, w = jetzt - (n.drehAlt ?? jetzt), d = Math.atan2(Math.sin(w), Math.cos(w)), zeitschritt = Math.max(dt * selten, 0.004); n.drehAlt = jetzt;
+    const rate = Math.abs(d) > 0.8 || modus !== 1 ? 0 : THREE.MathUtils.clamp(d / zeitschritt, -4, 4); n.dreh = (n.dreh ?? 0) + (rate - (n.dreh ?? 0)) * Math.min(1, dt * selten * 7);
+    if (!p) gier += THREE.MathUtils.clamp(n.dreh * 0.3, -0.6, 0.6);
   }
   gier += f.kopf.rotation.y; // alte Aufrufer drehen den Kopf direkt
   { // der Kopf steht nie ganz still; beim Reden nickt er leicht

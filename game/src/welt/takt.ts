@@ -313,7 +313,11 @@ export class Takt {
     s.f.blick = null; s.f.ruhe = 'stehen'; if (s.f.gruppe.visible) bewege(s.f, 0, 0.8, zeit);
   }
   /** Das Übungsprogramm: Wer dran ist, macht die Übung in eigenem Tempo, dazwischen verschnaufen */
+  /** Turnt die Spieler:in mit, geben Name und Zeit der Übung den Takt für alle vor. Ohne Namen wird verschnauft. */
+  vorgabe: { name: string; t: number } | null = null;
   private uebe(s: Statist, p: Platz, dt: number, zeit: number) {
+    const V = this.vorgabe;
+    if (V) { const f = s.f; if (V.name) { if (f.tat?.name !== V.name) spiele(f, V.name, { rate: 0, rasch: 7 }); f.tat!.t = Math.max(0, V.t - 0.02 - (s.nr % 3) * 0.022); f.blick = null; } else { f.tat = undefined; this.schaue(s, p, dt, true); } bewege(f, 0, 0, zeit); s.dauer = PROGRAMMZEIT - 2; return; }
     s.dauer += dt; let t = s.dauer % PROGRAMMZEIT, i = 0; while (t > PROGRAMM[i][1]) t -= PROGRAMM[i++][1];
     const f = s.f, name = PROGRAMM[i][0], eigen = 0.93 + (s.nr % 5) * 0.035;
     if (name) { if (f.tat?.name !== name && !(t > 1 && name === 'dehnen')) spiele(f, name, { rate: eigen, rasch: 7, t: (s.nr % 3) * 0.05 }); f.blick = null; }

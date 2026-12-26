@@ -587,6 +587,22 @@ function* mache(f: Figur, k: Koerper): Generator<void, void> {
   schritt(f, 0, 0.0001);
 }
 
+/** Rucksack abnehmen: Im Netz der Figur stehen seine Flächen hinter denen des Körpers, dort endet dann das Zeichnen.
+ *  Gibt ihn als eigenes Netz zurück, das aufrecht auf seinem Boden steht. Mit an = true kommt er wieder auf den Rücken. */
+export function legeSackAb(f: Figur, an = false): THREE.Mesh | null {
+  const n = f.neu; if (!n || f.opt.rucksack === undefined) return null;
+  const nah = n.k.nah.index!.count, fern = n.k.fern.index!.count;
+  for (const k of [n.kleid, n.warmesKleid]) if (k) { k[0]!.setDrawRange(0, an ? Infinity : nah); k[1]!.setDrawRange(0, an ? Infinity : fern); }
+  if (an) return null;
+  const g = n.kleid[0]!, i = g.index!, eigen = new THREE.BufferGeometry(), kiste = new THREE.Box3(), v = new THREE.Vector3(), p = g.getAttribute('position');
+  for (const name of Object.keys(g.attributes)) if (!name.startsWith('skin')) eigen.setAttribute(name, g.attributes[name]);
+  eigen.setIndex(Array.from(i.array.slice(nah, i.count))); for (let j = nah; j < i.count; j++) kiste.expandByPoint(v.fromBufferAttribute(p, i.getX(j)).applyMatrix4(n.k.leib.raum));
+  if (kiste.isEmpty()) return null;
+  eigen.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
+  const netz = new THREE.Mesh(eigen, n.nah[0].material), halt = new THREE.Mesh(); netz.castShadow = true; netz.matrixAutoUpdate = false;
+  netz.matrix.makeTranslation(-(kiste.min.x + kiste.max.x) / 2, -kiste.min.y, -(kiste.min.z + kiste.max.z) / 2).multiply(n.k.leib.raum); halt.add(netz); return halt;
+}
+
 const WINTER = jahreszeit() === 'winter';
 /** Im Winter tragen draußen alle Jacke, Schal und manche eine Haube; an der Haustür kommt das weg. */
 function kleide(n: Neu, warm: boolean) {

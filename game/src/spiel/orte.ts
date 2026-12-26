@@ -1,7 +1,7 @@
 // Orte der Spielwelt: Bereiche, Stationsplätze, Figuren, Schnellreise, Fundstücke.
 // Koordinaten: x+ = Osten, z+ = Süden, y = oben.
 
-import { ATRIUM, BODEN, DACH_Y, FREIWURF_Z, GALERIE, GRUBE, imHaus, LOCH, OG2, STADION, stockwerk } from '../welt/masse';
+import { ATRIUM, BODEN, DACH_Y, FREIE_MATTE, FREIWURF_Z, GALERIE, GRUBE, imHaus, LOCH, OG2, STADION, stockwerk } from '../welt/masse';
 import type { FigurOpt } from '../welt/figur';
 
 export type P3 = [x: number, y: number, z: number];
@@ -107,6 +107,7 @@ export const PUNKTE = {
   klavier: [-16.74, BODEN, 31.7] as P3,
   freiwurf: [0, BODEN, FREIWURF_Z - 0.6] as P3,
   lauf: [STADION.x + 36.6, 0, STADION.zN - 4.5] as P3,
+  takt: [FREIE_MATTE[0], BODEN, FREIE_MATTE[1]] as P3,
   kapsel: [0, DACH_Y, 14.4] as P3,
 };
 

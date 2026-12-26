@@ -30,7 +30,7 @@ const IM_HAUS = [2, 5, 6, 7, 9];
 export const RUHEND: [number, number, number, number, boolean][] = [
   // Sitzplätze auf den Atriumstufen: vorn an der Stufenkante, damit die Unterschenkel davor hängen. y ist bei Sitzenden die Sitzfläche.
   [-6.42, GRUBE + 0.71, 17.6, -Math.PI / 2, true], [-6.42, GRUBE + 0.71, 18.4, -Math.PI / 2 - 0.25, true], [6.42, GRUBE + 0.71, 20.4, Math.PI / 2, true], [1.8, GRUBE + 0.71, 28.92, 0, true], [2.53, GRUBE + 0.71, 28.93, 0.3, true], [-9.6, BODEN, 21, -Math.PI / 2, false],
-  [-10.4, 0.5, -12.1, 0, true], [9.95, BODEN, 5.45, Math.PI, false], [16.62, BODEN + 0.47, -8.7, Math.PI / 2, true], [20.53, BODEN + 0.47, -7.91, 0, true], [-6.2, BODEN, 66, 0.5, false], [17, 0.02, -100, -Math.PI / 2, false], [-9.4, GALERIE, 20, -Math.PI / 2, false], [-9.4, GALERIE, 21, -Math.PI / 2 - 0.6, false],
+  [-10.4, 0.5, -12.1, 0, true], [9.95, BODEN, 5.45, Math.PI, false], [16.62, BODEN + 0.47, -8.7, Math.PI / 2, true], [20.53, BODEN + 0.47, -7.91, 0, true], [-4.6, BODEN, 72.4, -0.29, false], [17, 0.02, -100, -Math.PI / 2, false], [-9.4, GALERIE, 20, -Math.PI / 2, false], [-9.4, GALERIE, 21, -Math.PI / 2 - 0.6, false],
 ];
 
 export class Leben {

@@ -244,7 +244,7 @@ async function laden() {
   spieler.beiTritt = (u, tempo) => { if (u !== 'gras' || !winterspur!.an) return; const f = spieler.figur, a = aufsetzer(f, fussOrt); if (a && aufWiese(fussOrt.x, fussOrt.z)) winterspur!.tritt(fussOrt.x, f.gruppe.position.y, fussOrt.z, f.gruppe.rotation.y, a.links, Math.min(1, tempo / 6)); };
   spieler.sichtfeld = kamera.fov;
   geschichte = new Geschichte(mitGeschichte && stationen.length > 0, () => stationen, fortschritt.istGeloest, () => { buehne(); hud(); }, regie, quest?.quest ?? null);
-  mini = new Minispiele({ szene, kamera, spieler, eingabe, nachher: () => { const neu = neueAbzeichen(); geschichte.pruefeSeiten(); hud(); return neu; } });
+  mini = new Minispiele({ szene, kamera, spieler, eingabe, gruppe: (v) => { if (welt) welt.leben.takt.vorgabe = v; }, nachher: () => { const neu = neueAbzeichen(); geschichte.pruefeSeiten(); hud(); return neu; } });
   foto = new Fotomodus(renderer, szene, kamera, spieler, eingabe, () => { document.body.classList.remove('foto-an'); eingabeRegeln(); });
   buehne(true);
   // Es läutet zur Pause und zur Stunde. Der Hinweis dazu kommt je einmal, danach reicht der Ton

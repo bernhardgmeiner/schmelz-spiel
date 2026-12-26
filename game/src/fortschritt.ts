@@ -28,7 +28,7 @@ export interface Abzeichen {
 }
 
 /** Ab hier gibt es die Abzeichen der Minispiele (Lauf: darunter) */
-export const ABZEICHEN_AB: Record<string, number> = { freiwurf: 15, lauf: 45, klavier: 8 };
+export const ABZEICHEN_AB: Record<string, number> = { freiwurf: 15, lauf: 45, klavier: 8, takt: 45 };
 
 export function punkteFuer(max: number, versuche: number): number {
   if (versuche <= 1) return max;
@@ -120,6 +120,7 @@ export class Fortschritt {
       { id: 'korb', name: { de: 'Freiwurf: 15 Punkte', en: 'Free throws: 15 points' }, symbol: 'pokal', da: (b.freiwurf ?? 0) >= ABZEICHEN_AB.freiwurf },
       { id: 'lauf', name: { de: 'Uni-Runde unter 45 Sekunden', en: 'Campus lap under 45 seconds' }, symbol: 'pokal', da: (b.lauf ?? 999) < ABZEICHEN_AB.lauf },
       { id: 'klavier', name: { de: 'Klavier-Echo: 8 Töne', en: 'Piano echo: 8 notes' }, symbol: 'ton', da: (b.klavier ?? 0) >= ABZEICHEN_AB.klavier },
+      { id: 'takt', name: { de: 'Turnen im Takt: 45 Punkte', en: 'Workout in time: 45 points' }, symbol: 'pokal', da: (b.takt ?? 0) >= ABZEICHEN_AB.takt },
     ];
     // ein Abzeichen pro Fach, wenn alle Aufgaben des Fachs gelöst sind
     const faecher = new Map<string, Aufgabe[]>();

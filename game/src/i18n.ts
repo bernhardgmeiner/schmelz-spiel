@@ -189,7 +189,7 @@ const texte = {
     speicherVoll: 'Dein Spielstand wird nicht gespeichert', speicherVollText: 'Dieser Browser lässt das Speichern nicht zu oder sein Speicher ist voll. Du kannst spielen, aber beim Schließen ist alles weg. Nimm vorher den Code zum Weiterspielen mit oder hol dir den Abschlusscode.', weiterOhne: 'Weiter ohne Speichern',
     andererTab: 'Das Spiel läuft in einem anderen Fenster', andererTabText: 'Damit nichts verloren geht, speichert nur das zuletzt geöffnete Fenster. Schließ dieses hier oder spiel hier weiter.', hierWeiter: 'Hier weiterspielen',
     neustartPaket: (n: string) => `Alle gelösten Aufgaben im Paket „${n}“ löschen? Deine Geschichte „Sieben Seiten“ bleibt.`,
-    buchTouch: 'Du findest es oben rechts beim Buch-Symbol', werfen: 'Werfen', sprint: 'Sprint', wegBedarf: 'Bei Bedarf (Tipp aufs Ziel)', probeAusgelassen: (n: number) => (n === 1 ? 'Eine unfertige Aufgabe wurde ausgelassen.' : `${n} unfertige Aufgaben wurden ausgelassen.`),
+    buchTouch: 'Du findest es oben rechts beim Buch-Symbol', werfen: 'Werfen', jetzt: 'Jetzt', sprint: 'Sprint', wegBedarf: 'Bei Bedarf (Tipp aufs Ziel)', probeAusgelassen: (n: number) => (n === 1 ? 'Eine unfertige Aufgabe wurde ausgelassen.' : `${n} unfertige Aufgaben wurden ausgelassen.`),
   },
   en: {
     titel: 'Schmelz',
@@ -369,7 +369,7 @@ const texte = {
     speicherVoll: 'Your progress is not being saved', speicherVollText: 'This browser does not allow saving, or its storage is full. You can play, but everything is gone when you close the page. Before that, take the code for continuing with you or get your completion code.', weiterOhne: 'Continue without saving',
     andererTab: 'The game is running in another window', andererTabText: 'To make sure nothing gets lost, only the window opened last saves your progress. Close this one or continue here.', hierWeiter: 'Continue here',
     neustartPaket: (n: string) => `Delete all solved tasks in the pack “${n}”? Your story “Seven pages” stays.`,
-    buchTouch: 'You will find it at the top right, under the book icon', werfen: 'Throw', sprint: 'Sprint', wegBedarf: 'On demand (tap the goal)', probeAusgelassen: (n: number) => (n === 1 ? 'One unfinished task was left out.' : `${n} unfinished tasks were left out.`),
+    buchTouch: 'You will find it at the top right, under the book icon', werfen: 'Throw', jetzt: 'Now', sprint: 'Sprint', wegBedarf: 'On demand (tap the goal)', probeAusgelassen: (n: number) => (n === 1 ? 'One unfinished task was left out.' : `${n} unfinished tasks were left out.`),
   },
 };
 

@@ -247,7 +247,7 @@ export interface Punkt { id: string; pos: THREE.Vector3 }
 
 export function bauePunkte(): Punkt[] {
   const liste: Punkt[] = PUNKTE.lift.map((p) => ({ id: 'lift', pos: new THREE.Vector3(...p) }));
-  for (const id of ['klavier', 'freiwurf', 'lauf'] as const) liste.push({ id, pos: new THREE.Vector3(...(PUNKTE[id] as P3)) });
+  for (const id of ['klavier', 'freiwurf', 'lauf', 'takt'] as const) liste.push({ id, pos: new THREE.Vector3(...(PUNKTE[id] as P3)) });
   liste.push({ id: 'kapsel', pos: new THREE.Vector3(...PUNKTE.kapsel) });
   return liste;
 }

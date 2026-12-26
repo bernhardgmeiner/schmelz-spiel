@@ -93,6 +93,7 @@ export function spielCode(paket: string, aufgaben: Aufgabe[], f: Fortschritt): s
   s.menge(BESUCHT_NEU, stand.besucht);
   s.zahl((stand.best.freiwurf ?? 0) - 31, 3); // über 31 reicht der Platz oben nicht
   s.menge(AUFTRAG, stand.auftraege);
+  s.zahl(stand.best.takt ?? 0, 7);
   while (s.bits.length && !s.bits[s.bits.length - 1]) s.bits.pop();
   while (s.bits.length % 5) s.bits.push(0);
   let text = '';
@@ -136,6 +137,7 @@ export function liesSpielCode(eingabe: string, paket: string, aufgaben: Aufgabe[
   s.besucht.push(...l.menge(BESUCHT_NEU));
   const korbDazu = l.zahl(3); if (korb === 31 && korbDazu) s.best.freiwurf = 31 + korbDazu;
   s.auftraege = l.menge(AUFTRAG);
+  const takt = l.zahl(7); if (takt) { s.best.takt = takt; s.gespielt.push('takt'); }
   return m;
 }
 

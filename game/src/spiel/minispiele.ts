@@ -1,4 +1,4 @@
-// Drei Minispiele, jedes an seinem Ort: Freiwürfe im Turnsaal, die Runde im Stadion (in der Welt)
+// Vier Minispiele, jedes an seinem Ort: Freiwürfe und Turnen im Takt im Turnsaal, die Runde im Stadion (in der Welt)
 // und das Klavier-Echo am Flügel (als Fenster). Ein Durchgang am Flügel oder beim Korb zählt in der
 // Geschichte als eine Spur.
 
@@ -10,9 +10,9 @@ import { ABZEICHEN_AB, type Abzeichen } from '../fortschritt';
 import { bestwert, speichere, stand } from '../kern/stand';
 import { klang, klavier, laut, tonStart } from '../kern/ton';
 import { el, knopf, oeffneFenster, symbol } from '../ui/dom';
-import { BODEN, FREIWURF_Z, STADION } from '../welt/masse';
+import { BODEN, FREIE_MATTE, FREIWURF_Z, MATTEN_MITTE, STADION } from '../welt/masse';
 import { KORB } from '../welt/turnsaal';
-import { augenhoehe, baueFigur, bewege, blickZu, entsorge, type Wurf } from '../welt/figur2';
+import { augenhoehe, baueFigur, bewege, blickZu, entsorge, legeSackAb, spiele, tatInfo, type Wurf } from '../welt/figur2';
 import { bahnPunkt } from '../welt/umgebung';
 import { PUNKTE, type Zweisprachig } from './orte';
 
@@ -20,6 +20,7 @@ export const SPIELNAMEN: Record<string, Zweisprachig> = {
   freiwurf: { de: 'Freiwürfe', en: 'Free throws' },
   lauf: { de: 'Uni-Runde', en: 'Campus lap' },
   klavier: { de: 'Klavier-Echo', en: 'Piano echo' },
+  takt: { de: 'Turnen im Takt', en: 'Workout in time' },
 };
 const ANLEITUNG: Record<string, { pc: Zweisprachig; touch: Zweisprachig }> = {
   freiwurf: {
@@ -34,11 +35,15 @@ const ANLEITUNG: Record<string, { pc: Zweisprachig; touch: Zweisprachig }> = {
     pc: { de: 'Hör zu und spiel die Töne nach. Jede Runde kommt einer dazu. Die Zifferntasten 1 bis 8 funktionieren auch.', en: 'Listen and play the notes back. Each round adds one. The number keys 1 to 8 work too.' },
     touch: { de: 'Hör zu und spiel die Töne nach. Jede Runde kommt einer dazu.', en: 'Listen and play the notes back. Each round adds one.' },
   },
+  takt: {
+    pc: { de: 'Vier Übungen, jede achtmal, gemeinsam mit der Gruppe. Drück E, die Leertaste oder die Maustaste, wenn der Balken im grünen Feld ist: genau an der Stelle, an der die Übung am schwersten ist. Ganz genau zählt 2, knapp daneben 1. Es wird langsam schneller.', en: 'Four exercises, eight times each, together with the group. Press E, space or the mouse button when the bar is in the green zone: right where the exercise is hardest. Spot on scores 2, close scores 1. It slowly gets faster.' },
+    touch: { de: 'Vier Übungen, jede achtmal, gemeinsam mit der Gruppe. Tipp auf den Aktionsknopf, wenn der Balken im grünen Feld ist: genau an der Stelle, an der die Übung am schwersten ist. Ganz genau zählt 2, knapp daneben 1. Es wird langsam schneller.', en: 'Four exercises, eight times each, together with the group. Tap the action button when the bar is in the green zone: right where the exercise is hardest. Spot on scores 2, close scores 1. It slowly gets faster.' },
+  },
 };
-const HOCH: Record<string, boolean> = { freiwurf: true, lauf: false, klavier: true };
+const HOCH: Record<string, boolean> = { freiwurf: true, lauf: false, klavier: true, takt: true };
 export function wertText(id: string, w: number): string {
   if (!HOCH[id]) return `${w.toFixed(1).replace('.', sprache() === 'de' ? ',' : '.')} s`;
-  const einheit = { freiwurf: { de: 'Punkte', en: 'points' }, klavier: { de: 'Töne', en: 'notes' } }[id]!;
+  const einheit = { freiwurf: { de: 'Punkte', en: 'points' }, klavier: { de: 'Töne', en: 'notes' }, takt: { de: 'Punkte', en: 'points' } }[id]!;
   return `${w} ${l(einheit)}`;
 }
 
@@ -47,6 +52,8 @@ export interface Umfeld {
   kamera: THREE.PerspectiveCamera;
   spieler: Spieler;
   eingabe: Eingabe;
+  /** Gibt der Übungsgruppe im Turnsaal den Takt vor, null lässt sie wieder allein turnen */
+  gruppe: (v: { name: string; t: number } | null) => void;
   /** nach jedem Spielende: Zählt der Durchgang als Spur? Anzeige auffrischen */
   /** Nach jedem Durchgang. Gibt die neuen Abzeichen zurück, sie stehen dann im Ergebnis. */
   nachher: () => Abzeichen[];
@@ -97,8 +104,8 @@ export class Minispiele {
     document.body.classList.add('minispiel'); document.body.classList.toggle('mini-lauf', id === 'lauf');
     document.getElementById('mini-titel')!.textContent = l(SPIELNAMEN[id]);
     zeigeBalken(null); unten().textContent = '';
-    document.getElementById('aktion')!.lastElementChild!.textContent = id === 'freiwurf' ? t().werfen : t().sprint;
-    this.lauf = { freiwurf, lauf: stadion }[id as 'freiwurf' | 'lauf'](this.u);
+    document.getElementById('aktion')!.lastElementChild!.textContent = id === 'freiwurf' ? t().werfen : id === 'takt' ? t().jetzt : t().sprint;
+    this.lauf = { freiwurf, lauf: stadion, takt: imTakt }[id as 'freiwurf' | 'lauf' | 'takt'](this.u);
   }
 
   update(dt: number, zeit: number) {
@@ -139,6 +146,61 @@ export class Minispiele {
     w.fuss.append(nochmal, fertig);
     setTimeout(() => { if (w.wurzel.isConnected) fertig.focus(); }, 520);
   }
+}
+
+// ---------- Turnen im Takt ----------
+/** Name der Bewegung, Anzeige, Tempo am Anfang und am Ende, Stelle des Schlags im Durchgang (0 bis 1) */
+const UEBUNGEN: [name: string, text: Zweisprachig, von: number, bis: number, schlag: number][] = [
+  ['kniebeugen', { de: 'Kniebeugen', en: 'Squats' }, 0.75, 1, 0.5],
+  ['hampelmann', { de: 'Hampelmann', en: 'Jumping jacks' }, 0.5, 0.72, 0.5],
+  ['liegestuetz', { de: 'Liegestütze', en: 'Push-ups' }, 0.75, 1, 0.5],
+  ['situps', { de: 'Sit-ups', en: 'Sit-ups' }, 0.95, 1.3, 0.485],
+];
+const MAL = 8, GENAU = 0.075, KNAPP = 0.16, VORLAUF = 2.6;
+
+function imTakt({ szene, kamera, spieler, eingabe, gruppe }: Umfeld): Lauf {
+  const f = spieler.figur, [mx, mz, w] = FREIE_MATTE;
+  spieler.versetze([mx, BODEN + 0.03, mz], w); spieler.steuerbar = false; spieler.kameraFrei = true;
+  // Mit Rucksack turnt niemand: Er steht so lange neben der Matte
+  const sack = legeSackAb(f); if (sack) { sack.position.set(mx + Math.cos(w) * 0.85 + Math.sin(w) * 0.5, BODEN, mz - Math.sin(w) * 0.85 + Math.cos(w) * 0.5); sack.rotation.y = w + 2.6; szene.add(sack); }
+  let nr = 0, mal = 0, phase = 0, warte = VORLAUF, punkte = 0, serie = 0, gedrueckt = true, fertig = false, getippt = false, geschlagen = false, hinten = 0, ruf = '', rufZeit = 0, letzte = 0;
+  const ort = new THREE.Vector3(), blick = new THREE.Vector3(), mitte = new THREE.Vector3(MATTEN_MITTE[0], BODEN, MATTEN_MITTE[1]);
+  const werte = (p: number, text: Zweisprachig) => { punkte += p; serie = p ? serie + 1 : 0; ruf = l(text); rufZeit = 0.7; if (p === 2) klang.richtig(); else if (p) klang.klick(); else hinten = 1; if (serie === 8) laut.applaus(); };
+  const daneben = () => werte(0, { de: 'Daneben', en: 'Missed' });
+  return {
+    update(dt) {
+      // Schräg von hinten zwischen zwei Matten hindurch, am Handy hochkant weiter weg
+      const eng = innerWidth < innerHeight, a = w - (eng ? 0.62 : 0.86), r = eng ? 5.2 : 4.3;
+      ort.set(mitte.x + Math.sin(a) * r, BODEN + (eng ? 2.5 : 1.95), mitte.z + Math.cos(a) * r); blick.set(mitte.x, BODEN + 0.75, mitte.z).lerp(spieler.position, eng ? 0.6 : 0.35).setY(BODEN + 0.75);
+      kamera.position.copy(ort); kamera.lookAt(blick);
+      if (Math.abs(kamera.fov - spieler.sichtfeld) > 0.01) { kamera.fov = spieler.sichtfeld; kamera.updateProjectionMatrix(); }
+      rufZeit -= dt; hinten = Math.max(0, hinten - dt * 1.4);
+      const tipp = eingabe.halten && !gedrueckt; gedrueckt = eingabe.halten; zahl().textContent = String(punkte);
+      if (warte > 0) { // verschnaufen, dann drei Schläge zum Einzählen
+        const vor = Math.ceil(warte / 0.6); warte -= dt; const n = Math.ceil(warte / 0.6); if (n < vor && n > 0 && n <= 3 && !fertig) klang.tick();
+        f.tat = undefined; gruppe({ name: '', t: 0 }); zeigeBalken(null);
+        if (fertig) { unten().textContent = l({ de: 'Geschafft!', en: 'Done!' }); return warte > 0 ? null : punkte; }
+        unten().textContent = `${l(UEBUNGEN[nr][1])}${n > 0 && n <= 3 ? ` · ${n}` : ''}`;
+        if (warte <= 0) { phase = 0; mal = 0; getippt = geschlagen = false; klang.start(); }
+        return null;
+      }
+      const [name, text, von, bis, schlag] = UEBUNGEN[nr], dauer = tatInfo(f, name)?.dauer ?? 1.2, tempo = von + (bis - von) * (mal / (MAL - 1)), sek = dauer / tempo;
+      phase += dt / sek;
+      const ab = (phase - schlag) * sek; // Sekunden vor oder nach dem Schlag
+      if (!geschlagen && ab >= 0) { geschlagen = true; laut.klatsch(); }
+      if (tipp && !getippt) { getippt = true; const d = Math.abs(ab); if (d <= GENAU) werte(2, { de: 'Genau!', en: 'Spot on!' }); else if (d <= KNAPP) werte(1, ab < 0 ? { de: 'Etwas früh', en: 'A bit early' } : { de: 'Etwas spät', en: 'A bit late' }); else daneben(); }
+      if (!getippt && ab > KNAPP) { getippt = true; daneben(); }
+      if (phase >= 1) { phase -= 1; mal++; getippt = geschlagen = false; if (mal >= MAL) { nr++; fertig = nr >= UEBUNGEN.length; warte = fertig ? 1.6 : VORLAUF; f.tat = undefined; if (fertig) laut.applaus(); return null; } }
+      // Die Gruppe turnt genau im Takt, wer daneben tippt, hängt kurz nach
+      const t0 = phase * dauer; gruppe({ name, t: t0 });
+      if (f.tat?.name !== name) { spiele(f, name, { rate: 0, rasch: 7 }); letzte = 0; }
+      const nach = Math.max(0, t0 - hinten * 0.22 * dauer); letzte = phase < 0.1 ? nach : Math.max(letzte, nach); if (f.tat) f.tat.t = Math.min(dauer - 0.002, letzte);
+      zeigeBalken(phase, [schlag - KNAPP / sek, schlag + KNAPP / sek]);
+      unten().textContent = rufZeit > 0 ? `${ruf}${serie > 2 ? l({ de: ` · Serie ${serie}`, en: ` · streak ${serie}` }) : ''}` : `${l(text)} · ${mal + 1} / ${MAL}`;
+      return null;
+    },
+    ende() { gruppe(null); legeSackAb(f, true); if (sack) { sack.removeFromParent(); (sack.children[0] as THREE.Mesh).geometry.dispose(); } f.tat = undefined; f.blick = undefined; },
+  };
 }
 
 // ---------- Freiwurf ----------

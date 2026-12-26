@@ -142,19 +142,30 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
   // Jeder Raum bekommt ein Rundumbild von sich selbst, aufgenommen beim ersten Betreten.
   const bilder = new Map<string, { ziel: THREE.WebGLCubeRenderTarget; stand: number }>();
   let lichtStand = 1, spiegelAn = true, spiegelBereit = false;
+  /** Laufende Aufnahme: je Bild eine der sechs Seiten, alle zusammen in einem Bild würden sichtbar stocken */
+  let aufnahme: { n: string; ziel: THREE.WebGLCubeRenderTarget; kam: THREE.CubeCamera; seite: number } | null = null;
   const nimmAuf = (n: string) => {
     const zone = `innen-${n}`, sp = bauer.spiegel.get(zone);
     if (!sp || !spiegelAn || !spiegelBereit) return false;
     let e = bilder.get(n);
     if (e && e.stand === lichtStand) return false;
+    const neu = !e;
     if (!e) { e = { ziel: new THREE.WebGLCubeRenderTarget(192, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), stand: 0 }; bilder.set(n, e); }
     e.stand = lichtStand;
-    const p = sp.uKPos.value, an = new Set(sichtVon(n, p)), alt = gemeinsam.uSpiegelAn.value, sch = renderer.shadowMap.needsUpdate;
-    zeige(an); leben.gruppe.visible = false; gemeinsam.uSpiegelAn.value = 0; renderer.shadowMap.needsUpdate = false; sp.uWuerfel.value = null; // sonst läse der Raum aus dem Bild, in das er gerade gezeichnet wird
-    const kam = new THREE.CubeCamera(0.1, 400, e.ziel); kam.position.copy(p); szene.add(kam); kam.update(renderer, szene); szene.remove(kam);
-    gemeinsam.uSpiegelAn.value = alt; renderer.shadowMap.needsUpdate = sch; leben.gruppe.visible = true; zeige(sichtbar);
-    sp.uWuerfel.value = e.ziel.texture;
+    // Beim Lichtwechsel entsteht das neue Bild neben dem alten, das bis zuletzt zu sehen bleibt
+    const ziel = neu ? e.ziel : e.ziel.clone(), kam = new THREE.CubeCamera(0.1, 400, ziel); kam.position.copy(sp.uKPos.value);
+    kam.coordinateSystem = renderer.coordinateSystem; kam.updateCoordinateSystem(); kam.updateMatrixWorld(true);
+    aufnahme = { n, ziel, kam, seite: 0 }; naechsteSeite();
     return true;
+  };
+  const naechsteSeite = () => {
+    const a = aufnahme!, sp = bauer.spiegel.get(`innen-${a.n}`)!, an = new Set(sichtVon(a.n, sp.uKPos.value)), alt = gemeinsam.uSpiegelAn.value, sch = renderer.shadowMap.needsUpdate, rt = renderer.getRenderTarget(), wuerfel = sp.uWuerfel.value;
+    zeige(an); leben.gruppe.visible = false; gemeinsam.uSpiegelAn.value = 0; renderer.shadowMap.needsUpdate = false; sp.uWuerfel.value = null; // sonst läse der Raum aus dem Bild, in das er gerade gezeichnet wird
+    a.ziel.texture.generateMipmaps = a.seite === 5; // die kleineren Stufen erst, wenn alle Seiten da sind
+    renderer.setRenderTarget(a.ziel, a.seite); renderer.render(szene, a.kam.children[a.seite] as THREE.PerspectiveCamera); renderer.setRenderTarget(rt);
+    gemeinsam.uSpiegelAn.value = alt; renderer.shadowMap.needsUpdate = sch; leben.gruppe.visible = true; zeige(sichtbar); sp.uWuerfel.value = wuerfel;
+    if (++a.seite < 6) return;
+    a.ziel.texture.needsPMREMUpdate = true; sp.uWuerfel.value = a.ziel.texture; const e = bilder.get(a.n)!; if (e.ziel !== a.ziel) { e.ziel.dispose(); e.ziel = a.ziel; } aufnahme = null;
   };
 
   const tagFarbe = new THREE.Color(), schildWeite = new WeakMap<THREE.Object3D, number>();
@@ -191,8 +202,11 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
     licht: (sofort) => {
       tagFarbe.copy(himmel.tagFarbe);
       if (raumlicht.setze(himmel.tag, tagFarbe)) lichtStand++;
+      if (aufnahme) { naechsteSeite(); if (!sofort) return; }
+      if (sofort) while (aufnahme) naechsteSeite();
       if (nimmAuf(raum) && !sofort) return;
-      for (const n of sichtbar) if (n !== 'aussen' && n !== 'dachhof' && nimmAuf(n) && !sofort) return;
+      if (sofort) while (aufnahme) naechsteSeite();
+      for (const n of sichtbar) if (n !== 'aussen' && n !== 'dachhof' && nimmAuf(n)) { if (!sofort) return; while (aufnahme) naechsteSeite(); }
     },
     bereiteSpiegel: async (k) => {
       // Rundumbilder brauchen eigene Fassungen der Grafikprogramme. Die entstehen nebenher, während man schon spielt.

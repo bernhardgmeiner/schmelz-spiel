@@ -259,6 +259,8 @@ async function laden() {
   await programmeFertig(renderer, (a) => balken(0.8 + a * 0.19));
   welt.licht(true);
   balken(1); vorab?.clear(); vorab = null;
+  // Die ersten Bilder laden alles in den Grafikspeicher und dauern lange: noch hinter dem Ladebalken zeichnen, sonst steht der Startbildschirm still
+  for (let i = 0; i < 2; i++) { bild(1 / 60); await grafikDa(); }
   $('start-meldung').textContent = ladetext;
   document.body.classList.add('geladen');
   baueStart();
@@ -949,6 +951,13 @@ let angehalten = false, zeit = 0, bilder = 0, messung = 0, traege = 0, ruhigeZei
  * Sekunden steht das Bild für eine halbe bis mehrere Sekunden. Deshalb geht ein neues Bild erst hinaus, wenn höchstens eines noch in Arbeit ist.
  */
 const zaeune: { z: WebGLSync; t: number }[] = [];
+/** Wartet, bis die Grafikkarte alles Bisherige gezeichnet hat */
+async function grafikDa() {
+  const gl = renderer.getContext() as WebGL2RenderingContext, z = renderer.capabilities.isWebGL2 ? gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) : null; if (!z) return;
+  gl.flush(); const ende = performance.now() + 6000;
+  do await new Promise((r) => setTimeout(r, 12)); while (!grafikWeg && gl.getSyncParameter(z, gl.SYNC_STATUS) !== gl.SIGNALED && performance.now() < ende);
+  gl.deleteSync(z);
+}
 function schleife() {
   requestAnimationFrame(schleife);
   const gl = renderer.capabilities.isWebGL2 ? (renderer.getContext() as WebGL2RenderingContext) : null;

@@ -171,11 +171,19 @@ const bild = async (name: string) => {
 /** Die Reihe beim Laden ist durch. Nach dem Start in „Niedrig“ fehlen Körper: Wer später einen braucht, holt ihn selbst. Vorher nicht, sonst lädt der Start alles auf einmal. */
 let fertig = false;
 const geholt = new Map<string, Promise<void>>();
+const imSpiel = () => document.body.classList.contains('geladen');
+/** Lange Rechnungen in Stücken: Vor dem Startbild am Stück, im laufenden Spiel höchstens ein paar Millisekunden je Bild. Jedes yield ist eine mögliche Pause. */
+async function inScheiben<T>(g: Generator<void, T>): Promise<T> {
+  for (let t = performance.now(); ;) {
+    const r = g.next(); if (r.done) return r.value;
+    if (imSpiel() && performance.now() - t > 5) { await new Promise((w) => setTimeout(w, 14)); t = performance.now(); }
+  }
+}
 function holeKoerper(id: string) { let p = geholt.get(id); if (!p) geholt.set(id, p = holeJetzt(id)); return p; }
 async function holeJetzt(id: string) {
   try {
     const [datei, karte] = await Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${BASIS}${id}.glb`), bild(`${id}.webp`)]);
-    koerper[id] ??= baueKoerper(id, verzeichnis!.koerper[id], datei.scene, karte);
+    const fertigGebaut = await inScheiben(baueKoerper(id, verzeichnis!.koerper[id], datei.scene, karte)); koerper[id] ??= fertigGebaut;
   } catch (e) { console.warn('Figur', id, 'nicht geladen', e); }
 }
 function lade(): Promise<void> {
@@ -205,16 +213,16 @@ function lade(): Promise<void> {
   return geladen;
 }
 
-function baueKoerper(id: string, info: KoerperInfo, szene: THREE.Group, karte: THREE.Texture): Koerper {
+function* baueKoerper(id: string, info: KoerperInfo, szene: THREE.Group, karte: THREE.Texture): Generator<void, Koerper> {
   const netze: Record<string, THREE.SkinnedMesh> = {};
   szene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) netze[o.name] = o as THREE.SkinnedMesh; });
   const k0 = netze.koerper, skelett = k0.skeleton, wurzel = skelett.bones[0];
   // Manche Netze kommen verschränkt gespeichert aus der Datei: entflechten, sonst lassen sie sich nicht zusammenfügen
-  for (const m of Object.values(netze)) if (Object.values(m.geometry.attributes).some((a) => (a as unknown as { isInterleavedBufferAttribute?: boolean }).isInterleavedBufferAttribute)) deinterleaveGeometry(m.geometry);
+  for (const m of Object.values(netze)) if (Object.values(m.geometry.attributes).some((a) => (a as unknown as { isInterleavedBufferAttribute?: boolean }).isInterleavedBufferAttribute)) { deinterleaveGeometry(m.geometry); yield; }
   const G = (n: string) => netze[n].geometry, eins = (g: THREE.BufferGeometry[]) => mergeGeometries(g, false)!;
   // Mund: vor allem anderen, weil das Skelett ein Gelenk dazubekommt
-  const mund = findeMund(G('koerper'), info, wurzel, skelett), kieferAb = mund ? baueKiefer(G('koerper'), mund, wurzel, skelett) : null;
-  baueAugen(G('koerper'), info, wurzel, skelett); if (mund) baueMimik(G('koerper'), mund, info, wurzel, skelett);
+  const mund = findeMund(G('koerper'), info, wurzel, skelett), kieferAb = mund ? baueKiefer(G('koerper'), mund, wurzel, skelett) : null; yield;
+  baueAugen(G('koerper'), info, wurzel, skelett); yield; if (mund) baueMimik(G('koerper'), mund, info, wurzel, skelett); yield;
   const kopfRein = new THREE.Quaternion(), kopfS = new THREE.Vector3(); wurzel.getObjectByName('Head')!.matrixWorld.decompose(new THREE.Vector3(), kopfRein, kopfS); kopfRein.invert();
   const haare: Koerper['haare'] = {};
   for (const n of Object.keys(netze)) if (n.startsWith('haar_') && !n.endsWith('_fern')) haare[n.slice(5)] = [G(n), G(n + '_fern')];
@@ -222,22 +230,22 @@ function baueKoerper(id: string, info: KoerperInfo, szene: THREE.Group, karte: T
   { // Haar unterhalb des Hinterkopfs und der Rucksack schwingen nach
     const stufe = THREE.MathUtils.smoothstep, hy = info.auge - 0.035;
     wurzel.updateMatrixWorld(true);
-    baueSchwung('Zopf', 'Head', new THREE.Vector3(0, hy, -0.08), Object.entries(haare).filter(([n]) => n !== 'tuch').map(([, h]) => h[0]), (v) => stufe(hy - v.y, 0.03, 0.24) * (1 - 0.75 * stufe(v.z, -0.02, 0.07)), skelett);
+    baueSchwung('Zopf', 'Head', new THREE.Vector3(0, hy, -0.08), Object.entries(haare).filter(([n]) => n !== 'tuch').map(([, h]) => h[0]), (v) => stufe(hy - v.y, 0.03, 0.24) * (1 - 0.75 * stufe(v.z, -0.02, 0.07)), skelett); yield;
     const ks = skelett.bones.findIndex((x) => x.name === 'Head'), rm = new THREE.Matrix4().multiplyMatrices(skelett.bones[ks].matrixWorld, skelett.boneInverses[ks]);
     // Der Rucksack stand hinten ab: an den Rücken schieben. Die Riemen vorn bleiben, dazwischen geht es fließend über.
     const heran = new THREE.Vector3(), zurueck = rm.clone().invert();
-    for (const n of ['rucksack', 'rucksack_fern']) { const a = G(n).getAttribute('position'); for (let i = 0; i < a.count; i++) { heran.fromBufferAttribute(a, i).applyMatrix4(rm); heran.z += 0.026 * THREE.MathUtils.smoothstep(-heran.z, 0.03, 0.13); heran.applyMatrix4(zurueck); a.setXYZ(i, heran.x, heran.y, heran.z); } }
+    for (const n of ['rucksack', 'rucksack_fern']) { const a = G(n).getAttribute('position'); for (let i = 0; i < a.count; i++) { heran.fromBufferAttribute(a, i).applyMatrix4(rm); heran.z += 0.026 * THREE.MathUtils.smoothstep(-heran.z, 0.03, 0.13); heran.applyMatrix4(zurueck); a.setXYZ(i, heran.x, heran.y, heran.z); } } yield;
     const rahmen = (n: string) => info.bereiche.find((x) => x.name === n)?.rahmen, hell = rahmen('rucksack'), dunkel = rahmen('riemen');
-    if (hell && dunkel) sackAussen = tragesack(G('rucksack'), rm, skelett.bones.map((x) => x.name), hell, dunkel);
+    if (hell && dunkel) sackAussen = tragesack(G('rucksack'), rm, skelett.bones.map((x) => x.name), hell, dunkel); yield;
     if (netze.rucksack) { const a = new THREE.Vector3(0, info.auge * 0.86, -0.12); baueSchwung('Sack', 'spine_03', a, [G('rucksack')], (v) => stufe(-v.z, 0.11, 0.17), skelett); }
   }
-  for (const m of Object.values(netze)) ganzeSumme(m.geometry);
+  for (const m of Object.values(netze)) { ganzeSumme(m.geometry); yield; }
   // Bindehaltung: Drehung jedes Gelenks im Raum der Figur
   const bind: Record<string, THREE.Quaternion> = {}, p = new THREE.Vector3(), s = new THREE.Vector3();
   skelett.bones.forEach((bn, i) => { const q = new THREE.Quaternion(); new THREE.Matrix4().copy(skelett.boneInverses[i]).invert().decompose(p, q, s); bind[bn.name] = q; });
   // Bewegungen: Weg des Beckens auf die Beinlänge dieser Figur umrechnen
   const clips: Record<string, THREE.AnimationClip> = {};
-  for (const c of rohClips) clips[c.name] = passeAn(c, info);
+  for (const c of rohClips) { clips[c.name] = passeAn(c, info); yield; }
   const sitz = clips.sitzen?.tracks.find((t) => t.name === 'pelvis.position');
   const sitzY = sitz ? new THREE.Vector3(sitz.values[0], sitz.values[1], sitz.values[2]).applyQuaternion(wurzel.quaternion).y : 0.5;
   wurzel.updateMatrixWorld(true);
@@ -478,7 +486,7 @@ function gesichtsform(g: THREE.BufferGeometry, k: Koerper, samen: number) {
   g.setAttribute('position', p);
 }
 
-function mache(f: Figur, k: Koerper) {
+function* mache(f: Figur, k: Koerper): Generator<void, void> {
   const o = f.opt, modell = new THREE.Group();
   const wurzel = k.wurzel.clone(true) as THREE.Bone, b: Record<string, THREE.Bone> = {};
   wurzel.traverse((x) => { if ((x as THREE.Bone).isBone) b[x.name] = x as THREE.Bone; });
@@ -498,13 +506,16 @@ function mache(f: Figur, k: Koerper) {
   const mitKittel = !!o.kittel && !!k.kittel, mantel = o.frisur === 'tuch' && k.kittelTuch ? k.kittelTuch : k.kittel; // unter dem Kopftuch die Fassung ohne verdeckte Flächen
   const dazu = (g: THREE.BufferGeometry, i: 0 | 1) => (mitKittel ? mergeGeometries([g, mantel![i]], false)! : g);
   const nahG = dazu(sack ? k.mitSack : k.nah, 0), fernG = dazu(sack ? k.mitSackFern : k.fern, 1), art = `${frisur}${sack}${mitKittel}`;
-  const naehe = (warm: boolean) => {
-    const g: (THREE.BufferGeometry | null)[] = [faerbe(nahG, k, o, h && o.frisur !== 'tuch' ? [h[0], art + 'n'] : undefined, warm), faerbe(fernG, k, o, h && o.frisur !== 'tuch' ? [h[1], art + 'f'] : undefined, warm), h && faerbe(h[0], null, o, undefined, false, k), h && faerbe(h[1], null, o, undefined, false, k)];
+  yield;
+  const naehe = function* (warm: boolean): Generator<void, (THREE.BufferGeometry | null)[]> {
+    const g: (THREE.BufferGeometry | null)[] = [faerbe(nahG, k, o, h && o.frisur !== 'tuch' ? [h[0], art + 'n'] : undefined, warm)]; yield; g.push(faerbe(fernG, k, o, h && o.frisur !== 'tuch' ? [h[1], art + 'f'] : undefined, warm)); yield; g.push(h && faerbe(h[0], null, o, undefined, false, k)); yield; g.push(h && faerbe(h[1], null, o, undefined, false, k)); yield;
     if (sack && o.frisur !== 'tuch') for (const x of g.slice(2)) if (x) ueberSack(x, k);
+    yield;
     if (warm && o.hut === 'haube' && o.frisur !== 'tuch') for (const x of g.slice(2)) if (x) haareUnterHaube(x, k.leib);
     return g;
   };
-  n.kleid = naehe(false); if (WINTER && !mitKittel) n.warmesKleid = naehe(true);
+  n.kleid = yield* naehe(false); yield; if (WINTER && !mitKittel) n.warmesKleid = yield* naehe(true); yield;
+  if (f.weg) { for (const g of [...n.kleid, ...(n.warmesKleid ?? [])]) g?.dispose(); return; } // inzwischen weggeräumt
   n.nah.push(netz(n.kleid[0]!, k.mat, true)); n.fern.push(netz(n.kleid[1]!, k.mat, false));
   if (h) { // aus der Nähe erst die Innenseite der Haare, dann die Außenseite; in der Ferne genügt ein Durchgang
     const g = n.kleid[2]!, innen = netz(g, haarInnen!, true), aussen = netz(g, haarAussen!, true); innen.castShadow = false;
@@ -791,7 +802,7 @@ async function ruesteAuf() {
     const k = koerper[waehle(f.opt)]; if (!k) continue;
     if (mitStart && !document.body.classList.contains('geladen') && !zumStart(f)) continue; // die Fernen kommen hinter dem Startbild dran
     wartend.delete(f);
-    if (!f.weg) { mache(f, k); i++; if (document.body.classList.contains('geladen')) await new Promise((r) => setTimeout(r, 34)); else if (i % 3 === 0) await new Promise((r) => setTimeout(r, 0)); } // im laufenden Spiel nie zwei Figuren in einem Bild
+    if (!f.weg) { await inScheiben(mache(f, k)); i++; if (imSpiel()) await new Promise((r) => setTimeout(r, 34)); else if (i % 3 === 0) await new Promise((r) => setTimeout(r, 0)); } // im laufenden Spiel nie zwei Figuren in einem Bild
   }
 }
 

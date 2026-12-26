@@ -76,3 +76,9 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Relief an Hausfassaden (Gesimse, Fensterbänke, Fallrohre) als wenige Vierecke im selben Netz: kein zusätzlicher Zeichenaufruf, Bildzeit gleich.
 - Bilder von Fassaden nur von außen machen: Wände sind beidseitig sichtbar, eine Kamera im Haus zeigt scheinbar gültige, aber falsche Bilder.
 - Messungen an Figuren brauchen `qualitaet: 'hoch'` und ein paar Sekunden Ladezeit, sonst prüft man die einfachen Ersatzfiguren.
+
+## Start und Ballspiel (3.11)
+- Große Grafikprogramme gleich nach dem Setzen der Lichter anmelden (`vorab.ts`), dann übersetzt die Karte sie neben dem Weltbau. Ein Platzhalter nützt nur mit denselben Merkmalen wie das echte Material. Neue Materialarten dort eintragen.
+- Startzeiten schwanken auf dem Mini-PC um gut eine Sekunde. Alt und neu immer im Wechsel und mehrmals messen, Mittelwert statt Einzelwert.
+- Vor dem Startbild nur die nahen Figuren einkleiden, die übrigen danach.
+- Statisten lassen sich mit kleinem Versatz von `gruppe.position` führen: Die Füße setzen dann von selbst um (`stelleHin` in `takt.ts`). Zuerst den Ball bewegen, dann die Hände danach greifen lassen.

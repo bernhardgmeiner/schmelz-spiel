@@ -57,7 +57,15 @@ function material(): THREE.MeshLambertMaterial {
             float vor=step(.55,h)*smoothstep(.25,.3,abs(x)); vec3 innen=mix(vec3(.035,.045,.055),vec3(.42,.40,.36),vor*.8);
             vec3 g=mix(innen,uHimmelF*(.45+.35*hs(z*3.1)),.42+.2*smoothstep(-1.,1.,x+yy-1.8));
             if(laden>.5&&h<.35) g=mix(g,vec3(.10,.16,.14),.6);
-            wandf=mix(wandf,vec3(.86,.85,.80),f); wandf=mix(wandf,g,gl); gluehen=gl*step(hs(z+9.7),.42);
+            // die Fenster sitzen 15 cm tief in der Mauer: Schatten vom Sturz und von einer Laibung
+            float tief=max(smoothstep(u1-.24-wy,u1-.10+wy,yy),smoothstep(hb-.16-wx,hb-.05+wx,x)*.7); g*=1.-.62*tief;
+            float tor=laden*step(mod(floor(ax)+floor(H*3.7),6.),.5);
+            if(tor>.5){ // Haustor: zweiflügelig, Holz mit Füllungen, darüber ein Oberlicht
+              float ty=yy/2.55, rah=in1(abs(x)-hb*.5,hb*.34,wx)*(in1(yy-.62,.36,wy)+in1(yy-1.75,.62,wy)); vec3 holz=mix(vec3(.20,.12,.07),mix(vec3(.13,.19,.16),vec3(.24,.15,.10),hs(vec2(H,z.x))),.8);
+              holz*=.85+.3*rah; holz*=1.-.7*in1(x,.012,wx)-.35*in1(abs(x)-hb*.5,hb*.36,wx)*(1.-rah)*.3; holz=mix(holz,vec3(.62,.55,.35),in1(x-.09,.018,wx)*in1(yy-1.1,.1,wy));
+              f=in1(x,hb,wx)*step(yy,3.1); float ob=smoothstep(2.55-wy,2.55+wy,yy); gl*=ob; g=mix(holz,g,ob*gl); wandf=mix(wandf,mix(holz,vec3(.8,.79,.74),ob*.8)*(1.-.5*tief),f); wandf=mix(wandf,g,max(gl,0.)); f=0.; }
+            else { wandf=mix(wandf,vec3(.86,.85,.80)*(1.-.42*tief),f); wandf=mix(wandf,g,gl); }
+            wandf*=1.-.3*(1.-laden)*in1(x,hb+.24,wx)*smoothstep(u0-.42,u0-.2,yy)*step(yy,u0-.17)*klein; /* Schatten der Fensterbank */ gluehen=gl*step(hs(z+9.7),.42);
           }
           wandf*=1.-.22*in1(yy-${(GESCHOSS - 0.02).toFixed(2)},.05,wy)*step(.5,st)*klein; if(y>H-.55) wandf*=1.12-.25*in1(y-H+.5,.05,wy);
         } else { // Zweckbau: Fensterbänder und Platten
@@ -73,7 +81,7 @@ function material(): THREE.MeshLambertMaterial {
           if(ab>0.&&ab<3.) wandf*=1.-.20*smoothstep(0.,.3,wb.g-.36-ab*.14)*smoothstep(2.6,.2,ab)*br2; }
         wandf*=(.88+.12*smoothstep(0.,2.5,y))*(1.-.10*smoothstep(H-2.2,H,y))*(.89+.20*fl);
         diffuseColor.rgb=wandf;
-      } else diffuseColor.rgb*=.9+.2*step(.5,fract(vWP.y*3.))*(1.-smoothstep(.1,.4,fwidth(vWP.y*3.)));`)
+      } else if(vA>-1.5) diffuseColor.rgb*=.9+.2*step(.5,fract(vWP.y*3.))*(1.-smoothstep(.1,.4,fwidth(vWP.y*3.)));`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance+=vec3(1.,.72,.38)*gluehen*uNacht*.85;');
   };
   m.customProgramCacheKey = () => 'haus';
@@ -99,6 +107,8 @@ export function baueHaeuser(karte: Karte, physik: RAPIER.World, winter: boolean)
       const e = g[(i + 1) % g.length], l = Math.hypot(e[0] - a[0], e[1] - a[1]); if (l < 0.05) return;
       const nx = (e[1] - a[1]) / l, nz = -(e[0] - a[0]) / l, z = Math.max(1, Math.round(l / (wohn ? 2.75 : 3))), br = l / z, o = l < 1.6 ? -1 : wohn ? 0 : 1;
       n!.viereck([a[0], -0.1, a[1]], [e[0], -0.1, e[1]], [e[0], H, e[1]], [a[0], H, a[1]], [nx, 0, nz], farbe, [[0, 0, H, br], [z, 0, H, br], [z, H, H, br], [0, H, H, br]], o);
+      if (nah && l > 1.6) relief(n!, a, e, l, nx, nz, H, wohn, farbe, winter);
+      if (d && nah && l > 7) gaupen(n!, a, e, l, nx, nz, H, d, DH, farbe, ziegel, r);
       if (nah) koll.push(a[0], 0, a[1], e[0], 0, e[1], e[0], 9, e[1], a[0], 0, a[1], e[0], 9, e[1], a[0], 9, a[1]);
       if (d) { const p = ein[ri][i], q = ein[ri][(i + 1) % g.length], ny = 0.76, h = 0.65; // Dachschräge mit kleinem Überstand
         const ue = 0.35; n!.viereck([a[0] + nx * ue, H - 0.15, a[1] + nz * ue], [e[0] + nx * ue, H - 0.15, e[1] + nz * ue], [q[0], H + DH, q[1]], [p[0], H + DH, p[1]], [nx * h, ny, nz * h], ziegel, N0, -1);
@@ -125,6 +135,40 @@ export function baueHaeuser(karte: Karte, physik: RAPIER.World, winter: boolean)
   return gruppe;
 }
 
+/** Leiste entlang einer Wand: vorn, oben und unten; von y0 bis y1, steht um t vor */
+function leiste(n: Netz, a: P2, e: P2, nx: number, nz: number, y0: number, y1: number, t: number, f: THREE.Color, oben = f) {
+  const A = [a[0] + nx * t, a[1] + nz * t], E = [e[0] + nx * t, e[1] + nz * t], dunkel = f.clone().multiplyScalar(0.8);
+  n.viereck([A[0], y0, A[1]], [E[0], y0, E[1]], [E[0], y1, E[1]], [A[0], y1, A[1]], [nx, 0, nz], f, N0, -2);
+  n.viereck([A[0], y1, A[1]], [E[0], y1, E[1]], [e[0], y1, e[1]], [a[0], y1, a[1]], [0, 1, 0], oben, N0, -2);
+  if (y0 > 0.5) n.viereck([a[0], y0, a[1]], [e[0], y0, e[1]], [E[0], y0, E[1]], [A[0], y0, A[1]], [0, -1, 0], dunkel, N0, -2);
+}
+/** Gesimse, Sockel und Fallrohre: echte Tiefe, damit Fassaden in der Nähe Schatten werfen */
+function relief(n: Netz, a: P2, e: P2, l: number, nx: number, nz: number, H: number, wohn: boolean, wand: THREE.Color, winter: boolean) {
+  const hell = wand.clone().multiplyScalar(1.12), schnee = winter ? new THREE.Color(0xeaf0f4) : hell, blech = new THREE.Color(0x6d6f6c), dx = (e[0] - a[0]) / l, dz = (e[1] - a[1]) / l;
+  leiste(n, a, e, nx, nz, -0.1, wohn ? 0.6 : 0.4, 0.05, wand.clone().multiplyScalar(0.62));
+  if (wohn) { leiste(n, a, e, nx, nz, 3.92, 4.16, 0.14, hell, schnee); leiste(n, a, e, nx, nz, H - 0.72, H - 0.44, 0.13, hell); leiste(n, a, e, nx, nz, H - 0.44, H - 0.12, 0.32, hell, schnee); }
+  else leiste(n, a, e, nx, nz, H - 0.3, H + 0.05, 0.09, new THREE.Color(0x8d9192), schnee);
+  if (wohn && l > 5) { const z = Math.max(1, Math.round(l / 2.75)), br = l / z; // Fensterbänke und Verdachungen
+    for (let y = 4.1; y < H - 3; y += GESCHOSS) for (let i = 0; i < z; i++) { const m = (i + 0.5) * br, s = (w: number): [P2, P2] => [[a[0] + dx * (m - w), a[1] + dz * (m - w)], [a[0] + dx * (m + w), a[1] + dz * (m + w)]];
+      const [p, q] = s(0.74), [u, v] = s(0.88); leiste(n, p, q, nx, nz, y + 0.6, y + 0.7, 0.13, hell, schnee); if (y < 9) leiste(n, u, v, nx, nz, y + 3.0, y + 3.16, 0.19, hell, schnee); } }
+  const achse = l / Math.max(1, Math.round(l / (wohn ? 2.75 : 3))); // Fallrohre stehen zwischen den Fensterachsen
+  for (let k = 0; k * achse < l - 0.1; k += 5) { const t = Math.max(0.12, k * achse), x = a[0] + dx * t, z = a[1] + dz * t, w = 0.055; // Fallrohr
+    const p: P2 = [x - dx * w, z - dz * w], q: P2 = [x + dx * w, z + dz * w], o = 0.17;
+    n.viereck([p[0] + nx * o, 0.05, p[1] + nz * o], [q[0] + nx * o, 0.05, q[1] + nz * o], [q[0] + nx * o, H - 0.4, q[1] + nz * o], [p[0] + nx * o, H - 0.4, p[1] + nz * o], [nx, 0, nz], blech, N0, -2);
+    for (const [s, v] of [[p, -1], [q, 1]] as [P2, number][]) n.viereck([s[0], 0.05, s[1]], [s[0] + nx * o, 0.05, s[1] + nz * o], [s[0] + nx * o, H - 0.4, s[1] + nz * o], [s[0], H - 0.4, s[1]], [dx * v, 0, dz * v], blech, N0, -2); }
+}
+/** Dachgaupen mit Fenster über jeder zweiten Achse */
+function gaupen(n: Netz, a: P2, e: P2, l: number, nx: number, nz: number, H: number, d: number, DH: number, wand: THREE.Color, dach: THREE.Color, r: () => number) {
+  if (r() < 0.35) return; const dx = (e[0] - a[0]) / l, dz = (e[1] - a[1]) / l, z = Math.max(1, Math.round(l / 2.75)), br = l / z, glas = new THREE.Color(0x39434c), weiss = new THREE.Color(0xd9d6cc);
+  const P = (t: number, y: number, tief: number) => [a[0] + dx * t - nx * tief, y, a[1] + dz * t - nz * tief], N = [nx, 0, nz], steig = DH / d, y0 = H + 0.35 * steig;
+  for (let i = 1; i < z - 1; i += 2) { const t = (i + 0.5) * br, w = 0.72, h = Math.min(1.45, DH - 0.5), v = 0.35, hinten = Math.min(d - 0.1, v + h / steig); if (t * 1 < d + 0.6 || l - t < d + 0.6 || h < 0.9) continue;
+    n.viereck(P(t - w, y0, v), P(t + w, y0, v), P(t + w, y0 + h, v), P(t - w, y0 + h, v), N, wand, N0, -2);
+    n.viereck(P(t - 0.52, y0 + 0.14, v - 0.02), P(t + 0.52, y0 + 0.14, v - 0.02), P(t + 0.52, y0 + h - 0.14, v - 0.02), P(t - 0.52, y0 + h - 0.14, v - 0.02), N, weiss, N0, -2);
+    for (const s of [-1, 1]) { n.viereck(P(t + s * 0.25 - 0.2, y0 + 0.2, v - 0.03), P(t + s * 0.25 + 0.2, y0 + 0.2, v - 0.03), P(t + s * 0.25 + 0.2, y0 + h - 0.2, v - 0.03), P(t + s * 0.25 - 0.2, y0 + h - 0.2, v - 0.03), N, glas, N0, -2);
+      n.dreieck([P(t + s * w, y0, v), P(t + s * w, y0 + h, v), P(t + s * w, y0 + h, hinten)], [dx * s, 0, dz * s], wand); }
+    n.viereck(P(t - w - 0.12, y0 + h + 0.02, v - 0.18), P(t + w + 0.12, y0 + h + 0.02, v - 0.18), P(t + w + 0.12, y0 + h + 0.1, hinten), P(t - w - 0.12, y0 + h + 0.1, hinten), [0, 1, 0], dach, N0, -2);
+    n.viereck(P(t - w - 0.12, y0 + h - 0.08, v - 0.18), P(t + w + 0.12, y0 + h - 0.08, v - 0.18), P(t + w + 0.12, y0 + h + 0.02, v - 0.18), P(t - w - 0.12, y0 + h + 0.02, v - 0.18), N, weiss, N0, -2); }
+}
 function kiste(n: Netz, x: number, y: number, z: number, b: number, h: number, t: number, f: THREE.Color) {
   const g: P2[] = [[x - b / 2, z - t / 2], [x + b / 2, z - t / 2], [x + b / 2, z + t / 2], [x - b / 2, z + t / 2]];
   g.forEach((a, i) => { const e = g[(i + 1) % 4], l = Math.hypot(e[0] - a[0], e[1] - a[1]); n.viereck([a[0], y, a[1]], [e[0], y, e[1]], [e[0], y + h, e[1]], [a[0], y + h, a[1]], [(e[1] - a[1]) / l, 0, -(e[0] - a[0]) / l], f, N0, -1); });

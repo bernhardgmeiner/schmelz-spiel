@@ -236,3 +236,147 @@ export function laternenmast(b: Bauer, x: number, z: number, dreh = 0) {
     return d.dreh([[0, 3.955], [0.27, 3.95], [0.285, 3.958], [0.28, 3.975], [0.12, 4.03], [0.03, 4.045], [0.025, 4.075], [0, 4.08]], F, [0, 0, 0], 28);
   }), x, 0, z, dreh); b.kollisionRund(x, 0, z, 0.1, 3.7);
 }
+
+/** Tischglocke: schwarzer Fuß, polierte Schale mit Rand, Knopf an der Stange */
+export function tischglocke(b: Bauer, x: number, y: number, z: number) {
+  setze(b, einmal('tischglocke', () => new Ding().dreh([[0, 0], [0.041, 0], [0.043, 0.003], [0.041, 0.008], [0.03, 0.012], [0.012, 0.014], [0.008, 0.02], [0, 0.02]], 0x1c1d20, [0, 0, 0], 40)
+    .dreh([[0.0405, 0.0155], [0.0425, 0.0165], [0.0415, 0.0185], [0.0385, 0.0215], [0.0355, 0.03], [0.029, 0.0395], [0.019, 0.0455], [0.009, 0.048], [0, 0.0485]], 0x8f9497, [0, 0, 0], 48).dreh([[0.0385, 0.018], [0.034, 0.029], [0.02, 0.043], [0, 0.046]].reverse() as [number, number][], 0x6d7072, [0, 0, 0], 32)
+    .teil(new THREE.CylinderGeometry(0.003, 0.003, 0.014, 12), 0xb9bec2, [0, 0.053, 0]).dreh([[0, 0.057], [0.0068, 0.0575], [0.0078, 0.06], [0.0068, 0.063], [0.003, 0.0648], [0, 0.065]], 0x8f9497, [0, 0, 0], 24)), x, y, z, 0, { stoff: 'metall' });
+}
+
+/** Hängeregistraturschrank mit vier Laden: Schattenfugen, Bügelgriffe, Beschriftung im Rahmen, Schloss. Laden nach +z */
+export function registratur(b: Bauer, x: number, y: number, z: number, dreh: number, farbe: number, offen = -1) {
+  setze(b, einmal('registratur' + farbe + offen, () => {
+    const t = new THREE.Color(farbe), dunkel = t.clone().multiplyScalar(0.42).getHex(), B = 0.84, d = new Ding().teil(quader(B - 0.04, 0.06, 0.38), 0x26292c, [0, 0.03, -0.01]);
+    for (const s of [-1, 1]) d.teil(kasten(0.02, 1.39, 0.42, 0.003), farbe, [s * (B / 2 - 0.01), 0.06, 0]); d.teil(kasten(B, 0.022, 0.43, 0.006), farbe, [0, 1.43, 0.003]).teil(quader(B - 0.04, 1.37, 0.38), dunkel, [0, 0.745, -0.012]);
+    for (let k = 0; k < 4; k++) {
+      const u = 0.068 + k * 0.34, vor = k === offen ? 0.2 : 0, zz = 0.2 + vor; d.teil(kasten(B - 0.05, 0.33, 0.02, 0.005), farbe, [0, u, zz]);
+      if (vor) { d.teil(quader(B - 0.1, 0.24, 0.2), dunkel, [0, u + 0.13, 0.1]); for (let i = 0; i < 16; i++) d.teil(quader(0.0022, 0.012 + (i % 3) * 0.002, 0.17), 0xc98f45, [-0.33 + i * 0.044, u + 0.256, 0.105], [0, 0, ((i * 7) % 5 - 2) * 0.03]).teil(quader(0.0035, 0.02, 0.045), [0xe9e4d2, 0xd9573f, 0x4f8fbd, 0xe5b93c][(i * 5) % 4], [-0.33 + i * 0.044, u + 0.27, 0.05 + (i % 4) * 0.03]); }
+      d.bogen([[-0.07, u + 0.235, zz + 0.012], [-0.066, u + 0.235, zz + 0.034], [0, u + 0.235, zz + 0.037], [0.066, u + 0.235, zz + 0.034], [0.07, u + 0.235, zz + 0.012]], 0.0048, 0x9aa1a5, 24, 10);
+      d.teil(kasten(0.09, 0.036, 0.004, 0.0015), 0x8d9599, [-0.25, u + 0.22, zz + 0.0115]).teil(quader(0.08, 0.026, 0.002), 0xf6f3e6, [-0.25, u + 0.238, zz + 0.0145]).teil(quader(0.038, 0.007, 0.001), 0x33383c, [-0.262, u + 0.24, zz + 0.016]);
+    }
+    d.teil(new THREE.CylinderGeometry(0.009, 0.009, 0.008, 20), 0xb3b9bc, [0.355, 1.36, 0.213], [Math.PI / 2, 0, 0]).teil(quader(0.0018, 0.009, 0.002), 0x25282b, [0.355, 1.36, 0.218]); return d;
+  }), x, y, z, dreh); b.kollision(x, y + 0.73, z, 0.84, 1.46, 0.42, undefined, true);
+}
+
+/** Ordner, stehend, Rücken nach +z */
+export function ordner(b: Bauer, x: number, y: number, z: number, dreh: number, farbe: number) {
+  setze(b, einmal('ordner' + farbe, () => new Ding().teil(kasten(0.076, 0.315, 0.28, 0.004), farbe, [0, 0, 0]).teil(quader(0.066, 0.29, 0.262), 0xf1eee3, [0, 0.162, -0.012]).teil(quader(0.054, 0.15, 0.001), 0xf7f5ee, [0, 0.2, 0.1408]).teil(quader(0.034, 0.008, 0.001), 0x3a3f44, [0, 0.25, 0.1416]).teil(quader(0.034, 0.005, 0.001), 0x7a8086, [0, 0.232, 0.1416]).teil(new THREE.TorusGeometry(0.0115, 0.0022, 8, 24), 0xa9b0b3, [0, 0.06, 0.141])), x, y, z, dreh);
+}
+
+/** Ablage aus drei Fächern mit Papier, offen nach -x */
+export function ablagen(b: Bauer, x: number, y: number, z: number, dreh: number) {
+  setze(b, einmal('ablagen', () => { const d = new Ding(), F = 0x3a3f45;
+    for (let i = 0; i < 3; i++) { const u = i * 0.068; d.teil(kasten(0.33, 0.004, 0.255, 0.0015), F, [0, u, 0]).teil(quader(0.004, 0.05, 0.255), F, [0.163, u + 0.027, 0]); for (const s of [-1, 1]) d.teil(quader(0.33, 0.034, 0.004), F, [0, u + 0.019, s * 0.1255]).teil(quader(0.012, 0.066, 0.006), F, [0.1, u + 0.035, s * 0.127]).teil(quader(0.012, 0.066, 0.006), F, [-0.1, u + 0.035, s * 0.127]); for (let k = 0; k < 4 - i; k++) d.teil(quader(0.297, 0.004, 0.21), [0xfbfaf5, 0xf3efe0, 0xe8f0f5, 0xfbfaf5][(k + i) % 4], [-0.006 - k * 0.004, u + 0.007 + k * 0.0042, (k % 2) * 0.006], [0, (k * 1.7 % 1 - 0.5) * 0.05, 0]); }
+    return d; }), x, y, z, dreh);
+}
+
+/** Anmeldetheke entlang z, Kundenseite nach -x: Sockel, drei Felder mit Fugen, Platte mit Kante, dahinter Arbeitsfläche und Fächer */
+export function anmeldung(b: Bauer, x: number, y: number, z: number, lang: number, holz: number) {
+  const platte = 0xefeee9, feld = lang / 4;
+  b.box(x + 0.1, y, z, 0.3, 0.08, lang - 0.08, 0x2c3034, { kollision: false, moebel: true });
+  for (let i = 0; i < 4; i++) b.box(x, y + 0.085, z - lang / 2 + feld * (i + 0.5), 0.032, 0.965, feld - 0.006, holz, { kollision: false, moebel: true, stoff: 'holz', rund: 0.003 });
+  b.box(x + 0.028, y + 0.08, z, 0.02, 0.97, lang - 0.02, 0x24211e, { kollision: false, moebel: true });
+  for (let i = 0; i <= 4; i++) b.box(x + 0.21, y + 0.08, z - lang / 2 + feld * i + (i === 0 ? 0.012 : i === 4 ? -0.012 : 0), 0.35, 0.97, 0.024, holz, { kollision: false, moebel: true, stoff: 'holz' });
+  for (const h of [0.08, 0.4, 0.74]) b.box(x + 0.215, y + h, z, 0.34, 0.02, lang - 0.05, holz, { kollision: false, moebel: true, stoff: 'holz' });
+  b.box(x + 0.13, y + 1.05, z, 0.54, 0.03, lang + 0.06, platte, { kollision: false, moebel: true, rund: 0.008 }); b.box(x + 0.13, y + 1.042, z, 0.52, 0.009, lang + 0.04, 0x54585b, { kollision: false, moebel: true });
+  b.kollision(x + 0.13, y + 0.54, z, 0.5, 1.08, lang + 0.04, undefined, true);
+}
+
+const umriss = (p: [number, number][]) => new THREE.Shape(new THREE.CatmullRomCurve3(p.map(([x, y]) => new THREE.Vector3(x, y, 0)), true, 'centripetal').getPoints(96).map((v) => new THREE.Vector2(v.x, v.y)));
+const spiegelnd = (p: [number, number][]): [number, number][] => [...p, ...p.slice(1, -1).reverse().map(([x, y]) => [-x, y] as [number, number])];
+/** Gitarre, Decke nach +z, Hals nach oben. Nullpunkt in Korpusmitte, Mensur 65 cm, zwölfter Bund am Korpusrand */
+export function gitarrenkoerper(b: Bauer, art: 'klassisch' | 'e', x: number, y: number, z: number, dreh: number, farbe: number) {
+  const k = art === 'klassisch';
+  setze(b, einmal('gitarre' + art + farbe, () => {
+    const d = new Ding(), steg = -0.105, sattel = steg + 0.65, hals = k ? 0.225 : 0.1, dk = k ? 0.09 : 0.044, decke = dk + 0.004, ROS = 0x2c1a12, brett = k || farbe !== 0xe9d9a8 ? ROS : 0xc99a5c;
+    if (k) {
+      const s = umriss(spiegelnd([[0, -0.262], [0.095, -0.254], [0.162, -0.206], [0.184, -0.126], [0.168, -0.046], [0.13, 0.014], [0.118, 0.052], [0.126, 0.096], [0.139, 0.144], [0.133, 0.188], [0.1, 0.22], [0.045, 0.232], [0, 0.233]])), dunkel = new THREE.Color(farbe).multiplyScalar(0.42).getHex();
+      d.teil(new THREE.ExtrudeGeometry(s, { depth: dk, bevelEnabled: true, bevelSize: 0.002, bevelThickness: 0.002, bevelSegments: 2, curveSegments: 4 }), dunkel).teil(new THREE.ShapeGeometry(s), (u, v) => mische(farbe, 0xe2b877, 0.55 + 0.12 * Math.sin(u * 420) - 0.35 * THREE.MathUtils.smoothstep(Math.hypot(u, v * 0.7), 0.1, 0.2)), [0, 0, decke - 0.0012]);
+      const rand = s.getPoints().map((v) => new THREE.Vector3(v.x, v.y, dk + 0.001)); d.teil(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rand, true), 120, 0.0026, 6, true), 0x3a2114);
+      d.teil(new THREE.CircleGeometry(0.043, 40), 0x0c0806, [0, 0.075, decke]); for (const [a, e, f] of [[0.043, 0.046, 0xe9d3a4], [0.047, 0.055, 0x7a3020], [0.056, 0.058, 0xe9d3a4], [0.06, 0.062, 0x2c1a12]]) d.teil(new THREE.RingGeometry(a, e, 48), f, [0, 0.075, decke + 0.0003]);
+      d.teil(kasten(0.19, 0.028, 0.009, 0.003), ROS, [0, steg - 0.02, decke + 0.004]).teil(quader(0.082, 0.0025, 0.011), 0xf2ecd8, [0, steg, decke + 0.007]);
+    } else {
+      const s = umriss([[0, -0.202], [0.09, -0.2], [0.152, -0.162], [0.164, -0.095], [0.138, -0.022], [0.117, 0.035], [0.124, 0.092], [0.149, 0.146], [0.147, 0.186], [0.112, 0.182], [0.076, 0.134], [0.042, 0.102], [-0.036, 0.102], [-0.062, 0.14], [-0.086, 0.206], [-0.12, 0.238], [-0.15, 0.206], [-0.15, 0.132], [-0.126, 0.052], [-0.126, -0.002], [-0.155, -0.07], [-0.166, -0.132], [-0.131, -0.186], [-0.062, -0.205]]);
+      d.teil(new THREE.ExtrudeGeometry(s, { depth: dk - 0.016, bevelEnabled: true, bevelSize: 0.0085, bevelThickness: 0.008, bevelSegments: 6, curveSegments: 4 }), farbe, [0, 0, 0.008]);
+      const schild = umriss([[0.02, -0.092], [0.075, -0.118], [0.112, -0.135], [0.12, -0.09], [0.096, -0.02], [0.088, 0.03], [0.098, 0.1], [0.112, 0.15], [0.09, 0.138], [0.045, 0.098], [-0.03, 0.098], [-0.066, 0.116], [-0.072, 0.07], [-0.05, 0.0], [-0.046, -0.07]]), PG = farbe === 0x17181b ? 0xeeece4 : farbe === 0xe9d9a8 ? 0x1b1c1f : 0xf0eee6;
+      d.teil(new THREE.ExtrudeGeometry(schild, { depth: 0.0018, bevelEnabled: false }), PG, [0, 0, decke - 0.0035]);
+      for (const [h, w] of [[0.066, 0], [0.008, 0], [-0.054, 0.16]]) { d.teil(kasten(0.084, 0.017, 0.009, 0.003), PG === 0x1b1c1f ? 0x0e0f10 : 0xfaf8f0, [h === -0.054 ? 0.001 : 0, h, decke + 0.001], [0, 0, w]); for (let i = 0; i < 6; i++) d.teil(new THREE.CylinderGeometry(0.0024, 0.0024, 0.002, 10), 0xb9bec2, [-0.026 + i * 0.0104, h + 0.0085 + (-0.026 + i * 0.0104) * w, decke + 0.006], [Math.PI / 2, 0, 0]); }
+      d.teil(kasten(0.078, 0.046, 0.005, 0.002), 0xa8aeb2, [0, steg - 0.03, decke - 0.001]); for (let i = 0; i < 6; i++) d.teil(kasten(0.0088, 0.02, 0.006, 0.002), 0xc3c8cb, [-0.026 + i * 0.0104, steg - 0.012, decke + 0.0035]);
+      for (const [u, v] of [[0.074, -0.052], [0.092, -0.088], [0.104, -0.122]]) d.teil(new THREE.CylinderGeometry(0.0085, 0.0112, 0.013, 24), PG === 0x1b1c1f ? 0x222326 : 0xfaf8f0, [u, v, decke + 0.004], [Math.PI / 2, 0, 0]); d.rohr([0.055, -0.03, decke], [0.051, -0.024, decke + 0.016], 0.0022, 0xf5f2e8, 8); d.rohr([-0.045, steg - 0.02, decke + 0.004], [-0.052, steg - 0.028, decke + 0.024], 0.0025, 0xb9bec2, 8).bogen([[-0.052, steg - 0.028, decke + 0.024], [-0.075, steg + 0.02, decke + 0.034], [-0.082, steg + 0.13, decke + 0.036]], 0.0025, 0xb9bec2, 14, 8);
+    }
+    // Hals, Griffbrett, Bünde, Punkte
+    const br = k ? 0.054 : 0.043, breit = (h: number) => br + (k ? 0.008 : 0.013) * THREE.MathUtils.clamp((sattel - h) / 0.45, 0, 1), unten = k ? 0.118 : 0.09, gb = decke + 0.0055, form = new THREE.Shape(); form.moveTo(-breit(unten) / 2, unten); form.lineTo(breit(unten) / 2, unten); form.lineTo(br / 2, sattel); form.lineTo(-br / 2, sattel); form.closePath();
+    d.teil(new THREE.ExtrudeGeometry(form, { depth: 0.006, bevelEnabled: false }), brett, [0, 0, gb - 0.006]);
+    const HALS = k ? 0x7a4a28 : 0xd0a263; { const n = new THREE.CylinderGeometry(br / 2, br / 2 + 0.004, sattel - hals + 0.012, 24, 1, false, Math.PI / 2, Math.PI); n.scale(1, 1, 0.72); d.teil(n, HALS, [0, (sattel + hals) / 2, gb - 0.0058]); }
+    for (let i = 1; i < (k ? 20 : 22); i++) { const h = sattel - 0.65 * (1 - Math.pow(2, -i / 12)); if (h > unten + 0.002) d.teil(quader(breit(h) - 0.001, 0.0017, 0.0016), 0xc9ced0, [0, h, gb + 0.0006]); if (!k && [3, 5, 7, 9, 12, 15, 17, 19].includes(i)) { const m = h + 0.65 * Math.pow(2, -i / 12) * 0.0295; for (const q of i === 12 ? [-0.012, 0.012] : [0]) d.teil(new THREE.CircleGeometry(0.0031, 16), brett === ROS ? 0xeee9da : 0x1b1c1f, [q, m, gb + 0.0004]); } }
+    d.teil(quader(br, 0.005, 0.0095), 0xf2ecd8, [0, sattel + 0.0025, gb - 0.002]);
+    // Kopfplatte, leicht nach hinten geneigt
+    const kopf = new THREE.Shape(), neig = k ? -0.24 : -0.05;
+    if (k) { kopf.moveTo(-0.027, 0); kopf.lineTo(-0.036, 0.02); kopf.lineTo(-0.037, 0.175); kopf.quadraticCurveTo(-0.02, 0.182, -0.012, 0.194); kopf.quadraticCurveTo(0, 0.2, 0.012, 0.194); kopf.quadraticCurveTo(0.02, 0.182, 0.037, 0.175); kopf.lineTo(0.036, 0.02); kopf.lineTo(0.027, 0); kopf.closePath(); for (const s of [-1, 1]) { const l = new THREE.Path(); l.absellipse(s * 0.018, 0.045, 0.0062, 0.0062, Math.PI, Math.PI * 2, false); l.absellipse(s * 0.018, 0.15, 0.0062, 0.0062, 0, Math.PI, false); l.closePath(); kopf.holes.push(l); } }
+    else { kopf.moveTo(-0.0215, 0); kopf.bezierCurveTo(-0.024, 0.02, -0.034, 0.03, -0.034, 0.04); kopf.lineTo(-0.026, 0.165); kopf.bezierCurveTo(-0.024, 0.19, 0.03, 0.2, 0.044, 0.172); kopf.bezierCurveTo(0.052, 0.146, 0.022, 0.146, 0.026, 0.12); kopf.lineTo(0.026, 0.05); kopf.bezierCurveTo(0.03, 0.03, 0.022, 0.02, 0.0215, 0); }
+    const kp = (u: number, v: number, w: number): P => [u, sattel + 0.004 + v * Math.cos(neig) - w * Math.sin(neig), gb - 0.012 + v * Math.sin(neig) + w * Math.cos(neig)];
+    d.teil(new THREE.ExtrudeGeometry(kopf, { depth: k ? 0.018 : 0.013, bevelEnabled: false, curveSegments: 10 }), k ? 0x3a2114 : HALS, kp(0, 0, k ? -0.012 : -0.008), [neig, 0, 0]);
+    const saiten: [P, P, P][] = [];
+    for (let i = 0; i < 6; i++) {
+      const xs = (-2.5 + i) * (k ? 0.0118 : 0.0104), xn = (-2.5 + i) * (k ? 0.0086 : 0.007), hoehe = gb + 0.0045; let m: P;
+      if (k) { const s = i < 3 ? -1 : 1, v = 0.05 + (i < 3 ? i : 5 - i) * 0.045; m = kp(s * 0.018, v, 0.001); d.rohr(kp(s * 0.004, v, -0.002), kp(s * 0.034, v, -0.002), 0.0038, 0xf2ecd8, 12).rohr(kp(s * 0.034, v, -0.002), kp(s * 0.05, v, -0.002), 0.002, 0xb79a55, 8).teil(kasten(0.016, 0.02, 0.008, 0.003), 0xf0ead8, kp(s * 0.056, v - 0.01, -0.002), [neig, 0, 0]); }
+      else { const v = 0.036 + i * 0.0245; m = kp(-0.02 + i * 0.0015, v, 0.009); d.rohr(kp(m[0], v, 0.004), kp(m[0], v, 0.014), 0.0032, 0xb9bec2, 12).rohr(kp(-0.03, v, -0.013), kp(-0.05, v, -0.013), 0.002, 0xb9bec2, 8).teil(kasten(0.014, 0.016, 0.006, 0.003), 0xc9ced0, kp(-0.056, v - 0.008, -0.013), [neig, 0, 0]); }
+      saiten.push([[xs, steg, decke + 0.0125], [xn, sattel + 0.002, hoehe - 0.0015], m]);
+    }
+    saiten.forEach(([a, n, m], i) => { const r = 0.00085 - i * 0.00007, f = k ? (i < 3 ? 0xb99a62 : 0xeae6da) : 0xc3c8cb; d.rohr(a, n, r, f, 5).rohr(n, m, r, f, 5); }); return d;
+  }), x, y, z, dreh, {}, 'nah');
+}
+
+/** Conga: Fass aus Dauben, Stahlreifen, Spannreifen mit Haken, Fell */
+export function conga(b: Bauer, x: number, y: number, z: number, farbe: number, r = 1) {
+  setze(b, einmal('conga' + farbe, () => {
+    const d = new Ding(), prof: [number, number][] = [[0.098, 0], [0.108, 0.002], [0.118, 0.08], [0.137, 0.22], [0.153, 0.36], [0.16, 0.47], [0.158, 0.57], [0.149, 0.67], [0.14, 0.735], [0.134, 0.738]], faerbe = (u: number, _v: number, w: number) => { const a = Math.floor(((Math.atan2(w, u) / 6.2832 + 1.0001) % 1) * 18), t = new THREE.Color(farbe); return t.multiplyScalar(0.82 + ((a * 7) % 5) * 0.075); };
+    for (let i = 0; i < 18; i++) d.teil(new THREE.LatheGeometry(prof.map(([q, h]) => new THREE.Vector2(q, h)), 3, i * 0.34907 + 0.004, 0.341), faerbe); d.dreh([[0.1, 0.002], [0.115, 0.08], [0.134, 0.22], [0.15, 0.36], [0.157, 0.47], [0.146, 0.67], [0.137, 0.73]], 0x1c0f08, [0, 0, 0], 36);
+    const H = 0xb3b9bc; for (const [h, q] of [[0.03, 0.1135], [0.26, 0.1435], [0.6, 0.158]]) d.dreh([[q - 0.004, h - 0.012], [q + 0.0015, h - 0.0115], [q + 0.0035, h + 0.0115], [q - 0.004, h + 0.012]], H, [0, 0, 0], 48);
+    d.teil(new THREE.TorusGeometry(0.146, 0.0055, 10, 48), H, [0, 0.752, 0], [Math.PI / 2, 0, 0]).teil(new THREE.TorusGeometry(0.1455, 0.0042, 8, 48), 0xd9cba8, [0, 0.741, 0], [Math.PI / 2, 0, 0]);
+    d.teil(new THREE.LatheGeometry([[0.1435, 0.742], [0.142, 0.757], [0.134, 0.762], [0.07, 0.7625], [0, 0.7625]].map(([q, h]) => new THREE.Vector2(q, h)), 48), (u, _v, w) => mische(0xe9dfc4, 0xc7b48c, 0.75 * THREE.MathUtils.smoothstep(Math.hypot(u, w), 0.03, 0.15) + 0.18 * Math.sin(u * 60 + 2 * Math.sin(w * 47))));
+    for (let i = 0; i < 6; i++) { const w = i * 1.0472 + 0.2, c = Math.cos(w), s = Math.sin(w), p = (q: number, h: number): P => [c * q, h, s * q]; d.bogen([p(0.146, 0.757), p(0.158, 0.76), p(0.166, 0.748), p(0.169, 0.7), p(0.17, 0.6)], 0.0036, H, 14, 8).teil(kasten(0.03, 0.036, 0.016, 0.004), H, p(0.164, 0.598), [0, Math.PI / 2 - w, 0]).teil(new THREE.CylinderGeometry(0.0065, 0.0065, 0.012, 6), H, p(0.17, 0.592)); } return d;
+  }), x, y, z, r); b.kollision(x, y + 0.4, z, 0.3, 0.8, 0.3, undefined, true);
+}
+
+/** Sitzsack mit Lehne nach +z: unten breit aufgelaufen, vorn eine Mulde, Falten zu den Nähten hin */
+export function sitzsack(b: Bauer, x: number, y: number, z: number, dreh: number, farbe: number) {
+  setze(b, einmal('sitzsack' + farbe, () => {
+    const g = new THREE.SphereGeometry(1, 72, 48), p = g.getAttribute('position'), hell = new Float32Array(p.count);
+    for (let i = 0; i < p.count; i++) {
+      const u = p.getX(i), v = p.getY(i), w = p.getZ(i), a = Math.atan2(w, u), oben = Math.max(0, v), unten = Math.max(0, -v), naht = Math.pow(Math.abs(Math.cos(a * 3)), 26) * (1 - Math.pow(Math.abs(v), 6));
+      const falte = 0.011 * Math.sin(a * 17 + 3 * Math.sin(v * 5)) * Math.exp(-Math.pow((v + 0.05) * 3.4, 2)) + 0.009 * Math.sin(v * 21 + 2.4 * Math.sin(a * 4)) * (1 - oben) * Math.max(0, -Math.sin(a) + 0.4), q = 1 + falte * 2 - naht * 0.03;
+      let X = u * 0.45 * q * (1 + 0.1 * unten), Z = w * 0.47 * q * (1 + 0.08 * unten), Yy = v < 0 ? 0.24 + v * 0.24 : 0.24 + oben * 0.26; if (v < -0.55) Yy = 0.24 - 0.55 * 0.24 - (0.108 * (-v - 0.55)) / 0.45;
+      const lehne = THREE.MathUtils.smoothstep(w, -0.12, 0.75) * oben; Yy += lehne * 0.44; Z += lehne * 0.05 - oben * Math.max(0, w) * 0.12; X *= 1 - lehne * 0.42; if (v > 0) Yy -= oben * (0.15 * Math.exp(-(u * u * 4.5 + (w + 0.15) * (w + 0.15) * 6)) + 0.13 * THREE.MathUtils.smoothstep(-w, 0.15, 0.8) * (1 - 0.5 * u * u)); /* Mulde, nach vorn fällt der Sack ab */
+      p.setXYZ(i, X, Math.max(0, Yy + falte * 0.6), Z); hell[i] = naht;
+    }
+    g.computeVertexNormals(); const d = new Ding(), ton = new THREE.Color(farbe);
+    d.teil(g, (X, Y2, Z) => ton.clone().multiplyScalar(0.62 + 0.42 * THREE.MathUtils.smoothstep(Y2, 0, 0.3) - 0.16 * Math.exp(-(X * X * 22 + (Z + 0.1) * (Z + 0.1) * 26)) * (Y2 > 0.25 ? 1 : 0)));
+    for (let i = 0; i < 6; i++) { /* Kedernähte aus den Nahtlinien der Kugel */ const L: THREE.Vector3[] = [], sp = Math.round((i / 6) * 72 + 6) % 72; for (let r = 0; r <= 40; r++) { const n = r * 73 + sp; L.push(new THREE.Vector3(p.getX(n), p.getY(n) + 0.001, p.getZ(n))); } d.teil(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(L), 60, 0.0042, 6), ton.clone().multiplyScalar(0.72).getHex()); }
+    let gi = 0; for (let i = 1; i < p.count; i++) if (p.getY(i) > p.getY(gi)) gi = i; const gy = p.getY(gi), gz = p.getZ(gi);
+    d.bogen([[-0.05, gy - 0.035, gz], [-0.045, gy + 0.03, gz + 0.02], [0.045, gy + 0.03, gz + 0.02], [0.05, gy - 0.035, gz]], 0.009, ton.clone().multiplyScalar(0.6).getHex(), 18, 8); return d;
+  }), x, y, z, dreh, { stoff: 'gewebe' }); b.kollision(x, y + 0.3, z, 0.75, 0.6, 0.75, undefined, true);
+}
+
+/** Bankierlampe: Messingfuß, Bügel, grüner Glasschirm mit weißem Futter, Zugkette */
+export function bankierlampe(b: Bauer, x: number, y: number, z: number, dreh: number) {
+  setze(b, einmal('bankier', () => {
+    const M = 0xb08a3e, d = new Ding().dreh([[0, 0], [0.086, 0], [0.09, 0.005], [0.086, 0.012], [0.06, 0.018], [0.026, 0.024], [0.014, 0.036], [0.0085, 0.05], [0.0085, 0.2], [0.014, 0.206], [0.014, 0.216], [0.0075, 0.222], [0.0065, 0.3], [0.012, 0.306], [0.01, 0.316], [0, 0.32]], M, [0, 0, 0], 36);
+    d.bogen([[0, 0.3, 0], [0, 0.33, -0.025], [0, 0.375, -0.02], [0, 0.392, 0.03], [0, 0.386, 0.045]], 0.0055, M, 20, 10); const schirm = (m: number) => { const g = new THREE.SphereGeometry(1, 40, 12, 0, 6.2832, 0, 1.62), p = g.getAttribute('position'); for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * 0.05 * m + Math.sign(Math.round(p.getX(i) * 1e4)) * 0.085, p.getY(i) * 0.078 * m, p.getZ(i) * 0.066 * m); g.computeVertexNormals(); return g; };
+    d.teil(schirm(1), (_u, v) => mische(0x0f5234, 0x2a8a5c, v / 0.08), [0, 0.305, 0.05], [0.22, 0, 0]); const innen = schirm(0.95); { const ix = innen.index!; for (let i = 0; i < ix.count; i += 3) { const t = ix.getX(i); ix.setX(i, ix.getX(i + 1)); ix.setX(i + 1, t); } innen.computeVertexNormals(); } d.teil(innen, 0xf6f2e2, [0, 0.305, 0.05], [0.22, 0, 0]);
+    d.teil(new THREE.SphereGeometry(0.01, 16, 12), M, [0, 0.39, 0.036]).teil(new THREE.CapsuleGeometry(0.014, 0.05, 6, 16), 0xfff3cf, [0, 0.318, 0.045], [0, 0, Math.PI / 2]); for (let i = 0; i < 12; i++) d.teil(new THREE.SphereGeometry(0.0018, 8, 6), M, [0.055, 0.29 - i * 0.0052, 0.055]); return d.teil(new THREE.SphereGeometry(0.0055, 12, 8), M, [0.055, 0.225, 0.055]);
+  }), x, y, z, dreh);
+}
+
+/** Bürodrehsessel mit Armlehnen, Lehne nach -z (man schaut nach +z) */
+export function drehsessel(b: Bauer, x: number, y: number, z: number, dreh: number, farbe = 0x24282d) {
+  setze(b, einmal('drehsessel' + farbe, () => {
+    const d = new Ding(), P1 = 0x202225; for (let i = 0; i < 5; i++) { const w = i * 1.25664 + 0.3, c = Math.cos(w), s = Math.sin(w); d.rohr([0, 0.105, 0], [c * 0.3, 0.07, s * 0.3], 0.02, P1, 12, 0.013).rohr([c * 0.295, 0.075, s * 0.295], [c * 0.295, 0.05, s * 0.295], 0.007, 0x8d9599, 8); for (const q of [-0.013, 0.013]) d.teil(new THREE.CylinderGeometry(0.0255, 0.0255, 0.016, 20), 0x2c2e32, [c * 0.295 - s * q, 0.0255, s * 0.295 + c * q], [Math.PI / 2, 0, w + 1.5708], [1, 1, 1]); }
+    d.dreh([[0.034, 0.07], [0.036, 0.12], [0.027, 0.13], [0.025, 0.27], [0.014, 0.272], [0.014, 0.39]], P1, [0, 0, 0], 20).teil(kasten(0.2, 0.035, 0.24, 0.008), P1, [0, 0.39, 0]).rohr([0.1, 0.405, 0.03], [0.24, 0.4, 0.03], 0.005, P1, 8).teil(kasten(0.03, 0.012, 0.03, 0.004), P1, [0.245, 0.394, 0.03]);
+    const polster = (br: number, h: number, t: number, wölb: (u: number, w: number) => number) => { const g = new THREE.SphereGeometry(1, 48, 32), p = g.getAttribute('position'), e = (v: number, n: number) => Math.sign(v) * Math.pow(Math.abs(v), n); for (let i = 0; i < p.count; i++) { const u = e(p.getX(i), 0.42), v = e(p.getY(i), 0.6), w = e(p.getZ(i), 0.42); p.setXYZ(i, (u * br) / 2, (v * h) / 2 + wölb(u, w), (w * t) / 2); } g.computeVertexNormals(); return g; };
+    d.teil(polster(0.5, 0.085, 0.49, (u, w) => 0.014 * u * u - 0.03 * Math.max(0, w) ** 3 - 0.006), farbe, [0, 0.468, 0.01]); d.teil(kasten(0.44, 0.012, 0.42, 0.004), P1, [0, 0.422, 0.01]);
+    d.teil(polster(0.46, 0.07, 0.58, (u, w) => 0.03 * u * u - 0.028 * Math.exp(-((w - 0.45) ** 2) * 6)), farbe, [0, 0.83, -0.255], [Math.PI / 2 - 0.12, 0, 0]).bogen([[0, 0.4, -0.08], [0, 0.4, -0.24], [0, 0.47, -0.3], [0, 0.75, -0.295]], 0.016, P1, 20, 10);
+    for (const s of [-1, 1]) d.bogen([[s * 0.1, 0.41, 0], [s * 0.27, 0.42, 0], [s * 0.29, 0.47, 0], [s * 0.29, 0.66, -0.01]], 0.012, P1, 20, 10).teil(kasten(0.07, 0.028, 0.25, 0.01), P1, [s * 0.285, 0.655, 0.02]); return d;
+  }), x, y, z, dreh, { stoff: 'gewebe' }); b.kollision(x, y + 0.4, z, 0.5, 0.8, 0.5, undefined, true);
+}

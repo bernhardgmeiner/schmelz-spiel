@@ -157,3 +157,9 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Nadelbäume brauchen gezeichnete Zweige mit Lücken zwischen den Seitentrieben. Ohne Lücken sehen die Äste im Sommer wie Federn aus; der Schnee verdeckt das im Winter, also immer beide Jahreszeiten ansehen.
 - Schnee nur auf die Oberseite der Zweigflächen (`gl_FrontFacing`), sonst ist der Baum weiß.
 - Alte Spuren (`schneespuren.ts`) sind ein einziges Netz mit vier Abdrücken in einem Bild und kosten einen Zeichenaufruf.
+
+## Stehen und Gegenstände (3.24)
+- Stehende Personen wirken erst lebendig mit Stand- und Spielbein (`standbein` in `figur2.ts`): Hüfte über das Standbein, Becken kippt, Schultern halten dagegen, der freie Fuß wird beim Wechsel kurz angehoben. Die Füße danach mit der Zwei-Gelenk-Lösung an ihren Ort zurücksetzen, sonst rutschen sie.
+- Knochen, die der Mixer nicht neu schreibt, von einer gemerkten Grundhaltung aus drehen (`standQ`), sonst summiert sich die Drehung.
+- Sitzmöbel und Sitzhöhe gehören zusammen: Nach jedem neuen Möbel jemanden hineinsetzen und von beiden Seiten ansehen.
+- Prüfungen, die neben einem zweiten Browser laufen, brauchen eine großzügige Zeitgrenze.

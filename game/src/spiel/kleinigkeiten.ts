@@ -180,7 +180,7 @@ export class Kleinigkeiten {
     const nr = this.naechste(k.art, t.z.length); let warte = 0.25, fx = t.fx;
     switch (t.tu) {
       case 'sitz': this.setze(s, s.g); break;
-      case 'sitzTief': this.spieler.setzeDich(s.x, s.y, s.z, Math.atan2(this.pos.x - s.x, this.pos.z - s.z) + Math.PI, 0.32, 0.35); break;
+      case 'sitzTief': this.spieler.setzeDich(s.x - Math.sin(s.n) * 0.13, s.y, s.z - Math.cos(s.n) * 0.13, s.n, 0.37, 0.37); break;
       case 'stufe': this.spieler.setzeDich(s.x, s.y, s.z, s.n, 0.71, 0.35); break;
       case 'vorhang': {
         const zu = auf; for (const q of STELLEN) if (q.art === 'vorhang' && Math.sign(q.x) === Math.sign(s.x)) { if (zu) this.offen.delete(q); else this.offen.add(q); let v = this.vorhaenge.find((a) => a.s === q); if (!v) this.vorhaenge.push(v = { s: q, ziel: 1, ist: 1 }); v.ziel = zu ? 1 : 0.2; }

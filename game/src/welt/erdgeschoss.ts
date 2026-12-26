@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { Bauer, pseudoZufall, schild, SCHRIFT, type BauOpt } from './bauer';
-import { gebaeck, kaffeemaschine, kassa, vitrine } from './geraete';
+import { bankierlampe, gebaeck, kaffeemaschine, kassa, sitzsack, vitrine } from './geraete';
 import { garderobe, papierkorb, stapel, TASCHEN, topfpflanze } from './bewohnt';
 import { boden, decke, fensterwand, Flucht, glastueren, mauer, prisma, quadrat, scheibe, schienen, LEISTE, RAHMEN } from './flucht';
 import { torMass, TUER_BREITE, TUER_HOEHE } from './gebaeude';
@@ -241,10 +241,10 @@ function bibliothek(b: Bauer, haenge: Haenge) {
   merke('buecherstapel', 32.2, Y, 3.9, 1.1); merke('leselampe', 24.2, Y, 1.6, 1.4);
   for (let i = 0; i < 4; i++) b.box(32.2, Y + 0.555 + i * 0.03, 3.9, 0.24, 0.028, 0.17, [0xa8372f, 0x2f5f96, 0xd9a432, 0x2f7a58][i], { ...deko, drehung: i * 0.4 });
   b.zylinder(32.2, Y + 0.52, 3.9, 0.3, 0.3, 0.035, F.ERLE, { ...deko, seiten: 30, stoff: 'holz' }); b.zylinder(32.2, Y, 3.9, 0.035, 0.035, 0.52, F.ALU, deko); b.zylinder(32.2, Y, 3.9, 0.2, 0.22, 0.03, F.ALU, { ...deko, seiten: 24 }); b.kollisionRund(32.2, Y, 3.9, 0.3, 0.55);
-  b.zylinder(24.15, Y + 1.04, 1.5, 0.09, 0.1, 0.02, 0x1f6b4a, deko); b.stab([24.15, Y + 1.04, 1.5], [24.15, Y + 1.4, 1.5], 0.02, 0xc9a24a, deko); b.box(24.15, Y + 1.38, 1.5, 0.3, 0.09, 0.14, 0x1f7a52, { ...deko, rund: 0.04 });
+  bankierlampe(b, 24.15, Y + 1.04, 1.5, 0);
   // Leseecke im Nordosten, Arbeitstische am Fenster
   b.box(31.9, Y + 0.004, 1.75, 2.6, 0.012, 2, 0x7a3f36, { ...deko, stoff: 'gewebe' });
-  for (const [x, z, f] of [[32.9, 1.1, 0xd96a3a], [32.8, 2.3, 0x3f6f9f]]) { b.kugel(x, Y + 0.28, z, 0.46, f, { ...deko, sy: 0.66, fein: 3, stoff: 'gewebe' }); b.kugel(x + 0.06, Y + 0.5, z + 0.06, 0.28, f, { ...deko, sy: 0.7, fein: 3, stoff: 'gewebe' }); b.kollision(x, Y + 0.3, z, 0.75, 0.6, 0.75, undefined, true); merke('sitzsack', x, Y, z, 0.5); }
+  for (const [x, z, f, w] of [[32.9, 1.1, 0xa8451c, 1.1], [32.8, 2.3, 0x2c5684, 1.9]]) { sitzsack(b, x, Y + 0.012, z, w, f); merke('sitzsack', x, Y, z, 0.5, w); }
   sofa(b, 29.6, Y, 0.95, S, 2, 0x6d7a80);
   haenge(schild(['Lesen · Schmökern · Nachschlagen', 'Lernen · Arbeiten'], 3.2, 0.56, '#3f9d95'), WX - 0.02, Y + 2.9, 3.7, -W);
   haenge(plakat('buch'), WX - 0.02, Y + 1.75, 1.4, -W); haenge(plakat('quelle'), WX - 0.02, Y + 1.75, 6.1, -W);

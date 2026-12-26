@@ -72,7 +72,7 @@ interface Neu {
   mimik?: { lach: number; braue: number; ruhe: Record<string, THREE.Vector3> }; flasche?: { netz: THREE.Mesh; durst: number; zug: number };
   k: Koerper; stil?: Stil; pendel?: Pendel[]; sitzend?: Sitzend; modell: THREE.Group; nah: THREE.SkinnedMesh[]; fern: THREE.SkinnedMesh[]; mixer: THREE.AnimationMixer; akt: Record<string, THREE.AnimationAction>; gew: Record<string, number>; zeiten: Record<string, number>;
   b: Record<string, THREE.Bone>; zeit: number; ort: THREE.Vector3; tempo: number; takt: number; abstand: number; gesehen: number; istFern: boolean; gier: number; nick: number; dreh?: number; drehAlt?: number; winkMass: number; bild: number;
-  laut?: Laut; /** Geplauder ohne Untertitel */ eigen?: Rede; blinzel: number; /** Blickrichtung der Augen gegenüber dem Kopf */ augeG: number; augeN: number; takt0: number; lider: THREE.Mesh[]; mund: THREE.Mesh | null; sitzQ: Record<string, { basis: THREE.Quaternion; zuletzt: THREE.Quaternion }>;
+  laut?: Laut; stand?: { seite: number; rest: number; w: number; m: number; nr: number }; haltung?: { bis: number; name: string; nr: number }; standQ: Record<string, { basis: THREE.Quaternion; zuletzt: THREE.Quaternion }>; /** Geplauder ohne Untertitel */ eigen?: Rede; blinzel: number; /** Blickrichtung der Augen gegenüber dem Kopf */ augeG: number; augeN: number; takt0: number; lider: THREE.Mesh[]; mund: THREE.Mesh | null; sitzQ: Record<string, { basis: THREE.Quaternion; zuletzt: THREE.Quaternion }>;
   /** Sitzhöhe des Modells (weich nachgeführt) und Absenkung des Beckens durch die Fußstellung */
   sitzAkt: number; ikY: number; wechsel: number; fuss: [Fuss, Fuss] | null;
   /** Tempo, zu dem die gerade gemischte Bewegung passt: läuft der Mischung nach, nicht dem Körper */
@@ -550,7 +550,7 @@ function* mache(f: Figur, k: Koerper): Generator<void, void> {
   };
   const sack = o.rucksack !== undefined, frisur = f.opt.frisur in FRISUR ? FRISUR[f.opt.frisur] : 'short02', h = frisur ? (k.haare[frisur] ?? k.haare.short02 ?? Object.values(k.haare)[0] ?? null) : null;
   const n: Neu = {
-    k, modell, nah: [], fern: [], mixer: new THREE.AnimationMixer(modell), akt: {}, gew: {}, zeiten: {}, b, zeit: -1, ort: new THREE.Vector3(), tempo: 0, gangV: 0, takt: (f.takt * 0.37) % 1, abstand: 0, gesehen: performance.now(), istFern: false, gier: 0, nick: 0, winkMass: 0, bild: 0, blinzel: -(f.takt * 1.7) % 4, takt0: f.takt % 6.28, augeG: 0, augeN: 0, lider: [], mund: null, sitzQ: {}, ueber: {}, sitzAkt: 0, ikY: 0, wechsel: 0, fuss: null, kleid: [], warmesKleid: null, warm: false,
+    standQ: {}, k, modell, nah: [], fern: [], mixer: new THREE.AnimationMixer(modell), akt: {}, gew: {}, zeiten: {}, b, zeit: -1, ort: new THREE.Vector3(), tempo: 0, gangV: 0, takt: (f.takt * 0.37) % 1, abstand: 0, gesehen: performance.now(), istFern: false, gier: 0, nick: 0, winkMass: 0, bild: 0, blinzel: -(f.takt * 1.7) % 4, takt0: f.takt % 6.28, augeG: 0, augeN: 0, lider: [], mund: null, sitzQ: {}, ueber: {}, sitzAkt: 0, ikY: 0, wechsel: 0, fuss: null, kleid: [], warmesKleid: null, warm: false,
   };
   if (frisur && h && o.frisur === 'tuch') legeAn(h, k);
   const mitKittel = !!o.kittel && !!k.kittel, mantel = o.frisur === 'tuch' && k.kittelTuch ? k.kittelTuch : k.kittel; // unter dem Kopftuch die Fassung ohne verdeckte Flächen
@@ -1113,6 +1113,12 @@ function gangweite(v: number, t: Float32Array): number {
   return Math.max(0.12, t[i] + (t[i + 1] - t[i]) * (x - i));
 }
 
+/** Niemand steht minutenlang gleich da: Alle 9 bis 26 Sekunden kann die Haltung wechseln, meist zurück zur eigenen. */
+function wechselndeRuhe(n: Neu, st: Stil, zeit: number): string {
+  const h = (n.haltung ??= { bis: zeit + 4 + wuerfel(n.takt0, 5.9) * 14, name: st.ruhe, nr: 0 });
+  if (zeit > h.bis) { h.nr++; const z = wuerfel(n.takt0 + h.nr * 0.53, 1.7), alle4 = ['arme', 's_halt', 's_stolz', 'arme', 's_ruecken', 'stehen'].filter((x) => x !== h.name); h.name = h.name === st.ruhe || z > 0.6 ? alle4[Math.floor(z * 97) % alle4.length] : st.ruhe; h.bis = zeit + 9 + wuerfel(n.takt0 + h.nr, 7.3) * 17; }
+  return h.name;
+}
 const ziel: Record<string, number> = {};
 /** modus 0 = sitzt, 1 = steht oder geht, 2 = in der Luft */
 function schritt(f: Figur, zeit: number, modus: number) {
@@ -1143,7 +1149,7 @@ function schritt(f: Figur, zeit: number, modus: number) {
     const vB = n.tempo / (mass * k.info.bein);
     dauer = gangart(vB, ziel, st.gang);
     if (!st.tafel) eicheGang(k, st);
-    const ruhe = f.zeigt !== undefined ? 'zeigen' : f.redet ? st.rede : f.ruhe === 'flasche' ? (n.flasche && n.flasche.zug >= 0 ? 'trinken' : st.ruhe) : f.ruhe && f.ruhe !== 'stehen' ? f.ruhe : st.ruhe;
+    const ruhe = f.zeigt !== undefined ? 'zeigen' : f.redet ? st.rede : f.ruhe === 'flasche' ? (n.flasche && n.flasche.zug >= 0 ? 'trinken' : st.ruhe) : f.ruhe && f.ruhe !== 'stehen' ? f.ruhe : f.spieler || n.tempo > 0.1 ? st.ruhe : wechselndeRuhe(n, st, zeit);
     if (f.redet && ruhe === st.rede && ruhe !== 'stehen') { // große Gesten nur ab und zu, sonst klein und nah am Körper; jede Person spricht anders lebhaft
       const lebhaft = 0.36 + 0.24 * wuerfel(n.takt0, 4.7) + 0.24 * THREE.MathUtils.smoothstep(Math.sin(zeit * 0.7 + n.takt0 * 9), 0.55, 0.95);
       const gibt = lebhaft * (f.mundZu ? 0.25 : 1); ziel[ruhe] = ziel.stehen * gibt; ziel.stehen *= 1 - gibt; // nach dem Satz kommen die Hände zur Ruhe
@@ -1162,7 +1168,7 @@ function schritt(f: Figur, zeit: number, modus: number) {
   if (f.zeigt !== undefined) { f.zeigt += dt; if (f.zeigt > c.zeigen.dauer - 0.25) f.zeigt = undefined; }
   let summe = 0;
   const ausLuft = modus !== 2 && ((n.gew.luft ?? 0) > 0.05 || (n.gew.absprung ?? 0) > 0.05);
-  const rate = 1 - Math.exp(-dt * (modus === 2 ? (f.sprung !== undefined && f.sprung < 0.2 ? 30 : 14) : ausLuft || f.landung ? 18 : modus === 1 && n.tempo > 0.5 ? (Math.abs(n.tempo - n.gangV) > 1 ? 15 : 11) : 7.5));
+  const rate = 1 - Math.exp(-dt * (modus === 2 ? (f.sprung !== undefined && f.sprung < 0.2 ? 30 : 14) : ausLuft || f.landung ? 18 : modus === 1 && n.tempo > 0.5 ? (Math.abs(n.tempo - n.gangV) > 1 ? 15 : 11) : modus === 1 && n.tempo < 0.06 && !f.spieler && !f.redet && f.zeigt === undefined ? 3 : 7.5)); // im Stand gehen die Arme gemächlich in die neue Haltung
   // Der Schritt folgt dem zurückgelegten Weg, nicht der Uhr. Die Schrittlänge gehört zur Mischung, die gerade zu sehen ist:
   // Sie läuft dem Tempo nach, also beginnt der Antritt mit kurzen Schritten und die Füße bleiben am Boden stehen.
   if (modus === 1) { n.gangV += (n.tempo - n.gangV) * rate; jeTakt = gangweite(n.gangV / (mass * k.info.bein), st.tafel!) * mass * k.info.bein; } else n.gangV = n.tempo;
@@ -1212,6 +1218,7 @@ function schritt(f: Figur, zeit: number, modus: number) {
       for (const bn of [schenkel, wade, fuss]) n.sitzQ[bn.name].zuletzt.copy(bn.quaternion);
     }
   }
+  standbein(f, n, dt * selten, zeit, modus === 1 && n.tempo < 0.06 && ganz < 0.02 && !f.wurf && !f.landung && f.ruhe !== 'lehnen');
   if (f.lacht !== undefined && (f.lacht -= dt * selten) <= 0) f.lacht = undefined;
   blinzle(f, n, dt * selten, zeit); sprich(f, n, zeit);
   if (n.flasche) { const da = f.ruhe === 'flasche' && !n.istFern && modus === 1; n.flasche.netz.visible = da; if (da) halteFlasche(f, n); }
@@ -1457,6 +1464,51 @@ const wickel = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const neuerFuss = (): Fuss => ({ fest: false, w: 0, hebt: 0, ort: new THREE.Vector3(), gier: 0, tritt: -1, von: new THREE.Vector3(), hoch: 0, kipp: new THREE.Quaternion(), neu: true });
 /** Dreht den Knochen um d im Raum der Welt; elternQ ist die Weltdrehung seines Elternknochens. */
 function dreheWelt(bn: THREE.Object3D, elternQ: THREE.Quaternion, d: THREE.Quaternion) { bn.quaternion.premultiply(qa.copy(elternQ).invert().multiply(d).multiply(elternQ)); }
+
+// ---------------------------------------------------------------- Stand- und Spielbein
+/** Wer steht, verlagert das Gewicht auf ein Bein: Hüfte darüber, Becken kippt, das freie Knie beugt sich, die Schultern halten dagegen. Alle paar Sekunden wechselt die Seite. */
+const STAND_ZIEL = [new THREE.Vector3(), new THREE.Vector3()], STAND_Q = [new THREE.Quaternion(), new THREE.Quaternion()], qS = new THREE.Quaternion();
+function standbein(f: Figur, n: Neu, dt: number, zeit: number, steht: boolean) {
+  const g = f.gruppe, mass = g.scale.y, eigen = wuerfel(n.takt0, 6.3), st = (n.stand ??= { seite: eigen > 0.5 ? 1 : -1, rest: 3 + eigen * 6, w: 0, m: 0, nr: 0 });
+  st.m += ((steht ? 1 : 0) - st.m) * (1 - Math.exp(-dt * (steht ? 2.4 : 11)));
+  if ((st.rest -= dt) < 0) { st.nr++; const z = wuerfel(n.takt0 + st.nr * 0.37, 2.9); st.seite = z < 0.12 ? 0 : st.seite > 0 ? -1 : st.seite < 0 ? 1 : z > 0.5 ? 1 : -1; st.rest = st.seite ? 5 + z * 11 : 1.5; } // manchmal kurz auf beiden
+  st.w += THREE.MathUtils.clamp((st.seite - st.w) * dt * 3.2, -dt * 1.5, dt * 1.5);
+  if (st.m < 0.01) { if (n.modell.position.x) n.modell.position.x = 0; return; }
+  const maß = st.m * (0.75 + eigen * 0.45), w = st.w * maß, becken = n.b.pelvis, rumpf = n.b.spine_01, beine = [n.b.thigh_l, n.b.calf_l, n.b.foot_l, n.b.thigh_r, n.b.calf_r, n.b.foot_r]; if (!becken || !rumpf || beine.some((x) => !x)) return;
+  for (const bn of [becken, rumpf, ...beine]) { const m = (n.standQ[bn.name] ??= { basis: new THREE.Quaternion(), zuletzt: new THREE.Quaternion(9, 9, 9, 9) }); if (bn.quaternion.equals(m.zuletzt)) bn.quaternion.copy(m.basis); else m.basis.copy(bn.quaternion); }
+  n.modell.position.x = 0; g.updateMatrixWorld(true);
+  // Links liegt im Raum der Figur bei welchem Vorzeichen? Aus den Knöcheln lesen statt annehmen.
+  const gier = g.rotation.y, rx = Math.cos(gier), rz = -Math.sin(gier), vx = -Math.sin(gier), vz = -Math.cos(gier);
+  A.setFromMatrixPosition(n.b.foot_l.matrixWorld); B.setFromMatrixPosition(n.b.foot_r.matrixWorld); const breit = (A.x - B.x) * rx + (A.z - B.z) * rz, links = Math.sign(breit) || 1;
+  for (let s = 0; s < 2; s++) { // Füße: das Standbein bleibt, das freie steht etwas weiter außen und vorn, die Spitze nach außen
+    const fb = n.b[s ? 'foot_r' : 'foot_l'], frei = Math.max(0, s ? w : -w), aus = (s ? -1 : 1) * links, eng = Math.max(0, Math.abs(breit) / mass - 0.2) * 0.35 * maß;
+    STAND_ZIEL[s].setFromMatrixPosition(fb.matrixWorld); fb.matrixWorld.decompose(V, STAND_Q[s], U);
+    const a = (frei * (0.015 + eigen * 0.035) - eng) * mass * aus, v = frei * (0.045 + wuerfel(n.takt0, 8.8) * 0.06) * mass; STAND_ZIEL[s].x += rx * a + vx * v; STAND_ZIEL[s].z += rz * a + vz * v;
+    STAND_ZIEL[s].y += 0.09 * mass * frei * Math.max(0, 1 - frei / maß) * (Math.abs(st.seite - st.w) > 0.02 ? 1 : 0); // beim Umsetzen kurz angehoben
+    STAND_Q[s].premultiply(qS.setFromAxisAngle(Y, (0.05 + 0.24 * frei) * maß * aus));
+  }
+  // w > 0: Gewicht links
+  const s = w * links, atmet = 0.004 * Math.sin(zeit * 0.9 + n.takt0 * 9) * maß;
+  n.modell.position.x = s * 0.042 + atmet; n.modell.position.y -= Math.abs(w) * 0.009;
+  tmpE.set(0, -s * 0.07, -s * 0.072); dreheImModell(becken, n.modell, q1.setFromEuler(tmpE));
+  tmpE.set(0, s * 0.05, s * 0.115); dreheImModell(rumpf, n.modell, q1.setFromEuler(tmpE));
+  g.updateMatrixWorld(true);
+  for (let i = 0; i < 2; i++) beinZu(n, i, STAND_ZIEL[i], STAND_Q[i], gier);
+  for (const bn of [becken, rumpf, ...beine]) n.standQ[bn.name].zuletzt.copy(bn.quaternion);
+}
+/** Stellt ein Bein so ein, dass der Knöchel am Ziel steht und der Fuß die Weltdrehung q hat (Zwei-Gelenk-Lösung). */
+function beinZu(n: Neu, s: number, ziel: THREE.Vector3, q: THREE.Quaternion, gier: number) {
+  const th = n.b[s ? 'thigh_r' : 'thigh_l'], ca = n.b[s ? 'calf_r' : 'calf_l'], fb = n.b[s ? 'foot_r' : 'foot_l'];
+  H.setFromMatrixPosition(th.matrixWorld); K.setFromMatrixPosition(ca.matrixWorld); A.setFromMatrixPosition(fb.matrixWorld);
+  th.parent!.matrixWorld.decompose(V, QP, U); th.matrixWorld.decompose(V, QT, U); ca.matrixWorld.decompose(V, QC, U);
+  U.subVectors(H, K); V.subVectors(A, K);
+  const a = U.length(), b = V.length(), c0 = H.distanceTo(A), c = THREE.MathUtils.clamp(H.distanceTo(ziel), Math.abs(a - b) + 0.01, (a + b) * 0.9985);
+  const w0 = Math.acos(THREE.MathUtils.clamp((a * a + b * b - c0 * c0) / (2 * a * b), -1, 1)), w1 = Math.acos(THREE.MathUtils.clamp((a * a + b * b - c * c) / (2 * a * b), -1, 1));
+  N.crossVectors(V, U); if (N.lengthSq() < 1e-6) N.set(-Math.cos(gier), 0, Math.sin(gier)); // gestrecktes Bein: Knie nach vorn
+  R1.setFromAxisAngle(N.normalize(), w0 - w1); dreheWelt(ca, QT, R1);
+  A1.copy(V).applyQuaternion(R1).add(K).sub(H).normalize(); R2.setFromUnitVectors(A1, V.subVectors(ziel, H).normalize()); dreheWelt(th, QP, R2);
+  fb.quaternion.copy(QC.premultiply(R1).premultiply(R2).invert().multiply(q));
+}
 
 function fuesse(f: Figur, n: Neu, dt: number, modus: number) {
   const g = f.gruppe, mass = g.scale.y, fuss = (n.fuss ??= [neuerFuss(), neuerFuss()]);

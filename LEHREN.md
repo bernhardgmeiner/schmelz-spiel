@@ -175,3 +175,10 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Beim Blick zur Seite dreht der Oberkörper mit, sonst sieht der Hals verdreht aus.
 - Wechselt eine Armhaltung, führt die Überblendung die Hände durch den Körper. `haendeWeg` schiebt sie außen herum, mit dem Umfang aus dem Netz des jeweiligen Körpers.
 - Langes Haar, das am Rücken aufliegt, in der Tiefe drei Zentimeter näher rechnen (`vorn`), statt die Geometrie zu verschieben.
+
+## Lider, Haaransatz, Zöpfe, Kopftuch (3.27)
+- Blinzeln über ein eigenes Gelenk für die Haut des Oberlids (`baueLider`, vor `baueAugen` aufrufen). Aufgesetzte Plättchen sieht man aus der Nähe sofort.
+- Haarnetze reichen weiter in die Stirn als das sichtbare Haar. Für die gefärbte Kopfhaut nur Punkte zählen, an denen das Haarbild deckt (`haarDeckt`), sonst entsteht ein Streifen wie bei einer Badehaube.
+- Zöpfe aus flachen Strähnen brauchen einen Kern (`zopfKern`). Ein Zopf, der im Hemd steckt, rückt Höhe für Höhe als Ganzes nach hinten (`zopfAuflegen`).
+- Eckige Tücher einmal vierteln und glätten, den Rand nur entlang des Rands (`verfeinere`).
+- Köpfe zum Prüfen aus 1,9 m mit engem Bildwinkel aufnehmen: Aus unter einem Meter blieben die Personen im Bild unsichtbar.

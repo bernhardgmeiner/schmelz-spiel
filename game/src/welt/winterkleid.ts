@@ -9,7 +9,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 export interface Leib { raum: THREE.Matrix4; namen: string[]; auge: number; schaedel: { x: number; oben: number; vorn: number; hinten: number }; hals: { z: number; lagen: number[][] } }
 type Ton = [number, number, number];
 /** Lagen des Schals: Höhe unter den Augen, Dicke, Neigung nach vorn */
-const LAGEN = [[-0.177, 0.025, 0.27], [-0.152, 0.021, 0.18]], ECKEN = 24;
+const LAGEN = [[-0.171, 0.026, 0.27], [-0.152, 0.021, 0.18]], ECKEN = 24;
 
 const HAUBEN = [0x6e3a33, 0x34495c, 0x8a7448, 0x45594a, 0x4f4358, 0x6a6e73, 0x2b323a]; // gedeckte Wolle, keine Signalfarben
 export const haubenfarbe = (samen: number) => HAUBEN[(Math.imul(Math.floor(samen), 2654435761) >>> 12) % HAUBEN.length];
@@ -96,7 +96,7 @@ export function schal(l: Leib, farbe: Ton, uv: [number, number], fern: boolean, 
   LAGEN.forEach(([y, dick, neig], lage) => {
     const pos: number[] = [], c: number[] = [], ix: number[] = [];
     for (let r = 0; r <= M; r++) for (let i = 0; i <= N; i++) {
-      const t = (i / N) * Math.PI * 2, a = (r / M) * Math.PI * 2, d = dick * (1 + 0.1 * Math.sin(t * 5 + y * 90)), q = h.lagen[lage][Math.round((i / N) * ECKEN) % ECKEN] * (offen ? 1 - 0.3 * Math.max(0, -Math.cos(t)) : 1) + d * 0.4 + Math.cos(a) * d * 0.75, z = Math.cos(t) * q;
+      const t = (i / N) * Math.PI * 2, a = (r / M) * Math.PI * 2, d = dick * (1 + 0.1 * Math.sin(t * 5 + y * 90)), q = h.lagen[lage][Math.round((i / N) * ECKEN) % ECKEN] * (offen ? 1 - 0.3 * Math.max(0, -Math.cos(t)) : 1) + d * 0.4 + (lage ? 0 : 0.008 + 0.008 * Math.cos(t)) + Math.cos(a) * d * 0.75, z = Math.cos(t) * q;
       pos.push(Math.sin(t) * q, l.auge + y + Math.sin(a) * d - neig * z, h.z + z);
       const f = (r % 2 ? 0.86 : 1) * (0.94 + 0.06 * Math.sin(t * 9)); c.push(farbe[0] * f, farbe[1] * f, farbe[2] * f);
       if (r && i) { const b = r * (N + 1) + i, e = b - N - 1; ix.push(e - 1, e, b, e - 1, b, b - 1); }

@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { raumBei } from '.';
 import { stunde, jahreszeit } from '../kern/stand';
 import { laut, setzeBetrieb, setzeStimmen, fremderSchritt, type Stimme } from '../kern/ton';
+import { baueStoffBall } from '../spiel/ballhaut';
 import { CHARAKTERE, FUNDE, PLAETZE, PUNKTE } from '../spiel/orte';
 import { pseudoZufall } from './bauer';
 import { baueFigur, bewege, FRISUREN, HAAR, HAUT, haltung, HOSE, JACKE, lache, rede, schritte, SITZ, sitze, winke, zeige, type Figur, type Wurf } from './figur2';
@@ -29,9 +30,14 @@ export interface Platz {
   weg: [number, number][] | null; wer: Statist | null; wert: number;
 }
 interface Statist { f: Figur; erw: boolean; nr: number; platz: Platz | null; blick: THREE.Vector3; uhr: number; frisch: number; gang: { i: number; heim: boolean } | null; phase: number; v?: number }
-interface Ballspiel { a: Platz; b: Platz; netz: THREE.Mesh; wurf: [Wurf, Wurf]; t: number; hat: 0 | 1; geprallt: boolean; ort: THREE.Vector3 }
+interface Stand { vor: number; seit: number; vv: number; vs: number }
+interface Ballspiel {
+  a: Platz; b: Platz; netz: THREE.Mesh; wurf: [Wurf, Wurf]; stand: [Stand, Stand]; t: number; hat: 0 | 1; geprallt: boolean; ort: THREE.Vector3; start: THREE.Vector3; fang: THREE.Vector3; schlag: number;
+  /** Was mit dem Ball geschieht, bis er wieder weg ist: wie oft geprellt, wie lange gehalten, über den Boden oder direkt, wohin der andere muss */
+  plan: { prell: number; warten: number; boden: boolean; seit: number; gang: number };
+}
 
-const S = Math.PI, W = S / 2, O = -S / 2, KOPF = 1.45, HALTEN = 1.15, FLUG = 0.64;
+const S = Math.PI, W = S / 2, O = -S / 2, KOPF = 1.45, PRELL = 0.6;
 const OFFEN = new Set(['atrium', 'halle', 'galerie', 'gang', 'stock2', 'verteiler', 'verteilerw', 'speise', 'dachhof']);
 
 export class Takt {
@@ -134,9 +140,9 @@ export class Takt {
   private ballpaar(gemeinsam: Partial<Platz>, a: [number, number], b: [number, number]) {
     const n = Math.atan2(b[0] - a[0], b[1] - a[1]); this.zaehl = 0;
     const g = this.gruppe([{ x: a[0], z: a[1], n: n + S }, { x: b[0], z: b[1], n }], { ...gemeinsam, tun: 'ball' }, 0.35);
-    const netz = new THREE.Mesh(new THREE.SphereGeometry(0.12, 18, 14), new THREE.MeshLambertMaterial({ color: 0xb8602c })); netz.castShadow = true; netz.visible = false; this.eltern.add(netz);
-    const w = (): Wurf => ({ ball: new THREE.Vector3(), hoch: 0, frei: 0, knie: 0 });
-    this.baelle.push({ a: g.plaetze[0], b: g.plaetze[1], netz, wurf: [w(), w()], t: 0, hat: 0, geprallt: false, ort: netz.position });
+    const netz = baueStoffBall(0.12); netz.name = 'passball'; netz.visible = false; this.eltern.add(netz);
+    const w = (): Wurf => ({ ball: new THREE.Vector3(), hoch: 0, frei: 0, knie: 0 }), k = (): Stand => ({ vor: 0, seit: 0, vv: 0, vs: 0 }), v = () => new THREE.Vector3(a[0], gemeinsam.y! + 1.1, a[1]);
+    this.baelle.push({ a: g.plaetze[0], b: g.plaetze[1], netz, wurf: [w(), w()], stand: [k(), k()], t: 0, hat: 0, geprallt: false, ort: netz.position, start: v(), fang: v(), schlag: 0, plan: { prell: 2, warten: 0.4, boden: true, seit: 0, gang: 0 } });
   }
 
   // ---------- Takt ----------
@@ -158,8 +164,8 @@ export class Takt {
     const sprung = pos.distanceToSquared(this.letzter) > 16; this.letzter.copy(pos); this.blind = verdeckt || sprung;
     if (sprung || this.bild % 16 === 0) { this.pm.multiplyMatrices(kamera.projectionMatrix, kamera.matrixWorldInverse); this.kegel.setFromProjectionMatrix(this.pm); this.verteile(pos, stufe); }
     for (const g of this.gruppen) this.redenLassen(g, dt);
+    for (const b of this.baelle) this.spieleBall(b, dt, pos); // zuerst der Ball, dann greifen die Hände danach
     for (const s of this.statisten) this.bewege(s, dt, zeit, pos);
-    for (const b of this.baelle) this.spieleBall(b, dt, pos);
     if ((this.tonUhr -= dt) <= 0) { this.tonUhr = 0.2; this.hoere(pos, frei); }
     this.tritt(pos);
   }
@@ -285,21 +291,61 @@ export class Takt {
 
   /** Zwei spielen einander den Ball mit einem Aufsetzer zu. */
   private spieleBall(b: Ballspiel, dt: number, pos: THREE.Vector3) {
-    const A = b.a.wer, B = b.b.wer, an = !!A && !!B && (A.f.gruppe.visible || B.f.gruppe.visible); b.netz.visible = an;
-    if (!an) { b.t = 0; for (const s of [A, B]) if (s?.f.wurf) s.f.wurf = undefined; return; }
-    const paar = [b.a, b.b], von = paar[b.hat], zu = paar[1 - b.hat], fv = von.wer!.f, fz = zu.wer!.f, wv = b.wurf[b.hat], wz = b.wurf[1 - b.hat], l = Math.hypot(zu.x - von.x, zu.z - von.z), ux = (zu.x - von.x) / l, uz = (zu.z - von.z) / l;
-    const vor = 0.36, y0 = von.y + 1.1 * fv.gruppe.scale.y, y1 = zu.y + 1.1 * fz.gruppe.scale.y; b.t += dt;
-    if (b.t < HALTEN) {
-      const druck = THREE.MathUtils.smoothstep(b.t, HALTEN - 0.16, HALTEN) * 0.16; b.ort.set(von.x + ux * (vor + druck), y0 + druck * 0.3, von.z + uz * (vor + druck));
-      fv.wurf = wv; wv.aus = false; wv.frei = 0; wv.ball.copy(b.ort); b.geprallt = false; return;
+    const A = b.a.wer, B = b.b.wer, an = this.da(b.a) && this.da(b.b) && (A!.f.gruppe.visible || B!.f.gruppe.visible); b.netz.visible = an;
+    if (!an) { b.t = 0; for (const s of [A, B]) if (s?.f.wurf) s.f.wurf = undefined; for (const k of b.stand) k.vor = k.seit = k.vv = k.vs = 0; return; }
+    const paar = [b.a, b.b], h = b.hat, von = paar[h], zu = paar[1 - h], fv = von.wer!.f, fz = zu.wer!.f, wv = b.wurf[h], wz = b.wurf[1 - h], sz = b.stand[1 - h], P = b.plan, r = 0.12;
+    const l = Math.hypot(zu.x - von.x, zu.z - von.z), ux = (zu.x - von.x) / l, uz = (zu.z - von.z) / l, kv = fv.gruppe.scale.y, kz = fz.gruppe.scale.y, glatt = THREE.MathUtils.smoothstep;
+    b.t += dt;
+    // Zeitplan: annehmen, prellen, sammeln, ausholen, abspielen, Flug
+    const tPrell = 0.38, tHalt = tPrell + P.prell * PRELL, tAus = tHalt + P.warten, tDruck = tAus + 0.3, tLos = tDruck + 0.13, t = b.t, flug = P.boden ? 0.64 : 0.5;
+    // Beinarbeit: Schritt in den Pass und wieder zurück, die Füße setzen dazu selbst um (fuesse in figur2.ts). Beim Annehmen geht es dem Ball entgegen.
+    const holt = glatt(t, tAus - 0.12, tDruck + 0.05), weg = glatt(t, tLos - 0.35, tLos + flug * 0.7), prellt = t > tPrell && t < tHalt ? 1 : 0;
+    this.stelleHin(paar, b.stand, h, holt * 0.3 - prellt * 0.08, P.gang * glatt(t, tPrell, tHalt), dt);
+    this.stelleHin(paar, b.stand, 1 - h, sz.vor > 0.02 && weg === 0 ? 0 : weg * 0.12, P.seit * weg, dt);
+    const gv = fv.gruppe.position, gz = fz.gruppe.position, rx = -uz, rz = ux; // rechts von dem, der den Ball hat
+    fv.wurf = wv; wv.aus = false; wv.lehne = holt * 0.2 + prellt * 0.16; wv.knie = 0.035 + holt * 0.07 + prellt * 0.06;
+    // bereit: Hände vor der Brust, sobald der andere ausholt
+    if (t > tAus) { fz.wurf = wz; wz.aus = false; wz.frei = 0; wz.prell = 0; wz.knie = 0.035 + weg * 0.05; wz.lehne = weg * 0.1; this.v.set(gz.x - ux * 0.4, zu.y + 1.14 * kz, gz.z - uz * 0.4); if (t < tLos) { if ((wz.masse ?? 0) < 0.05) wz.ball.copy(this.v); else wz.ball.lerp(this.v, Math.min(1, dt * 8)); } }
+    if (t < tLos) {
+      wv.frei = 0; b.geprallt = false;
+      const zurueck = glatt(t, 0, tPrell * 0.8), brust = 1.1 * kv, zieh = glatt(t, tAus, tDruck), druck = Math.pow(THREE.MathUtils.clamp((t - tDruck) / (tLos - tDruck), 0, 1), 1.4);
+      let v = 0.52 - 0.18 * zurueck - 0.05 * zieh + 0.27 * druck, y = brust + (P.boden ? -0.1 * druck : 0.12 * druck) + zieh * 0.04, q = 0;
+      this.ball.set(gv.x + ux * v, von.y + y, gv.z + uz * v);
+      const p = (t - tPrell) / PRELL; wv.prell = 0;
+      if (p > 0 && p < P.prell) { // einhändig prellen: Der Ball fällt schneller, als die Hand folgt, und kommt ihr wieder entgegen
+        q = glatt(p, 0, 0.22) * (1 - glatt(p, P.prell - 0.2, P.prell)); const k = p % 1, w = Math.abs(1 - 2 * k), hoehe = 1 - (1 - w) ** 2, oben = 0.86 * kv;
+        this.v.set(gv.x + ux * 0.36 + rx * 0.27, von.y + r + (oben - r) * hoehe, gv.z + uz * 0.36 + rz * 0.27); this.ball.lerp(this.v, q);
+        const schlag = Math.floor(p + 0.5); if (schlag !== b.schlag) { b.schlag = schlag; this.prall(b, pos, 0.55); }
+        wv.prell = q; wv.ball.copy(this.ball); wv.ball.y = Math.max(this.ball.y, von.y + oben - 0.24 * kv * q); // die Hand geht nur ein Stück mit hinunter
+      } else { b.schlag = 0; wv.ball.copy(this.ball); }
+      // Der gefangene Ball geht ohne Sprung in die Hände über
+      b.ort.lerpVectors(b.fang, this.ball, glatt(t, 0, 0.14)); if (t < 0.14) wv.ball.copy(b.ort); if (q > 0.5) b.netz.rotateOnWorldAxis(this.achse.set(uz, 0, -ux), dt * 4);
+      b.start.copy(b.ort); return;
     }
-    const u = Math.min(1, (b.t - HALTEN) / FLUG), a = vor + 0.16, w = a + (l - vor - a) * u, P = 0.6, r = 0.12, q = u < P ? u / P : (u - P) / (1 - P);
-    b.ort.set(von.x + ux * w, u < P ? y0 - (y0 - von.y - r) * q * q : zu.y + r + (y1 - zu.y - r) * (1 - (1 - q) * (1 - q)), von.z + uz * w); b.netz.rotation.x += dt * 9;
-    wv.frei = Math.min(1, wv.frei + dt * 9); if (u > 0.5) wv.aus = true;
-    if (u > 0.55) { fz.wurf = wz; wz.aus = false; wz.frei = 0; wz.ball.copy(b.ort); }
-    if (u >= P && !b.geprallt) { b.geprallt = true; const d = b.ort.distanceTo(pos), raum = von.szene === 'turnsaal' ? pos.z > 56 : true; if (d < 26) laut.prall((raum ? 1 : 0.35) * Math.min(1, 4 / Math.max(1, d)), this.richtung(b.ort.x, b.ort.z)); }
-    if (u >= 1) { b.hat = b.hat ? 0 : 1; b.t = -Math.random() * 0.5; }
+    const u = Math.min(1, (t - tLos) / flug), y1 = zu.y + 1.14 * kz, ex = gz.x - ux * 0.52, ez = gz.z - uz * 0.52, s = b.start; // Ziel: vor die Brust des anderen, auch wenn der noch einen Schritt macht
+    let y: number; const T = 0.58;
+    if (P.boden) { const q = u < T ? u / T : (u - T) / (1 - T); y = u < T ? s.y - (s.y - zu.y - r) * (0.62 * q + 0.38 * q * q) : zu.y + r + (y1 - zu.y - r) * (1 - (1 - q) * (1 - q)); if (u >= T && !b.geprallt) { b.geprallt = true; this.prall(b, pos, 1); } }
+    else y = s.y + (y1 - s.y) * u + 4 * 0.3 * u * (1 - u);
+    b.ort.set(s.x + (ex - s.x) * u, y, s.z + (ez - s.z) * u); b.netz.rotateOnWorldAxis(this.achse.set(uz, 0, -ux), -dt * 9);
+    wv.prell = 0; wv.frei = Math.min(1, wv.frei + dt * 10); if (t > tLos + 0.3) wv.aus = true;
+    // Die Hände gehen dem Ball erst entgegen, wenn er in Reichweite kommt
+    wz.ball.lerp(b.ort, glatt(u, 0.55, 0.96));
+    if (u >= 1) {
+      b.hat = h ? 0 : 1; b.t = 0; b.fang.copy(b.ort); b.schlag = 0; const z = Math.random();
+      P.prell = z < 0.4 ? 0 : z < 0.7 ? 2 : 3; P.warten = 0.25 + Math.random() * 0.8; P.boden = Math.random() < 0.5; P.seit = (Math.random() - 0.5) * 0.6; P.gang = P.prell ? (Math.random() - 0.5) * 0.5 : 0;
+    }
   }
+  /** Federt den Stand zum Ziel: vor = zum anderen hin, seit = nach rechts (beides ab dem Platz), und hält das Gegenüber im Blick */
+  private stelleHin(paar: Platz[], stand: Stand[], i: number, vor: number, seit: number, dt: number) {
+    const p = paar[i], o = paar[1 - i], g = p.wer!.f.gruppe, k = stand[i], l = Math.hypot(o.x - p.x, o.z - p.z), ux = (o.x - p.x) / l, uz = (o.z - p.z) / l, F = 7.5, d = Math.min(dt, 0.04);
+    k.vv += ((vor - k.vor) * F * F - 2 * F * k.vv) * d; k.vor += k.vv * d; k.vs += ((seit - k.seit) * F * F - 2 * F * k.vs) * d; k.seit += k.vs * d;
+    g.position.x = p.x + ux * k.vor - uz * k.seit; g.position.z = p.z + uz * k.vor + ux * k.seit;
+    const q = o.wer!.f.gruppe.position, w = Math.atan2(q.x - g.position.x, q.z - g.position.z) + S - g.rotation.y; g.rotation.y += Math.atan2(Math.sin(w), Math.cos(w)) * Math.min(1, dt * 6);
+  }
+  private prall(b: Ballspiel, pos: THREE.Vector3, staerke: number) {
+    const d = b.ort.distanceTo(pos), raum = b.a.szene === 'turnsaal' ? pos.z > 56 : true; if (d < 26) laut.prall(staerke * (raum ? 1 : 0.35) * Math.min(1, 4 / Math.max(1, d)), this.richtung(b.ort.x, b.ort.z));
+  }
+  private ball = new THREE.Vector3(); private achse = new THREE.Vector3();
 
   // ---------- Was man davon hört ----------
   /** -1 links bis 1 rechts, von der Kamera aus */

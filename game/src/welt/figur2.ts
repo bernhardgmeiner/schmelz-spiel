@@ -50,7 +50,7 @@ export interface Figur extends alt.Figur {
 }
 /** ball = Ballmitte in der Welt, hoch = 0 vor der Brust bis 1 über der Stirn, frei = 0 Ball in den Händen bis 1 losgelassen, knie = wie tief sie einsinkt (m).
  *  masse führt die Figur selbst: so weich kommen die Arme in die Haltung und mit aus wieder heraus. */
-export interface Wurf { ball: THREE.Vector3; hoch: number; frei: number; knie: number; aus?: boolean; masse?: number }
+export interface Wurf { ball: THREE.Vector3; hoch: number; frei: number; knie: number; aus?: boolean; masse?: number; /** 0 bis 1: rechts einhändig prellen, der linke Arm ist frei */ prell?: number; /** Oberkörper nach vorn (rad) */ lehne?: number; lehnt?: number }
 /** name = Bewegung aus koennen.glb oder bewegung.glb, t = Zeit darin, rate = Tempo (0 = der Aufrufer führt t selbst), haelt = bleibt am Ende stehen statt auszublenden, rasch = Geschwindigkeit des Überblendens (1/s) */
 export interface Tat { name: string; t: number; rate: number; haelt?: boolean; rasch?: number }
 export interface Bodentreffer { y: number; nx: number; ny: number; nz: number }
@@ -1202,6 +1202,8 @@ function wurfArme(f: Figur, n: Neu, w: Wurf, dt: number) {
   w.masse = (w.masse ?? 0) + ((w.aus ? 0 : 1) - (w.masse ?? 0)) * Math.min(1, dt * 9);
   if (w.aus && w.masse < 0.01) { f.wurf = undefined; return; }
   const r = f.gruppe.rotation.y, F = new THREE.Vector3(-Math.sin(r), 0, -Math.cos(r)), R = new THREE.Vector3(Math.cos(r), 0, -Math.sin(r));
+  const lehnt = (w.lehnt = (w.lehnt ?? 0) + ((w.aus ? 0 : w.lehne ?? 0) - (w.lehnt ?? 0)) * Math.min(1, dt * 9)), prell = w.prell ?? 0;
+  if (lehnt > 0.002) { tmpE.set(-lehnt * 0.5, 0, 0); q1.setFromEuler(tmpE); dreheImModell(n.b.spine_01, n.modell, q1); q1.setFromEuler(tmpE); dreheImModell(n.b.spine_02, n.modell, q1); }
   const lage = (a: number, b: number, c: number) => new THREE.Vector3().addScaledVector(R, a).addScaledVector(Y, b).addScaledVector(F, c).normalize();
   f.gruppe.updateMatrixWorld(true);
   const m = w.masse * w.masse * (3 - 2 * w.masse), RAD = 0.12 + 0.015;
@@ -1210,11 +1212,12 @@ function wurfArme(f: Figur, n: Neu, w: Wurf, dt: number) {
     // p = wohin die Handfläche schaut, d = Richtung der Finger. Brust: Hände seitlich am Ball. Oben: rechte Hand dahinter und darunter, die linke stützt. Losgelassen: Handgelenk klappt nach.
     const p = lage(-re, 0, 0.15).lerp(s ? lage(-0.1, 0.62, 0.78) : lage(1, 0.1, 0.1), w.hoch), d = lage(0, 0.45, 0.9).lerp(s ? lage(0, 0.78, -0.62) : lage(-0.1, 1, 0.1), w.hoch);
     if (w.frei > 0) { p.lerp(s ? lage(0, -0.75, 0.66) : lage(1, -0.1, 0.3), w.frei); d.lerp(s ? lage(0, 0.45, 0.9) : lage(-0.2, 1, 0.3), w.frei); }
+    if (s && prell > 0) { p.lerp(lage(0, -1, 0.12), prell); d.lerp(lage(-0.1, 0.05, 1), prell); }
     p.normalize(); d.addScaledVector(p, -d.dot(p)).normalize();
     A.setFromMatrixPosition(ha.matrixWorld); B.setFromMatrixPosition(mi.matrixWorld);
     T.copy(w.ball).addScaledVector(p, -RAD * (1 - w.frei * 0.7)).addScaledVector(d, -A.distanceTo(B) * 0.95);
     if (!s && w.frei > 0) T.addScaledVector(R, -0.09 * w.frei).addScaledVector(Y, -0.07 * w.frei);
-    armZu(n, e, p, d, T, lage(re * 0.45, -1, 0.35), m); // Ellbogen: nach unten und etwas nach vorn und außen
+    armZu(n, e, p, d, T, lage(re * 0.45, -1, 0.35 - prell), s ? m : m * (1 - prell)); // Ellbogen: nach unten und etwas nach vorn und außen
   }
 }
 /** Führt ein Handgelenk an den Punkt ziel (Welt): p = Richtung der Handfläche, d = Richtung der Finger, pol = wohin der Ellbogen zeigt, m = Anteil. */

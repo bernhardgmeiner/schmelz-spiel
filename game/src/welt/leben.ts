@@ -71,7 +71,7 @@ export class Leben {
     for (const [x, y, z, d, sitzt] of RUHEND) {
       const f = person(x === 9.95 ? { alter: 42, rucksack: undefined, hut: 'keiner', frisur: 'dutt' } : {}); // hinter dem Buffet steht eine Erwachsene
       f.gruppe.position.set(x, sitzt ? y - SITZ : y, z); f.gruppe.rotation.y = d;
-      if (sitzt) sitze(f, 0, y < BODEN ? 0.35 : 0.47); else if (this.ruhende.length % 3 !== 2) haltung(f, this.ruhende.length % 3 ? 'handy' : 'arme'); // nicht alle stehen gleich da
+      if (sitzt) sitze(f, 0, y < BODEN ? 0.35 : 0.47); else if (this.ruhende.length % 3 !== 2) haltung(f, this.ruhende.length % 3 ? (z > 57 && z < 83 ? 'arme' : 'handy') : 'arme'); // nicht alle stehen gleich da
       szene.add(f.gruppe); this.ruhende.push(f);
     }
     this.verkehr = new Busverkehr([0, 1].map(() => { const g = bus(); szene.add(g); return g; }));

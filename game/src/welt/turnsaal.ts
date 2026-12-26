@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import { Bauer, schild, type BauOpt } from './bauer';
-import { BODEN, FREIWURF_Z } from './masse';
+import { BODEN, FREIWURF_Z, MATTEN } from './masse';
 import { wand, type Haenge } from './moebel';
 import { plakat } from './plakate';
 import { merke } from './stellen';
@@ -76,6 +76,7 @@ export function turnsaal(b: Bauer, haenge: Haenge) {
   for (let i = 0; i < 5; i++) b.box(7.8, BODEN + i * 0.13, 59.4, 2, 0.12, 1.4, i % 2 ? 0x3f77b5 : 0x2f9c95, deko); b.kollision(7.8, BODEN + 0.33, 59.4, 2, 0.65, 1.4, undefined, true);
   for (const z of [68.5, 71.5]) { b.box(8.6, BODEN + 0.34, z, 0.35, 0.06, 2.6, 0xc9995c, { ...moebel, stoff: 'holz', rund: 0.015 }); for (const d of [-1, 1]) b.box(8.6, BODEN, z + d, 0.3, 0.34, 0.08, 0xc48a4e, deko); }
   for (const [x, z, f] of [[-8.6, 69, 0xe07a3c], [-8.2, 69.7, 0xfaf6ec], [-8.8, 70.2, 0x3f8f6a]]) b.kugel(x, BODEN + 0.13, z, 0.13, f, { fein: 2 });
+  for (const [i, [x, z, n]] of MATTEN.entries()) { b.box(x, BODEN, z, 1, 0.03, 2, [0x3f77b5, 0x2f9c95, 0x3f77b5][i], { ...deko, drehung: n, stoff: 'gewebe', rund: 0.012 }); for (const s of [-1, 1]) b.box(x + Math.sin(n) * s * 0.93, BODEN + 0.0295, z + Math.cos(n) * s * 0.93, 0.98, 0.002, 0.05, 0xe8e6de, { ...deko, drehung: n }); }
   // Verglaste Rückwand mit offener Tür in den Schulgarten
   for (let x = -9; x <= 9; x += 2) if (x !== 0 || true) {
     if (Math.abs(x) < 1.2) continue;

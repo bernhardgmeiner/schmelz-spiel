@@ -75,7 +75,7 @@ function boden(l: Lagen, zeit: Jahreszeit) {
 
 /** Alle Linien, verwittert, aber lesbar. Gezeichnet ist das Viertel im Südosten (0,0 = Platzmitte). */
 function linien(): THREE.Mesh {
-  return linienNetz(HX, HZ, HB, HL, 0.052, 0xddd0c2, ({ g, stil, li, bogen }) => {
+  return linienNetz(HX, HZ, HB, HL, 0.019, 0xddd0c2, ({ g, stil, li, bogen }) => {
     const r = pseudoZufall(77), P = Math.PI, gx = HB / 2 - 0.8, gz = HL / 2 - 1.1, kx = HB / 2 - 1.1, br = 0.075;
     // Großfeld längs
     stil(0.66, br); li(gx, 0, gx, gz); li(0, gz, gx, gz); stil(0.5, br); li(0, 0, gx, 0); bogen(0, 0, 4); bogen(0, gz, 9, P, P * 2);

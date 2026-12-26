@@ -25,6 +25,8 @@ export const KLETTERWAENDE: Kletterwand[] = [
   { art: 'kletterwand', x: -34.19, z0: 36.95, z1: 43.55, y0: 0.28, y1: 4.17, n: -1 },
   ...[63, 65.2, 74, 76.2].flatMap((z) => ([1, -1] as const).map((s) => ({ art: 'sprossenwand', x: s * 9.435, z0: z - 0.95, z1: z + 0.95, y0: 0.3, y1: 3.6, n: -s as 1 | -1 }))),
 ];
+/** Turnmatten im Turnsaal: Mitte und Blickrichtung der Übenden, im Kreis zueinander */
+export const MATTEN: [number, number, number][] = [0.3, 2.4, 4.5].map((w) => [-3.3 + Math.sin(w) * 1.75, 68 + Math.cos(w) * 1.75, w]);
 export const HARTPLATZ = { x: -80.9, z: 33.55, b: 35.2, l: 65.3 };
 
 /** 0 = Erdgeschoß, 1 = 1. Stock, 2 = 2. Stock und Dachgarten */

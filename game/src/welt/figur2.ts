@@ -306,6 +306,9 @@ function ueberlagere(f: Figur, n: Neu, dt: number): number {
   return Math.min(1, ganz);
 }
 
+/** Klingt noch eine eigene Bewegung aus? */
+const nochDa = (o: Record<string, number>) => { for (const _ in o) return true; return false; };
+
 /** Sucht den Grundkörper für eine Figur aus. */
 function waehle(o: FigurOpt): string {
   const v = verzeichnis!.koerper, ids = Object.keys(v).filter((id) => !v[id].eigen);
@@ -444,8 +447,39 @@ function legeAn(h: THREE.BufferGeometry[], k: Koerper) {
   for (const g of h) {
     if (g.userData.liegtAn) continue; g.userData.liegtAn = true; const p = g.getAttribute('position');
     for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(k.leib.raum); const tief = k.info.auge - 0.17 - v.y, aus = -0.125 - v.z; if (tief < 0 || aus < 0) continue; const f = Math.min(1, tief / 0.04); v.z += aus * 0.72 * f; v.y -= aus * 0.45 * f; v.applyMatrix4(zu); p.setXYZ(i, v.x, v.y, v.z); }
-    p.needsUpdate = true;
+    schmiege(g, k, zu); p.needsUpdate = true; glatteNormalen(g);
   }
+}
+/** Neue Normalen in Fließkomma (die gelieferten sind auf acht Bit gerundet), über Bildnähte hinweg gemittelt */
+function glatteNormalen(g: THREE.BufferGeometry) {
+  g.deleteAttribute('normal'); g.computeVertexNormals(); const p = g.getAttribute('position'), n = g.getAttribute('normal'), m = new Map<string, number[]>();
+  const key = (i: number) => `${Math.round(p.getX(i) * 5000)},${Math.round(p.getY(i) * 5000)},${Math.round(p.getZ(i) * 5000)}`;
+  for (let i = 0; i < p.count; i++) { const s = m.get(key(i)); if (s) { s[0] += n.getX(i); s[1] += n.getY(i); s[2] += n.getZ(i); } else m.set(key(i), [n.getX(i), n.getY(i), n.getZ(i)]); }
+  for (let i = 0; i < p.count; i++) { const [x, y, z] = m.get(key(i))!, l = Math.hypot(x, y, z) || 1; n.setXYZ(i, x / l, y / l, z / l); }
+}
+/** Unter dem Kinn fällt das Tuch weich auf Schultern und Brust, statt als steifer Kragen abzustehen: Jeder Punkt rückt an den Stoff darunter heran, ein Rest der Falten bleibt. */
+function schmiege(tuch: THREE.BufferGeometry, k: Koerper, zu: THREE.Matrix4) {
+  /* Unter dem Tuch liegt der Kittel, wenn es einen gibt, sonst das Shirt */ const unter = k.kittel ? k.kittel[0] : k.nah, p = tuch.getAttribute('position'), si = tuch.getAttribute('skinIndex'), sw = tuch.getAttribute('skinWeight'), qi = unter.getAttribute('skinIndex'), qw = unter.getAttribute('skinWeight'), I: number[] = [], q = unter.getAttribute('position'), nq = unter.getAttribute('normal'), v = new THREE.Vector3(), w = new THREE.Vector3(), nm = new THREE.Matrix3().getNormalMatrix(k.leib.raum), P: number[] = [], A = k.info.auge, ss = THREE.MathUtils.smoothstep;
+  for (let i = 0; i < q.count; i += 1) { v.fromBufferAttribute(q, i).applyMatrix4(k.leib.raum); if (v.y > A - 0.12 || v.y < A - 0.62 || Math.abs(v.x) > 0.32) continue; w.fromBufferAttribute(nq, i).applyMatrix3(nm).normalize(); P.push(v.x, v.y, v.z, w.x, w.y, w.z); I.push(i); }
+  const G = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, i: number, c: number) => (c === 0 ? a.getX(i) : c === 1 ? a.getY(i) : c === 2 ? a.getZ(i) : a.getW(i));
+  for (let i = 0; i < p.count; i++) for (let runde = 0; runde < 3; runde++) {
+    v.fromBufferAttribute(p, i).applyMatrix4(k.leib.raum); const f = ss(A - v.y, 0.15, 0.215); if (f <= 0) break;
+    let best = 9; for (let j = 0; j < P.length; j += 6) { const d = (P[j] - v.x) ** 2 + (P[j + 1] - v.y) ** 2 + (P[j + 2] - v.z) ** 2; if (d < best) best = d; }
+    if (best > 0.02) break; const weit = (Math.sqrt(best) + 0.025) ** 2; let g = 0, abstand = 0; w.set(0, 0, 0); // gemittelt über die Nachbarn, damit der Saum ruhig bleibt
+    for (let j = 0; j < P.length; j += 6) { const dx = v.x - P[j], dy = v.y - P[j + 1], dz = v.z - P[j + 2], d = dx * dx + dy * dy + dz * dz; if (d > weit) continue; const m = 1 - d / weit + 0.02; g += m; abstand += (dx * P[j + 3] + dy * P[j + 4] + dz * P[j + 5]) * m; w.x += P[j + 3] * m; w.y += P[j + 4] * m; w.z += P[j + 5] * m; }
+    abstand /= g; const soll = 0.017 + Math.max(0, abstand - 0.013) * 0.35; if (abstand <= soll + 0.001 && abstand > 0.012) break; // zu nah: hinaus, damit nichts durchsticht
+
+    v.addScaledVector(w.normalize(), (soll - abstand) * f); v.applyMatrix4(zu); p.setXYZ(i, v.x, v.y, v.z);
+  }
+  // Der Saum folgt denselben Gelenken wie der Stoff, auf dem er liegt: Sonst drückt ihn der gesenkte Arm nach vorn weg
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i).applyMatrix4(k.leib.raum); const f = ss(A - v.y, 0.17, 0.215); if (f <= 0) continue; const m = new Map<number, number>(); let g = 0;
+    for (let j = 0; j < I.length; j++) { const d = (P[j * 6] - v.x) ** 2 + (P[j * 6 + 1] - v.y) ** 2 + (P[j * 6 + 2] - v.z) ** 2; if (d > 0.0025) continue; const u = (1 - d / 0.0025) ** 2; for (let c = 0; c < 4; c++) { const x = G(qw, I[j], c) * u; if (x > 0) { m.set(G(qi, I[j], c), (m.get(G(qi, I[j], c)) ?? 0) + x); g += x; } } }
+    if (g <= 0) continue; for (const [b, x] of m) m.set(b, (x / g) * f); for (let c = 0; c < 4; c++) m.set(G(si, i, c), (m.get(G(si, i, c)) ?? 0) + G(sw, i, c) * (1 - f));
+    const L = [...m].sort((a, b) => b[1] - a[1]).slice(0, 4), s = L.reduce((a, b) => a + b[1], 0); while (L.length < 4) L.push([0, 0]); const w4 = L.map((x) => Math.round((x[1] / s) * 255)); w4[0] += 255 - w4[0] - w4[1] - w4[2] - w4[3];
+    si.setXYZW(i, L[0][0], L[1][0], L[2][0], L[3][0]); sw.setXYZW(i, w4[0] / 255, w4[1] / 255, w4[2] / 255, w4[3] / 255);
+  }
+  si.needsUpdate = sw.needsUpdate = true;
 }
 /** Langes Haar fällt über den Rucksack statt durch ihn hindurch. */
 function ueberSack(g: THREE.BufferGeometry, k: Koerper): THREE.BufferGeometry {
@@ -1134,7 +1168,7 @@ function schritt(f: Figur, zeit: number, modus: number) {
     n.zeiten[name] = lauf ? (n.takt % 1) * c[name].dauer : name === 'zeigen' ? (f.zeigt ?? c.zeigen.dauer) : name === 'absprung' ? 0.08 + (f.sprung ?? 1) : name === 'landen' ? 0.02 + (f.landung?.t ?? 1) * 1.5 : (n.zeiten[name] + dt * selten) % c[name].dauer;
     a.time = Math.min(n.zeiten[name], c[name].dauer - 1e-3);
   }
-  const ganz = f.tat || f.spieler ? ueberlagere(f, n, dt * selten) : 0;
+  const ganz = f.tat || f.spieler || nochDa(n.ueber) ? ueberlagere(f, n, dt * selten) : 0;
   n.mixer.update(0);
   // Sitzhöhe: die Gruppe steht 0,81 m unter der Sitzfläche (wie bei der Baukastenfigur)
   n.sitzAkt += ((modus === 0 ? (alt.SITZ + 0.085) / mass - k.sitzY : 0) - n.sitzAkt) * (n.zeit < 0.05 ? 1 : Math.min(1, dt * 8 * selten));

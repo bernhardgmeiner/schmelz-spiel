@@ -195,7 +195,7 @@ function universitaet(b: Bauer, l: Lagen, gruppe: THREE.Group, winter: boolean) 
   const fz = (zN + zS) / 2, fl = 100, fb = 58;
   if (!winter) for (let k = 0; k < 10; k += 2) l.rechteck(SX, fz - fl / 2 + (k + 0.5) * 10, fb, 10, 0x6d9a46, 'gras', 10);
   // Bahn- und Feldlinien in einer Textur; im Winter liegt das Feld unter Schnee, dann sind nur die Bahnen zu sehen
-  gruppe.add(linienNetz(SX, fz, 2 * R + 0.2, 2 * R + zN - zS + 0.2, 0.05, 0xf0ebe0, ({ stil, li, bogen }) => {
+  gruppe.add(linienNetz(SX, fz, 2 * R + 0.2, 2 * R + zN - zS + 0.2, 0.019, 0xf0ebe0, ({ stil, li, bogen }) => {
     const g = (zN - zS) / 2, P = Math.PI, tz = fl / 2;
     stil(0.92, 0.07); for (let k = 0; k <= 8; k++) { const r = R - 10 + k * 1.25; li(r, 0, r, g); bogen(0, g, r, 0, P / 2); }
     if (winter) return;

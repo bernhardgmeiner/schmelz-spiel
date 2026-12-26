@@ -9,8 +9,8 @@ import { laut, setzeBetrieb, setzeStimmen, fremderSchritt, type Stimme } from '.
 import { baueStoffBall } from '../spiel/ballhaut';
 import { CHARAKTERE, FUNDE, PLAETZE, PUNKTE } from '../spiel/orte';
 import { pseudoZufall } from './bauer';
-import { baueFigur, bewege, FRISUREN, HAAR, HAUT, haltung, HOSE, JACKE, lache, rede, schritte, SITZ, sitze, winke, zeige, type Figur, type Wurf } from './figur2';
-import { BODEN, GALERIE, GRUBE, imHaus, OG2 } from './masse';
+import { baueFigur, bewege, FRISUREN, HAAR, HAUT, haltung, HOSE, JACKE, lache, rede, schritte, SITZ, sitze, winke, zeige, type Figur, type Wurf, spiele } from './figur2';
+import { BODEN, GALERIE, GRUBE, HARTPLATZ, imHaus, MATTEN, OG2 } from './masse';
 import { STELLEN } from './stellen';
 
 export type Phase = 'stunde' | 'pause' | 'aus';
@@ -19,7 +19,7 @@ const DAUER = { stunde: 240, pause: 90, ersteStunde: 140 };
 /** So viele Figuren sind je Grafikstufe unterwegs: Schüler:innen, Lehrkräfte */
 const MENGE: [number, number][] = [[6, 1], [11, 2], [13, 2]];
 
-type Tun = 'lernt' | 'lehrt' | 'plaudert' | 'steht' | 'ball';
+type Tun = 'lernt' | 'lehrt' | 'plaudert' | 'steht' | 'ball' | 'laeuft' | 'uebt';
 interface Gruppe { plaetze: Platz[]; redner: number; uhr: number; x: number; y: number; z: number; /** wie laut hier geredet wird */ laut: number }
 export interface Platz {
   szene: string; wann: 'stunde' | 'pause' | 'immer'; tun: Tun;
@@ -27,9 +27,12 @@ export interface Platz {
   x: number; y: number; z: number; n: number; sitz: number; beine: number;
   erw: boolean; rang: number; gruppe: Gruppe; vorne: THREE.Vector3 | null;
   /** Weg aus der Klassentür hierher: der erste Punkt liegt im Raum dahinter */
-  weg: [number, number][] | null; wer: Statist | null; wert: number;
+  weg: [number, number][] | null;
+  /** Laufrunde: Rechteck mit runden Ecken [x0, z0, x1, z1, Radius] und Startpunkt als Anteil der Runde */
+  runde?: [number, number, number, number, number]; ab?: number;
+  wer: Statist | null; wert: number;
 }
-interface Statist { f: Figur; erw: boolean; nr: number; platz: Platz | null; blick: THREE.Vector3; uhr: number; frisch: number; gang: { i: number; heim: boolean } | null; phase: number; v?: number }
+interface Statist { f: Figur; erw: boolean; nr: number; platz: Platz | null; blick: THREE.Vector3; uhr: number; frisch: number; gang: { i: number; heim: boolean } | null; phase: number; v?: number; /** Laufrunde: Weg in Metern, Abstand zur Spur nach innen, Zeit seit dem Start; beim Üben die Zeit im Programm */ lauf: number; seit: number; dauer: number }
 interface Stand { vor: number; seit: number; vv: number; vs: number }
 interface Ballspiel {
   a: Platz; b: Platz; netz: THREE.Mesh; wurf: [Wurf, Wurf]; stand: [Stand, Stand]; t: number; hat: 0 | 1; geprallt: boolean; ort: THREE.Vector3; start: THREE.Vector3; fang: THREE.Vector3; schlag: number;
@@ -38,6 +41,20 @@ interface Ballspiel {
 }
 
 const S = Math.PI, W = S / 2, O = -S / 2, KOPF = 1.45, PRELL = 0.6;
+/** Wen man nicht anspricht: Unterricht und Sport */
+const STILL = new Set<Tun>(['lernt', 'ball', 'laeuft', 'uebt']);
+/** Was die Übenden der Reihe nach machen, mit Sekunden; dazwischen stehen sie und verschnaufen */
+const PROGRAMM: [string, number][] = [['hampelmann', 9], ['', 3.4], ['kniebeugen', 9.4], ['', 4], ['liegestuetz', 8.4], ['', 4.5], ['situps', 9.6], ['', 4], ['dehnen', 5.7], ['', 2.5]], PROGRAMMZEIT = PROGRAMM.reduce((a, p) => a + p[1], 0);
+/** Punkt und Richtung auf einer Runde (Rechteck mit runden Ecken) nach m Metern */
+function rundenPunkt([x0, z0, x1, z1, r]: [number, number, number, number, number], m: number): [number, number, number, number] {
+  const a = x1 - x0 - 2 * r, b = z1 - z0 - 2 * r, q = (Math.PI / 2) * r, L = 2 * (a + b) + 4 * q; let t = ((m % L) + L) % L;
+  for (const [lang, x, z, ux, uz] of [[a, x0 + r, z0, 1, 0], [b, x1, z0 + r, 0, 1], [a, x1 - r, z1, -1, 0], [b, x0, z1 - r, 0, -1]] as number[][]) {
+    if (t < lang) return [x + ux * t, z + uz * t, ux, uz]; t -= lang;
+    if (t < q) { const w = t / r, c = Math.cos(w), s = Math.sin(w), nx = -uz, nz = ux; return [x + ux * lang + ux * s * r + nx * (1 - c) * r, z + uz * lang + uz * s * r + nz * (1 - c) * r, ux * c + nx * s, uz * c + nz * s]; } t -= q;
+  }
+  return [x0 + r, z0, 1, 0];
+}
+const rundenlaenge = ([x0, z0, x1, z1, r]: [number, number, number, number, number]) => 2 * (x1 - x0 + z1 - z0 - 4 * r) + 2 * Math.PI * r;
 const OFFEN = new Set(['atrium', 'halle', 'galerie', 'gang', 'stock2', 'verteiler', 'verteilerw', 'speise', 'dachhof']);
 
 export class Takt {
@@ -62,7 +79,7 @@ export class Takt {
       const f = erw ? baueFigur({ haut: HAUT[k], haar: [0x46291a, 0x85898f][k], frisur: ['bob', 'kurz'][k], jacke: [0x5f6f63, 0x4f5f78][k], hose: HOSE[k * 3], alter: [38, 50][k], groesse: 1 }, 0.36)
         : baueFigur({ haut: wahl(HAUT), haar: wahl(HAAR.slice(0, 5)), frisur: FRISUREN[i % 7], jacke: JACKE[i % JACKE.length], hose: wahl(HOSE), groesse: 0.88 + r() * 0.12, hut: winter && r() < 0.6 ? 'haube' : 'keiner' }, 0.36);
       f.gruppe.visible = false; f.gruppe.position.y = -50; eltern.add(f.gruppe);
-      this.statisten.push({ f, erw, nr: i, platz: null, blick: new THREE.Vector3(), uhr: r() * 4, frisch: 0, gang: null, phase: r() * 6 });
+      this.statisten.push({ f, erw, nr: i, platz: null, blick: new THREE.Vector3(), uhr: r() * 4, frisch: 0, gang: null, phase: r() * 6, lauf: 0, seit: 0, dauer: 0 });
     }
   }
 
@@ -72,7 +89,7 @@ export class Takt {
    */
   ansprechbar(s: Statist): { id: string; f: Figur; halt: () => void; eilig: boolean } {
     const stumm = { gruppe: { position: s.f.gruppe.position, visible: false } } as unknown as Figur;
-    return { id: `statist${s.nr}`, get f() { return s.erw || s.gang || s.platz?.tun === 'lernt' || s.platz?.tun === 'ball' ? stumm : s.f; }, halt: () => {}, eilig: false };
+    return { id: `statist${s.nr}`, get f() { return s.erw || s.gang || (s.platz && STILL.has(s.platz.tun)) ? stumm : s.f; }, halt: () => {}, eilig: false };
   }
 
   // ---------- Plätze ----------
@@ -134,8 +151,15 @@ export class Takt {
     // Ballspiele: im Turnsaal immer, auf dem Hartplatz in der Pause
     this.ballpaar({ szene: 'turnsaal', wann: 'immer', y: BODEN }, [2.8, 64.4], [6.3, 66.1]);
     this.zaehl = 2; this.gruppe([{ ...this.sessel(8, 9.2, BODEN, 68, 69, 1, 1)[0] }], { szene: 'turnsaal', wann: 'immer', tun: 'steht' }, 0);
+    // Drei turnen auf den Matten, zwei laufen Runden
+    this.zaehl = 0; this.gruppe(MATTEN.map(([x, z, n]) => ({ x, z, n })), { szene: 'turnsaal', wann: 'immer', tun: 'uebt', y: BODEN + 0.03 }, 0);
+    this.zaehl = 0; this.runde([-7.4, 60.2, 7.5, 82, 2.2], 2, { szene: 'turnsaal', wann: 'immer', y: BODEN });
+    this.runde([HARTPLATZ.x - HARTPLATZ.b / 2 + 1.6, HARTPLATZ.z - HARTPLATZ.l / 2 + 1.6, HARTPLATZ.x + HARTPLATZ.b / 2 - 1.6, HARTPLATZ.z + HARTPLATZ.l / 2 - 1.6, 5], 2, { szene: 'hartplatz', wann: 'pause', y: 0 });
     this.ballpaar({ szene: 'hartplatz', wann: 'pause', y: 0 }, [-72, 35.4], [-75.6, 37]);
     this.zaehl = 1; this.kreis(-70.4, 42.6, 3, { szene: 'hartplatz', y: 0 });
+  }
+  private runde(runde: [number, number, number, number, number], n: number, gemeinsam: Partial<Platz>) {
+    this.gruppe(Array.from({ length: n }, (_, i) => { const ab = 0.62 + i * 0.43, [x, z, ux, uz] = rundenPunkt(runde, ab * rundenlaenge(runde)); return { x, z, n: Math.atan2(-ux, -uz), runde, ab }; }), { ...gemeinsam, tun: 'laeuft' }, 0);
   }
   private ballpaar(gemeinsam: Partial<Platz>, a: [number, number], b: [number, number]) {
     const n = Math.atan2(b[0] - a[0], b[1] - a[1]); this.zaehl = 0;
@@ -215,10 +239,11 @@ export class Takt {
   private setze(s: Statist, p: Platz) {
     s.platz = p; p.wer = s; s.gang = null; s.v = 0; s.frisch = 45; s.f.blick = undefined; rede(s.f, false); if (p.tun === 'lehrt') p.gruppe.uhr = 0.6;
     s.f.gruppe.position.set(p.x, p.sitz ? p.y + p.sitz - SITZ : p.y, p.z); s.f.gruppe.rotation.y = p.n;
-    haltung(s.f, p.sitz || p.tun === 'ball' || p.tun === 'lehrt' ? 'stehen' : (['arme', 'stehen', 'handy', 'flasche', 'stehen'] as const)[(p.rang * 2 + s.nr) % 5]);
+    s.lauf = p.runde ? p.ab! * rundenlaenge(p.runde) : 0; s.seit = 0; s.dauer = p.tun === 'uebt' ? p.gruppe.plaetze.indexOf(p) * 0.4 : s.nr * 7; s.f.tat = undefined; s.f.lernt = false;
+    haltung(s.f, p.sitz || STILL.has(p.tun) || p.tun === 'lehrt' ? 'stehen' : (['arme', 'stehen', 'handy', 'flasche', 'stehen'] as const)[(p.rang * 2 + s.nr) % 5]);
   }
   private raeume(s: Statist) {
-    if (s.platz) s.platz.wer = null; s.platz = null; s.gang = null; s.f.wurf = undefined; rede(s.f, false);
+    if (s.platz) s.platz.wer = null; s.platz = null; s.gang = null; s.f.wurf = undefined; s.f.tat = undefined; rede(s.f, false);
     s.f.gruppe.visible = false; s.f.gruppe.position.y = -50; // weit weg, damit der Sessel wieder frei ist
   }
 
@@ -263,13 +288,37 @@ export class Takt {
     const d2 = this.v.distanceToSquared(this.kamera.position), nah = d2 < 5 * 5;
     f.gruppe.visible = d2 < (p.szene === 'hartplatz' ? 70 * 70 : 42 * 42) && this.zeigt(this.v);
     if (s.gang) { this.gehe(s, p, s.gang, dt, zeit, pos); return; }
+    if (p.tun === 'laeuft') { this.laufe(s, p, dt, zeit, pos); return; }
     if (s.frisch > 0) s.frisch--; else if (!f.gruppe.visible) return;
     // Wer sitzt oder steht, braucht aus der Ferne nicht jedes Bild eine neue Haltung
-    else if ((this.bild + s.nr) % (d2 > 9 * 9 ? 3 : 2) && p.tun !== 'ball') return;
+    else if ((this.bild + s.nr) % (d2 > 9 * 9 ? 3 : 2) && p.tun !== 'ball' && p.tun !== 'uebt') return;
+    if (p.tun === 'uebt') { this.uebe(s, p, dt, zeit); return; }
     this.schaue(s, p, dt * (p.tun === 'ball' ? 1 : 2), nah);
     if (!p.sitz && p.tun !== 'ball') { const w = Math.atan2(Math.sin(p.n - f.gruppe.rotation.y), Math.cos(p.n - f.gruppe.rotation.y)); if (f.blick === s.blick || f.blick === undefined) f.gruppe.rotation.y += w * 0.06; }
     f.lernt = p.tun === 'lernt';
     if (p.sitz) sitze(f, zeit, p.beine); else bewege(f, 0, 0, zeit);
+  }
+  /** Runden laufen: meist im Trab, dazwischen ein Stück gehen. Steht jemand in der Spur, geht es innen vorbei, zur Not bleibt man stehen. */
+  private laufe(s: Statist, p: Platz, dt: number, zeit: number, pos: THREE.Vector3) {
+    const o = s.f.gruppe.position, [, , ux, uz] = rundenPunkt(p.runde!, s.lauf + 0.7), ix = -uz, iz = ux; let aus = 0, brems = 1; s.dauer += dt;
+    const vor = (x: number, z: number, y: number, eigen: number) => { // Hindernis: wie weit vorn, wie weit neben der Spur
+      if (Math.abs(y - p.y) > 1.5) return; const dx = x - o.x, dz = z - o.z, l = dx * ux + dz * uz, q = dx * ix + dz * iz; if (l < -0.3 || l > 3.4 || q + s.seit < -1 - eigen || q + s.seit > 0.6) return;
+      aus = Math.max(aus, 1.05 + Math.min(0.5, q + s.seit)); if (Math.abs(q) < 0.5) brems = Math.min(brems, THREE.MathUtils.smoothstep(l, 0.55, 1.7));
+    };
+    vor(pos.x, pos.z, pos.y, 0); for (const q of this.statisten) if (q !== s && q.platz?.gruppe === p.gruppe) { const w = q.f.gruppe.position; vor(w.x, w.z, w.y, -0.5); }
+    const takt = (s.dauer + s.nr * 11) % 52, wunsch = (takt < 43 ? 2.75 + (s.nr % 5) * 0.12 : 1.35) * brems;
+    s.v = (s.v ?? 0) + THREE.MathUtils.clamp(wunsch - (s.v ?? 0), -4 * dt, 1.8 * dt); s.seit += THREE.MathUtils.clamp(aus - s.seit, -0.7 * dt, 1.4 * dt) * Math.min(1, s.v); s.lauf += s.v * dt;
+    const [x, z, tx, tz] = rundenPunkt(p.runde!, s.lauf); const nx = x - tz * s.seit, nz = z + tx * s.seit;
+    const w0 = Math.atan2(-tx, -tz) - s.f.gruppe.rotation.y; s.f.gruppe.rotation.y += Math.atan2(Math.sin(w0), Math.cos(w0)) * Math.min(1, dt * 7); o.set(nx, p.y, nz);
+    s.f.blick = null; s.f.ruhe = 'stehen'; if (s.f.gruppe.visible) bewege(s.f, 0, 0.8, zeit);
+  }
+  /** Das Übungsprogramm: Wer dran ist, macht die Übung in eigenem Tempo, dazwischen verschnaufen */
+  private uebe(s: Statist, p: Platz, dt: number, zeit: number) {
+    s.dauer += dt; let t = s.dauer % PROGRAMMZEIT, i = 0; while (t > PROGRAMM[i][1]) t -= PROGRAMM[i++][1];
+    const f = s.f, name = PROGRAMM[i][0], eigen = 0.93 + (s.nr % 5) * 0.035;
+    if (name) { if (f.tat?.name !== name && !(t > 1 && name === 'dehnen')) spiele(f, name, { rate: eigen, rasch: 7, t: (s.nr % 3) * 0.05 }); f.blick = null; }
+    else { if (t > 0.9 && t < 1.2 && PROGRAMM[i][1] > 3 && !f.tat) spiele(f, s.nr % 2 ? 'huefte' : 'stirn', { rasch: 6 }); else if (f.tat && (t < 0.5 || t > PROGRAMM[i][1] - 0.8)) f.tat = undefined; this.schaue(s, p, dt, false); }
+    bewege(f, 0, 0, zeit);
   }
   /** Aus der Klasse hinaus zum Platz oder am Ende der Pause wieder zurück */
   private gehe(s: Statist, p: Platz, g: { i: number; heim: boolean }, dt: number, zeit: number, pos: THREE.Vector3) {
@@ -378,7 +427,7 @@ export class Takt {
     let a: Figur | null = null, b: Figur | null = null, da = 9, db = 9;
     const pruefe = (f: Figur) => { if (!f.gruppe.visible) return; const d = f.gruppe.position.distanceTo(pos); if (d < da) { b = a; db = da; a = f; da = d; } else if (d < db) { b = f; db = d; } };
     for (const q of this.andere) if (q.eilig) pruefe(q.f);
-    for (const s of this.statisten) if (s.gang) pruefe(s.f);
+    for (const s of this.statisten) if (s.gang || s.platz?.tun === 'laeuft') pruefe(s.f);
     for (const [f, d] of [[a, da], [b, db]] as [Figur | null, number][]) {
       if (!f) continue; const n = schritte(f), alt = this.tritte.get(f); this.tritte.set(f, n);
       if (n < 0 || alt === undefined || n !== alt + 1) continue;

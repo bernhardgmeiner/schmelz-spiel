@@ -19,7 +19,7 @@ export class Lagen {
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('stoff', new THREE.BufferAttribute(new Float32Array(n).fill(stoffNr(stoff)), 1));
     let l = this.stapel.get(ebene); if (!l) this.stapel.set(ebene, (l = [])); l.push(g);
   }
-  private h = (e: number) => 0.004 + e * 0.004;
+  private h = (e: number) => 0.003 + e * 0.0014; // flach: Bälle und Füße stehen auf 0, gegen Flimmern hilft der Versatz in der Tiefe
   flaeche(g: P2[], farbe: number, stoff: Stoff, ebene: number, loecher: P2[][] = []) {
     const v = g.map(([x, z]) => new THREE.Vector2(x, z)), lo = loecher.map((l) => l.map(([x, z]) => new THREE.Vector2(x, z)));
     if (!THREE.ShapeUtils.isClockWise(v)) v.reverse(); lo.forEach((l) => { if (THREE.ShapeUtils.isClockWise(l)) l.reverse(); });
@@ -49,7 +49,7 @@ export class Lagen {
       for (const [p, q] of [[-1, -1], [-1, 1], [1, 1], [-1, -1], [1, 1], [1, -1]]) { const a = p * r * lang, b = q * r; pos.push(x + a * c + b * s, y, z - a * s + b * c); uv.push(u0 + (p + 1) / 4, v0 + (q + 1) / 4); f.push(hell, hell, hell, j < nr ? 0.42 : 1); nor.push(0, 1, 0); }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(f, 4));
-    const m = new THREE.Mesh(g, beleuchte(new THREE.MeshLambertMaterial({ map: schneeBild(), vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -9, polygonOffsetUnits: -90 })));
+    const m = new THREE.Mesh(g, beleuchte(new THREE.MeshLambertMaterial({ map: schneeBild(), vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6.8, polygonOffsetUnits: -80 })));
     m.receiveShadow = true; m.renderOrder = 1.1; m.matrixAutoUpdate = false; return m;
   }
   rechteck(x: number, z: number, b: number, t: number, farbe: number, stoff: Stoff, ebene: number, d = 0) {

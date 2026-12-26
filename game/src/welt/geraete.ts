@@ -1,6 +1,7 @@
 // Geräte und Kleinkram in den Räumen: Gebäck, Kaffeemaschine, Kassa, Kopierer, Wuzzler, Schlagzeug, Skelett. Gebaut wie in dinge.ts.
 
 import * as THREE from 'three';
+import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Bauer, BauOpt } from './bauer';
 import { Ding, setze, type P } from './dinge';
 
@@ -379,4 +380,131 @@ export function drehsessel(b: Bauer, x: number, y: number, z: number, dreh: numb
     d.teil(polster(0.46, 0.07, 0.58, (u, w) => 0.03 * u * u - 0.028 * Math.exp(-((w - 0.45) ** 2) * 6)), farbe, [0, 0.83, -0.255], [Math.PI / 2 - 0.12, 0, 0]).bogen([[0, 0.4, -0.08], [0, 0.4, -0.24], [0, 0.47, -0.3], [0, 0.75, -0.295]], 0.016, P1, 20, 10);
     for (const s of [-1, 1]) d.bogen([[s * 0.1, 0.41, 0], [s * 0.27, 0.42, 0], [s * 0.29, 0.47, 0], [s * 0.29, 0.66, -0.01]], 0.012, P1, 20, 10).teil(kasten(0.07, 0.028, 0.25, 0.01), P1, [s * 0.285, 0.655, 0.02]); return d;
   }), x, y, z, dreh, { stoff: 'gewebe' }); b.kollision(x, y + 0.4, z, 0.5, 0.8, 0.5, undefined, true);
+}
+
+/** Umriss des Flügels von oben, Bassseite links. v zählt von den Tasten weg. ein: so weit nach innen gerückt */
+function fluegelUmriss(vorn: number, ein = 0): THREE.Vector2[] {
+  const s = new THREE.Shape(); s.moveTo(-0.75, vorn); s.lineTo(0.75, vorn); s.lineTo(0.75, 0.05); s.bezierCurveTo(0.75, 0.62, 0.2, 0.55, 0.06, 1.0); s.bezierCurveTo(-0.05, 1.33, -0.75, 1.36, -0.75, 0.86); s.closePath();
+  const p = s.getPoints(26); if (p[0].distanceTo(p[p.length - 1]) < 1e-5) p.pop(); if (!ein) return p;
+  return p.map((q, i) => { const a = p[(i + p.length - 1) % p.length], c = p[(i + 1) % p.length], n1 = new THREE.Vector2(a.y - q.y, q.x - a.x).normalize(), n2 = new THREE.Vector2(q.y - c.y, c.x - q.x).normalize(), m = n1.clone().add(n2).normalize(); return q.clone().addScaledVector(m, ein / Math.max(0.5, m.dot(n1))); });
+}
+/** Konzertflügel aus schwarzem Lack: 88 Tasten, Gussrahmen, Saiten, Dämpfer, Pedale, zweiteiliger Deckel, Notenpult und Bank. Spielende sitzen bei +z. */
+export function fluegel(b: Bauer, x: number, y: number, z: number, dreh: number) {
+  const LACK = 0x0d0e10, GOLD = 0xb48a3e, MESSING = 0xc09a4c, FILZ = 0x7a1420, V = -0.78, OBEN = 0.97;
+  const flach = (g: THREE.BufferGeometry) => g.rotateX(-Math.PI / 2), form = (p: THREE.Vector2[], loch?: THREE.Vector2[]) => { const s = new THREE.Shape(p); if (loch) s.holes.push(new THREE.Path([...loch].reverse())); return s; };
+  const platte = (s: THREE.Shape, dick: number, fase = 0) => flach(new THREE.ExtrudeGeometry(s, fase ? { depth: dick - 2 * fase, bevelEnabled: true, bevelSize: fase, bevelThickness: fase, bevelSegments: 3, bevelOffset: -fase, curveSegments: 1 } : { depth: dick, bevelEnabled: false })).translate(0, fase, 0), weich = (g: THREE.BufferGeometry) => toCreasedNormals(g, 0.6); // die geschwungene Zarge glänzt sonst in Streifen
+  const innen = fluegelUmriss(V, 0.045), weit = (u: number) => { let m = 0; for (let i = 0; i < innen.length; i++) { const a = innen[i], c = innen[(i + 1) % innen.length]; if ((a.x - u) * (c.x - u) <= 0 && a.x !== c.x) m = Math.max(m, a.y + (c.y - a.y) * (u - a.x) / (c.x - a.x)); } return m; };
+  setze(b, einmal('fluegelLack', () => {
+    const d = new Ding();
+    d.teil(weich(platte(form(fluegelUmriss(V), innen), OBEN - 0.64, 0.004)), LACK, [0, 0.64, 0]).teil(platte(form(fluegelUmriss(V, 0.02)), 0.03), 0x15120f, [0, 0.645, 0]);
+    // Tastenbett, Backen, Leiste davor, Tastenklappe
+    d.teil(kasten(1.5, 0.055, 0.34, 0.012), LACK, [0, 0.632, 0.93]); for (const s of [-1, 1]) d.teil(weich(kasten(0.115, 0.15, 0.32, 0.03)), LACK, [s * 0.692, 0.682, 0.925]).teil(kasten(0.03, 0.05, 0.15, 0.004), LACK, [s * 0.626, 0.686, 0.985]);
+    d.teil(kasten(1.27, 0.03, 0.022, 0.006), LACK, [0, 0.686, 1.074]).teil(kasten(1.266, 0.125, 0.016, 0.006), LACK, [0, 0.725, 0.862], [-0.16, 0, 0]).teil(new THREE.CylinderGeometry(0.011, 0.011, 1.266, 14), LACK, [0, 0.852, 0.842], [0, 0, Math.PI / 2]);
+    // Deckel: hinten aufgestellt, das vordere Stück zurückgeklappt
+    const W = 0.66, KANTE = -0.4, um = fluegelUmriss(V, -0.012), hinten = um.filter((p) => p.y > KANTE), auf = (g: THREE.BufferGeometry, h: number) => g.translate(0.762, h, 0).rotateZ(W).translate(-0.762, OBEN + 0.004, 0);
+    hinten.unshift(new THREE.Vector2(0.762, KANTE)); hinten.push(new THREE.Vector2(-0.762, KANTE)); d.teil(weich(auf(platte(form(hinten), 0.022, 0.004), 0)), LACK); d.teil(auf(kasten(1.5, 0.02, 0.37, 0.01).translate(0, 0, -KANTE - 0.2), 0.024), LACK);
+    for (const q of [0.25, -0.1, -0.7]) d.teil(auf(new THREE.CylinderGeometry(0.006, 0.006, 0.09, 10).rotateX(Math.PI / 2).translate(-0.758, 0.002, q), 0), MESSING);
+    { const l = 1.2; d.rohr([0.715, OBEN - 0.01, 0.12], [-0.762 + Math.cos(W) * l, OBEN + Math.sin(W) * l, 0.12], 0.011, LACK, 12); }
+    // Notenpult
+    d.teil(kasten(0.86, 0.014, 0.2, 0.01), LACK, [0, OBEN - 0.008, 0.72]).teil(kasten(0.8, 0.27, 0.014, 0.01), LACK, [0, 0.98, 0.806], [-0.25, 0, 0]).teil(kasten(0.8, 0.012, 0.035, 0.005), LACK, [0, 0.978, 0.826]);
+    // Beine mit Rollen
+    for (const [u, w] of [[-0.62, 0.72], [0.62, 0.72], [-0.33, -0.86]] as [number, number][]) d.dreh([[0, 0.085], [0.03, 0.085], [0.034, 0.1], [0.036, 0.12], [0.03, 0.13], [0.045, 0.42], [0.056, 0.52], [0.05, 0.535], [0.05, 0.55], [0.068, 0.565], [0.07, 0.645]], LACK, [u, 0, w], 28).teil(new THREE.CylinderGeometry(0.03, 0.033, 0.03, 20), MESSING, [u, 0.075, w]).teil(new THREE.CylinderGeometry(0.032, 0.032, 0.022, 20), 0x6b5426, [u + 0.012, 0.032, w], [0, 0, Math.PI / 2]).teil(kasten(0.012, 0.045, 0.024, 0.004), MESSING, [u - 0.006, 0.03, w]);
+    // Pedale an der Lyra
+    for (const s of [-1, 1]) d.dreh([[0, 0.12], [0.014, 0.12], [0.018, 0.2], [0.012, 0.3], [0.018, 0.42], [0.014, 0.52], [0.022, 0.64]], LACK, [s * 0.085, 0, 0.62], 18).rohr([s * 0.05, 0.17, 0.6], [s * 0.05, 0.6, 0.25], 0.006, LACK, 8); d.teil(kasten(0.27, 0.075, 0.11, 0.02), LACK, [0, 0.055, 0.62]).teil(kasten(0.25, 0.02, 0.09, 0.02), LACK, [0, 0.625, 0.62]);
+    // Bank
+    for (const s of [-1, 1]) for (const w of [-1, 1]) d.dreh([[0, 0], [0.015, 0], [0.017, 0.02], [0.024, 0.34], [0.027, 0.36], [0.027, 0.4]], LACK, [s * 0.31, 0, 1.65 + w * 0.12], 18); d.teil(kasten(0.72, 0.05, 0.33, 0.012), LACK, [0, 0.375, 1.65]); for (const s of [-1, 1]) d.teil(new THREE.CylinderGeometry(0.028, 0.028, 0.025, 20), LACK, [s * 0.375, 0.4, 1.65], [0, 0, Math.PI / 2]);
+    return d;
+  }), x, y, z, dreh, { ...DEKO, stoff: 'metall' });
+  setze(b, einmal('fluegelInnen', () => {
+    const d = new Ding(), t = 0.0235, l0 = -26 * t;
+    // 52 weiße und 36 schwarze Tasten, A bis C
+    for (let i = 0; i < 52; i++) { const u = l0 + (i + 0.5) * t; d.teil(kasten(t - 0.0011, 0.02, 0.15, 0.002), (_x, h, w) => mische(0xf6f3ea, 0xb9b2a2, (0.012 - h) / 0.02 + (w > 0.0749 ? 0.1 : 0)), [u, 0.694, 0.985]); if (i < 51 && [0, 2, 3, 5, 6].includes(i % 7)) d.teil(kasten(0.0105, 0.013, 0.094, 0.003), 0x101113, [u + t / 2, 0.713, 0.957]); }
+    d.teil(quader(1.24, 0.008, 0.012), FILZ, [0, 0.716, 0.9]).teil(quader(0.2, 0.0012, 0.001), 0xc9a85c, [0, 0.795, 0.862], [-0.16, 0, 0]);
+    // Resonanzboden aus Fichte, darüber der goldene Gussrahmen mit Streben
+    d.teil(flach(new THREE.ShapeGeometry(form(innen))), 0xd2a565, [0, 0.8, 0]); const loch = fluegelUmriss(-0.42, 0.13);
+    d.teil(platte(form(fluegelUmriss(V, 0.05), loch), 0.02, 0.003), GOLD, [0, 0.842, 0]); for (const [u, k] of [[-0.36, 0.13], [-0.02, 0.06], [0.24, 0.02], [0.47, 0]] as [number, number][]) d.rohr([u, 0.858, 0.44], [u - k, 0.858, -weit(u - k) + 0.1], 0.013, GOLD, 8);
+    for (let i = 0; i < 9; i++) { const u = -0.52 + i * 0.125, v = weit(u) - 0.066; if (v > 0) d.teil(new THREE.CylinderGeometry(0.017, 0.017, 0.003, 18), 0x4a3414, [u, 0.8635, -v]); }
+    // Stimmwirbel, Filzstreifen, Saiten: Bass kupferumsponnen und schräg darüber, der Rest blank
+    d.teil(quader(1.34, 0.004, 0.03), FILZ, [0, 0.864, 0.49]); const N = 74;
+    for (let i = 0; i < N; i++) {
+      const bass = i < 20, u = bass ? -0.62 + i * 0.0165 : -0.27 + (i - 20) * 0.0172, zu = bass ? u + 0.2 + i * 0.004 : u - 0.1 * (1 - (i - 20) / 54), h = bass ? 0.893 : 0.876, e = weit(zu) - 0.085;
+      d.rohr([u, h, 0.56 + (i % 3) * 0.032], [u, h, 0.47], 0.0011, 0xb9bec2, 3).rohr([u, h, 0.47], [zu, h, -e], bass ? 0.0024 - i * 0.00004 : 0.0014, bass ? 0xa8683a : 0xc3c8cb, bass ? 5 : 3); d.teil(new THREE.CylinderGeometry(0.0034, 0.0034, 0.03, 7), 0x8f979c, [u, 0.88, 0.56 + (i % 3) * 0.032]);
+      if (i < 62) d.teil(quader(bass ? 0.011 : 0.013, 0.022, 0.05), LACK, [u + (zu - u) * 0.14, h + 0.015, 0.4 - (bass ? 0 : 0.015)]).teil(quader(0.009, 0.004, 0.044), 0xefe9dc, [u + (zu - u) * 0.14, h + 0.002, 0.4 - (bass ? 0 : 0.015)]);
+    }
+    const steg = [-0.2, 0, 0.2, 0.4, 0.6].map((u) => new THREE.Vector3(u - 0.03, 0.862, -(weit(u) * 0.72 - 0.05))); d.teil(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(steg), 40, 0.01, 6), 0x8a5a30);
+    for (const s of [-1, 0, 1]) d.bogen([[s * 0.062, 0.095, 0.66], [s * 0.062, 0.085, 0.72], [s * 0.062, 0.066, 0.77]], 0.006, MESSING, 10, 8).teil(new THREE.SphereGeometry(1, 20, 12), MESSING, [s * 0.062, 0.064, 0.785], [0.2, 0, 0], [0.021, 0.006, 0.036]);
+    // Noten: zwei Seiten mit Systemen, Takten und Köpfen
+    for (const s of [-1, 1]) {
+      const auf = (u: number, v: number, h: number): P => [u, 0.992 + v * Math.cos(0.25) + h * Math.sin(0.25), 0.8175 - v * Math.sin(0.25) + h * Math.cos(0.25)], R: P = [-0.25, 0, 0], m = s * 0.108; d.teil(quader(0.21, 0.29, 0.0012), 0xf7f4ea, auf(m, 0.145, 0), R);
+      for (let k = 0; k < 6; k++) { const v0 = 0.034 + k * 0.042; for (let q = 0; q < 5; q++) d.teil(new THREE.PlaneGeometry(0.18, 0.0006), 0x55524c, auf(m, v0 + q * 0.0042, 0.001), R); for (let q = 0; q < 5; q++) d.teil(new THREE.PlaneGeometry(0.0007, 0.0168), 0x3a3834, auf(m - 0.09 + q * 0.045, v0 + 0.0084, 0.0011), R);
+        for (let q = 0; q < 12; q++) { const w = Math.sin(q * 2.1 + k * 3.7 + s) * 0.5 + 0.5, v = v0 + Math.round(w * 8) * 0.0021, u = m - 0.082 + q * 0.0146; d.teil(new THREE.CircleGeometry(0.0023, 8), 0x16161a, auf(u, v, 0.0012), R).teil(new THREE.PlaneGeometry(0.0006, 0.012), 0x16161a, auf(u + 0.0021, v + 0.006, 0.0012), R); } }
+    }
+    return d;
+  }), x, y, z, dreh, {}, 'nah');
+  // Polster mit Knöpfen
+  setze(b, einmal('fluegelPolster', () => {
+    const d = new Ding(), g = new THREE.PlaneGeometry(0.7, 0.32, 56, 26).rotateX(-Math.PI / 2), p = g.getAttribute('position'), K: [number, number][] = []; for (let i = 0; i < 5; i++) for (const w of [-0.075, 0.075]) K.push([-0.26 + i * 0.13, w]);
+    for (let i = 0; i < p.count; i++) { const u = p.getX(i), w = p.getZ(i), rand = Math.min(1, Math.min(0.35 - Math.abs(u), 0.16 - Math.abs(w)) / 0.04); let h = 0.074 * Math.sqrt(1 - (1 - rand) ** 2); for (const [a, c] of K) h -= 0.02 * Math.exp(-((u - a) ** 2 + (w - c) ** 2) / 0.0006); p.setY(i, Math.max(0, h)); } g.computeVertexNormals();
+    d.teil(g, 0x1b1c1f, [0, 0.424, 1.65]); for (const [a, c] of K) d.teil(new THREE.SphereGeometry(0.008, 10, 6), 0x26282c, [a, 0.424 + 0.055, 1.65 + c], [0, 0, 0], [1, 0.5, 1]); return d;
+  }), x, y, z, dreh, {});
+}
+
+// ---------- Schulsachen auf den Tischen. Alle liegen auf Höhe 0, Leserichtung +z ----------
+const STIFTE = [0xc99a2e, 0x2f5f96, 0xa8322c, 0x3c7a52, 0x23262b, 0xc7622c];
+/** Bleistift, sechskantig, mit gespitztem Holz und Radierer. Liegt entlang x, Spitze bei +x */
+const bleistift = (d: Ding, farbe: number, ort: P, w = 0, l = 0.172, dick = 0.0037) => {
+  const p = (u: number, h = 0): P => [ort[0] + Math.cos(w) * u, ort[1] + dick + h, ort[2] - Math.sin(w) * u], a = -l / 2;
+  d.rohr(p(a + 0.018), p(a + l - 0.024), dick, farbe, 6).rohr(p(a + 0.008), p(a + 0.018), dick * 1.02, 0xb9b08c, 10).rohr(p(a), p(a + 0.008), dick * 0.94, 0xc98a82, 10).rohr(p(a + l - 0.024), p(a + l - 0.005), dick * 0.98, 0xdcb887, 10, dick * 0.3).rohr(p(a + l - 0.005), p(a + l), dick * 0.3, farbe, 8, 0.0003);
+};
+/** Kugelschreiber mit Clip */
+const kuli = (d: Ding, farbe: number, ort: P, w: number) => { const p = (u: number, h = 0): P => [ort[0] + Math.cos(w) * u, ort[1] + 0.0048 + h, ort[2] - Math.sin(w) * u]; d.rohr(p(-0.066), p(0.05), 0.0048, farbe, 14).rohr(p(0.05), p(0.066), 0.0046, 0xb9bec2, 12, 0.0014).rohr(p(-0.074), p(-0.066), 0.0024, 0xb9bec2, 10).rohr(p(-0.064, 0.0062), p(-0.026, 0.0056), 0.0012, 0xb9bec2, 6); };
+/** Heft: aufgeschlagen mit gewölbten Seiten und Schrift oder zu, mit Etikett */
+const heft = (offen: boolean, farbe: number, art: number, schrift = false) => einmal(`heft${offen}${schrift ? '' : farbe}${art}${schrift}`, () => {
+  const d = new Ding(), B = offen ? 0.148 : 0.205, H = offen ? 0.208 : 0.29; // offen A5, zu A4
+  if (!offen) {
+    d.teil(kasten(B, 0.0052, H, 0.0008), farbe).teil(quader(B - 0.004, 0.0034, H - 0.006), 0xf1eee4, [0.0036, 0.0026, 0]); d.teil(kasten(0.092, 0.0007, 0.052, 0.0003), 0xf5f2e8, [0.015, 0.0052, -0.07]); for (let i = 0; i < 3; i++) d.teil(quader(0.07 - i * 0.012, 0.0002, 0.0012), i ? 0x33476e : 0x9a978e, [0.012 - i * 0.004, 0.006, -0.085 + i * 0.013]);
+    return d;
+  }
+  const hoch = (u: number) => { const t = Math.min(1, Math.abs(u) / B); return 0.0035 + 0.0105 * Math.sin(Math.min(1, t * 2.6) * Math.PI / 2) * (1 - t * 0.72) - 0.0028 * Math.exp(-t * 26); };
+  for (const s of [-1, 1]) {
+    if (!schrift) {
+    d.teil(quader(B, 0.0016, H + 0.004), farbe, [s * (B / 2 + 0.001), 0.0008, 0]);
+    const g = new THREE.PlaneGeometry(B, H, 14, 1).rotateX(-Math.PI / 2), p = g.getAttribute('position'); for (let i = 0; i < p.count; i++) { const u = p.getX(i) + B / 2; p.setXYZ(i, s * u, hoch(u), p.getZ(i)); } if (s < 0) { const x = g.index!; for (let i = 0; i < x.count; i += 3) { const a = x.getX(i); x.setX(i, x.getX(i + 1)); x.setX(i + 1, a); } } g.computeVertexNormals();
+    d.teil(g, (u) => mische(0xf6f3ea, 0xcfcabb, Math.exp(-Math.abs(u) * 90)));
+    for (const w of [-1, 1]) { const v: number[] = [], ix: number[] = []; for (let i = 0; i <= 14; i++) { const u = (i / 14) * B; v.push(s * u, 0.0016, w * H / 2, s * u, hoch(u), w * H / 2); if (i) { const b = i * 2, f = s * w > 0; ix.push(...(f ? [b - 2, b, b - 1, b, b + 1, b - 1] : [b - 2, b - 1, b, b, b - 1, b + 1])); } } const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); q.setIndex(ix); q.computeVertexNormals(); d.teil(q, 0xe2ddd0); }
+    d.teil(quader(0.0006, hoch(B) - 0.0016, H), 0xe2ddd0, [s * B, hoch(B) / 2 + 0.0008, 0]);
+    continue; }
+    // Zeilen folgen der Wölbung; geschrieben ist links alles, rechts nur ein Teil
+    const zeile = (z: number, u0: number, u1: number, dick: number, f: number, h: number, krakel = 0) => { const n = krakel ? Math.max(3, Math.round((u1 - u0) / 0.0035)) : 6, v: number[] = [], ix: number[] = []; for (let i = 0; i <= n; i++) { const u = u0 + (u1 - u0) * (i / n), k = krakel ? (i % 2 ? 1 : -1) * (0.5 + 0.5 * Math.sin(i * 2.4 + z * 900)) * krakel : 0; v.push(s * u, hoch(u) + h, z + k - dick, s * u, hoch(u) + h, z + k + dick); if (i) { const b = i * 2; ix.push(...(s > 0 ? [b - 2, b - 1, b, b, b - 1, b + 1] : [b - 2, b, b - 1, b, b + 1, b - 1])); } } const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); q.setIndex(ix); q.computeVertexNormals(); d.teil(q, f); };
+    const bis = s < 0 ? 15 : 4 + ((art * 5) % 7);
+    for (let i = 0; i < 16; i++) { const z = -0.084 + i * 0.0116; zeile(z, 0.014, B - 0.006, 0.0002, 0xb4c3d6, 0.0002); if (i < bis && (i * 7 + art) % 9 !== 4) { const a = s > 0 ? 0.024 : 0.018, e = (i * 13 + art * 5) % 6 === 0 ? 0.07 : B - 0.02 - ((i * 29 + art * 3) % 5) * 0.007; let u = a; for (let w = 0; u < e; w++) { const l = 0.012 + ((i * 5 + w * 7 + art) % 5) * 0.0045; zeile(z - 0.0024, u, Math.min(e, u + l), 0.00085, i === 0 ? 0x9c2f2a : 0x2b3f6b, 0.0004, 0.0013); u += l + 0.005; } } }
+    zeile(-0.096, 0.014, 0.05, 0.0004, 0x2b3f6b, 0.0004, 0.001);
+  }
+  return d;
+});
+/** Schulbuch mit festem Einband, Buchblock und Titelfeld */
+const schulbuch = (farbe: number) => einmal('schulbuch' + farbe, () => { const d = new Ding(), hell = new THREE.Color(farbe).lerp(new THREE.Color(0xf4efe2), 0.72).getHex(), dunkel = new THREE.Color(farbe).multiplyScalar(0.6).getHex(); d.teil(kasten(0.18, 0.002, 0.25, 0.0005), farbe).teil(quader(0.17, 0.018, 0.242), (_x, h) => mische(0xf0ebdd, 0xd2cbb8, 0.5 + 0.5 * Math.sin(h * 9000)), [0.0035, 0.011, 0]).teil(kasten(0.18, 0.002, 0.25, 0.0005), farbe, [0, 0.02, 0]).rohr([-0.0895, 0.011, -0.125], [-0.0895, 0.011, 0.125], 0.011, farbe, 14); d.teil(quader(0.13, 0.0004, 0.045), hell, [0.008, 0.0223, -0.07]).teil(quader(0.09, 0.0004, 0.006), dunkel, [0, 0.0227, -0.076]).teil(quader(0.06, 0.0004, 0.004), dunkel, [-0.015, 0.0227, -0.062]).teil(new THREE.CylinderGeometry(0.036, 0.036, 0.0005, 32), hell, [0.03, 0.0223, 0.045]).teil(new THREE.CylinderGeometry(0.02, 0.02, 0.0005, 28), dunkel, [0.012, 0.0227, 0.06]); return d; });
+/** Federpenal, Zipp halb offen, Stifte schauen heraus */
+const penal = (farbe: number) => einmal('penal' + farbe, () => {
+  const d = new Ding(), g = new THREE.CapsuleGeometry(1, 2.4, 7, 22).rotateZ(Math.PI / 2), p = g.getAttribute('position'), dunkel = new THREE.Color(farbe).multiplyScalar(0.62).getHex();
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i) / 2.2, h = p.getY(i), w = p.getZ(i), knick = 1 + 0.035 * Math.sin(x * 14 + w * 3) + 0.025 * Math.sin(x * 31 + 2), spalt = x > -0.05 && x < 0.72 ? Math.exp(-((w / 0.2) ** 2)) * Math.max(0, h) * 0.28 * Math.sin(((x + 0.05) / 0.77) * Math.PI) : 0; p.setXYZ(i, x * 0.108, Math.max(0.0005, 0.024 + h * 0.028 * knick - spalt * 0.05), w * 0.034 * knick); } g.computeVertexNormals();
+  d.teil(g, (x, h, w) => mische(farbe, 0x0d0e10, x > 0 && x < 0.074 && h > 0.02 && Math.abs(w) < 0.0065 * Math.sin((x / 0.074) * Math.PI) ? 0.85 : 0.16 * Math.sin(x * 300) ** 2 * (h < 0.03 ? 1 : 0.3)));
+  const oben = (x: number) => 0.0525 - Math.max(0, Math.abs(x) - 0.06) * 0.35; for (let i = 0; i < 28; i++) { const x = -0.086 + i * 0.0063, offen = x > 0 && x < 0.074 ? 0.0068 * Math.sin((x / 0.074) * Math.PI) : 0; for (const s of [-1, 1]) d.teil(quader(0.0019, 0.0016, 0.0026), 0xb39a5c, [x, oben(x) - (offen ? 0.0035 : 0), s * (0.0012 + offen)]); }
+  d.teil(kasten(0.01, 0.004, 0.0075, 0.001), 0xb39a5c, [0.0, 0.0535, 0]).teil(kasten(0.02, 0.0016, 0.005, 0.0006), 0xb39a5c, [-0.013, 0.0565, 0.002], [0, 0.4, 0.1]).teil(quader(0.012, 0.018, 0.0012), dunkel, [-0.1, 0.028, 0.012], [0, 0.6, 0]);
+  [[0.02, 0.24, 0], [0.035, 0.38, 4], [0.048, 0.18, 2]].forEach(([x, k, f], i) => d.rohr([x, 0.036, -0.003 + i * 0.003], [x + Math.sin(k) * 0.05 + 0.028, 0.036 + 0.034, -0.004 + i * 0.004], 0.0036, STIFTE[f], 6).rohr([x + Math.sin(k) * 0.05 + 0.028, 0.07, -0.004 + i * 0.004], [x + Math.sin(k) * 0.05 + 0.04, 0.0795, -0.0045 + i * 0.0045], 0.0035, i === 1 ? 0xb9bec2 : 0xdcb887, 10, 0.0007));
+  return d;
+});
+const flasche = (farbe: number) => einmal('trinkflasche' + farbe, () => { const d = new Ding(); d.dreh([[0, 0], [0.031, 0], [0.0335, 0.003], [0.0335, 0.128], [0.0325, 0.142], [0.026, 0.158], [0.0215, 0.166], [0.0215, 0.172]], farbe, [0, 0, 0], 36).dreh([[0.0225, 0.168], [0.0255, 0.17], [0.0255, 0.194], [0.0235, 0.198], [0, 0.199]], 0x25282c, [0, 0, 0], 32).dreh([[0.0342, 0.008], [0.0346, 0.01], [0.0346, 0.014], [0.0336, 0.016]], 0x25282c, [0, 0, 0], 36); d.bogen([[-0.019, 0.194, 0], [-0.016, 0.212, 0], [0, 0.22, 0], [0.016, 0.212, 0], [0.019, 0.194, 0]], 0.003, 0x25282c, 16, 8); return d; });
+const lineal = () => einmal('lineal', () => { const d = new Ding().teil(kasten(0.31, 0.0022, 0.032, 0.0006), 0xc8d3d2); for (let i = 0; i <= 60; i++) d.teil(quader(0.0005, 0.0002, i % 10 === 0 ? 0.009 : i % 2 ? 0.0035 : 0.0058), 0x23262b, [-0.15 + i * 0.005, 0.0023, -0.0155 + (i % 10 === 0 ? 0.0045 : i % 2 ? 0.00175 : 0.0029)]); return d; });
+const kleber = () => einmal('kleber', () => new Ding().dreh([[0, 0], [0.012, 0], [0.0125, 0.001], [0.0125, 0.056], [0.0118, 0.057]], 0xd8b13a, [0, 0, 0], 26).dreh([[0.0118, 0.057], [0.0128, 0.058], [0.0128, 0.083], [0.0112, 0.086], [0, 0.0863]], 0xa82f28, [0, 0, 0], 26).dreh([[0.01262, 0.014], [0.01262, 0.044]], 0xf1eee4, [0, 0, 0], 26));
+const spitzer = () => einmal('spitzer', () => new Ding().teil(kasten(0.025, 0.011, 0.015, 0.0012), 0xb4babd).teil(kasten(0.022, 0.0009, 0.009, 0.0003), 0xd9dde0, [0, 0.0112, 0.0015], [0.12, 0, 0]).teil(new THREE.CylinderGeometry(0.0019, 0.0019, 0.0012, 12), 0x6e757a, [0.002, 0.0126, 0.0015]).teil(kasten(0.044, 0.013, 0.021, 0.004), 0xe9e4d8, [0.052, 0, 0.012], [0, 0.5, 0]).teil(kasten(0.029, 0.0135, 0.0215, 0.003), 0x3b6a9c, [0.0585, 0, 0.0085], [0, 0.5, 0]));
+/** Ein Arbeitsplatz: Heft, Stift und je nach Platz Penal, Buch, Flasche, Lineal, Kleinteile. dreh: 0 = wer hier sitzt, sitzt bei +z */
+export function schulsachen(b: Bauer, x: number, y: number, z: number, saat: number, dreh = 0) {
+  const f = [0x94463c, 0x4a6680, 0xb39a5a, 0x50705f, 0x665a78], w = (((saat * 37) % 100) / 100 - 0.5) * 0.5, C = Math.cos(dreh), D = Math.sin(dreh), lege = (g: Fertig, u: number, v: number, d: number, weite: '' | 'nah' = 'nah', h = 0) => setze(b, g, x + u * C + v * D, y + h, z - u * D + v * C, d + dreh, {}, weite);
+  const offen = saat % 4 !== 2; lege(heft(offen, f[(saat * 3 + 1) % 5], saat % 3), 0, 0.03, w, ''); if (offen) lege(heft(true, 0, saat % 3, true), 0, 0.03, w);
+  lege(einmal('stift' + (saat % 6), () => { const d = new Ding(); if (saat % 2) kuli(d, STIFTE[saat % 6], [0, 0, 0], 0); else bleistift(d, STIFTE[saat % 6], [0, 0, 0]); return d; }), offen ? 0.075 : 0.04, 0.055, w + 0.5 + (saat % 3) * 0.3, 'nah', offen ? 0.0095 : 0.0056);
+  if (saat % 5 === 2) lege(flasche([0x5d7079, 0x7c8a80, 0x3b4550][saat % 3]), -0.255, -0.17, saat, '');
+  if (saat % 2) lege(schulbuch(f[saat % 5]), 0.245, 0, -w * 0.5, '');
+  if (saat % 3 !== 1) lege(penal(f[(saat + 2) % 5]), -0.03, -0.195, w * 0.6 + 0.08, '');
+  if (saat % 4 === 3) lege(lineal(), 0, 0.185, w * 0.3 + 0.04); if (saat % 3 === 1) { lege(spitzer(), 0.05, -0.18, saat); lege(kleber(), -0.02, -0.19, 0); }
 }

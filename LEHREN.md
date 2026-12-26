@@ -182,3 +182,9 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Zöpfe aus flachen Strähnen brauchen einen Kern (`zopfKern`). Ein Zopf, der im Hemd steckt, rückt Höhe für Höhe als Ganzes nach hinten (`zopfAuflegen`).
 - Eckige Tücher einmal vierteln und glätten, den Rand nur entlang des Rands (`verfeinere`).
 - Köpfe zum Prüfen aus 1,9 m mit engem Bildwinkel aufnehmen: Aus unter einem Meter blieben die Personen im Bild unsichtbar.
+
+## Flügel und Schulsachen (3.28)
+- Geschwungene, lackierte Flächen brauchen geglättete Normalen (`toCreasedNormals`), sonst glänzt jede Teilfläche einzeln und es entstehen Streifen.
+- Bildzeit immer in den geänderten Räumen messen und mit der letzten Fassung vergleichen. Die Schulsachen kosteten in den Klassen zuerst 6 %, der allgemeine Test zeigte davon nichts.
+- Schrift in Heften aus wenigen Punkten je Wort zeichnen: Der Unterschied ist nicht zu sehen, spart aber mehr als die Hälfte der Mehrkosten. Auf Schatten zu verzichten brachte hier nichts Messbares.
+- Sehr dünne Teile (Saiten, Schrift) etwas dicker als in Wirklichkeit bauen, sonst flimmern sie.

@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 import { Bauer, bildSpaeter, pseudoZufall, schild, SCHRIFT } from './bauer';
-import { haeferl, kaffeemaschine, knochenmann, kopierer, kuehlschrank, schlagzeug, tischglocke, registratur, ordner, ablagen, anmeldung, conga, drehsessel, gitarrenkoerper } from './geraete';
+import { fluegel, haeferl, kaffeemaschine, knochenmann, kopierer, kuehlschrank, schlagzeug, tischglocke, registratur, ordner, ablagen, anmeldung, conga, drehsessel, gitarrenkoerper } from './geraete';
 import { BODEN, GALERIE, OG2, RAUM_X } from './masse';
 import { computer, deko, F, kram, lautsprecher, moebel, pflanze, projektor, raum, regal, rucksack, schriftzug, sofa, stuhl, tafel, tisch, uhr, waschplatz, type Haenge } from './moebel';
 import { baueGlobus, erlenmeyer, mikroskop, reagenzglaeser } from './dinge';
@@ -33,7 +33,7 @@ export function reihen(b: Bauer, s: number, y: number, zA: number, n: number, ab
   const dreh = [-0.1, 0.07, -0.34, 0.05, 0.16, 0.46, -0.07], weg = [0, 0.05, 0.17, 0.02, 0.09, 0.24, 0.03];
   for (let i = 0; i < n; i++) xs.forEach((ax, k) => {
     const x = s * ax, z = zA + i * ab; tisch(b, x, y, z, 1.32, 0.55, platte, bein, 0.74, kufen);
-    for (const q of [-0.34, 0.34]) { const m = (i * 5 + k * 3 + (q > 0 ? 1 : 0) + saat) % 7; const sz = z - blick * (0.5 + weg[m]), sd = (blick > 0 ? S : 0) + dreh[m]; stuhl(b, x + q, y, sz, sd, sitz, rohr); if (m < 5) kram(b, x + q, y + 0.745, z, m + saat + i * 3); if (m === 3 && (i + k + saat) % 2) jackeAmSessel(b, x + q, y, sz, sd, i + k * 2); if (m === 2 || m === 5) rucksack(b, x + Math.sign(q) * 0.72, y, z - blick * 0.16, Math.sign(q) * O + (m - 3) * 0.08, TASCHEN[(i * 2 + k + m) % 6]); }
+    for (const q of [-0.34, 0.34]) { const m = (i * 5 + k * 3 + (q > 0 ? 1 : 0) + saat) % 7; const sz = z - blick * (0.5 + weg[m]), sd = (blick > 0 ? S : 0) + dreh[m]; stuhl(b, x + q, y, sz, sd, sitz, rohr); if (m < 5) kram(b, x + q, y + 0.745, z, m + saat + i * 3, blick > 0 ? Math.PI : 0); if (m === 3 && (i + k + saat) % 2) jackeAmSessel(b, x + q, y, sz, sd, i + k * 2); if (m === 2 || m === 5) rucksack(b, x + Math.sign(q) * 0.72, y, z - blick * 0.16, Math.sign(q) * O + (m - 3) * 0.08, TASCHEN[(i * 2 + k + m) % 6]); }
   });
 }
 
@@ -111,19 +111,8 @@ function musiksaal(b: Bauer, haenge: Haenge) {
   raum(b, -XA, -XI, z0, z1, { boden: 0x7f8a90, farben: [0xf4efe2, 0xf4efe2, HELLGELB, 0xf4efe2], seite: -1, tueren: [30], vorhang: VORHANG });
   b.box(-17.57, y0, 34.5, 7.04, 0.15, 4.0, 0xa9763f, { stoff: 'parkett' });
   // Flügel aus schwarzem Lack
-  const p = new THREE.Shape(); p.moveTo(-0.75, -0.9); p.lineTo(0.75, -0.9); p.lineTo(0.75, 0.15); p.bezierCurveTo(0.75, 0.8, 0.15, 0.6, 0, 1.15); p.bezierCurveTo(-0.15, 1.45, -0.75, 1.4, -0.75, 0.9); p.closePath();
-  const fx = -16.0, fz = 34.5, LACK = 0x0f1012, drehe = new THREE.Matrix4().makeRotationY(Math.PI);
-  b.form(new THREE.ExtrudeGeometry(p, { depth: 0.3, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 2, curveSegments: 26 }).rotateX(-Math.PI / 2), drehe.clone().setPosition(fx, y + 0.64, fz), LACK, { ...deko, stoff: 'metall' });
-  const deckel = new THREE.ExtrudeGeometry(p, { depth: 0.022, bevelEnabled: false, curveSegments: 26 }).rotateX(-Math.PI / 2).translate(0.75, 0, 0).rotateZ(0.62).translate(-0.75, 0, 0);
-  b.form(deckel, drehe.clone().setPosition(fx, y + 0.97, fz), LACK, { ...deko, stoff: 'metall' }); b.stab([fx - 0.6, y + 0.96, fz - 0.2], [fx - 0.35, y + 1.62, fz - 0.2], 0.02, LACK, deko);
-  b.box(fx, y + 0.955, fz - 0.05, 1.3, 0.01, 1.5, 0xb98a3a, { ...deko, stoff: 'metall' });
-  b.box(fx, y + 0.64, 33.42, 1.5, 0.05, 0.34, LACK, deko); b.box(fx, y + 0.69, 33.45, 1.24, 0.022, 0.16, 0xfbfaf4, deko);
-  for (let i = 0; i < 36; i++) if (![2, 6].includes(i % 7)) b.box(fx - 0.6 + i * 0.0344, y + 0.705, 33.49, 0.014, 0.018, 0.095, 0x101012, deko);
-  for (let i = 1; i < 36; i++) b.box(fx - 0.617 + i * 0.0344, y + 0.7122, 33.45, 0.002, 0.001, 0.16, 0x8a8a86, deko);
-  b.box(fx, y + 0.98, 33.7, 0.8, 0.26, 0.015, LACK, { ...deko, kippX: 0.25 }); b.box(fx, y + 1.0, 33.67, 0.42, 0.24, 0.008, 0xfdfdfa, { ...deko, kippX: 0.25 });
-  for (const [dx, dz] of [[-0.6, -0.65], [0.6, -0.65], [0.15, 0.9]]) { b.zylinder(fx + dx, y + 0.06, fz + dz, 0.06, 0.038, 0.6, LACK, { ...deko, seiten: 14 }); b.zylinder(fx + dx, y, fz + dz, 0.04, 0.04, 0.05, 0xb98a3a, { ...deko, seiten: 12 }); }
+  const fx = -16.0, fz = 34.5; fluegel(b, fx, y, fz, Math.PI);
   b.kollision(fx, y + 0.5, fz + 0.05, 1.55, 1, 2.35, undefined, true);
-  b.box(fx, y + 0.42, 32.85, 0.72, 0.08, 0.34, 0x1c1d20, { ...deko, rund: 0.03, stoff: 'gewebe' }); for (const [q, w] of [[-0.3, -0.12], [0.3, -0.12], [-0.3, 0.12], [0.3, 0.12]]) b.stab([fx + q, y, 32.85 + w], [fx + q, y + 0.42, 32.85 + w], 0.035, LACK, deko);
   // Schlagzeug
   merke('schlagzeug', -19.6, y, 34.9, 0.8); merke('trommel', -14.75, y, 33.45, 0.8);
   const dx = -19.6, dz = 35.2;

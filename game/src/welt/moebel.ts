@@ -2,6 +2,7 @@
 // Alles entsteht aus Code und wird vom Bauer zu wenigen Netzen verschmolzen.
 
 import * as THREE from 'three';
+import { schulsachen } from './geraete';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Bauer, bildflaeche, NICHT_DRAUF, SCHRIFT, type BauOpt } from './bauer';
 import { BODEN, RH } from './masse';
@@ -395,15 +396,7 @@ export function computer(b: Bauer, x: number, y: number, z: number, d: number) {
 }
 
 /** Zettel und Bücher auf einem Tisch. */
-export function kram(b: Bauer, x: number, y: number, z: number, saat: number) {
-  const f = [0x94463c, 0x4a6680, 0xb39a5a, 0x50705f, 0x665a78], w = ((saat * 37) % 100) / 100 - 0.5;
-  if (saat % 4 === 1) for (const s of [-1, 1]) { b.box(x + s * 0.102 * Math.cos(w), y, z - s * 0.102 * Math.sin(w), 0.2, 0.007, 0.28, 0xece8dc, { ...deko, drehung: w, kippZ: s * 0.02 }); for (let i = 0; i < 6; i++) { const u = -0.1 + i * 0.034, c = s * 0.102; if (s < 0 || i < 3) b.box(x + c * Math.cos(w) + u * Math.sin(w), y + 0.0075, z - c * Math.sin(w) + u * Math.cos(w), 0.15, 0.001, 0.003, 0x6a7c96, { ...deko, drehung: w }); } } // aufgeschlagenes Heft
-  else b.box(x, y, z, 0.21, 0.004, 0.297, 0xefece2, { ...deko, drehung: w });
-  if (saat % 5 === 2) { b.zylinder(x - 0.23, y, z - 0.14, 0.032, 0.034, 0.17, [0x5d7079, 0x7c8a80, 0x3b4550][saat % 3], { ...deko, seiten: 14, stoff: 'metall' }); b.zylinder(x - 0.23, y + 0.17, z - 0.14, 0.02, 0.026, 0.035, 0x24272b, { ...deko, seiten: 12 }); } // Trinkflasche
-  if (saat % 2) b.box(x + 0.27, y, z - 0.03, 0.18, 0.022, 0.25, f[saat % 5], { ...deko, drehung: -w * 1.4 });
-  if (saat % 3 === 0) { b.box(x - 0.25, y, z + 0.05, 0.2, 0.045, 0.07, f[(saat + 2) % 5], { ...deko, drehung: w * 2, stoff: 'gewebe', rund: 0.018 }); }
-  b.stab([x - 0.03, y + 0.01, z + 0.12], [x + 0.1, y + 0.01, z + 0.05], 0.008, f[(saat + 1) % 5], { ...deko, seiten: 5 });
-}
+export function kram(b: Bauer, x: number, y: number, z: number, saat: number, dreh = 0) { schulsachen(b, x, y, z, saat, dreh); }
 
 /** Schulrucksack am Boden. */
 export function rucksack(b: Bauer, x: number, y: number, z: number, d: number, farbe: number) {

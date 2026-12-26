@@ -313,7 +313,7 @@ function klasseWest(b: Bauer, haenge: Haenge) {
   tisch(b, -32.1, Y, 1.7, 0.7, 1.4, 0xf4f3ee, 0x3d4247); stuhl(b, -32.8, Y, 1.7, -W, F.SCHWARZ, F.ALU); computer(b, -32.1, Y + 0.74, 1.5, -W);
   for (let i = 0; i < 4; i++) for (const [k, z] of [1.45, 3.65, 5.85].entries()) {
     const x = -30.4 + i * 1.55; tisch(b, x, Y, z, 1.3, 0.55, F.BUCHE, 0xb8443a, 0.74, false, W);
-    for (const q of [-0.33, 0.33]) { const n = (i * 5 + k * 3 + (q > 0 ? 1 : 0)) % 7; stuhl(b, x + 0.52 + [0, 0.05, 0.13, 0.02, 0.09, 0.2, 0.03][n], Y, z + q, W + [-0.1, 0.07, -0.3, 0.05, 0.14, 0.42, -0.07][n], F.BUCHE, 0xb8443a); if (n < 5) kram(b, x, Y + 0.745, z + q, n + 4); if (n === 2) rucksack(b, x + 0.12, Y, z + Math.sign(q) * 0.72, q > 0 ? S : 0.1, TASCHEN[(i * 2 + k) % 6]); }
+    for (const q of [-0.33, 0.33]) { const n = (i * 5 + k * 3 + (q > 0 ? 1 : 0)) % 7; stuhl(b, x + 0.52 + [0, 0.05, 0.13, 0.02, 0.09, 0.2, 0.03][n], Y, z + q, W + [-0.1, 0.07, -0.3, 0.05, 0.14, 0.42, -0.07][n], F.BUCHE, 0xb8443a); if (n < 5) kram(b, x, Y + 0.745, z + q, n + 4, Math.PI / 2); if (n === 2) rucksack(b, x + 0.12, Y, z + Math.sign(q) * 0.72, q > 0 ? S : 0.1, TASCHEN[(i * 2 + k) % 6]); }
   }
   stapel(b, -32.1, Y + 0.745, 2.15, 10, 6, true); papierkorb(b, -33.3, Y, 2.85, 0x3d444b, 10); for (const [x, i] of [[-31.9, 1], [-27.2, 5], [-26.8, 2]]) topfpflanze(b, x, Y + 0.925, 7.1, i, 1);
   haenge(plakat('pythagoras'), GX + 0.02, Y + 1.8, 0.95, W); haenge(plakat('zelle'), GX + 0.02, Y + 1.8, 6.4, W);

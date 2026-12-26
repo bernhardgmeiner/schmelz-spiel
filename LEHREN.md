@@ -89,3 +89,11 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Ein Stamm, der als glattes Rohr im Boden endet, verrät das Modell sofort. `rohr` in `baeume.ts` baut Stamm und Äste entlang einer Linie, `anlauf` und `wurzel` formen den Fuß.
 - Schnee an der Rinde sitzt in `stoffLesen` (`gSchnee`): Kragen am Stammfuß, Streifen auf der Wetterseite. Er überblendet die fertige Farbe, damit helle Birken nicht überstrahlen.
 - Schnee auf Nadeln nach der Helligkeit der Nadeln verteilen (`sampledDiffuseColor`), nicht nur nach Rauschen: sonst sieht es wie Tarnmuster aus.
+
+## Gesichter und Kleidung aus der Nähe (3.13)
+- Ein Bildpunkt im Figurenbild hat auf der Kleidung 2 bis 3 mm. Gewebe, Knöpfe, Nähte und Zipp rechnet deshalb `haut.ts` in Metern auf der Ruhehaltung (`vRuh`, `uRaum`). Welcher Stoff es ist, steht im Merkmal `ton`, das Oberteil je Körper in `uOben`.
+- Falten als scharfe Rücken sehen wie Marmoradern aus. Weiche Flächen mit wenig Helligkeitsunterschied lesen sich als Stoff.
+- Brauen entscheiden über den Ausdruck: Liegt das innere Ende zu tief, schauen alle finster. `werkzeuge/figuren/brauen.mjs` zeichnet sie Härchen für Härchen in die Deckung der Figurenbilder. Nach einem Neubau der Figuren (`skelett.mjs`) muss es wieder laufen, und zwar auf frisch gebauten Bildern, sonst verliert die Haut bei jedem Durchgang Schärfe.
+- Der Haaransatz ist keine Kante: `schopf` gibt nur an, wie weit er reicht, die einzelnen Wurzeln zeichnet `haut.ts`.
+- Gebräunte Haut in warmem Licht wird schnell orange. `ton('haut')` nimmt Sättigung zurück, je weiter Rot und Blau auseinanderliegen.
+- Nahaufnahmen der Figuren am Kopfknochen ausrichten, nicht an der Gruppe: Die Leute drehen und neigen sich.

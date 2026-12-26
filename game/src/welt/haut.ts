@@ -2,7 +2,8 @@
 // Seine Deckung sagt, wie viel Haarfarbe ein Punkt bekommt (Brauen, Bartschatten). Aus den Helligkeiten entstehen feine Vertiefungen,
 // dazu kommen Hautglanz, der rötliche Lichtsaum am Schattenrand und der Lichtpunkt im Auge.
 // Merkmal „ton“ je Eckpunkt: rgb = Haarfarbe, a = 1 Haut, 0,5 Auge, 0 alles andere. Bei a = 0 sagt r, was es ist:
-// 0 Oberteil (uOben: 0 Jersey, 1 Hemd mit Knöpfen, 2 Feinstrick), 0,1 Winterjacke mit Zipp, 0,2 Hose (Köper), 0,4 Rucksack und Riemen (Nylon), 0,6 Schuhe, 0,8 Schal und Haube (Strick).
+// 0 Oberteil (uOben: 0 Jersey, 1 Hemd mit Knöpfen, 2 Feinstrick, 3 Kopftuch), 0,1 Winterjacke mit Zipp, 0,2 Hose (Köper), 0,4 Rucksack und Riemen (Nylon), 0,6 Schuhe, 0,8 Schal und Haube (Strick).
+// Bei Haut heißt a = 1 bis 0,8: so viel Haaransatz liegt darüber (rgb ist dann die Farbe der Haarwurzeln).
 // Das Gewebe liegt in Metern auf der Ruhehaltung (uRaum), nicht im Figurenbild: Dort hat ein Bildpunkt 2 bis 3 mm, das ist gröber als jeder Faden.
 
 import * as THREE from 'three';
@@ -29,6 +30,11 @@ export function haut<T extends THREE.MeshLambertMaterial>(m: T): T {
       if(vArt>.75){
         vec2 fu=fwidth(vMapUv)*vec2(textureSize(map,0)); float fein=1.-smoothstep(.9,3.2,max(fu.x,fu.y));
         if(vMapUv.x>.5){ gHaar=clamp((1.-diffuseColor.a)/.45,0.,1.); diffuseColor.a=1.; diffuseColor.rgb=mix(diffuseColor.rgb,vTon.rgb,gHaar); }
+        float an=clamp((1.-vTon.a)*5.,0.,1.);
+        if(an>.004){ // Haaransatz: einzelne Wurzeln laufen in die Stirn aus, statt einer geraden Kante
+          vec3 pw=fwidth(vRuh); float weit=smoothstep(.0008,.0024,max(pw.x,max(pw.y,pw.z))), quer=smoothstep(.45,.75,abs(normalize(vRuhN).x));
+          float s=mix(weich(vec3(vRuh.x*1100.+vRuh.y*120.,vRuh.y*75.,3.)),weich(vec3(vRuh.y*1100.+vRuh.z*160.,vRuh.z*75.,9.)),quer); s=mix(smoothstep(.15,.85,s),.5,weit);
+          float g=.75*weich(vec3(vRuh.xy*90.,vRuh.z*90.)); float m=smoothstep(s*.62+g*.3,s*.62+g*.3+.22+.3*weit,an); diffuseColor.rgb=mix(diffuseColor.rgb,vTon.rgb*(.8+.4*s),m); gHaar=max(gHaar,m); }
         if(fein>.01){ // Poren und Fältchen: dunkle Stellen liegen tiefer
           vec2 e=1.25/vec2(textureSize(map,0)); const vec3 L=vec3(.3,.6,.1);
           float h=dot(texture2D(map,vMapUv).rgb,L), hx=dot(texture2D(map,vMapUv+vec2(e.x,0.)).rgb,L)-h; float hy=dot(texture2D(map,vMapUv+vec2(0.,e.y)).rgb,L)-h; hx=clamp(hx,-.09,.09); hy=clamp(hy,-.09,.09);
@@ -36,9 +42,9 @@ export function haut<T extends THREE.MeshLambertMaterial>(m: T): T {
           if(abs(det)>1e-14){ vec3 T=normalize((px*uy.y-py*ux.y)*sign(det)), B=normalize((py*ux.x-px*uy.x)*sign(det)); gN=normalize(gN-(T*hx+B*hy)*2.3*fein*(1.-.6*gHaar)); }
         }
       }
-      if(vArt<.1&&diffuseColor.a>.98){ // Kleidung: Falten und Nähte aus dem Stoffbild als Relief, aus der Nähe dazu das Gewebe
+      if(vArt<.1&&diffuseColor.a>.5){ // Kleidung: Falten und Nähte aus dem Stoffbild als Relief, aus der Nähe dazu das Gewebe
         vec2 gr=vec2(textureSize(map,0)), fu=fwidth(vMapUv)*gr; float nah=1.-smoothstep(1.2,5.,max(fu.x,fu.y)); const vec3 L=vec3(.3,.6,.1);
-        if(nah>.01){ vec2 e=2.2/gr; float h=dot(texture2D(map,vMapUv,1.).rgb,L), hx=clamp(dot(texture2D(map,vMapUv+vec2(e.x,0.),1.).rgb,L)-h,-.12,.12), hy=clamp(dot(texture2D(map,vMapUv+vec2(0.,e.y),1.).rgb,L)-h,-.12,.12);
+        if(nah>.01&&uOben<2.5){ vec2 e=2.2/gr; float h=dot(texture2D(map,vMapUv,1.).rgb,L), hx=clamp(dot(texture2D(map,vMapUv+vec2(e.x,0.),1.).rgb,L)-h,-.12,.12), hy=clamp(dot(texture2D(map,vMapUv+vec2(0.,e.y),1.).rgb,L)-h,-.12,.12);
           vec3 px=dFdx(vWP), py=dFdy(vWP); vec2 ux=dFdx(vMapUv), uy=dFdy(vMapUv); float det=ux.x*uy.y-ux.y*uy.x;
           if(abs(det)>1e-14){ vec3 T=normalize((px*uy.y-py*ux.y)*sign(det)), B=normalize((py*ux.x-px*uy.x)*sign(det)); gN=normalize(gN-(T*hx+B*hy)*3.4*nah); } }
         { float was=vTon.r; vec3 a=abs(vRuhN); vec2 q=a.y>a.x&&a.y>a.z?vRuh.xz:a.x>a.z?vRuh.zy:vRuh.xy; vec2 fq=fwidth(q); float pix=max(fq.x,fq.y);
@@ -48,10 +54,14 @@ export function haut<T extends THREE.MeshLambertMaterial>(m: T): T {
             else if(was>.5) { hell=mix(1.,hell,.5); st=.5; }
             else if(was>.3){ vec2 k=sin(q/.0032*3.1416); float f=1.-smoothstep(.0007,.0018,pix); hell=mix(1.,hell,.5)*(1.+.14*k.x*k.y*f); st=.6; }
             else if(was>.15){ float d=sin((q.x+q.y*.6)/.0030*6.2832), f=1.-smoothstep(.0006,.0016,pix); hell=mix(1.,hell,1.25)*(1.+.13*d*f); st=.9; }
-            else if(was<.05&&uOben>1.5){ // Feinstrick
+            else if(was<.05&&uOben>1.5&&uOben<2.5){ // Feinstrick
               float s=q.x/.0052, r=abs(fract(s)-.5)*2., m=sin((q.y/.0044+abs(fract(s)-.5)*1.4)*6.2832), f=1.-smoothstep(.0010,.0030,pix); hell=mix(1.,.76+.30*(1.-r*r)+.10*m,f)*mix(1.,fa.g,.8); nn=nn*.6+vec2((fract(s)-.5)*.8,m*.15)*f; st=1.; }
+            else if(was<.05&&uOben>2.5){ // Kopftuch: feiner Webstoff in weichen Faltenzügen vom Gesicht zu den Schultern
+              float w=atan(vRuh.x,vRuh.z), y=vRuh.y; vec3 f=vec3(abs(w)*3.4+y*13.,y*5.-abs(w)*1.5,sign(w)*4.); float a1=smoothstep(.22,.78,weich(f)), a2=smoothstep(.2,.8,weich(f*2.3+5.)), unten=smoothstep(1.62*uHoch,1.36*uHoch,y); float h=(a1*.026+a2*.007)*(.45+.55*unten);
+              vec3 px=dFdx(vWP), py=dFdy(vWP), r1=cross(py,gN), r2=cross(gN,px); float dt=dot(px,r1); gN=normalize(abs(dt)*gN-sign(dt)*(clamp(dFdx(h),-.004,.004)*r1+clamp(dFdy(h),-.004,.004)*r2));
+              hell=mix(1.,hell,.5)*(.74+.34*a1)*(.94+.1*a2); st=.5; }
             else { hell=mix(1.,hell,1.5); st=1.6; }
-            float zier=was<.15&&(was>.05||(uOben>.5&&uOben<1.5))?1.:0.;
+            float zier=was<.15&&(was>.05||(uOben>.5&&uOben<1.5))?1.:0.; // Jacke oder Hemd
             if(zier>.5){ float fl=falte(vRuh), h=fl*(was>.05?.0060:.0085); vec3 px=dFdx(vWP), py=dFdy(vWP), r1=cross(py,gN), r2=cross(gN,px); float dt=dot(px,r1); // Relief aus der Höhe
               float hx=dFdx(h), hy=dFdy(h); gN=normalize(abs(dt)*gN-sign(dt)*(clamp(hx,-.003,.003)*r1+clamp(hy,-.003,.003)*r2)); hell*=.95+.08*fl;
               if(vRuhN.z>.2&&vRuh.z>0.){ float x=vRuh.x, y=vRuh.y, w=pix*.8;

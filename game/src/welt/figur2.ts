@@ -158,6 +158,12 @@ function material(karte: THREE.Texture, haar: boolean, seite: THREE.Side = haar 
   m.color.setScalar(1 / GRUND);
   return haar ? m : haut(m);
 }
+/** Das Kopftuch trägt denselben Stoff wie die Kleidung, einmal je Körper */
+const tuecher = new Map<Koerper, THREE.Material>();
+function tuchStoff(k: Koerper) {
+  let m = tuecher.get(k); if (m) return m;
+  m = material((haarAussen as THREE.MeshLambertMaterial).map!, false); m.userData.raum = k.leib.raum; m.userData.hoch = k.info.groesse / 1.75; m.userData.oben = 3; tuecher.set(k, m); return m;
+}
 /** Materialien wie bei den fertigen Figuren, mit leerer Karte (siehe vorab.ts) */
 export const figurVorab = (leer: THREE.Texture) => (aus || stand.einst.qualitaet === 'niedrig' ? [] : [material(leer.clone(), false), material(leer.clone(), true, THREE.BackSide), material(leer.clone(), true, THREE.FrontSide), material(leer.clone(), true)]);
 const HANDY = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
@@ -351,7 +357,7 @@ function faerbe(basis: THREE.BufferGeometry, k: Koerper | null, o: FigurOpt, haa
   if (k) senkeLider(basis, k);
   let g = new THREE.BufferGeometry(); const uv = basis.getAttribute('uv'), n = uv.count, c = new Uint8Array(n * 3);
   for (const name of Object.keys(basis.attributes)) g.setAttribute(name, basis.attributes[name]);
-  g.setIndex(basis.index);
+  g.setIndex(basis.index); let ansatz: Float32Array | null = null; // wie weit der Haaransatz über einen Eckpunkt reicht
   const ohne = k?.kittel && o.kittel ? k.info.bereiche.filter((b) => b.name === 'jacke').map((b) => b.rahmen) : null;
   const ton = (name: string): [number, number, number] => {
     const f = name === 'haut' ? o.haut : name === 'haar' ? o.haar : name === 'jacke' ? (o.kittel && !k?.kittel ? 0xe9e7e0 : o.jacke) : name === 'hose' ? o.hose : name === 'rucksack' ? (o.rucksack ?? 0x555555) : name === 'riemen' ? -1 : name === 'auge' ? -2 : name === 'kittel' ? -3 : null;
@@ -364,13 +370,14 @@ function faerbe(basis: THREE.BufferGeometry, k: Koerper | null, o: FigurOpt, haa
     const hsl = { h: 0, s: 0, l: 0 }; farbe.getHSL(hsl); if (name !== 'haut') { const erw = (k?.info.alter ?? 0) > 20; farbe.setHSL(hsl.h, Math.min(hsl.s, name === 'haar' ? 0.72 : erw ? 0.42 : 0.62), Math.min(hsl.l, erw ? 0.62 : 0.78)); if (name === 'haar' && hsl.h < 0.07 && hsl.s > 0.6) farbe.setHSL(Math.max(hsl.h, 0.05), 0.75, hsl.l * 0.62); } // rotes Haar: ins Kupfer und dunkler, sonst bleicht das Licht es rosa aus
     // Auch schwarzer Stoff wirft Licht zurück: sehr dunkle Kleidung etwas heben, sonst verschwinden Falten und Nähte
     if (name !== 'haut' && name !== 'haar') { const l = 0.21 * farbe.r + 0.72 * farbe.g + 0.07 * farbe.b, soll = name === 'riemen' ? 0.05 : 0.085; if (l < soll) { const q = (soll * Math.sqrt((l + 0.004) / soll)) / (l + 0.004); farbe.multiplyScalar(Math.min(4, q)); } }
+    if (name === 'haut') { const l = 0.21 * farbe.r + 0.72 * farbe.g + 0.07 * farbe.b, z = THREE.MathUtils.clamp((farbe.r / Math.max(farbe.b, 0.01) - 2) * 0.13, 0, 0.38); farbe.r += (l - farbe.r) * z; farbe.g += (l - farbe.g) * z; farbe.b += (l - farbe.b) * z; } // gebräunte Haut ist nie orange
     return [Math.min(255, farbe.r * 255), Math.min(255, farbe.g * 255), Math.min(255, farbe.b * 255)];
   };
   if (!k) {
     const t = ton('haar');
     if (o.frisur === 'tuch') { farbe.set(o.haar); const hsl = { h: 0, s: 0, l: 0 }; farbe.getHSL(hsl); farbe.setHSL(hsl.h, Math.min(hsl.s, 0.3), THREE.MathUtils.clamp(hsl.l, 0.18, 0.36)); t[0] = farbe.r * 255; t[1] = farbe.g * 255; t[2] = farbe.b * 255; } // Tuch: gedeckter Ton
     for (let i = 0; i < n; i++) c.set(t, i * 3);
-    if (tuch && o.frisur === 'tuch') falten(basis, tuch, c);
+    if (tuch && o.frisur === 'tuch') { falten(basis, tuch, c); g.setAttribute('ton', new THREE.BufferAttribute(new Uint8Array(n * 4), 4, true)); }
   } else {
     const ber = k.info.bereiche.map((b) => ({ r: b.rahmen, t: ton(b.name) })), weiss = ton('fest');
     let zuletzt = ber[0];
@@ -380,7 +387,7 @@ function faerbe(basis: THREE.BufferGeometry, k: Koerper | null, o: FigurOpt, haa
       c.set(zuletzt.t, i * 3);
     }
     const p = basis.getAttribute('position'), v = new THREE.Vector3(), augen = k.info.augen, ra = k.info.augenradius;
-    if (haar) { const w = schopf(k, basis, haar[0], haar[1]), t = ton('haar'); for (let i = 0; i < n; i++) if (w[i] > 0) for (let a = 0; a < 3; a++) c[i * 3 + a] += (t[a] * 0.8 - c[i * 3 + a]) * w[i]; }
+    if (haar) { ansatz = schopf(k, basis, haar[0], haar[1]); }
     const auge = k.info.bereiche.filter((b) => b.name === 'auge').map((b) => b.rahmen);
     if (augen?.length === 2 && ra) for (let i = 0; i < n; i++) { // das obere Lid wirft Schatten auf den Augapfel
       const u = uv.getX(i), w = 1 - uv.getY(i); if (!auge.some((r) => u >= r[0] && u <= r[2] && w >= r[1] && w <= r[3])) continue;
@@ -406,15 +413,17 @@ function faerbe(basis: THREE.BufferGeometry, k: Koerper | null, o: FigurOpt, haa
   if (k) { // Haarfarbe für Brauen und Bart, dazu die Art der Oberfläche (siehe haut.ts)
     const u = g.getAttribute('uv'), f = g.getAttribute('color'), m = u.count, t = new Uint8Array(m * 4), h = ton('haar'), hautton = ton('haut'), ber = k.info.bereiche.filter((b) => b.name === 'haut' || b.name === 'auge');
     const augen = k.info.augen?.length === 2 && k.info.augenradius ? k.info.augen : null, ra = k.info.augenradius ?? 0, lage = g.getAttribute('position'), w3 = new THREE.Vector3();
-    const grau = (h[0] + h[1] + h[2]) / 3 > 90 ? 0.72 : 0.62;
+    const silber = Math.max(...h) > 45 && Math.max(...h) - Math.min(...h) < 0.3 * Math.max(...h), grau = silber ? 0.5 : (h[0] + h[1] + h[2]) / 3 > 90 ? 0.6 : 0.95;
     // Brauen sind matter und wärmer als das Kopfhaar, sonst wirkt Grau auf der Haut blau
-    const mitte = (h[0] + h[1] + h[2]) / 3, br = h.map((x, j) => (x * 0.45 + mitte * 0.55 * [1.06, 0.98, 0.9][j]) * grau);
+    const mitte = (h[0] + h[1] + h[2]) / 3, br = h.map((x, j) => (x * 0.45 + mitte * 0.55 * (silber ? [1.3, 0.95, 0.68] : [1.06, 0.98, 0.9])[j]) * grau);
+    const wurzel = h.map((x) => (x * 0.75 + mitte * 0.25) * 0.68);
     for (let i = 0; i < m; i++) {
       const x = u.getX(i), y = 1 - u.getY(i), b = ber.find(({ rahmen: r }) => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3]);
       const nah = Math.abs(f.getX(i) * 255 - hautton[0]) < 2.5 && Math.abs(f.getY(i) * 255 - hautton[1]) < 2.5;
       const art = !b ? 0 : b.name === 'auge' ? 128 : x > 0.5 && !nah ? 204 : (Math.abs(f.getX(i) * 255 - hautton[0]) < 2.5 && Math.abs(f.getY(i) * 255 - hautton[1]) < 2.5) ? 255 : 0;
       if (!art && augen) { w3.fromBufferAttribute(lage, i).applyMatrix4(k.leib.raum); if (augen.some(([ax, ay, az]) => w3.z > az && w3.y < ay - ra * 0.12 && w3.y > ay - ra * 1.6 && Math.abs(w3.x - ax) < ra * 1.6)) { t.set([br[0], br[1], br[2], 48], i * 4); continue; } } // untere Wimpern
       if (!art) { const w = i >= n ? '' : k.info.bereiche.find(({ rahmen: r }) => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3])?.name; t.set([w === '' ? 204 : w === 'hose' ? 51 : w === 'rucksack' || w === 'riemen' ? 102 : w === 'schuhe' ? 153 : warm ? 26 : 0, 0, 0, 0], i * 4); continue; } // Kleidung: welcher Stoff (siehe haut.ts)
+      const an = art === 255 && ansatz && i < n ? ansatz[i] : 0; if (an > 0) { t.set([wurzel[0], wurzel[1], wurzel[2], 255 - 51 * an], i * 4); continue; }
       t.set([br[0], br[1], br[2], art], i * 4);
     }
     g.setAttribute('ton', new THREE.BufferAttribute(t, 4, true));
@@ -519,7 +528,7 @@ function* mache(f: Figur, k: Koerper): Generator<void, void> {
   if (f.weg) { for (const g of [...n.kleid, ...(n.warmesKleid ?? [])]) g?.dispose(); return; } // inzwischen weggeräumt
   n.nah.push(netz(n.kleid[0]!, k.mat, true)); n.fern.push(netz(n.kleid[1]!, k.mat, false));
   if (h) { // aus der Nähe erst die Innenseite der Haare, dann die Außenseite; in der Ferne genügt ein Durchgang
-    const g = n.kleid[2]!, innen = netz(g, haarInnen!, true), aussen = netz(g, haarAussen!, true); innen.castShadow = false;
+    const g = n.kleid[2]!, innen = netz(g, haarInnen!, true), aussen = netz(g, o.frisur === 'tuch' ? tuchStoff(k) : haarAussen!, true); innen.castShadow = false;
     n.nah.push(innen, aussen); n.fern.push(netz(n.kleid[3]!, haarMat!, false));
   }
   // Baukastenfigur abbauen, Gruppe und Schatten bleiben

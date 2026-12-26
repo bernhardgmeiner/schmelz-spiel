@@ -114,7 +114,7 @@ let mitStart = false, weltSteht = () => {};
 const weltDa = new Promise<void>((r) => { weltSteht = r; });
 const ortA = new THREE.Vector3(), ortB = new THREE.Vector3();
 const abstandZu = (f: Figur) => (!spielerFigur || f === spielerFigur ? 0 : f.gruppe.getWorldPosition(ortA).distanceTo(spielerFigur.gruppe.getWorldPosition(ortB)));
-const zumStart = (f: Figur) => { const id = waehle(f.opt); return f === spielerFigur || id === 'brandl' || (!spaeter(id) && abstandZu(f) <= 25); };
+const zumStart = (f: Figur) => { const id = waehle(f.opt); return f === spielerFigur || id === 'brandl' || (!spaeter(id) && abstandZu(f) <= 11); };
 /** Die eigenen Köpfe der Lehrkräfte sind im Haus und kommen erst nach dem Start; nur Frau Brandl steht gleich da */
 const spaeter = (id: string) => id !== 'brandl' && !!verzeichnis?.koerper[id]?.eigen;
 /** Wartet, bis alle Figuren vom Anfang eingesetzt sind, höchstens ms. So werden ihre Grafikprogramme mit den übrigen gebündelt übersetzt. */
@@ -158,6 +158,8 @@ function material(karte: THREE.Texture, haar: boolean, seite: THREE.Side = haar 
   m.color.setScalar(1 / GRUND);
   return haar ? m : haut(m);
 }
+/** Materialien wie bei den fertigen Figuren, mit leerer Karte (siehe vorab.ts) */
+export const figurVorab = (leer: THREE.Texture) => (aus || stand.einst.qualitaet === 'niedrig' ? [] : [material(leer.clone(), false), material(leer.clone(), true, THREE.BackSide), material(leer.clone(), true, THREE.FrontSide), material(leer.clone(), true)]);
 const HANDY = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 /** Am Touchgerät werden breite Bilder (Gesichter, 2048) auf die Hälfte verkleinert: 18 Köpfe brauchten sonst rund 200 MB Grafikspeicher */
 const bild = async (name: string) => {
@@ -196,6 +198,8 @@ function lade(): Promise<void> {
       await holeKoerper(id);
       await ruesteAuf();
     }
+    while (mitStart && !document.body.classList.contains('geladen')) await new Promise((r) => setTimeout(r, 100));
+    await ruesteAuf(); // wer beim Start zurückgestellt wurde
     fertig = true;
   })().catch((e) => { console.warn('Figuren nicht geladen, Baukastenfiguren bleiben', e); aus = true; });
   return geladen;
@@ -781,10 +785,11 @@ function brille(k: Koerper, kopf: THREE.Bone) {
 
 async function ruesteAuf() {
   let i = 0;
-  for (const f of [...wartend]) {
+  for (const f of [...wartend].sort((a, b) => abstandZu(a) - abstandZu(b))) {
     if (aus) return;
     if (!dran(f)) continue;
     const k = koerper[waehle(f.opt)]; if (!k) continue;
+    if (mitStart && !document.body.classList.contains('geladen') && !zumStart(f)) continue; // die Fernen kommen hinter dem Startbild dran
     wartend.delete(f);
     if (!f.weg) { mache(f, k); i++; if (document.body.classList.contains('geladen')) await new Promise((r) => setTimeout(r, 34)); else if (i % 3 === 0) await new Promise((r) => setTimeout(r, 0)); } // im laufenden Spiel nie zwei Figuren in einem Bild
   }

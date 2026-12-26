@@ -179,6 +179,7 @@ function probe() {
   return { aufgaben: fertig, warnungen: n > 0 ? [t().probeAusgelassen(n)] : [] };
 }
 
+let vorab: THREE.Group | null = null; // hält die früh angemeldeten Programme am Leben
 async function laden() {
   figurenVorladen();
   const questDa = questLaden().then((q) => { quest = q; if (q) paket = q.paket; startTexte(); });
@@ -186,7 +187,10 @@ async function laden() {
   balken(0.1);
   physik = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
   const [w, daten] = await Promise.all([
-    baueWelt(szene, physik, renderer, (a) => balken(0.1 + a * 0.6)),
+    baueWelt(szene, physik, renderer, (a) => balken(0.1 + a * 0.6), (himmel, gruppe) => {
+      setzeStufe(wunschStufe()); himmel.schatten(STUFEN[stufe].schatten); vorab = gruppe;
+      szene.add(gruppe); nach.bereite(szene, kamera); szene.remove(gruppe);
+    }),
     (async () => {
       const e = await ladeEinstellungen();
       const [a, d] = await Promise.all([paket === PROBE ? probe() : ladeAufgaben(e.aufgabenQuelle), ladeDialoge(e.dialogQuelle)]);
@@ -254,7 +258,7 @@ async function laden() {
   nach.bereite(szene, kamera);
   await programmeFertig(renderer, (a) => balken(0.8 + a * 0.19));
   welt.licht(true);
-  balken(1);
+  balken(1); vorab?.clear(); vorab = null;
   $('start-meldung').textContent = ladetext;
   document.body.classList.add('geladen');
   baueStart();

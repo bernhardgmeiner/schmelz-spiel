@@ -4,10 +4,12 @@ import type { Bauer, BauOpt } from './bauer';
 
 const S = THREE.MathUtils.smoothstep;
 const h3 = (x: number, y: number, z: number) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
-/** Weiches Rauschen im Raum, -1 bis 1 */
+const TAFEL = Float32Array.from({ length: 32768 }, (_, i) => h3(i & 31, (i >> 5) & 31, i >> 10));
+/** Weiches Rauschen im Raum, -1 bis 1 (aus einer Tafel, wiederholt sich nach 32 Schritten) */
 function rausch(x: number, y: number, z: number) {
   const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), f = (t: number) => t * t * (3 - 2 * t), u = f(x - X), v = f(y - Y), w = f(z - Z), l = THREE.MathUtils.lerp;
-  const e = (k: number) => l(l(h3(X, Y, Z + k), h3(X + 1, Y, Z + k), u), l(h3(X, Y + 1, Z + k), h3(X + 1, Y + 1, Z + k), u), v);
+  const g = (a: number, b: number, c: number) => TAFEL[(a & 31) | ((b & 31) << 5) | ((c & 31) << 10)];
+  const e = (k: number) => l(l(g(X, Y, Z + k), g(X + 1, Y, Z + k), u), l(g(X, Y + 1, Z + k), g(X + 1, Y + 1, Z + k), u), v);
   return l(e(0), e(1), w) * 2 - 1;
 }
 export interface HeckenOpt { /** Blätter je Quadratmeter Oberfläche */ laub: number; schritt: number; winter: boolean; gruen: number; schatten?: boolean }

@@ -134,6 +134,8 @@ export class Bauer {
     szene.add(this.gruppe);
   }
 
+  /** Alle Materialien des Baukastens, damit ihre Programme früh übersetzt werden (siehe vorab.ts) */
+  vorab(): THREE.Material[] { return [...Object.values(this.material), this.innenMaterial('innen-atrium')]; }
   private innenMaterial(zone: string) {
     let m = this.innenMat.get(zone);
     if (!m) {

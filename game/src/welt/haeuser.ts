@@ -31,6 +31,8 @@ class Netz {
 }
 const N0 = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
 
+let hausMat: THREE.MeshLambertMaterial | null = null;
+export const hausMaterial = () => (hausMat ??= material());
 function material(): THREE.MeshLambertMaterial {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   m.onBeforeCompile = (s) => {
@@ -125,7 +127,7 @@ export function baueHaeuser(karte: Karte, physik: RAPIER.World, winter: boolean)
     const x = i * 92 + (r() - 0.5) * 8, z = k * 84 + (r() - 0.5) * 8, m = Math.max(Math.abs(x), Math.abs(z)); if (m < LUFT + 34 || Math.hypot(x, z) > 520) continue; if (x > 200 && z < 160 && r() < 0.8) continue;
     const b = 33 + r() * 6, t = 28 + r() * 6; baue([[x - b, z - t], [x + b, z - t], [x + b, z + t], [x - b, z + t]], [[[x - b + 13, z - t + 13], [x + b - 13, z - t + 13], [x + b - 13, z + t - 13], [x - b + 13, z + t - 13]]], 4 + Math.floor(r() * 3), true);
   }
-  const mat = material();
+  const mat = hausMaterial();
   for (const n of zellen.values()) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(n.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n.nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(n.farbe, 3)); g.setAttribute('fas', new THREE.Float32BufferAttribute(n.fas, 4)); g.setAttribute('hart', new THREE.Float32BufferAttribute(n.art, 1));
     const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; gruppe.add(m);

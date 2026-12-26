@@ -9,6 +9,7 @@ import { Himmel } from './himmel';
 import { baueGebaeude } from './gebaeude';
 import { baueInnen } from './innen';
 import { baueUmgebung, ladeDraussen } from './umgebung';
+import { vorabGruppe } from './vorab';
 import { Leben } from './leben';
 import { Raumlicht } from './licht';
 import { uhrZeiger } from './moebel';
@@ -77,7 +78,7 @@ export function sichtVon(raum: string, k: THREE.Vector3): string[] {
   }
 }
 
-export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, renderer: THREE.WebGLRenderer, melde: (a: number) => void): Promise<Welt> {
+export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, renderer: THREE.WebGLRenderer, melde: (a: number) => void, vorab?: (himmel: Himmel, gruppe: THREE.Group) => void): Promise<Welt> {
   // Der Balken zeigt Aufbau und Geladenes zusammen: Sonst steht er bei langsamem Netz, bis das Raumlicht da ist
   let gebaut = 0, licht = 0, texturen = 0;
   const zeigeStand = () => melde(gebaut * 0.45 + licht * 0.3 + texturen * 0.25), laden = (a: number) => { gebaut = a; zeigeStand(); };
@@ -85,6 +86,7 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
   const raumlicht = new Raumlicht();
   const bauer = new Bauer(szene, physik);
   const himmel = new Himmel(szene, bauer, renderer);
+  vorab?.(himmel, vorabGruppe(bauer));
   // Raumlicht, Karte und Luftbild laden nebenher, gebaut wird sofort
   const lichtDa = raumlicht.lade((a) => { licht = a; zeigeStand(); }), draussenDa = ladeDraussen(), scansDa = ladeScans();
   const pause = () => new Promise((r) => setTimeout(r, 0)); // der Ladebalken soll sich bewegen

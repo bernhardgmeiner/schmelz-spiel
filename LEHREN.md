@@ -188,3 +188,10 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Bildzeit immer in den geänderten Räumen messen und mit der letzten Fassung vergleichen. Die Schulsachen kosteten in den Klassen zuerst 6 %, der allgemeine Test zeigte davon nichts.
 - Schrift in Heften aus wenigen Punkten je Wort zeichnen: Der Unterschied ist nicht zu sehen, spart aber mehr als die Hälfte der Mehrkosten. Auf Schatten zu verzichten brachte hier nichts Messbares.
 - Sehr dünne Teile (Saiten, Schrift) etwas dicker als in Wirklichkeit bauen, sonst flimmern sie.
+
+## Handy: Speicher und Kanten (3.29)
+- Die Auflösung am Handy an der Bildpunktdichte ausrichten. Bei Dichte 3 rechnete „Hoch“ innen nur 437 × 945 Punkte, deshalb waren Kanten an Decken und Wänden stufig.
+- Kantenglättung für bewegte Bilder kostet auf der kleinen PC-Grafik 2 bis 3 ms, deshalb läuft sie nur am Handy (`MIT_KANTE`).
+- Felder und Zeichenflächen nach dem Hochladen freigeben (`kern/speicher.ts`). Prüfungen, die Flächen nachmessen, brauchen dafür `?behalten` in der Adresse.
+- Speicher am Prozess messen, mehrmals und nach dem Aufräumen. Ein einzelner Lauf schwankt um mehr als 100 MB und verleitet zu falschen Erfolgsmeldungen.
+- Ein Absturz am Handy hinterlässt keine Fehlermeldung. Eine Marke in localStorage zeigt ihn beim nächsten Start, dann geht die Grafik eine Stufe hinunter.

@@ -10,7 +10,7 @@ let schlecht = 1;
 try {
   const p = await (await br.newContext({ viewport: { width: 480, height: 300 }, locale: 'de-AT' })).newPage();
   await p.addInitScript(() => { localStorage['schmelz:v2:spiel'] = JSON.stringify({ v: 3, einfuehrung: true, einst: { qualitaet: 'niedrig' } }); });
-  await p.goto(URL); await p.waitForSelector('body.geladen', { timeout: 60_000 });
+  await p.goto(URL + '?behalten'); /* sonst vergisst das Spiel die Flächen nach dem Hochladen */ await p.waitForSelector('body.geladen', { timeout: 60_000 });
   const r = await p.evaluate(async () => {
     const orte = await import('/src/spiel/orte.ts'), leben = await import('/src/welt/leben.ts'), masse = await import('/src/welt/masse.ts');
     spiel.anhalten(true);

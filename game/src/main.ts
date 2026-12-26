@@ -44,12 +44,20 @@ import { aufsetzer, augenhoehe, blickZu, figurenEingesetzt, figurenVorladen, rae
 import { Winterspur } from './welt/winterspur';
 import { aufWiese } from './welt/umgebung';
 import { matrizen } from './welt/matrizen';
+import { abbruchErkennen, setzeLader } from './kern/speicher';
 import { programmeFertig, schattenFilter } from './welt/stoffe';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 let paket = (new URLSearchParams(location.search).get('paket') || 'abenteuer').trim().toLowerCase();
 
 // ---------- Grafik ----------
+const TOUCH = matchMedia('(pointer: coarse)').matches;
+/** Hat das Handy die Seite beim letzten Mal abgebrochen (meist zu wenig Speicher), geht es eine Stufe niedriger weiter */
+let nachAbbruch = false, stufe = 1;
+{
+  const s = TOUCH ? abbruchErkennen(() => ({ auto: 1, niedrig: 0, mittel: 1, hoch: 2 })[stand.einst.qualitaet]) : null;
+  if (s) { nachAbbruch = true; stand.einst.qualitaet = s > 1 ? 'mittel' : 'niedrig'; speichere(); }
+}
 let renderer: THREE.WebGLRenderer;
 try {
   // Kanten glättet die Bildkette selbst. Die eingebaute Glättung bekommt nur, wer direkt zeichnet: Start in der niedrigen Stufe oder ein Gerät ohne Gleitkomma-Bilder.
@@ -83,6 +91,7 @@ renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.needsUpdate = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 bildtonEinrichten(renderer);
+setzeLader((t) => renderer.initTexture(t));
 const szene = new THREE.Scene();
 const kamera = new THREE.PerspectiveCamera(56, 1, 0.1, 1000);
 // Alles, was die Szene auf den Bildschirm zeichnet (auch der Fotomodus), läuft durch die Bildkette
@@ -93,8 +102,9 @@ renderer.render = (s, k) => (s === szene && matrizen(szene), s === szene && rend
 
 const STUFEN = [{ px: 0.75, schatten: 0 }, { px: 1, schatten: 1024 }, { px: 1.6, schatten: 2048 }];
 /** Anteil der Auflösung, mit dem die Bildkette die Szene rechnet (je Kante). Die zeitliche Glättung rechnet daraus über mehrere Bilder ein volles Bild hoch. */
-const MASSSTAB = [1, 0.75, 0.7], FLAECHE_MAX = [Infinity, 1.33e6, 1.7e6];
-let stufe = 1;
+const MASSSTAB = TOUCH ? [1, 0.75, 0.75] : [1, 0.75, 0.7], FLAECHE_MAX = [Infinity, 1.33e6, 1.7e6];
+/** Handys haben kleine, sehr dichte Schirme: Dort zählt die Zahl der Bildpunkte (FLAECHE_MAX), nicht das Vielfache der Seitengröße. Sonst wird ein winziges Bild auf das Dreifache gezogen und die Kanten werden zu Treppen */
+if (TOUCH) { STUFEN[0].px = 1.25; STUFEN[1].px = 2; STUFEN[2].px = 2.5; }
 /** Automatik: Anteil der Auflösung, passt sich laufend der Bildrate an */
 let dichte = 1;
 function setzeStufe(n: number) {
@@ -113,7 +123,7 @@ function setzeDichte(d: number) {
   dichte = d;
   const hoch = nach.moeglich && stufe > 0, flaeche = hoch ? Math.min(1, Math.max(0.75, Math.round((d / 0.8) * 20) / 20)) : d, voll = Math.min(devicePixelRatio, STUFEN[stufe].px);
   // Auf großen Schirmen hat die Zeichenfläche höchstens so viele Bildpunkte wie in FLAECHE_MAX (Full HD: mittel Faktor 0,8, hoch 0,9), kleine bleiben scharf
-  const px = voll * flaeche * (hoch ? THREE.MathUtils.clamp(Math.round(Math.sqrt(FLAECHE_MAX[stufe] / (innerWidth * innerHeight * voll * voll)) * 20) / 20, 0.75, 1) : 1);
+  const px = voll * flaeche * (hoch ? THREE.MathUtils.clamp(Math.round(Math.sqrt(FLAECHE_MAX[stufe] / (innerWidth * innerHeight * voll * voll)) * 20) / 20, TOUCH ? 0.5 : 0.75, 1) : 1);
   nach.massstab = hoch ? MASSSTAB[stufe] * Math.max(d, 0.8) : 1; nach.schaerfe = hoch ? 0.42 + (1 - nach.massstab * (px / voll)) * 0.7 : 0.28 + (1 - d) * 0.9;
   if (Math.abs(gesetztPx - px) > 1e-3) { gesetztPx = px; renderer.setPixelRatio(px); groesse(); }
 }
@@ -398,7 +408,7 @@ function baueStart() {
 function starte() {
   if (gestartet) return;
   tonStart();
-  gestartet = true;
+  gestartet = true; if (nachAbbruch) { nachAbbruch = false; meldung(t().nachAbbruch, t().nachAbbruchUnter); }
   $('start').hidden = true;
   $('hud').hidden = false;
   document.body.classList.remove('im-start');
@@ -980,7 +990,8 @@ function schleife() {
  * Nach dem Start, einem Stufenwechsel und jedem Stocken (Laden, Ortswechsel) wird ein paar Sekunden nicht gemessen.
  */
 function messe(dt: number) {
-  if (stand.einst.qualitaet !== 'auto' || document.hidden || !gestartet) return;
+  const auto = stand.einst.qualitaet === 'auto';
+  if ((!auto && !(TOUCH && stufe > 0)) || document.hidden || !gestartet) return; // Am Handy passt sich die Auflösung auch bei fest gewählter Stufe an, die Stufe selbst bleibt
   const jetzt = performance.now();
   if (dt > 0.25) { schonBis = Math.max(schonBis, jetzt + 2500); bilder = messung = 0; return; }
   if (jetzt < schonBis) { bilder = messung = 0; return; }
@@ -992,7 +1003,7 @@ function messe(dt: number) {
   const [ab, unter, warten] = stufe === 1 ? [57, 54, 45] : [38, 36, 30];
   schnelleZeit = fps > ab ? schnelleZeit + dauer : fps < unter ? 0 : schnelleZeit;
   zaeh = stufe === 2 ? Math.max(0, zaeh + (fps < 40 ? dauer : -dauer)) : 0;
-  if (zaeh > 8) { zaeh = ruhigeZeit = schnelleZeit = 0; dichteMax = 1; setzeStufe(1); return; }
+  if (auto && zaeh > 8) { zaeh = ruhigeZeit = schnelleZeit = 0; dichteMax = 1; setzeStufe(1); return; }
   if (fps < 29 && dichte > kleinste) {
     if (ruhigeZeit < 6) dichteMax = Math.max(kleinste, dichte - 0.05); // Diese Auflösung war zu viel
     ruhigeZeit = schnelleZeit = 0; setzeDichte(Math.max(kleinste, dichte * THREE.MathUtils.clamp(Math.sqrt(fps / 34), 0.8, 0.95)));
@@ -1001,6 +1012,7 @@ function messe(dt: number) {
     if (ruhigeZeit > 5 && dichte < dichteMax - 0.01) { ruhigeZeit = 0; setzeDichte(Math.min(dichteMax, dichte + 0.08)); }
     else if (ruhigeZeit > 40 && dichteMax < 1) { ruhigeZeit = 0; dichteMax = Math.min(1, dichteMax + 0.1); } // vielleicht war es nur fremde Last
   }
+  if (!auto) return;
   if (schnelleZeit > warten && dichte > 0.99 && stufe < wunschStufe() && hinauf[stufe] > 0) { hinauf[stufe]--; schnelleZeit = 0; dichteMax = 1; setzeStufe(stufe + 1); }
   traege = fps < 26 && dichte <= kleinste + 0.01 ? traege + 1 : 0;
   if (traege >= 3 && stufe > 0) { traege = 0; dichteMax = 1; schnelleZeit = 0; setzeStufe(stufe - 1); }

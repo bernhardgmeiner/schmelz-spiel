@@ -99,7 +99,7 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
   const draussen = await baueUmgebung(bauer, physik, himmel, renderer, draussenDa);
   await lichtDa;
   laden(0.85);
-  const zonen = bauer.fertig();
+  const zonen = await bauer.fertig();
   zonen.get('dachhof')!.add(oberlicht);
   zonen.get('aussen')!.add(draussen.gruppe);
   const leben = new Leben(szene), zeiger = uhrZeiger(); let zeigerUhr = 0; szene.add(zeiger.netz);
@@ -149,7 +149,7 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
     let e = bilder.get(n);
     if (e && e.stand === lichtStand) return false;
     const neu = !e;
-    if (!e) { e = { ziel: new THREE.WebGLCubeRenderTarget(192, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), stand: 0 }; bilder.set(n, e); }
+    if (!e) { e = { ziel: new THREE.WebGLCubeRenderTarget(matchMedia('(pointer: coarse)').matches ? 128 : 192, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), stand: 0 }; bilder.set(n, e); }
     e.stand = lichtStand;
     // Beim Lichtwechsel entsteht das neue Bild neben dem alten, das bis zuletzt zu sehen bleibt
     const ziel = neu ? e.ziel : e.ziel.clone(), kam = new THREE.CubeCamera(0.1, 400, ziel); kam.position.copy(sp.uKPos.value);

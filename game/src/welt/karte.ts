@@ -3,6 +3,7 @@
 // Datenquelle Baumkataster: Stadt Wien – data.wien.gv.at, Luftbild: basemap.at (CC BY 4.0).
 
 import * as THREE from 'three';
+import { gibBildFrei } from '../kern/speicher';
 
 export type P2 = [number, number];
 export interface Karte {
@@ -48,7 +49,8 @@ export class Maske {
     // weichgezeichnet (rund 1,5 m), damit es einen Übergang gibt; ohne Canvas-Filter, den nicht jeder Browser kann
     const k = document.createElement('canvas'), n = this.px / 2; k.width = k.height = n; const g = k.getContext('2d')!; let i = 0;
     for (const [x, y] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) { g.globalAlpha = 1 / ++i; g.drawImage(this.c, x, y, n, n); }
-    const t = new THREE.CanvasTexture(k); t.flipY = false; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; return t; }
+    this.frei(0, 0); this.c.width = this.c.height = 0; // ab hier wird nur noch gelesen
+    const t = gibBildFrei(new THREE.CanvasTexture(k)); t.flipY = false; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; return t; }
   frei(x: number, z: number): boolean {
     this.d ??= this.g.getImageData(0, 0, this.px, this.px).data;
     const i = Math.floor((x + LUFT) * MPX), k = Math.floor((z + LUFT) * MPX);

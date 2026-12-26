@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { gibBildFrei, gibFrei, sofort } from '../kern/speicher';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { durchsichtig } from './sicht';
 import { belege, fensterMaterial, scheibenMaterial, glasMaterial, stoffNr, type Spiegel, type Stoff } from './stoffe';
@@ -291,17 +291,19 @@ export class Bauer {
     l.push(g);
   }
 
-  /** Verschmilzt alles; danach sind die Netze in Gruppen je Zone abgelegt. */
-  fertig(): Map<string, THREE.Group> {
+  /** Verschmilzt alles; danach sind die Netze in Gruppen je Zone abgelegt. Macht kurze Pausen, damit der Browser die Einzelteile dazwischen wegräumen kann. */
+  async fertig(): Promise<Map<string, THREE.Group>> {
     const zonen = new Map<string, THREE.Group>();
     kontaktSchatten(this.stapel);
+    let menge = 0;
     for (const [k, geos] of this.stapel) {
       const [zone, art, s, weite] = k.split('|');
       const name = zone.split(':')[0];
       let g = zonen.get(name);
       if (!g) { g = new THREE.Group(); g.name = name; zonen.set(name, g); this.gruppe.add(g); }
-      const netz = new THREE.Mesh(mergeGeometries(geos), art === 'innen' ? this.innenMaterial(name) : this.material[art as Exclude<Art, 'innen'>]);
-      geos.forEach((x) => x.dispose());
+      const netz = new THREE.Mesh(verschmelze(geos), art === 'innen' ? this.innenMaterial(name) : this.material[art as Exclude<Art, 'innen'>]);
+      geos.forEach((x) => x.dispose()); geos.length = 0; gibFrei(netz.geometry); // die Einzelteile gleich vergessen, sonst liegt am Ende alles doppelt im Speicher
+      this.stapel.delete(k); menge += netz.geometry.getAttribute('position').count; if (menge > 150000) { menge = 0; await new Promise((r) => setTimeout(r, 0)); }
       netz.name = art; if (weite) { netz.userData.weite = weite; netz.userData.kachel = zone.split(':').slice(1).map((x) => +x * ZELLE); }
       netz.castShadow = s === '1';
       netz.receiveShadow = art === 'matt' || art === 'mast';
@@ -312,6 +314,19 @@ export class Bauer {
     this.stapel.clear();
     return zonen;
   }
+}
+
+/** Wie mergeGeometries, aber ohne Zwischenlisten: jedes Feld wird einmal in der richtigen Größe angelegt */
+function verschmelze(geos: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const g = new THREE.BufferGeometry(), n = geos.reduce((s, x) => s + x.getAttribute('position').count, 0), m = geos.reduce((s, x) => s + x.index!.count, 0);
+  for (const [name, a] of Object.entries(geos[0].attributes) as [string, THREE.BufferAttribute][]) {
+    const feld = new (a.array.constructor as new (n: number) => THREE.TypedArray)(n * a.itemSize); let o = 0;
+    for (const x of geos) { const b = x.getAttribute(name) as THREE.BufferAttribute; feld.set(b.array.length === b.count * b.itemSize ? b.array : b.array.subarray(0, b.count * b.itemSize), o); o += b.count * b.itemSize; }
+    g.setAttribute(name, new THREE.BufferAttribute(feld, a.itemSize, a.normalized));
+  }
+  const ix = n > 65535 ? new Uint32Array(m) : new Uint16Array(m); let o = 0, v = 0;
+  for (const x of geos) { const q = x.index!.array, z = x.index!.count; for (let i = 0; i < z; i++) ix[o++] = q[i] + v; v += x.getAttribute('position').count; }
+  g.setIndex(new THREE.BufferAttribute(ix, 1)); return g;
 }
 
 /** Reproduzierbarer Zufall, damit die Welt bei jedem Laden gleich aussieht. */
@@ -330,7 +345,7 @@ export function bildflaeche(b: number, h: number, zeichne: (g: CanvasRenderingCo
   const max = 1024 / Math.max(c.width, c.height);
   if (max < 1) { c.width = Math.round(c.width * max); c.height = Math.round(c.height * max); }
   zeichne(c.getContext('2d')!, c.width, c.height);
-  const tex = new THREE.CanvasTexture(c);
+  const tex = gibBildFrei(new THREE.CanvasTexture(c));
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
   return new THREE.Mesh(new THREE.PlaneGeometry(b, h), belege(new THREE.MeshLambertMaterial({ map: tex }), { art: 'beide', stoff: null, welt: true }));
@@ -352,7 +367,7 @@ export function bildSpaeter(b: number, h: number, zeichne: (g: CanvasRenderingCo
     const los = () => { wartend.push(() => {
       const c = document.createElement('canvas'), k = Math.min(1, 1024 / (Math.max(b, h) * px));
       c.width = Math.round(b * px * k); c.height = Math.round(h * px * k); zeichne(c.getContext('2d')!, c.width, c.height);
-      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; m.map = t;
+      const t = gibBildFrei(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; m.map = t; sofort(t);
     });
     if (!malt) { malt = true; setTimeout(maleNaechstes, 0); } };
     if (vorher) void vorher().then(los); else los();

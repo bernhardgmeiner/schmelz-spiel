@@ -1,6 +1,7 @@
 // Spielfeldlinien als Textur mit Verkleinerungen: Schmale Bänder aus Dreiecken zerfallen in der Ferne in Striche und flimmern beim Gehen.
 
 import * as THREE from 'three';
+import { gibBildFrei } from '../kern/speicher';
 import { beleuchte } from './stoffe';
 
 export interface Stift {
@@ -22,7 +23,7 @@ export function linienNetz(cx: number, cz: number, breite: number, laenge: numbe
     stil: (d, b, strich = []) => { g.strokeStyle = `rgba(255,255,255,${d})`; g.lineWidth = b; g.setLineDash(strich); },
     li: (x0, z0, x1, z1) => { g.beginPath(); g.moveTo(x0, z0); g.lineTo(x1, z1); g.stroke(); },
     bogen: (x, z, r, w0 = 0, w1 = Math.PI * 2) => { g.beginPath(); g.arc(x, z, r, w0, w1); g.stroke(); } });
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.anisotropy = 16; t.flipY = false;
+  const t = gibBildFrei(new THREE.CanvasTexture(c)); t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.anisotropy = 16; t.flipY = false;
   const geo = new THREE.PlaneGeometry(breite, laenge).rotateX(-Math.PI / 2).translate(cx, y, cz), uv = geo.getAttribute('uv') as THREE.BufferAttribute, p = geo.getAttribute('position');
   for (let k = 0; k < uv.count; k++) uv.setXY(k, (p.getX(k) - cx) / (breite / 2), (p.getZ(k) - cz) / (laenge / 2));
   // alphaTest: Wo nichts gezeichnet ist (fast überall), bricht der Bildpunkt vor der Beleuchtung ab

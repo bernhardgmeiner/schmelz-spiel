@@ -5,6 +5,7 @@
 // rede, zeige, winke, haltung, blickZu. Bau der Dateien: werkzeuge/figuren.
 
 import * as THREE from 'three';
+import { sofort } from '../kern/speicher';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { deinterleaveGeometry, mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -173,12 +174,8 @@ function tuchStoff(k: Koerper) {
 /** Materialien wie bei den fertigen Figuren, mit leerer Karte (siehe vorab.ts) */
 export const figurVorab = (leer: THREE.Texture) => (aus || stand.einst.qualitaet === 'niedrig' ? [] : [material(leer.clone(), false), material(leer.clone(), true, THREE.BackSide), material(leer.clone(), true, THREE.FrontSide), material(leer.clone(), true)]);
 const HANDY = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
-/** Am Touchgerät werden breite Bilder (Gesichter, 2048) auf die Hälfte verkleinert: 18 Köpfe brauchten sonst rund 200 MB Grafikspeicher */
-const bild = async (name: string) => {
-  const t = await new THREE.TextureLoader().loadAsync(BASIS + name), i = t.image as HTMLImageElement;
-  if (HANDY && i.width > 1500) { const c = document.createElement('canvas'); c.width = i.width / 2; c.height = i.height / 2; const g = c.getContext('2d')!; g.imageSmoothingQuality = 'high'; g.drawImage(i, 0, 0, c.width, c.height); t.image = c; t.needsUpdate = true; }
-  return t;
-};
+/** Handys und Tablets laden Gesichter und Kleidung halb so groß (werkzeuge/figuren/klein.cjs): 18 Köpfe brauchten sonst rund 200 MB Grafikspeicher und beim Auspacken noch einmal so viel */
+const bild = (name: string) => { const l = new THREE.TextureLoader(); return HANDY && name !== 'haare.webp' ? l.loadAsync(`${BASIS}klein/${name}`).catch(() => l.loadAsync(BASIS + name)) : l.loadAsync(BASIS + name); };
 
 /** Die Reihe beim Laden ist durch. Nach dem Start in „Niedrig“ fehlen Körper: Wer später einen braucht, holt ihn selbst. Vorher nicht, sonst lädt der Start alles auf einmal. */
 let fertig = false;
@@ -195,7 +192,7 @@ function holeKoerper(id: string) { let p = geholt.get(id); if (!p) geholt.set(id
 async function holeJetzt(id: string) {
   try {
     const [datei, karte] = await Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${BASIS}${id}.glb`), bild(`${id}.webp`)]);
-    const fertigGebaut = await inScheiben(baueKoerper(id, verzeichnis!.koerper[id], datei.scene, karte)); koerper[id] ??= fertigGebaut;
+    const fertigGebaut = await inScheiben(baueKoerper(id, verzeichnis!.koerper[id], datei.scene, karte)); koerper[id] ??= fertigGebaut; if (HANDY) sofort(karte);
   } catch (e) { console.warn('Figur', id, 'nicht geladen', e); }
 }
 function lade(): Promise<void> {
@@ -373,7 +370,20 @@ function natuerlich(c: THREE.Color) {
   const l = 0.21 * c.r + 0.72 * c.g + 0.07 * c.b, z = THREE.MathUtils.clamp((c.r / Math.max(c.b, 0.01) - 2) * 0.13, 0, 0.38);
   c.r += (l - c.r) * z; c.g += (l - c.g) * z; c.b += (l - c.b) * z; return c;
 }
-function faerbe(basis: THREE.BufferGeometry, k: Koerper | null, o: FigurOpt, haar?: [THREE.BufferGeometry, string], warm = false, tuch?: Koerper): THREE.BufferGeometry {
+/** Welcher Eckpunkt zu welchem Bereich gehört: hängt nur vom Körper ab, darum einmal je Netz. 255 = keiner */
+const zonen = new WeakMap<object, { folge: Uint8Array; erste: Uint8Array; haut: Uint8Array }>();
+function zonenVon(uv: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, k: Koerper) {
+  let z = zonen.get(uv); if (z) return z;
+  const n = uv.count, B = k.info.bereiche; z = { folge: new Uint8Array(n), erste: new Uint8Array(n), haut: new Uint8Array(n) }; let zuletzt = 0;
+  for (let i = 0; i < n; i++) {
+    const u = uv.getX(i), w = 1 - uv.getY(i), in_ = (j: number) => { const r = B[j].rahmen; return u >= r[0] && u <= r[2] && w >= r[1] && w <= r[3]; }; let a = 255, h = 255; // Rahmen zählen von unten, die Datei von oben
+    for (let j = 0; j < B.length; j++) if (in_(j)) { if (a === 255) a = j; if (h === 255 && (B[j].name === 'haut' || B[j].name === 'auge')) h = j; }
+    if (zuletzt === 255 || !in_(zuletzt)) zuletzt = a; z.folge[i] = zuletzt; z.erste[i] = a; z.haut[i] = h;
+  }
+  zonen.set(uv, z); return z;
+}
+const HAPPEN = 2500; // so viele Eckpunkte am Stück, danach darf ein Bild dazwischen
+function* faerbe(basis: THREE.BufferGeometry, k: Koerper | null, o: FigurOpt, haar?: [THREE.BufferGeometry, string], warm = false, tuch?: Koerper): Generator<void, THREE.BufferGeometry> {
   if (k) senkeLider(basis, k);
   let g = new THREE.BufferGeometry(); const uv = basis.getAttribute('uv'), n = uv.count, c = new Uint8Array(n * 3);
   for (const name of Object.keys(basis.attributes)) g.setAttribute(name, basis.attributes[name]);
@@ -396,21 +406,16 @@ function faerbe(basis: THREE.BufferGeometry, k: Koerper | null, o: FigurOpt, haa
   if (!k) {
     const t = ton('haar');
     if (o.frisur === 'tuch') { farbe.set(o.haar); const hsl = { h: 0, s: 0, l: 0 }; farbe.getHSL(hsl); const hautnah = hsl.h < 0.13 || hsl.h > 0.94; farbe.setHSL(hautnah ? [0.6, 0.47, 0.72, 0.36][o.haar % 4] : hsl.h, hautnah ? 0.24 : Math.min(hsl.s, 0.3), THREE.MathUtils.clamp(hsl.l, 0.18, 0.36)); t[0] = farbe.r * 255; t[1] = farbe.g * 255; t[2] = farbe.b * 255; } // Tuch: gedeckter Ton, nie nahe an der Haut (sah aus wie nackte Schultern). Ton
-    for (let i = 0; i < n; i++) c.set(t, i * 3);
+    for (let i = 0, j = 0; i < n; i++) { c[j++] = t[0]; c[j++] = t[1]; c[j++] = t[2]; }
     if (tuch && o.frisur === 'tuch') { falten(basis, tuch, c); g.setAttribute('ton', new THREE.BufferAttribute(new Uint8Array(n * 4), 4, true)); }
   } else {
-    const ber = k.info.bereiche.map((b) => ({ r: b.rahmen, t: ton(b.name) })), weiss = ton('fest');
-    let zuletzt = ber[0];
-    for (let i = 0; i < n; i++) {
-      const u = uv.getX(i), w = 1 - uv.getY(i); // Rahmen zählen von unten, die Datei von oben
-      if (!(u >= zuletzt.r[0] && u <= zuletzt.r[2] && w >= zuletzt.r[1] && w <= zuletzt.r[3])) zuletzt = ber.find((b) => u >= b.r[0] && u <= b.r[2] && w >= b.r[1] && w <= b.r[3]) ?? { r: [2, 2, 2, 2], t: weiss };
-      c.set(zuletzt.t, i * 3);
-    }
+    const ber = k.info.bereiche.map((b) => ton(b.name)), weiss = ton('fest'), zone = zonenVon(uv, k).folge; yield;
+    for (let i = 0, j = 0; i < n; i++) { const f = zone[i] === 255 ? weiss : ber[zone[i]]; c[j++] = f[0]; c[j++] = f[1]; c[j++] = f[2]; }
     const p = basis.getAttribute('position'), v = new THREE.Vector3(), augen = k.info.augen, ra = k.info.augenradius;
-    if (haar) { ansatz = schopf(k, basis, haar[0], haar[1]); }
-    const auge = k.info.bereiche.filter((b) => b.name === 'auge').map((b) => b.rahmen);
+    if (haar) { yield; ansatz = schopf(k, basis, haar[0], haar[1]); yield; }
+    const hautZone = zonenVon(uv, k).haut, istAuge = k.info.bereiche.map((b) => b.name === 'auge');
     if (augen?.length === 2 && ra) for (let i = 0; i < n; i++) { // das obere Lid wirft Schatten auf den Augapfel
-      const u = uv.getX(i), w = 1 - uv.getY(i); if (!auge.some((r) => u >= r[0] && u <= r[2] && w >= r[1] && w <= r[3])) continue;
+      if (!istAuge[hautZone[i]]) continue;
       v.fromBufferAttribute(p, i).applyMatrix4(k.leib.raum); const f = 1 - 0.4 * THREE.MathUtils.smoothstep(v.y - augen[0][1], 0, ra * 0.55); for (let a = 0; a < 3; a++) c[i * 3 + a] *= f;
     }
   }
@@ -421,30 +426,37 @@ function faerbe(basis: THREE.BufferGeometry, k: Koerper | null, o: FigurOpt, haa
     g.setIndex(neu);
   }
   g.setAttribute('color', new THREE.BufferAttribute(c, 3, true));
-  if (k && !o.alter && !o.koerper) gesichtsform(g, k, o.haut * 3 + o.jacke * 5 + o.haar * 7 + o.hose);
+  yield; if (k && !o.alter && !o.koerper) gesichtsform(g, k, o.haut * 3 + o.jacke * 5 + o.haar * 7 + o.hose);
+  yield;
   if (warm && k) {
     const ber = k.info.bereiche, wo = (i: number) => { const u = uv.getX(i), w = 1 - uv.getY(i); return ber.find((b) => u >= b.rahmen[0] && u <= b.rahmen[2] && w >= b.rahmen[1] && w <= b.rahmen[3])?.name ?? ''; };
     const samen = o.haut + o.jacke * 3 + o.haar * 7 + o.hose, r = (ber.find((b) => b.name === 'riemen') ?? ber.find((b) => b.name === 'rucksack') ?? ber[0]).rahmen;
     const fleck: [number, number] = [(r[0] + r[2]) / 2, 1 - (r[1] + r[3]) / 2], teile: THREE.BufferGeometry[] = [];
-    winterjacke(g, k.leib, wo, ton('jacke'));
+    winterjacke(g, k.leib, wo, ton('jacke')); yield;
     if (o.frisur !== 'tuch') { teile.push(schal(k.leib, alsTon(o.schal === undefined ? haubenfarbe(samen + 3) : gedaempft(o.schal)), fleck, n < 4000, o.frisur === 'lang')); if (o.hut === 'haube') teile.push(haube(k.leib, alsTon(haubenfarbe(samen)), fleck, n < 4000)); }
     if (teile.length) { const roh = g; g = anfuegen(g, teile); for (const x of [roh, ...teile]) if (x !== g) x.dispose(); }
   }
+  yield;
   if (k) { // Haarfarbe für Brauen und Bart, dazu die Art der Oberfläche (siehe haut.ts)
     const u = g.getAttribute('uv'), f = g.getAttribute('color'), m = u.count, t = new Uint8Array(m * 4), h = ton('haar'), hautton = ton('haut'), ber = k.info.bereiche.filter((b) => b.name === 'haut' || b.name === 'auge');
     const augen = k.info.augen?.length === 2 && k.info.augenradius ? k.info.augen : null, ra = k.info.augenradius ?? 0, lage = g.getAttribute('position'), w3 = new THREE.Vector3();
     const silber = Math.max(...h) > 45 && Math.max(...h) - Math.min(...h) < 0.3 * Math.max(...h), grau = silber ? 0.64 : (h[0] + h[1] + h[2]) / 3 > 90 ? 0.6 : 0.95;
     // Brauen sind matter und wärmer als das Kopfhaar, sonst wirkt Grau auf der Haut blau
     const mitte = (h[0] + h[1] + h[2]) / 3, br = h.map((x, j) => (x * 0.45 + mitte * 0.55 * (silber ? [1.22, 0.97, 0.76] : [1.06, 0.98, 0.9])[j]) * grau);
-    const wurzel = h.map((x) => (x * 0.75 + mitte * 0.25) * (silber ? 0.8 : 0.68));
+    const zone = zonenVon(uv, k), alleB = k.info.bereiche, e = k.leib.raum.elements; const wurzel = h.map((x) => (x * 0.75 + mitte * 0.25) * (silber ? 0.8 : 0.68));
+    const fa = f.array as Uint8Array, setze = (i: number, r: number, gr: number, bl: number, w: number) => { const j = i * 4; t[j] = r; t[j + 1] = gr; t[j + 2] = bl; t[j + 3] = w; };
+    const stoffe = [...alleB.map((b) => (b.name === 'hose' ? 51 : b.name === 'rucksack' || b.name === 'riemen' ? 102 : b.name === 'schuhe' ? 153 : warm ? 26 : 0))];
     for (let i = 0; i < m; i++) {
-      const x = u.getX(i), y = 1 - u.getY(i), b = ber.find(({ rahmen: r }) => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3]);
-      const nah = Math.abs(f.getX(i) * 255 - hautton[0]) < 2.5 && Math.abs(f.getY(i) * 255 - hautton[1]) < 2.5;
-      const art = !b ? 0 : b.name === 'auge' ? 128 : x > 0.5 && !nah ? 204 : (Math.abs(f.getX(i) * 255 - hautton[0]) < 2.5 && Math.abs(f.getY(i) * 255 - hautton[1]) < 2.5) ? 255 : 0;
-      if (!art && augen) { w3.fromBufferAttribute(lage, i).applyMatrix4(k.leib.raum); if (augen.some(([ax, ay, az]) => w3.z > az && w3.y < ay - ra * 0.12 && w3.y > ay - ra * 1.6 && Math.abs(w3.x - ax) < ra * 1.6)) { t.set([br[0], br[1], br[2], 48], i * 4); continue; } } // untere Wimpern
-      if (!art) { const w = i >= n ? '' : k.info.bereiche.find(({ rahmen: r }) => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3])?.name; t.set([w === '' ? 204 : w === 'hose' ? 51 : w === 'rucksack' || w === 'riemen' ? 102 : w === 'schuhe' ? 153 : warm ? 26 : 0, 0, 0, 0], i * 4); continue; } // Kleidung: welcher Stoff (siehe haut.ts)
-      const an = art === 255 && ansatz && i < n ? ansatz[i] : 0; if (an > 0) { t.set([wurzel[0], wurzel[1], wurzel[2], 255 - 51 * an], i * 4); continue; }
-      t.set([br[0], br[1], br[2], art], i * 4);
+      if (i % HAPPEN === HAPPEN - 1) yield;
+      let b: { name: string } | undefined; if (i < n) b = alleB[zone.haut[i]]; else { const x = u.getX(i), y = 1 - u.getY(i); b = ber.find(({ rahmen: r }) => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3]); }
+      const nah = !!b && Math.abs(fa[i * 3] - hautton[0]) < 2.5 && Math.abs(fa[i * 3 + 1] - hautton[1]) < 2.5;
+      const art = !b ? 0 : b.name === 'auge' ? 128 : nah ? 255 : u.getX(i) > 0.5 ? 204 : 0;
+      if (!art) {
+        if (augen && Math.abs(e[1] * lage.getX(i) + e[5] * lage.getY(i) + e[9] * lage.getZ(i) + e[13] - augen[0][1]) < 0.06) { w3.fromBufferAttribute(lage, i).applyMatrix4(k.leib.raum); if (augen.some(([ax, ay, az]) => w3.z > az && w3.y < ay - ra * 0.12 && w3.y > ay - ra * 1.6 && Math.abs(w3.x - ax) < ra * 1.6)) { setze(i, br[0], br[1], br[2], 48); continue; } } // untere Wimpern
+        t[i * 4] = i >= n ? 204 : stoffe[zone.erste[i]] ?? (warm ? 26 : 0); continue; // Kleidung: welcher Stoff (siehe haut.ts)
+      }
+      const an = art === 255 && ansatz && i < n ? ansatz[i] : 0; if (an > 0) { setze(i, wurzel[0], wurzel[1], wurzel[2], 255 - 51 * an); continue; }
+      setze(i, br[0], br[1], br[2], art);
     }
     g.setAttribute('ton', new THREE.BufferAttribute(t, 4, true));
   }
@@ -585,8 +597,13 @@ function ueberSack(g: THREE.BufferGeometry, k: Koerper): THREE.BufferGeometry {
   g.setAttribute('position', p); return g;
 }
 /** Kopftuch: weiche Faltenzüge vom Kinn zu den Schultern, dunkler unter dem Kinn, ein schmaler Schattenrand rund ums Gesicht */
+const faltenwurf = new WeakMap<THREE.BufferGeometry, Float32Array>();
 function falten(g: THREE.BufferGeometry, k: Koerper, c: Uint8Array) {
-  const p = g.getAttribute('position'), v = new THREE.Vector3(), n = p.count, ix = g.index, P: number[] = [], ss = THREE.MathUtils.smoothstep, auge = k.info.auge;
+  let F = faltenwurf.get(g); if (!F) faltenwurf.set(g, (F = rechneFalten(g, k)));
+  for (let i = 0; i < c.length; i++) c[i] = Math.min(255, c[i] * F[(i / 3) | 0]);
+}
+function rechneFalten(g: THREE.BufferGeometry, k: Koerper) {
+  const p = g.getAttribute('position'), v = new THREE.Vector3(), n = p.count, ix = g.index, P: number[] = [], ss = THREE.MathUtils.smoothstep, auge = k.info.auge, F = new Float32Array(n);
   for (let i = 0; i < n; i++) { v.fromBufferAttribute(p, i).applyMatrix4(k.leib.raum); P.push(v.x, v.y, v.z); }
   // Offene Kanten gehören nur zu einem Dreieck; die am Gesicht bilden den Rand
   const nr = (i: number) => `${Math.round(P[i * 3] * 2000)},${Math.round(P[i * 3 + 1] * 2000)},${Math.round(P[i * 3 + 2] * 2000)}`, kanten = new Map<string, number[]>(), rand: number[] = [];
@@ -597,8 +614,9 @@ function falten(g: THREE.BufferGeometry, k: Koerper, c: Uint8Array) {
     let f = 0.86 + 0.17 * Math.sin(Math.abs(w) * 7 + y * 34) * (0.4 + 0.6 * tief) + 0.07 * Math.sin(w * 11 - y * 21);
     f *= 1 - 0.28 * Math.exp(-(((y + 0.15) / 0.035) ** 2)) * ss(z, 0, 0.08); // unter dem Kinn
     let d = 1; for (const r of rand) d = Math.min(d, Math.hypot(x - P[r * 3], P[i * 3 + 1] - P[r * 3 + 1], z - P[r * 3 + 2]));
-    f *= 1 - 0.36 * (1 - ss(d, 0.004, 0.024)); for (let a = 0; a < 3; a++) c[i * 3 + a] = Math.min(255, c[i * 3 + a] * f);
+    f *= 1 - 0.36 * (1 - ss(d, 0.004, 0.024)); F[i] = f;
   }
+  return F;
 }
 /** Wer im Haus unterwegs ist, teilt sich wenige Grundkörper. Kiefer, Nase, Wangen, Kinn und Stirn fallen darum bei allen etwas anders aus.
  *  Rund um die Augen bleibt alles, wie es ist: dort sitzen Lider und Brille. */
@@ -646,7 +664,7 @@ function* mache(f: Figur, k: Koerper): Generator<void, void> {
   const nahG = dazu(sack ? k.mitSack : k.nah, 0), fernG = dazu(sack ? k.mitSackFern : k.fern, 1), art = `${frisur}${sack}${mitKittel}`;
   yield;
   const naehe = function* (warm: boolean): Generator<void, (THREE.BufferGeometry | null)[]> {
-    const g: (THREE.BufferGeometry | null)[] = [faerbe(nahG, k, o, h && o.frisur !== 'tuch' ? [h[0], art + 'n'] : undefined, warm)]; yield; g.push(faerbe(fernG, k, o, h && o.frisur !== 'tuch' ? [h[1], art + 'f'] : undefined, warm)); yield; g.push(h && faerbe(h[0], null, o, undefined, false, k)); yield; g.push(h && faerbe(h[1], null, o, undefined, false, k)); yield;
+    const g: (THREE.BufferGeometry | null)[] = [(yield* faerbe(nahG, k, o, h && o.frisur !== 'tuch' ? [h[0], art + 'n'] : undefined, warm))]; yield; g.push((yield* faerbe(fernG, k, o, h && o.frisur !== 'tuch' ? [h[1], art + 'f'] : undefined, warm))); yield; g.push(h && (yield* faerbe(h[0], null, o, undefined, false, k))); yield; g.push(h && (yield* faerbe(h[1], null, o, undefined, false, k))); yield;
     if (sack && o.frisur !== 'tuch') for (const x of g.slice(2)) if (x) ueberSack(x, k);
     yield;
     if (warm && o.hut === 'haube' && o.frisur !== 'tuch') for (const x of g.slice(2)) if (x) haareUnterHaube(x, k.leib);

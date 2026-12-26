@@ -1,6 +1,7 @@
 // Gelände: Wiese mit den Farben des Luftbilds, darüber Straßen, Wege und Plätze in Lagen.
 
 import * as THREE from 'three';
+import { gibBildFrei } from '../kern/speicher';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GRUPPE_WAND, pseudoZufall } from './bauer';
@@ -109,7 +110,7 @@ export function wiese(bild: HTMLImageElement, zeit: Jahreszeit): THREE.Mesh {
     d.data[i] = r; d.data[i + 1] = gr; d.data[i + 2] = b;
   }
   g.putImageData(d, 0, 0);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const t = gibBildFrei(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   const { x0, x1, z0, z1 } = ATRIUM, R = 720, form = new THREE.Shape([[-R, -R], [R, -R], [R, R], [-R, R]].map(([x, y]) => new THREE.Vector2(x, y)));
   form.holes.push(new THREE.Path([[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([x, z]) => new THREE.Vector2(x, -z))));
   const geo = new THREE.ShapeGeometry(form).rotateX(-Math.PI / 2), p = geo.getAttribute('position'), uv = geo.getAttribute('uv') as THREE.BufferAttribute;

@@ -131,6 +131,11 @@ const KANTE = `
   #ifdef MIT_FIGUR
   fremd=max(fremd,.5); { vec2 g=vec2(dot(a-b,L),dot(c-d,L)); float gl=length(g); if(gl>.03){ vec2 t=vec2(-g.y,g.x)/gl*uPx;
     vec3 e=(stauch(texture2D(tBild,u+t*.9).rgb*f)+stauch(texture2D(tBild,u-t*.9).rgb*f))*.28+(stauch(texture2D(tBild,u+t*2.3).rgb*f)+stauch(texture2D(tBild,u-t*2.3).rgb*f))*.14+m*.16; gl=smoothstep(.03,.1,gl); we=mix(we,e,gl); al=max(al,.75*fremd*gl); } }
+  #elif defined(MIT_KANTE)
+  // Dreht sich die Kamera oder bewegt sich eine Figur, passt das alte Bild an harten Kanten nicht genau: auch dort entlang der Kante glätten, solange sich etwas bewegt
+  // Nur am Handy: Auf kleinen Grafikkarten im PC kostet das 2 bis 3 ms je Bild, und dort sind die Bildpunkte ohnehin feiner gerechnet
+  { float dreht=max(smoothstep(.5,3.,weg),smoothstep(.1,.7,fremd)); if(dreht>0.){ vec2 g=vec2(dot(a-b,L),dot(c-d,L)); float gl=length(g); if(gl>.05){ vec2 t=vec2(-g.y,g.x)/gl*uPx;
+    vec3 e=(stauch(textureLod(tBild,u+t*.9,0.).rgb*f)+stauch(textureLod(tBild,u-t*.9,0.).rgb*f))*.28+(stauch(textureLod(tBild,u+t*2.3,0.).rgb*f)+stauch(textureLod(tBild,u-t*2.3,0.).rgb*f))*.14+m*.16; gl=smoothstep(.05,.14,gl)*dreht; we=mix(we,e,gl); fremd=max(fremd,gl); al=max(al,.4*gl); } } }
   #endif
 `;
 /**
@@ -312,7 +317,8 @@ export class Nach {
     this.alt = [0, 1].map(() => {
       return new THREE.WebGLRenderTarget(4, 4, this.vereint ? { ...ohne } : { ...ohne, ...hdr });
     });
-    this.mZeit = [{}, { MIT_AO: '' }].map((d) => { const z = m(this.vereint ? VEREINT_FS : ZEIT_FS, { tBild: null, tTiefe: null, tAlt: null, tAo: null, tBel: null, tB1: null, uSchraeg: new THREE.Vector2(), uBloom: 0.16, uVig: 0.1, uPhase: 0, uBel: 1, uPx: new THREE.Vector2(), uJit: new THREE.Vector2(), uAus: new THREE.Vector2(), uRueck: new THREE.Matrix4(), uNeu: 1, uAo: 1, uScharf: 0.5, uVers: new THREE.Vector4(), uFigO: new THREE.Vector4(), uInv: new THREE.Matrix4() }, d, VS_BEL); return z; });
+    const kante: Record<string, unknown> = matchMedia('(pointer: coarse)').matches ? { MIT_KANTE: '' } : {};
+    this.mZeit = [{ ...kante }, { ...kante, MIT_AO: '' }].map((d) => { const z = m(this.vereint ? VEREINT_FS : ZEIT_FS, { tBild: null, tTiefe: null, tAlt: null, tAo: null, tBel: null, tB1: null, uSchraeg: new THREE.Vector2(), uBloom: 0.16, uVig: 0.1, uPhase: 0, uBel: 1, uPx: new THREE.Vector2(), uJit: new THREE.Vector2(), uAus: new THREE.Vector2(), uRueck: new THREE.Matrix4(), uNeu: 1, uAo: 1, uScharf: 0.5, uVers: new THREE.Vector4(), uFigO: new THREE.Vector4(), uInv: new THREE.Matrix4() }, d, VS_BEL); return z; });
     this.mFigur = this.mZeit.map((z) => { const f = z.clone(); f.defines = { ...z.defines, MIT_FIGUR: '' }; f.uniforms = z.uniforms; return f; });
     this.mWeich = m(WEICH_FS, { tAo: null, uPx: new THREE.Vector2() });
     this.mHell = m(HELL_FS, { tBild: null, tBel: null, uPx: new THREE.Vector2(), uBel: 1 }, {}, VS_BEL);

@@ -28,14 +28,14 @@ export interface FigurOpt extends alt.FigurOpt {
   /** 'w', 'm' oder 'd' (androgyn) für die Wahl des Grundkörpers */
   art?: 'w' | 'm' | 'd';
 }
-export type Haltung = 'stehen' | 'arme' | 'handy' | 'lehnen';
+export type Haltung = 'stehen' | 'arme' | 'handy' | 'lehnen' | 'flasche';
 
 export interface Figur extends alt.Figur {
   opt: FigurOpt;
   fein: number;
   neu?: Neu;
   /** Zustand, den beide Arten von Figur kennen */
-  sitzt?: boolean; sitzhoehe?: number; /** sitzt im Unterricht */ lernt?: boolean; redet?: boolean; mundZu?: boolean; winkt?: number; zeigt?: number; ruhe?: Haltung;
+  sitzt?: boolean; sitzhoehe?: number; /** sitzt im Unterricht */ lernt?: boolean; redet?: boolean; mundZu?: boolean; winkt?: number; zeigt?: number; ruhe?: Haltung; /** Sekunden, die noch gelacht wird */ lacht?: number;
   blick?: THREE.Vector3 | null; spieler?: boolean; weg?: boolean;
   /** Sekunden seit dem Absprung, solange die Figur springt */
   sprung?: number;
@@ -63,10 +63,12 @@ interface Koerper { sackAussen?: (x: number, y: number) => { z: number; w: numbe
   mat: THREE.Material; clips: Record<string, THREE.AnimationClip>; sitzY: number;
   /** Höhe des Knöchels über dem Boden im Stand */
   leib: Leib; /** je Frisur: wie stark die Kopfhaut unter den Haaren deren Farbe annimmt */ schopf: Map<string, Float32Array>;
-  knoechel: number; mund: [number, number] | null; kieferAb: THREE.Vector3 | null;
+  knoechel: number; mund: [number, number] | null; kieferAb: THREE.Vector3 | null; /** Drehung aus dem Raum der Figur in den des Kopfgelenks, dazu dessen Maßstab */ kopfRein: THREE.Quaternion; kopfMass: number;
 }
 interface KoerperInfo { /** Kopf einer benannten Person: nicht für andere */ eigen?: boolean; augen?: [number, number, number][]; augenradius?: number; groesse: number; bein: number; becken: [number, number, number]; kopf: number; auge: number; bereiche: { name: string; rahmen: [number, number, number, number] }[]; art: string | null; alter?: number }
 interface Neu {
+  /** Mimik: Lächeln und Brauen (0 bis 1), dazu die Flasche in der Hand */
+  mimik?: { lach: number; braue: number; ruhe: Record<string, THREE.Vector3> }; flasche?: { netz: THREE.Mesh; durst: number; zug: number };
   k: Koerper; stil?: Stil; pendel?: Pendel[]; sitzend?: Sitzend; modell: THREE.Group; nah: THREE.SkinnedMesh[]; fern: THREE.SkinnedMesh[]; mixer: THREE.AnimationMixer; akt: Record<string, THREE.AnimationAction>; gew: Record<string, number>; zeiten: Record<string, number>;
   b: Record<string, THREE.Bone>; zeit: number; ort: THREE.Vector3; tempo: number; takt: number; abstand: number; gesehen: number; istFern: boolean; gier: number; nick: number; winkMass: number; bild: number;
   blinzel: number; /** Blickrichtung der Augen gegenüber dem Kopf */ augeG: number; augeN: number; takt0: number; lider: THREE.Mesh[]; mund: THREE.Mesh | null; sitzQ: Record<string, { basis: THREE.Quaternion; zuletzt: THREE.Quaternion }>;
@@ -208,7 +210,8 @@ function baueKoerper(id: string, info: KoerperInfo, szene: THREE.Group, karte: T
   const G = (n: string) => netze[n].geometry, eins = (g: THREE.BufferGeometry[]) => mergeGeometries(g, false)!;
   // Mund: vor allem anderen, weil das Skelett ein Gelenk dazubekommt
   const mund = findeMund(G('koerper'), info, wurzel, skelett), kieferAb = mund ? baueKiefer(G('koerper'), mund, wurzel, skelett) : null;
-  baueAugen(G('koerper'), info, wurzel, skelett);
+  baueAugen(G('koerper'), info, wurzel, skelett); if (mund) baueMimik(G('koerper'), mund, info, wurzel, skelett);
+  const kopfRein = new THREE.Quaternion(), kopfS = new THREE.Vector3(); wurzel.getObjectByName('Head')!.matrixWorld.decompose(new THREE.Vector3(), kopfRein, kopfS); kopfRein.invert();
   const haare: Koerper['haare'] = {};
   for (const n of Object.keys(netze)) if (n.startsWith('haar_') && !n.endsWith('_fern')) haare[n.slice(5)] = [G(n), G(n + '_fern')];
   let sackAussen: Koerper['sackAussen'];
@@ -224,6 +227,7 @@ function baueKoerper(id: string, info: KoerperInfo, szene: THREE.Group, karte: T
     if (hell && dunkel) sackAussen = tragesack(G('rucksack'), rm, skelett.bones.map((x) => x.name), hell, dunkel);
     if (netze.rucksack) { const a = new THREE.Vector3(0, info.auge * 0.86, -0.12); baueSchwung('Sack', 'spine_03', a, [G('rucksack')], (v) => stufe(-v.z, 0.11, 0.17), skelett); }
   }
+  for (const m of Object.values(netze)) ganzeSumme(m.geometry);
   // Bindehaltung: Drehung jedes Gelenks im Raum der Figur
   const bind: Record<string, THREE.Quaternion> = {}, p = new THREE.Vector3(), s = new THREE.Vector3();
   skelett.bones.forEach((bn, i) => { const q = new THREE.Quaternion(); new THREE.Matrix4().copy(skelett.boneInverses[i]).invert().decompose(p, q, s); bind[bn.name] = q; });
@@ -235,7 +239,7 @@ function baueKoerper(id: string, info: KoerperInfo, szene: THREE.Group, karte: T
   wurzel.updateMatrixWorld(true);
   const knoechel = wurzel.getObjectByName('foot_l')?.matrixWorld.elements[13] ?? 0.08;
   const ki = skelett.bones.findIndex((x) => x.name === 'Head'), raum = new THREE.Matrix4().multiplyMatrices(skelett.bones[ki].matrixWorld, skelett.boneInverses[ki]);
-  return { id, info, sackAussen, leib: leib(G('koerper'), raum, skelett.bones.map((x) => x.name), info.auge), schopf: new Map(), nah: G('koerper'), fern: G('koerper_fern'), mitSack: eins([G('koerper'), G('rucksack')]), mitSackFern: eins([G('koerper_fern'), G('rucksack_fern')]), haare, kittel: netze.kittel ? [G('kittel'), G('kittel_fern')] : null, kittelTuch: netze.kittel_tuch ? [G('kittel_tuch'), G('kittel_tuch_fern')] : null, wurzel, namen: skelett.bones.map((x) => x.name), invers: skelett.boneInverses, bind, mat: material(karte, false), clips, sitzY, knoechel, mund, kieferAb };
+  return { id, info, sackAussen, kopfRein, kopfMass: kopfS.x || 1, leib: leib(G('koerper'), raum, skelett.bones.map((x) => x.name), info.auge), schopf: new Map(), nah: G('koerper'), fern: G('koerper_fern'), mitSack: eins([G('koerper'), G('rucksack')]), mitSackFern: eins([G('koerper_fern'), G('rucksack_fern')]), haare, kittel: netze.kittel ? [G('kittel'), G('kittel_fern')] : null, kittelTuch: netze.kittel_tuch ? [G('kittel_tuch'), G('kittel_tuch_fern')] : null, wurzel, namen: skelett.bones.map((x) => x.name), invers: skelett.boneInverses, bind, mat: material(karte, false), clips, sitzY, knoechel, mund, kieferAb };
 }
 
 // ---------------------------------------------------------------- Können: Bewegungen nur für die Spielfigur, geladen nach dem Start
@@ -452,10 +456,10 @@ function gesichtsform(g: THREE.BufferGeometry, k: Koerper, samen: number) {
   const a = k.info.augen; if (a?.length !== 2) return;
   const z = (n: number) => { const s = Math.sin((samen % 99991) * 0.137 + n * 12.9898) * 43758.5453; return (s - Math.floor(s)) * 2 - 1; };
   const [kiefer, nase, nasenlang, wange, kinn, stirn, mundbreit, schief] = [z(1), z(2), z(3), z(4), z(5), z(6), z(7), z(8)];
-  const p = g.getAttribute('position').clone(), si = g.getAttribute('skinIndex'), sw = g.getAttribute('skinWeight'), kopf = k.namen.indexOf('Head'), kief = k.namen.indexOf('Kiefer'), zurueck = k.leib.raum.clone().invert(), v = new THREE.Vector3(), ss = THREE.MathUtils.smoothstep;
+  const p = g.getAttribute('position').clone(), si = g.getAttribute('skinIndex'), sw = g.getAttribute('skinWeight'), kopf = k.namen.indexOf('Head'), kief = k.namen.indexOf('Kiefer'), mimik = MIMIK.map((x) => k.namen.indexOf(x)), zurueck = k.leib.raum.clone().invert(), v = new THREE.Vector3(), ss = THREE.MathUtils.smoothstep;
   const ey = a[0][1], ez = a[0][2], hut = (x: number, y: number, rx: number, ry: number, mx: number, my: number) => Math.exp(-(((x - mx) / rx) ** 2) - ((y - my) / ry) ** 2);
   for (let i = 0; i < p.count; i++) {
-    let w = 0; for (let j = 0; j < 4; j++) { const q = si.getComponent(i, j); if (q === kopf || q === kief) w += sw.getComponent(i, j); }
+    let w = 0; for (let j = 0; j < 4; j++) { const q = si.getComponent(i, j); if (q === kopf || q === kief || mimik.includes(q)) w += sw.getComponent(i, j); }
     if (w < 0.5) continue;
     v.fromBufferAttribute(p, i).applyMatrix4(k.leib.raum);
     const y = v.y - ey, vor = ss(v.z, ez - 0.075, ez - 0.02), ax = Math.abs(v.x); if (y < -0.16 || y > 0.13) continue;
@@ -590,6 +594,16 @@ function baueKiefer(g: THREE.BufferGeometry, mund: [number, number], wurzel: THR
   const q = new THREE.Quaternion(), s = new THREE.Vector3(); kopf.matrixWorld.decompose(v, q, s);
   return new THREE.Vector3(0, -1, -0.25).applyQuaternion(q.invert()).divideScalar(s.x || 1);
 }
+/** Gewichte liegen als ganze Zahlen im Speicher. Fehlt nach dem Umverteilen ein Zweihundertfünfundfünfzigstel, rutscht der Punkt um 6 mm zum Ursprung: Das stärkste Gewicht gleicht aus. */
+function ganzeSumme(g: THREE.BufferGeometry) {
+  const sw = g.getAttribute('skinWeight') as THREE.BufferAttribute | undefined; if (!sw) return;
+  const a = sw.array, voll = !sw.normalized ? 1 : a instanceof Uint8Array ? 255 : a instanceof Uint16Array ? 65535 : 1;
+  for (let i = 0; i < a.length; i += 4) {
+    let s = 0, k = i; for (let j = i; j < i + 4; j++) { s += a[j]; if (a[j] > a[k]) k = j; }
+    if (s !== voll && s > 0) a[k] += voll - s;
+  }
+  sw.needsUpdate = true;
+}
 /** Zopf, langes Haar und Rucksack hängen an eigenen Gelenken und schwingen nach (siehe schwinge). wert = wie stark ein Punkt mitgeht (0 bis 1). */
 function baueSchwung(name: string, an: string, ort: THREE.Vector3, netze: THREE.BufferGeometry[], wert: (v: THREE.Vector3) => number, skelett: THREE.Skeleton) {
   const hi = skelett.bones.findIndex((x) => x.name === an); if (hi < 0 || skelett.bones.length > 250) return;
@@ -611,11 +625,11 @@ function baueSchwung(name: string, an: string, ort: THREE.Vector3, netze: THREE.
   eltern.add(bn); bn.updateMatrixWorld(true); skelett.bones.push(bn); skelett.boneInverses.push(new THREE.Matrix4().copy(T).invert().multiply(M));
 }
 /** Federpendel in der Welt: Die Spitze folgt der Ruhelage mit Trägheit. fallen = wie sehr sie senkrecht hängt statt starr mitzugehen */
-interface Pendel { bn: THREE.Bone; ruhe: THREE.Quaternion; spitze: THREE.Vector3; v: THREE.Vector3; lang: number; takt: number; daempfung: number; fallen: number; grenze: number; neu: boolean }
-const pA = new THREE.Vector3(), pB = new THREE.Vector3(), pC = new THREE.Vector3(), pD = new THREE.Vector3(), pQ = new THREE.Quaternion(), pR = new THREE.Quaternion();
+interface Pendel { bn: THREE.Bone; ruhe: THREE.Quaternion; spitze: THREE.Vector3; v: THREE.Vector3; ziel: THREE.Vector3; lang: number; takt: number; daempfung: number; fallen: number; grenze: number; neu: boolean }
+const pA = new THREE.Vector3(), pB = new THREE.Vector3(), pC = new THREE.Vector3(), pD = new THREE.Vector3(), pE = new THREE.Vector3(), pQ = new THREE.Quaternion(), pR = new THREE.Quaternion();
 function schwinge(f: Figur, n: Neu, dt: number) {
   if (!n.pendel) {
-    n.pendel = []; const neu = (name: string, lang: number, takt: number, daempfung: number, fallen: number, grenze: number) => { const bn = n.b[name]; if (bn) n.pendel!.push({ bn, ruhe: bn.quaternion.clone(), spitze: new THREE.Vector3(), v: new THREE.Vector3(), lang, takt, daempfung, fallen, grenze, neu: true }); };
+    n.pendel = []; const neu = (name: string, lang: number, takt: number, daempfung: number, fallen: number, grenze: number) => { const bn = n.b[name]; if (bn) n.pendel!.push({ bn, ruhe: bn.quaternion.clone(), spitze: new THREE.Vector3(), v: new THREE.Vector3(), ziel: new THREE.Vector3(), lang, takt, daempfung, fallen, grenze, neu: true }); };
     neu('Zopf', 0.22, 1.9, 0.22, 0.75, 0.6); neu('Sack', 0.35, 3.4, 0.3, 0, 0.1);
   }
   if (!n.pendel.length) return;
@@ -623,11 +637,12 @@ function schwinge(f: Figur, n: Neu, dt: number) {
   for (const p of n.pendel) {
     const e = p.bn.parent!; e.updateWorldMatrix(true, false); pA.copy(p.bn.position).applyMatrix4(e.matrixWorld); // Aufhängung
     e.matrixWorld.decompose(pB, pQ, pC); pR.copy(pQ).multiply(p.ruhe); pB.set(0, -1, 0).applyQuaternion(pR); // Ruhelage: nach unten, mit dem Gelenk gedreht
-    pC.copy(pB); if (p.fallen) { pC.lerp(tmpV.set(0, -1, 0), p.fallen); if (n.b.Sack && f.opt.rucksack !== undefined) pC.addScaledVector(pD, -0.1); pC.normalize(); } // langes Haar liegt über dem Rucksack (ueberSack)
+    pC.copy(pB); if (p.fallen) { pC.lerp(tmpV.set(0, -1, 0), p.fallen); if (n.b.Sack && f.opt.rucksack !== undefined) { const h = n.b.neck_01.matrixWorld.elements, u = n.b.pelvis.matrixWorld.elements; pC.addScaledVector(pD, -0.1 - 1.35 * Math.max(0, ((h[12] - u[12]) * pD.x + (h[14] - u[14]) * pD.z) / Math.max(0.2, h[13] - u[13]))); } pC.normalize(); } // vorgebeugt steigt der Rucksack mit // langes Haar liegt über dem Rucksack (ueberSack)
     tmpW.copy(pA).addScaledVector(pC, p.lang);
-    if (p.neu || p.spitze.distanceToSquared(tmpW) > 0.5) { p.spitze.copy(tmpW); p.v.set(0, 0, 0); p.neu = false; }
+    if (p.neu || p.spitze.distanceToSquared(tmpW) > 0.5) { p.spitze.copy(tmpW); p.v.set(0, 0, 0); p.ziel.copy(tmpW); p.neu = false; }
+    pE.copy(tmpW).sub(p.ziel).multiplyScalar(0.72 / Math.max(dt, 1e-3)); p.ziel.copy(tmpW); // Luft bremst nur einen Teil: Bei gleichmäßigem Gehen fällt das Haar fast gerade
     const om = p.takt * 6.283, teile = Math.min(6, Math.ceil(dt / 0.012)), h = dt / teile;
-    for (let i = 0; i < teile; i++) { p.v.addScaledVector(tmpV.copy(tmpW).sub(p.spitze), om * om * h).multiplyScalar(Math.exp(-2 * p.daempfung * om * h)); p.spitze.addScaledVector(p.v, h); }
+    for (let i = 0; i < teile; i++) { p.v.addScaledVector(tmpV.copy(tmpW).sub(p.spitze), om * om * h).sub(pE).multiplyScalar(Math.exp(-2 * p.daempfung * om * h)).add(pE); p.spitze.addScaledVector(p.v, h); }
     tmpV.copy(p.spitze).sub(pA).normalize();
     const vorn = tmpV.dot(pD) - pC.dot(pD); if (vorn > 0.02) { tmpV.addScaledVector(pD, 0.02 - vorn).normalize(); } // nicht durch den Rücken
     const winkel = Math.acos(THREE.MathUtils.clamp(tmpV.dot(pC), -1, 1)); if (winkel > p.grenze) tmpV.lerp(pC, 1 - p.grenze / winkel).normalize();
@@ -650,6 +665,35 @@ function baueAugen(g: THREE.BufferGeometry, info: KoerperInfo, wurzel: THREE.Obj
     }
   });
   si.needsUpdate = sw.needsUpdate = true;
+}
+/** Mundwinkel (mit einem Stück Wange) und Brauen hängen an eigenen Gelenken. */
+const MIMIK = ['WinkelL', 'WinkelR', 'BraueL', 'BraueR'];
+function baueMimik(g: THREE.BufferGeometry, mund: [number, number], info: KoerperInfo, wurzel: THREE.Object3D, skelett: THREE.Skeleton) {
+  const a = info.augen; if (a?.length !== 2) return;
+  const st = THREE.MathUtils.smoothstep, [my, mz] = mund, ey = a[0][1], ez = a[0][2]; wurzel.updateMatrixWorld(true);
+  for (const s of [1, -1]) {
+    const e = s > 0 ? 'L' : 'R';
+    baueSchwung('Winkel' + e, 'Head', new THREE.Vector3(s * 0.025, my, mz - 0.012), [g], (v) => { const x = v.x * s; return x < 0.004 || v.z < mz - 0.06 ? 0 : (1 - st(Math.hypot(x - 0.026, (v.y - my) * (v.y > my ? 0.8 : 1.25)), 0.003, 0.028)) * st(x, 0.004, 0.018); }, skelett);
+    baueSchwung('Braue' + e, 'Head', new THREE.Vector3(s * 0.032, ey + 0.02, ez), [g], (v) => { const x = v.x * s; return x < 0 || v.z < ez - 0.045 ? 0 : (1 - st(Math.abs(v.y - ey - 0.024), 0.006, 0.026)) * st(v.y - ey, 0.009, 0.018) * (1 - st(x, 0.045, 0.065)) * st(x, 0, 0.012); }, skelett);
+  }
+}
+const mV = new THREE.Vector3();
+/** Lächeln, Lachen und Brauen. Wer angeschaut wird, lächelt eher; jede Person hat ihr eigenes Maß. */
+function mimik(f: Figur, n: Neu, dt: number, zeit: number, angeschaut: boolean) {
+  if (!n.b.WinkelL) return;
+  const m = (n.mimik ??= { lach: 0, braue: 0, ruhe: Object.fromEntries(MIMIK.filter((x) => n.b[x]).map((x) => [x, n.b[x].position.clone()])) });
+  const saat = wuerfel(n.takt0, 9.1), lacht = f.lacht !== undefined, w = Math.sin(zeit * 0.23 + n.takt0 * 5);
+  const soll = lacht ? 1 : Math.max(0, 0.08 + saat * 0.22 + w * 0.1 + (angeschaut ? 0.3 + saat * 0.25 : 0)) * (f.redet ? 0.6 : 1);
+  m.lach += (soll - m.lach) * (1 - Math.exp(-dt * (lacht ? 7 : 2.2)));
+  const hebt = lacht ? 0.35 : f.redet ? Math.max(0, Math.sin(zeit * 1.9 + n.takt0 * 3)) ** 3 * 0.9 : Math.max(0, Math.sin(zeit * 0.41 + n.takt0 * 7)) ** 14 * 0.8 + (angeschaut ? 0.12 : 0);
+  m.braue += (hebt - m.braue) * (1 - Math.exp(-dt * 9));
+  const spricht = f.redet && !f.mundZu ? 0.5 + 0.5 * Math.sin(zeit * 9.7 + n.takt0) * Math.sin(zeit * 4.3) : 0; // Laute: Mundwinkel wandern zwischen breit und rund
+  const setz = (name: string, x: number, y: number, z: number) => { const b = n.b[name]; if (b) b.position.copy(m.ruhe[name]).add(mV.set(x, y, z).applyQuaternion(n.k.kopfRein).divideScalar(n.k.kopfMass)); };
+  for (const s of [1, -1]) {
+    const e = s > 0 ? 'L' : 'R', schief = 1 + s * (saat - 0.5) * 0.3, l = m.lach * schief;
+    setz('Winkel' + e, s * (l * 0.0052 - spricht * 0.0045), l * 0.0062, -l * 0.0035 + spricht * 0.002);
+    setz('Braue' + e, 0, m.braue * 0.0042 * (1 + s * (saat - 0.5) * 0.5), 0);
+  }
 }
 /** Blick der Augen: Sie eilen dem Kopf voraus, bleiben kurz stehen und springen dann weiter, wie bei lebenden Menschen. */
 function schaue(n: Neu, gier: number, nick: number, zeit: number, nah: boolean) {
@@ -686,9 +730,10 @@ function baueMund(n: Neu) {
 function sprich(f: Figur, n: Neu, zeit: number) {
   const m = n.mund; if (!m) return;
   const kiefer = n.b.Kiefer;
-  if (!f.redet || f.mundZu || n.abstand > 7 || n.istFern) { if (m.visible) { m.visible = false; kiefer.position.set(0, 0, 0); } return; }
+  const lacht = f.lacht !== undefined;
+  if ((!f.redet && !lacht) || f.mundZu || n.abstand > 7 || n.istFern) { if (m.visible) { m.visible = false; kiefer.position.set(0, 0, 0); } return; }
   const s = n.takt0, satz = THREE.MathUtils.smoothstep(Math.sin(zeit * 1.1 + s) + Math.sin(zeit * 0.37 + s * 2), -0.9, -0.3);
-  const auf = satz * (0.5 - 0.5 * Math.cos(zeit * 15.5 + s)) * (0.6 + 0.4 * Math.sin(zeit * 3.1 + s * 3));
+  const auf = lacht ? Math.min(1, f.lacht! * 2.5) * (0.72 + 0.2 * Math.sin(zeit * 27 + s)) : satz * (0.5 - 0.5 * Math.cos(zeit * 15.5 + s)) * (0.6 + 0.4 * Math.sin(zeit * 3.1 + s * 3));
   m.visible = true; kiefer.position.copy(n.k.kieferAb!).multiplyScalar(0.0058 * auf);
   if (m.children[0]) m.children[0].visible = auf > 0.45; // Zähne erst, wenn der Mund wirklich offen ist: im Spalt der geschlossenen Lippen bleibt es dunkel
 }
@@ -776,6 +821,7 @@ export function rede(f: Figur, an = true) { f.redet = an; }
 export function winke(f: Figur, dauer = 2.2) { f.winkt = dauer; }
 export function zeige(f: Figur) { f.zeigt = 0; }
 export function haltung(f: Figur, h: Haltung) { f.ruhe = h; }
+export function lache(f: Figur, dauer = 1.8) { f.lacht = dauer; }
 /** Fester Blickpunkt (Welt) oder null für den selbstständigen Blick */
 export function blickZu(f: Figur, p: THREE.Vector3 | null) { f.blick = p; }
 /** Dreht die ganze Figur weich zu einem Punkt. */
@@ -996,8 +1042,13 @@ function schritt(f: Figur, zeit: number, modus: number) {
     const vB = n.tempo / (mass * k.info.bein);
     dauer = gangart(vB, ziel, st.gang);
     if (!st.tafel) eicheGang(k, st);
-    const ruhe = f.zeigt !== undefined ? 'zeigen' : f.redet ? st.rede : f.ruhe && f.ruhe !== 'stehen' ? f.ruhe : st.ruhe;
+    const ruhe = f.zeigt !== undefined ? 'zeigen' : f.redet ? st.rede : f.ruhe === 'flasche' ? (n.flasche && n.flasche.zug >= 0 ? 'trinken' : st.ruhe) : f.ruhe && f.ruhe !== 'stehen' ? f.ruhe : st.ruhe;
     if (ruhe !== 'stehen') { ziel[ruhe] = ziel.stehen; ziel.stehen = 0; }
+    if (f.ruhe === 'flasche' && c.trinken) { // hält die Flasche vor dem Bauch, trinkt ab und zu
+      const fl = (n.flasche ??= { netz: baueFlasche(n), durst: 3 + wuerfel(n.takt0, 2.2) * 14, zug: -1 });
+      if (fl.zug >= 0) { fl.zug += dt; if (fl.zug > c.trinken.dauer - 0.15 || f.redet || f.lacht !== undefined && fl.zug < 0.7) { fl.zug = -1; fl.durst = 10 + wuerfel(n.takt0, zeit) * 22; } }
+      else if (!f.redet && n.tempo < 0.1 && f.lacht === undefined && (fl.durst -= dt) < 0) fl.zug = 0;
+    }
     if (f.landung && c.landen) { // Knie federn nach, je nach Wucht; im Lauf kürzer
       const l = f.landung, T = n.tempo > 1 ? 0.3 : 0.5; l.t += dt;
       const h = l.w * (1 - THREE.MathUtils.smoothstep(l.t, T * 0.3, T));
@@ -1057,7 +1108,9 @@ function schritt(f: Figur, zeit: number, modus: number) {
       for (const bn of [schenkel, wade, fuss]) n.sitzQ[bn.name].zuletzt.copy(bn.quaternion);
     }
   }
+  if (f.lacht !== undefined && (f.lacht -= dt * selten) <= 0) f.lacht = undefined;
   blinzle(f, n, dt * selten, zeit); sprich(f, n, zeit);
+  if (n.flasche) { const da = f.ruhe === 'flasche' && !n.istFern && modus === 1; n.flasche.netz.visible = da; if (da) halteFlasche(f, n); }
 
   // Winken: rechter Arm hoch, Unterarm pendelt. Alte Aufrufer setzen dafür den Arm der Baukastenfigur.
   if (f.arme[1].rotation.z > 1) { f.winkt = Math.max(f.winkt ?? 0, 0.12); f.arme[1].rotation.set(0, 0, 0); }
@@ -1102,7 +1155,8 @@ function schritt(f: Figur, zeit: number, modus: number) {
     gier += (0.07 * Math.sin(zeit * 0.31 + s * 9) + 0.035 * Math.sin(zeit * 0.83 + s * 5)) * ruhe;
     nick += 0.025 * Math.sin(zeit * 0.47 + s * 7) * ruhe + (f.redet ? 0.045 * Math.sin(zeit * 3.3 + s) * (0.5 + 0.5 * Math.sin(zeit * 0.9 + s * 3)) : 0);
   }
-  if (n.abstand < 9 && !n.istFern) schaue(n, gier - n.gier, nick - n.nick, zeit, !!p);
+  if (f.lacht !== undefined) { const h = Math.min(1, f.lacht * 2) * (0.6 + wuerfel(n.takt0, 1.3) * 0.6); nick += h * 0.2; tmpE.set(h * (0.05 + 0.028 * Math.sin(zeit * 27 + n.takt0)), 0, 0); dreheImModell(n.b.spine_02, n.modell, q1.setFromEuler(tmpE)); }
+  if (n.abstand < 9 && !n.istFern) { schaue(n, gier - n.gier, nick - n.nick, zeit, !!p); mimik(f, n, dt * selten, zeit, !!p && !insHeft); }
   const nach = Math.min(1, dt * selten * 5); n.gier += (gier - n.gier) * nach; n.nick += (nick - n.nick) * nach;
   if (Math.abs(n.gier) > 0.004 || Math.abs(n.nick) > 0.004) {
     q1.setFromAxisAngle(Y, n.gier * 0.2).multiply(q2.setFromAxisAngle(X, -n.nick * 0.15)); dreheImModell(n.b.spine_03, n.modell, q1);
@@ -1157,6 +1211,48 @@ function armZu(n: Neu, e: '_l' | '_r', p: THREE.Vector3, d: THREE.Vector3, ziel:
   const von = new THREE.Matrix4().makeBasis(dA, pA, new THREE.Vector3().crossVectors(dA, pA)), nach = new THREE.Matrix4().makeBasis(d, p, new THREE.Vector3().crossVectors(d, p));
   dreheWelt(ha, QC, q1.setFromRotationMatrix(nach.multiply(von.transpose())));
   [ob, un, ha].forEach((bn, i) => { const zq = bn.quaternion.clone(); bn.quaternion.copy(alt3[i]).slerp(zq, m); });
+}
+
+// ---------------------------------------------------------------- Trinkflasche in der linken Hand
+let flaschenForm: THREE.BufferGeometry | null = null; const flaschenFarbe: THREE.Material[] = [];
+function baueFlasche(n: Neu): THREE.Mesh {
+  flaschenForm ??= new THREE.LatheGeometry([[0, -0.095], [0.029, -0.095], [0.032, -0.09], [0.032, 0.045], [0.029, 0.06], [0.017, 0.078], [0.015, 0.082], [0.015, 0.098], [0.0165, 0.099], [0.0165, 0.108], [0, 0.108]].map(([x, y]) => new THREE.Vector2(x, y)), 18);
+  if (!flaschenFarbe.length) for (const c of [0x2f6f8f, 0x9a3b32, 0x4d7a4a, 0x8d9396, 0x2b2f36]) flaschenFarbe.push(belege(new THREE.MeshLambertMaterial({ color: c }), { art: 'beide', stoff: null }));
+  const netz = new THREE.Mesh(flaschenForm, flaschenFarbe[Math.floor(wuerfel(n.takt0, 4.4) * flaschenFarbe.length)]); netz.castShadow = true; netz.matrixAutoUpdate = false; netz.scale.setScalar(1); return netz;
+}
+const FL = new THREE.Vector3(), FD = new THREE.Vector3(), FP = new THREE.Vector3(), FA = new THREE.Vector3();
+function halteFlasche(f: Figur, n: Neu) {
+  const s = n.flasche!, ha = n.b.hand_l, mi = n.b.middle_01_l, ze = n.b.index_01_l, kl = n.b.pinky_01_l; if (!ha || !mi || !ze || !kl) return;
+  if (!s.netz.parent) f.gruppe.add(s.netz);
+  f.gruppe.updateMatrixWorld(true);
+  const r = f.gruppe.rotation.y, F = new THREE.Vector3(-Math.sin(r), 0, -Math.cos(r)), R = new THREE.Vector3(Math.cos(r), 0, -Math.sin(r)), g = f.gruppe.scale.y;
+  const zug = s.zug < 0 ? 0 : THREE.MathUtils.smoothstep(s.zug, 0.25, 1.15) * (1 - THREE.MathUtils.smoothstep(s.zug, 3.05, 3.9)); // 0 vor dem Bauch, 1 am Mund
+  const m = f.redet ? 0.75 : 1, hals = FA.copy(Y).addScaledVector(F, 0.12 - zug * 1.05).addScaledVector(Y, zug * -0.75).normalize(); // Richtung zum Flaschenhals
+  const kopf = n.b.Head, mund = new THREE.Vector3(0, 0, 0); if (n.mund) n.mund.parent!.getWorldPosition(mund); else kopf.getWorldPosition(mund).addScaledVector(Y, 0.05); mund.addScaledVector(F, 0.036 * g + 0.004);
+  const mitte = new THREE.Vector3().copy(f.gruppe.position).addScaledVector(R, -0.13).addScaledVector(F, 0.27); mitte.y = f.gruppe.position.y + n.k.info.auge * g * 0.655;
+  const amMund = mund.clone().addScaledVector(hals, -0.108);
+  mitte.lerp(amMund, zug); if (zug > 0 && zug < 1) mitte.addScaledVector(F, 0.07 * Math.sin(zug * Math.PI));
+  const flaeche = FP.copy(R).addScaledVector(F, -0.25), finger = FD.copy(F).addScaledVector(R, 0.35); // Handfläche nach innen, Finger nach vorn um die Flasche
+  flaeche.addScaledVector(hals, -flaeche.dot(hals)).normalize(); finger.addScaledVector(hals, -finger.dot(hals)).addScaledVector(flaeche, -finger.dot(flaeche)).normalize();
+  A.setFromMatrixPosition(ha.matrixWorld); B.setFromMatrixPosition(mi.matrixWorld); const lang = A.distanceTo(B);
+  FL.copy(mitte).addScaledVector(hals, -0.015).addScaledVector(flaeche, -0.047).addScaledVector(finger, -lang * 0.85);
+  armZu(n, '_l', flaeche.clone(), finger.clone(), FL, new THREE.Vector3().copy(R).multiplyScalar(-0.55).addScaledVector(Y, -1).addScaledVector(F, -0.1), m);
+  greife(n, '_l', m);
+  // Die Flasche sitzt in der Hand, wo diese wirklich ist
+  ha.updateWorldMatrix(true, true); A.setFromMatrixPosition(ha.matrixWorld); B.setFromMatrixPosition(mi.matrixWorld); const d = B.clone().sub(A).normalize(), z1 = new THREE.Vector3().setFromMatrixPosition(ze.matrixWorld), k1 = new THREE.Vector3().setFromMatrixPosition(kl.matrixWorld);
+  const quer = z1.clone().sub(k1); quer.addScaledVector(d, -quer.dot(d)).normalize(); const p = new THREE.Vector3().crossVectors(d, quer); if (p.dot(flaeche) < 0) p.negate();
+  const ort = A.clone().addScaledVector(d, lang * 0.85).addScaledVector(p, 0.047).addScaledVector(quer, 0.015);
+  s.netz.matrix.copy(f.gruppe.matrixWorld).invert().multiply(new THREE.Matrix4().compose(ort, q1.setFromUnitVectors(Y, quer), tmpV.set(1, 1, 1))); s.netz.matrixWorldNeedsUpdate = true;
+}
+/** Schließt die Finger um etwas Rundes: jedes Glied um die Querachse der Hand, von der Bindehaltung aus, damit sich nichts summiert. */
+function greife(n: Neu, e: '_l' | '_r', m: number) {
+  const ha = n.b['hand' + e], ze = n.b['index_01' + e], kl = n.b['pinky_01' + e], mi = n.b['middle_01' + e]; if (!ha || !ze || !kl || !mi) return;
+  const B0 = n.k.bind, hq = new THREE.Quaternion();
+  for (const fi of ['index', 'middle', 'ring', 'pinky']) for (const [gl, w] of [['01', 0.75], ['02', 0.95], ['03', 0.6]] as const) {
+    const bn = n.b[`${fi}_${gl}${e}`]; if (!bn) continue;
+    // In der Bindehaltung zeigt die Handfläche nach unten: Querachse = Blickrichtung der Figur
+    hq.setFromAxisAngle(Z, e === '_l' ? -w : w); q2.copy(B0[bn.parent!.name]).invert().multiply(hq).multiply(B0[bn.name]); bn.quaternion.slerp(q2, m);
+  }
 }
 
 // ---------------------------------------------------------------- Sitzen: jede Person anders, alle paar Sekunden etwas Neues

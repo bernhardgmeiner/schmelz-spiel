@@ -52,3 +52,13 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Gelenke, die nachschwingen (Zopf, Rucksack), vor dem Zusammenfügen der Netze einbauen, sonst fehlen die Gewichte in der Fassung mit Rucksack.
 - Während Prüfungen am Entwicklungsserver laufen, keine Quelldatei ändern: Die Seite lädt mitten im Test neu.
 - Türkises Glas über dem Eingang ist Absicht (Foto).
+
+## Sitzen, Mimik, Hände (3.8)
+- Der Mischer schreibt Knochen mit ruhiger Spur nicht jedes Bild neu. Wer danach dreht, summiert: Grundhaltung und letztes Ergebnis merken (`vonGrund`).
+- `smoothstep` mit vertauschten Grenzen kehrt nichts um. `1 - smoothstep(...)` schreiben.
+- Gewichte sind ganze Zahlen von 0 bis 255. Fehlt in der Summe eins, rutscht der Punkt um 6 mm (Riss in der Unterlippe). `ganzeSumme` nach jedem Umverteilen.
+- Neue Gelenke am Kopf (Mundwinkel, Brauen) auch in `kopfform` als Kopf zählen, sonst passen die Gesichter nicht mehr zu den Augen.
+- Luftwiderstand gegen die Geschwindigkeit der Aufhängung rechnen, sonst weht Haar schon beim Gehen waagrecht.
+- Neue Tische über `tisch()` bauen: Nur dann wissen Sitzende, wo die Platte ist.
+- Ein `//` in einer Shaderzeile verschluckt den Rest der Zeile, und das Haus ist schwarz.
+- Leute erscheinen nur zur Pause: im Test `spiel.takt.fest = true; spiel.takt.phase = 'pause'`.

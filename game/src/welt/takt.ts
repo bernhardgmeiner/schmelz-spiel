@@ -8,7 +8,7 @@ import { stunde, jahreszeit } from '../kern/stand';
 import { laut, setzeBetrieb, setzeStimmen, fremderSchritt, type Stimme } from '../kern/ton';
 import { CHARAKTERE, FUNDE, PLAETZE, PUNKTE } from '../spiel/orte';
 import { pseudoZufall } from './bauer';
-import { baueFigur, bewege, FRISUREN, HAAR, HAUT, haltung, HOSE, JACKE, rede, schritte, SITZ, sitze, winke, zeige, type Figur, type Wurf } from './figur2';
+import { baueFigur, bewege, FRISUREN, HAAR, HAUT, haltung, HOSE, JACKE, lache, rede, schritte, SITZ, sitze, winke, zeige, type Figur, type Wurf } from './figur2';
 import { BODEN, GALERIE, GRUBE, imHaus, OG2 } from './masse';
 import { STELLEN } from './stellen';
 
@@ -209,7 +209,7 @@ export class Takt {
   private setze(s: Statist, p: Platz) {
     s.platz = p; p.wer = s; s.gang = null; s.frisch = 45; s.f.blick = undefined; rede(s.f, false); if (p.tun === 'lehrt') p.gruppe.uhr = 0.6;
     s.f.gruppe.position.set(p.x, p.sitz ? p.y + p.sitz - SITZ : p.y, p.z); s.f.gruppe.rotation.y = p.n;
-    haltung(s.f, p.sitz || p.tun === 'ball' || p.tun === 'lehrt' ? 'stehen' : (['arme', 'stehen', 'handy'] as const)[(p.rang + s.nr) % 3]);
+    haltung(s.f, p.sitz || p.tun === 'ball' || p.tun === 'lehrt' ? 'stehen' : (['arme', 'stehen', 'handy', 'flasche', 'stehen'] as const)[(p.rang * 2 + s.nr) % 5]);
   }
   private raeume(s: Statist) {
     if (s.platz) s.platz.wer = null; s.platz = null; s.gang = null; s.f.wurf = undefined; rede(s.f, false);
@@ -227,7 +227,9 @@ export class Takt {
     if (g.plaetze[g.redner]?.wer) rede(g.plaetze[g.redner].wer!.f, false);
     if (n < 2) { g.redner = -1; return; }
     do g.redner = (g.redner + 1 + Math.floor(Math.random() * g.plaetze.length)) % g.plaetze.length; while (!this.da(g.plaetze[g.redner]));
-    const s = g.plaetze[g.redner].wer!; if (s.f.blick !== null) rede(s.f, true);
+    const s = g.plaetze[g.redner].wer!;
+    if (Math.random() < 0.24) { g.uhr = 2.2 + Math.random(); for (const p of g.plaetze) if (this.da(p) && Math.random() < 0.85) lache(p.wer!.f, 1.2 + Math.random() * 1.3); return; } // ein Witz: Die Runde lacht
+    if (s.f.blick !== null) rede(s.f, true);
   }
   private kopf(p: Platz, aus: THREE.Vector3) { return aus.set(p.x, p.y + (p.sitz ? p.sitz + 0.72 : KOPF), p.z); }
   /** Wohin geschaut wird. Spricht die Spieler:in jemanden an, setzt Kleinigkeiten den Blick; das bleibt dann so lange stehen. */

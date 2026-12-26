@@ -21,7 +21,7 @@ export class Flucht {
   }
   p(s: number, t = 0): P2 { return [this.a[0] + this.tx * s + this.nx * t, this.a[1] + this.tz * s + this.nz * t]; }
   box(s: number, y: number, t: number, br: number, h: number, tief: number, f: number, o: BauOpt = deko) { const [x, z] = this.p(s, t); this.b.box(x, y, z, br, h, tief, f, { ...o, drehung: this.dreh + (o.drehung ?? 0) }); }
-  sperre(s0: number, s1: number, y0: number, y1: number, t = 0, tief = 0.2) { const [x, z] = this.p((s0 + s1) / 2, t); this.b.kollision(x, (y0 + y1) / 2, z, s1 - s0, y1 - y0, tief, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), this.dreh)); }
+  sperre(s0: number, s1: number, y0: number, y1: number, t = 0, tief = 0.2, moebel = false) { const [x, z] = this.p((s0 + s1) / 2, t); this.b.kollision(x, (y0 + y1) / 2, z, s1 - s0, y1 - y0, tief, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), this.dreh), moebel); }
 }
 
 /** Mitte, Breite, Oberkante, Unterkante der Öffnung */

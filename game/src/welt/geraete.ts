@@ -226,3 +226,13 @@ export function kuehlschrank(b: Bauer, x: number, y: number, z: number, dreh: nu
   const W = 0xe9eae7, d = new Ding().teil(quader(0.6, 0.06, 0.54), 0x33373b, [0, 0.03, -0.02]).teil(kasten(0.62, 1.8, 0.56, 0.012), W, [0, 0.05, -0.03]).teil(quader(0.6, 1.76, 0.012), 0x5b6064, [0, 0.95, 0.256]).teil(kasten(0.62, 1.12, 0.05, 0.012), W, [0, 0.73, 0.286]).teil(kasten(0.62, 0.65, 0.05, 0.012), W, [0, 0.065, 0.286]); for (const [y0, h] of [[0.8, 0.42], [0.42, 0.24]]) d.rohr([-0.255, y0, 0.345], [-0.255, y0 + h, 0.345], 0.009, 0xa3aaae, 14).rohr([-0.255, y0 + 0.03, 0.3], [-0.255, y0 + 0.03, 0.345], 0.007, 0xa3aaae, 10).rohr([-0.255, y0 + h - 0.03, 0.3], [-0.255, y0 + h - 0.03, 0.345], 0.007, 0xa3aaae, 10);
   d.teil(quader(0.09, 0.018, 0.002), 0x8d9599, [0, 1.79, 0.312]); [[-0.02, 1.52, 0.1, 0.14, 0xf6f2df], [0.12, 1.44, 0.13, 0.09, 0xdfe9f0], [0.03, 1.29, 0.15, 0.1, 0xf3d9a8], [0.17, 1.24, 0.08, 0.11, 0xf0c6cf]].forEach(([a, h, br, ho, f], i) => { d.teil(quader(br, ho, 0.0015), f, [a, h, 0.3125 + i * 0.0006], [0, 0, (i - 1.5) * 0.07]).teil(new THREE.CylinderGeometry(0.011, 0.011, 0.007, 18), [0xc23a30, 0x2f6fae, 0x3f8f6a, 0xe0a92f][i], [a, h + ho * 0.38, 0.317], [Math.PI / 2, 0, 0]); }); setze(b, d.fertig(), x, y, z, dreh); b.kollision(x, y + 0.93, z, 0.65, 1.86, 0.62, undefined, true);
 }
+
+/** Mast der Kugellaterne: Fußplatte mit Schrauben, Türchen, Muffe, Kragen und flacher Hut. Die Kugel (Mitte 3,8 m) kommt aus umgebung.ts */
+export function laternenmast(b: Bauer, x: number, z: number, dreh = 0) {
+  setze(b, einmal('laterne', () => {
+    const F = 0x3a4a56, d = new Ding().dreh([[0.17, 0], [0.17, 0.02], [0.095, 0.035], [0.088, 0.09], [0.082, 0.95], [0.092, 0.97], [0.092, 1.02], [0.062, 1.06], [0.046, 3.5], [0.062, 3.52], [0.062, 3.57], [0.1, 3.6], [0.115, 3.64], [0.1, 3.665], [0, 3.665]], F, [0, 0, 0], 20);
+    for (let i = 0; i < 4; i++) { const w = i * 1.571 + 0.785; d.teil(new THREE.CylinderGeometry(0.014, 0.014, 0.025, 6), 0x8b9499, [Math.cos(w) * 0.138, 0.034, Math.sin(w) * 0.138]); } d.teil(quader(0.075, 0.3, 0.012), 0x33424d, [0, 0.62, 0.08]).teil(new THREE.CylinderGeometry(0.009, 0.009, 0.012, 8), 0x9aa3a8, [0, 0.72, 0.088], [Math.PI / 2, 0, 0]);
+    for (let i = 0; i < 3; i++) { const w = i * 2.094; d.rohr([Math.cos(w) * 0.095, 3.65, Math.sin(w) * 0.095], [Math.cos(w) * 0.212, 3.83, Math.sin(w) * 0.212], 0.006, F, 6).rohr([Math.cos(w) * 0.212, 3.83, Math.sin(w) * 0.212], [Math.cos(w) * 0.17, 3.965, Math.sin(w) * 0.17], 0.006, F, 6); }
+    return d.dreh([[0, 3.955], [0.27, 3.95], [0.285, 3.958], [0.28, 3.975], [0.12, 4.03], [0.03, 4.045], [0.025, 4.075], [0, 4.08]], F, [0, 0, 0], 28);
+  }), x, 0, z, dreh); b.kollisionRund(x, 0, z, 0.1, 3.7);
+}

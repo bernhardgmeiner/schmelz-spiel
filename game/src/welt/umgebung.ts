@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Bauer, bildflaeche, NICHT_DRAUF, pseudoZufall, schild, SCHRIFT, type BauOpt } from './bauer';
-import { geraetehuette, glashaus, kompost, lattenzaun, regentonne, TISCHHOEHE, wartehaus } from './geraete';
+import { geraetehuette, glashaus, kompost, laternenmast, lattenzaun, regentonne, TISCHHOEHE, wartehaus } from './geraete';
 import { Baeume, Gras, type Baum } from './baeume';
 import { bodenPhysik, Lagen, wiese } from './boden';
 import { bienenstock, fahrrad, mistkuebel, seerosen, stein, teichwasser, vogelscheuche } from './dinge';
@@ -374,16 +374,16 @@ function huegel(gruppe: THREE.Group, winter: boolean) {
 
 function laternen(b: Bauer, himmel: Himmel) {
   const kugeln: [number, number, number][] = [];
-  for (const [x, z] of [[-5.6, -11], [5.6, -11], [14.6, -10], [-14.6, -10], [5.6, -20.5], [44, 24], [44, 48], [-15, 88.4], [15, 111]]) merke('laterne', x, 0, z, 1.3);
-  const hell: number[] = [], l = (x: number, z: number, staerke = 1) => { b.zylinder(x, 0, z, 0.05, 0.09, 3.7, 0x3a4a56, { kollision: true, seiten: 8 }); b.zylinder(x, 3.95, z, 0.26, 0.2, 0.07, 0x3a4a56); kugeln.push([x, 3.8, z]); hell.push(staerke); };
-  for (const s of [-1, 1]) { l(s * 5.6, -11); l(s * 14.6, -10); l(s * 5.6, -20.5); }
+  for (const [x, z] of [[-5.6, -11], [5.6, -11], [13.4, -10], [-13.4, -10], [5.6, -20.5], [44, 24], [44, 48], [-15, 88.4], [15, 111]]) merke('laterne', x, 0, z, 1.3);
+  const hell: number[] = [], l = (x: number, z: number, staerke = 1) => { laternenmast(b, x, z, x * 0.7 + z); kugeln.push([x, 3.8, z]); hell.push(staerke); };
+  for (const s of [-1, 1]) { l(s * 5.6, -11); l(s * 13.4, -10); l(s * 5.6, -20.5); }
   for (let x = -120; x <= 130; x += 25) if (Math.abs(x) > 10) l(x, -21.2);
   for (let z = 0; z < 120; z += 24) { l(44, z); if (z < 80) l(-45.6, z); }
   for (const x of [-15, 15]) { l(x, 88.4); l(x, 111); }
   for (const z of [13, 49.4]) { l(-61.8, z, 1.5); l(-99.9, z, 1.5); } // Sportplatz: wenige Laternen für eine große Fläche, darum reichen sie weiter (Stärke über 1,2, siehe laternen() in stoffe.ts)
   const mat = new THREE.MeshLambertMaterial({ color: 0xfff6e0, emissive: 0xffd98a, emissiveIntensity: 0 });
   himmel.leuchtend.push({ mat, staerke: 1.6 });
-  const inst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.19, 10, 8), mat, kugeln.length);
+  const inst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.19, 22, 14), mat, kugeln.length);
   kugeln.forEach(([x, y, z], i) => LAMPEN.push(new THREE.Vector4(x, y, z, hell[i])));
   for (const x of [-2.5, 2.5]) LAMPEN.push(new THREE.Vector4(x, 3, -1.8, 0.8)); // Licht aus der Eingangshalle
   LAMPEN.push(new THREE.Vector4(0, 2.9, 85.5, 0.8), new THREE.Vector4(-4, 11.2, 14.5, 0.2), new THREE.Vector4(4, 11.2, 14.5, 0.2));

@@ -169,5 +169,8 @@ export function blumen(b: Bauer, x: number, y: number, z: number, br: number, t:
 /** Geschnittene Hecke am Eingang, dicht belaubt */
 export function hecke(b: Bauer, x: number, z: number, br: number, h: number, t: number, winter = false) {
   b.kollision(x, NICHT_DRAUF / 2, z, br, NICHT_DRAUF, t, undefined, true);
+  // Beet aus Erde mit Randsteinen, aus dem die Hecke wächst
+  const B = br + 0.36, T = t + 0.36, st: BauOpt = { kollision: false, stoff: 'beton', rund: 0.012 }; b.box(x, 0, z, B, 0.045, T, winter ? 0xe4e9ee : 0x4a3626, { kollision: false, stoff: winter ? 'schnee' : 'erde' });
+  for (const s of [-1, 1]) { const n = Math.round(B); for (let i = 0; i < n; i++) b.box(x - B / 2 + ((i + 0.5) * B) / n, 0, z + s * (T / 2 + 0.04), B / n - 0.012, 0.09, 0.08, [0xb3aea3, 0xaca79c, 0xb9b4a9][i % 3], st); b.box(x + s * (B / 2 + 0.04), 0, z, 0.08, 0.09, T + 0.16, 0xafaa9f, st); }
   heckenzug(b, [x - br / 2, z], [x + br / 2, z], h, t, { laub: 420, schritt: 0.14, winter, gruen: 0x3d5034 });
 }

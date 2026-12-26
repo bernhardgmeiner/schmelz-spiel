@@ -81,6 +81,8 @@ export class Spieler {
   private ohneBlick = 9;
   private seiteAkt = 0;
   private hebung = 0;
+  /** Um so viel schaut die Kamera flacher, damit sie unter einem Türsturz mit durchkommt */
+  private senkung = 0;
   private gedraenge = 0;
   private amTouch = false;
   /** Was der Kamera die Sicht nimmt: Wände, Böden und Möbel, die neben der Figur bis über Schulterhöhe reichen (Regale, Kästen, Spinde). Tische und Sessel nicht. Im Freien auch nichts Schmales: Stämme, Laternen und Pfosten werden stattdessen durchsichtig (welt/sicht.ts). */
@@ -462,6 +464,13 @@ export class Spieler {
       ax = nx * Math.min(l, 1) * 1.6 * dt; az = nz * Math.min(l, 1) * 1.6 * dt;
     }
 
+    // Hängt die Kapsel nur mit dem Rand auf einer Kante (Bank, Stufe), schwebt die Figur daneben: im Stehen rutscht sie von der Kante hinunter
+    let rutscht = false;
+    if (s <= 0.01 && this.amBoden && this.fallen <= 0 && !this.aktion && !this.pose && !ax && !az) {
+      const fuss = p.y - HALBE_HOEHE - RADIUS, tiefe = (dx: number, dz: number) => { const h = this.physik.castRay(new RAPIER.Ray({ x: p.x + dx, y: p.y, z: p.z + dz }, { x: 0, y: -1, z: 0 }), HALBE_HOEHE + RADIUS + 0.6, true, undefined, undefined, this.form, this.koerper); return h ? h.timeOfImpact - HALBE_HOEHE - RADIUS : 0.6; };
+      if (tiefe(0, 0) > 0.13 && fuss > -1) { let kx = 0, kz = 0; for (let i = 0; i < 8; i++) { const w = i * Math.PI / 4, c = Math.cos(w), q = Math.sin(w); if (tiefe(c * 0.35, q * 0.35) < 0.09) { kx += c; kz += q; } } const l = Math.hypot(kx, kz); if (l > 0.3) { rutscht = true; ax = (-kx / l) * 1.6 * dt; az = (-kz / l) * 1.6 * dt; } }
+    }
+
     // Bus im Weg: Die Figur wird an seiner Seite hinausgeschoben
     const raus = p.y < 3 ? hinaus(p.x, p.z, RADIUS) : null;
     if (raus) { const l = Math.hypot(raus[0], raus[1]) || 1, nx = raus[0] / l, nz = raus[1] / l, rein = t.x * nx + t.z * nz; if (rein < 0) { t.x -= nx * rein; t.z -= nz * rein; } ax += nx * Math.min(l, 5 * dt); az += nz * Math.min(l, 5 * dt); }
@@ -470,7 +479,7 @@ export class Spieler {
     // (auf der Treppe blieb nur ein Viertel). Bergauf etwas langsamer, bergab kaum.
     // Am Boden kein Druck nach unten: der hielt die Figur an den Sitzstufen der Atriumgrube fest (Stufen steigen ging nur im Lauf).
     // Das Einrasten am Boden hält sie auch so unten.
-    let mx = t.x * dt, mz = t.z * dt, my = this.amBoden && this.fallen <= 0 ? -0.002 : this.fallen * dt;
+    let mx = t.x * dt, mz = t.z * dt, my = rutscht ? -1.8 * dt : this.amBoden && this.fallen <= 0 ? -0.002 : this.fallen * dt;
     this.hang = 0; let unten = -Infinity;
     if (this.amBoden && this.fallen <= 0) {
       const s = this.strahl; s.origin.x = p.x; s.origin.y = p.y; s.origin.z = p.z;
@@ -558,31 +567,46 @@ export class Spieler {
     const re = new THREE.Vector3(Math.cos(this.gierwinkel), 0, -Math.sin(this.gierwinkel));
     {
       // Schulterblick, Figur steht links der Mitte; an Wänden rückt die Kamera zur Mitte
-      const hs = this.physik.castRay(new RAPIER.Ray(bp, re), FREI.schulter + 0.3, true, undefined, undefined, this.form, this.koerper, this.verdeckt);
-      const soll = this.amTouch ? 0 : hs ? Math.max(0, hs.timeOfImpact - 0.3) : FREI.schulter; // am Touchgerät steht die Figur in der Mitte, frei zwischen Joystick und Knöpfen
-      this.seiteAkt = THREE.MathUtils.lerp(this.seiteAkt, soll, 1 - Math.exp(-dt * 6));
+      // Mit der Kamerakugel statt einem Strahl, auch ein Stück voraus: So steht der Drehpunkt nie im Türstock
+      const platz = (von: THREE.Vector3) => this.physik.castShape(von, DREH0, re, this.kugel, 0, FREI.schulter + 0.1, true, undefined, undefined, this.form, this.koerper, this.verdeckt)?.time_of_impact ?? 9;
+      const jetzt = platz(bp), gleich = this.geschwindigkeit > 0.5 ? platz(VORAUS.copy(bp).addScaledVector(this.tempo, 0.22).setY(bp.y)) : 9;
+      const soll = this.amTouch ? 0 : THREE.MathUtils.clamp(Math.min(jetzt, gleich) - 0.1, 0, FREI.schulter); // am Touchgerät steht die Figur in der Mitte, frei zwischen Joystick und Knöpfen
+      this.seiteAkt = Math.min(THREE.MathUtils.lerp(this.seiteAkt, soll, 1 - Math.exp(-dt * (soll < this.seiteAkt ? 12 : 4))), Math.max(0, jetzt - 0.02));
       bp.addScaledVector(re, this.seiteAkt);
     }
     const r = new THREE.Vector3(Math.sin(this.gierwinkel) * Math.cos(this.neigung), Math.sin(this.neigung), Math.cos(this.gierwinkel) * Math.cos(this.neigung));
     let wunsch = this.innen ? Math.min(this.abstand, FREI.abstandInnen) : Math.max(1.8, this.abstand - 0.8);
+    // Türsturz: Ist der Weg zur Kamera oben zu, weiter unten aber frei, senkt sie sich und geht mit durch. Der Blick voraus lässt sie damit beginnen, bevor die Figur in der Tür steht.
+    const richte = (n: number) => r.set(Math.sin(this.gierwinkel) * Math.cos(n), Math.sin(n), Math.cos(this.gierwinkel) * Math.cos(n));
+    const frei = (von: THREE.Vector3, n: number) => this.physik.castShape(von, DREH0, richte(n), this.kugel, 0, wunsch, true, undefined, undefined, this.form, this.koerper, this.verdeckt)?.time_of_impact ?? wunsch;
+    let senke = 0;
+    if (this.innen || g.position.z > -3) for (const t of [0, 0.3]) {
+      if (t && this.geschwindigkeit < 0.5) break;
+      const von = VORAUS.copy(bp).addScaledVector(this.tempo, t); von.y = bp.y; const d0 = frei(von, this.neigung); if (d0 > wunsch - 0.15) continue;
+      let bestes = d0 + 0.5; for (let n = this.neigung - 0.09; n > -0.08; n -= 0.09) { const d = frei(von, n); if (d > bestes) { bestes = d + 0.1; senke = Math.max(senke, this.neigung - n + 0.02); } if (d >= wunsch - 0.02) break; }
+    }
+    this.senkung += (senke - this.senkung) * (1 - Math.exp(-dt * (senke > this.senkung ? 11 : 2.2)));
+    const flach = this.neigung - this.senkung; richte(flach);
     // Eng (Rücken zur Wand): Die Kamera steigt über die Figur und schaut hinunter, statt in sie hineinzufahren
     const enge = this.physik.castShape(bp, DREH0, r, this.kugel, 0, 1.8, true, undefined, undefined, this.form, this.koerper, this.verdeckt);
     const eng = enge ? THREE.MathUtils.clamp((1.7 - enge.time_of_impact) / 0.9, 0, 1) : 0;
     this.hebung += (eng - this.hebung) * (1 - Math.exp(-dt * (eng > this.hebung ? 7 : 2.5)));
-    const neigung = THREE.MathUtils.lerp(this.neigung, Math.max(this.neigung, 1.25), this.hebung);
+    const neigung = THREE.MathUtils.lerp(flach, Math.max(this.neigung, 1.25), this.hebung);
     if (this.hebung > 0.002) r.set(Math.sin(this.gierwinkel) * Math.cos(neigung), Math.sin(neigung), Math.cos(this.gierwinkel) * Math.cos(neigung));
     // In den oberen Stockwerken bleibt die Kamera unter der Decke
     if (this.innen && g.position.y > GALERIE - 0.8 && r.y > 0.05) wunsch = Math.min(wunsch, Math.max(0.6, (g.position.y + 3.2 - bp.y) / r.y));
     // Hart: Eine kleine Kugel fährt vom Kopf zur Kamera. Was sie aufhält, hält auch die Kamera auf, sofort.
-    let hart = wunsch;
+    let hart = 99; // ohne Hindernis darf der Abstand in Ruhe nachziehen, etwa beim Hereinkommen
     const kh = this.physik.castShape(bp, DREH0, r, this.kugel, 0, wunsch, true, undefined, undefined, this.form, this.koerper, this.verdeckt);
     if (kh) {
       hart = kh.time_of_impact;
       if (hart < 0.05) { const sh = this.physik.castRay(new RAPIER.Ray(bp, r), wunsch + 0.3, true, undefined, undefined, this.form, this.koerper, this.verdeckt); hart = sh ? sh.timeOfImpact - 0.25 : wunsch; }
       hart = Math.max(0.5, hart);
+      // Senkt sie sich gerade erst, zählt schon der freie Weg darunter
+      if (senke > this.senkung + 0.01 && this.hebung < 0.3) { hart = Math.max(hart, frei(bp, this.neigung - senke)); richte(neigung); }
     }
     // Weich: Fühler links, rechts und unterhalb sehen die Wand kommen, die Kamera weicht ihr vorher aus statt zu springen
-    let weich = hart;
+    let weich = Math.min(hart, wunsch);
     for (const [gier, neig, mass] of FUEHLER) {
       const w = this.gierwinkel + gier, ng = neigung + neig, d = { x: Math.sin(w) * Math.cos(ng), y: Math.sin(ng), z: Math.cos(w) * Math.cos(ng) };
       const fh = this.physik.castRay(new RAPIER.Ray(bp, d), wunsch, true, undefined, undefined, this.form, this.koerper, this.verdeckt);
@@ -602,6 +626,8 @@ export class Spieler {
     bp.addScaledVector(re, -this.seiteAkt);
   }
 }
+
+const VORAUS = new THREE.Vector3();
 
 /** Augenhöhe der Kamera bei Haltungen am Boden */
 const POSENHOEHE: Record<string, number> = { hinlegen: 0.75, schlafen: 0.75, bodensitz: 0.95, liegestuetz: 0.85, situps: 0.75, knien: 1.15, handstand: 1.1 };

@@ -74,7 +74,12 @@ function wand(b: Bauer, w: Wand, art: Art, nr: number, seite: number) {
   if (tor) { sockel(w, 0, tor.s0); sockel(w, tor.s1, L); tafel(0, tor.s0, 0, TOR_H); tafel(tor.s1, L, 0, TOR_H); } else sockel(w, ab, L);
   attika(w, L, H);
   if (art === 'giebel') {
-    tafel(0, L, 0, H, CREME, [H - 0.1, 0]); const n = Math.max(1, Math.round(L / 2.4)); for (let i = 1; i < n; i++) fuge((i * L) / n, 0.34, H); for (const y of [4.2, 8.2, 12.2]) lage(0, L, y);
+    // Betonfertigteile: jede Tafel hat ihren eigenen Ton, unter den Fugen läuft Wasser ab
+    const n = Math.max(1, Math.round(L / 2.4)), reihen = [0, 4.2, 8.2, 12.2, H], ton = pseudoZufall(nr * 7 + (seite > 0 ? 1 : 40)); for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) tafel((i * L) / n, ((i + 1) * L) / n, reihen[k], reihen[k + 1], new THREE.Color(CREME).multiplyScalar(0.945 + ton() * 0.075).getHex(), k === 3 ? [H - 0.1, 0] : [reihen[k + 1] - 0.02, 0]);
+    // Blitzableiter mit Haltern, zwei Lüftungsgitter
+    w.stab(L - 0.35, 0.1, 0.05, L - 0.35, H + 0.25, 0.05, 0.012, 0x8d9599); w.stab(L - 0.35, 0.34, 0.05, L - 0.35, 2.1, 0.05, 0.035, 0x6d757a); for (let y = 0.9; y < H; y += 1.2) w.box(L - 0.35, y, 0.02, 0.05, 0.025, 0.05, 0x7c858a, { stoff: 'metall', verlauf: false });
+    if (L > 5) for (const s of [0.9, 1.5]) { w.box(s, 0.62, 0.005, 0.42, 0.26, 0.02, 0xa8afb2, { stoff: 'metall', verlauf: false }); for (let k = 0; k < 6; k++) w.box(s, 0.65 + k * 0.036, 0.018, 0.37, 0.022, 0.012, 0x7c8488, { stoff: 'metall', verlauf: false, kippX: 0.5 * w.aussen }); }
+    for (let i = 1; i < n; i++) fuge((i * L) / n, 0.34, H); for (const y of [4.2, 8.2, 12.2]) lage(0, L, y);
     return;
   }
   const feld = (s0: number, s1: number, klein: boolean, nurOben: boolean) => {

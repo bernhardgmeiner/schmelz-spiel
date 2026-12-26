@@ -140,3 +140,9 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - `welt/geraete.ts` baut Buffet, Kassa, Kaffeemaschine, Kopierer, Wuzzler, Schlagzeug, Skelett, Spinde, Kühlschrank, Glashaus, Gerätehütte, Kompost, Lattenzaun und Wartehaus. Gleiche Dinge entstehen nur einmal (`einmal`).
 - Drehkörper (`dreh`): Die Punkte müssen unten beginnen und außen hinauf nach innen laufen. Umgekehrt sieht man durch die Fläche hindurch (Trommelfelle, Becken).
 - Glas im Haus braucht dunkle Eckfarben, sonst spiegelt es den hellen Himmel und Gebäck dahinter wird violett.
+
+## Kamera in Türen, Kanten (3.21)
+- Vor einem Türsturz senkt sich die Kamera (`senkung` in `spieler.ts`) und geht mit durch. Sie schaut 0,3 s voraus, sonst beginnt sie zu spät.
+- Der seitlich versetzte Drehpunkt (Schulterblick) muss mit einer Kugel geprüft werden. Mit einem Strahl lag er im Türstock, und der Abstand fiel auf 0,5 m.
+- Eine Kapsel bleibt mit dem Rand auf Bankkanten hängen, die Figur schwebt dann daneben. Im Stillstand wird sie weggeschoben; der Tastkreis muss größer sein als die Kapsel (0,35 statt 0,27 m).
+- Prüfung: alle Kanten des Wegenetzes in beide Richtungen ablaufen, je Bild Abstand und Sichtbarkeit der Figur mitschreiben.

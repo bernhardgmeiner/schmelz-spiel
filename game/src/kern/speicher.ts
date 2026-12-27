@@ -11,7 +11,7 @@ export function gibFrei(g: THREE.BufferGeometry) {
 }
 /** Gezeichnetes Bild nach dem Hochladen vergessen. Nur für Bilder, die danach nicht mehr geändert werden */
 export function gibBildFrei<T extends THREE.Texture>(t: T): T {
-  t.onUpdate = () => { const c = t.image as HTMLCanvasElement; c.width = c.height = 0; t.onUpdate = null as unknown as () => void; };
+  t.onUpdate = () => { const c = t.image as HTMLCanvasElement | ImageBitmap; if ('close' in c) c.close(); else if (c instanceof HTMLCanvasElement) c.width = c.height = 0; t.onUpdate = null as unknown as () => void; };
   return t;
 }
 

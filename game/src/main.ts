@@ -44,6 +44,8 @@ import { aufsetzer, augenhoehe, blickZu, figurenEingesetzt, figurenVorladen, rae
 import { Winterspur } from './welt/winterspur';
 import { aufWiese } from './welt/umgebung';
 import { matrizen } from './welt/matrizen';
+import { halb, klasse, schirm, stil } from './kern/schirm';
+import { Automatik, Bildtakt, SPROSSEN } from './kern/bildtakt';
 import { abbruchErkennen, setzeLader } from './kern/speicher';
 import { programmeFertig, schattenFilter } from './welt/stoffe';
 
@@ -107,13 +109,13 @@ const MASSSTAB = TOUCH ? [1, 0.75, 0.75] : [1, 0.75, 0.7], FLAECHE_MAX = [Infini
 if (TOUCH) { STUFEN[0].px = 1.25; STUFEN[1].px = 2; STUFEN[2].px = 2.5; }
 /** Automatik: Anteil der Auflösung, passt sich laufend der Bildrate an */
 let dichte = 1;
-function setzeStufe(n: number) {
-  schonBis = performance.now() + 3000;
+function setzeStufe(n: number, detail: number = n) {
   stufe = n; setzeFigurenStufe(n); nach.stufe = n;
-  setzeDichte(1);
-  welt?.spiegelung(n > 0);
+  welt?.spiegelung(n > 0); welt?.detail(detail);
   welt?.himmel.schatten(STUFEN[n].schatten);
 }
+const takt = new Bildtakt(), automatik = new Automatik(takt, ({ sprosse, dichte: d }, neu) => { if (neu) setzeStufe(SPROSSEN[sprosse].stufe, SPROSSEN[sprosse].detail); setzeDichte(d); });
+const waehleStufe = () => automatik.waehle(stand.einst.qualitaet, stand.einst.bildrate, eingabe.touch ? 2 : 3);
 /**
  * Mit zeitlicher Glättung ändert die Automatik zuerst nur, wie groß die Szene gerechnet wird: Das Bild selbst behält seine Größe,
  * den Wechsel sieht man nicht. Reicht das nicht (unter 0,8), wird auch die Zeichenfläche in groben Schritten kleiner: Auf schwachen
@@ -127,7 +129,7 @@ function setzeDichte(d: number) {
   nach.massstab = hoch ? MASSSTAB[stufe] * Math.max(d, 0.8) : 1; nach.schaerfe = hoch ? 0.42 + (1 - nach.massstab * (px / voll)) * 0.7 : 0.28 + (1 - d) * 0.9;
   if (Math.abs(gesetztPx - px) > 1e-3) { gesetztPx = px; renderer.setPixelRatio(px); groesse(); }
 }
-let gesetztPx = -1, schonBis = 0;
+let gesetztPx = -1;
 function groesse() {
   renderer.setSize(innerWidth, innerHeight);
   kamera.aspect = innerWidth / innerHeight;
@@ -136,7 +138,6 @@ function groesse() {
   if (spieler) spieler.sichtfeld = kamera.fov;
   kamera.updateProjectionMatrix();
 }
-const wunschStufe = () => ({ auto: eingabe.touch ? 1 : 2, niedrig: 0, mittel: 1, hoch: 2 })[stand.einst.qualitaet];
 addEventListener('resize', () => { setzeDichte(dichte); groesse(); });
 
 // ---------- Zustand ----------
@@ -198,7 +199,7 @@ async function laden() {
   physik = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
   const [w, daten] = await Promise.all([
     baueWelt(szene, physik, renderer, (a) => balken(0.1 + a * 0.6), (himmel, gruppe) => {
-      setzeStufe(wunschStufe()); himmel.schatten(STUFEN[stufe].schatten); vorab = gruppe;
+      waehleStufe(); himmel.schatten(STUFEN[stufe].schatten); vorab = gruppe;
       szene.add(gruppe); nach.bereite(szene, kamera); szene.remove(gruppe);
     }),
     (async () => {
@@ -212,7 +213,7 @@ async function laden() {
   uebernimmTab();
   welt = w;
   // Programme der Welt schon jetzt anmelden: Die Grafikkarte übersetzt sie, während Figuren und Stationen entstehen
-  setzeStufe(wunschStufe()); nach.bereite(szene, kamera);
+  waehleStufe(); nach.bereite(szene, kamera);
   balken(0.8);
   let ladetext = t().bereit;
   if (quest) aufgaben = quest.aufgaben;
@@ -260,7 +261,7 @@ async function laden() {
   // Es läutet zur Pause und zur Stunde. Der Hinweis dazu kommt je einmal, danach reicht der Ton
   const gesagt = new Set<string>();
   welt.leben.takt.beiWechsel = (p) => { klang.laeuten(); if (!gesagt.has(p)) { gesagt.add(p); if (p === 'pause') meldung(t().pause, t().pauseUnter); else meldung(t().stunde, t().stundeUnter); } };
-  setzeStufe(wunschStufe());
+  waehleStufe();
   await figurenEingesetzt(6000);
   physik.step();
   welt.sichtbarkeit(kamera.position);
@@ -276,7 +277,7 @@ async function laden() {
   document.body.classList.add('geladen');
   baueStart();
   baueHud();
-  schleife();
+  requestAnimationFrame(schleife);
 }
 
 // ---------- Startbildschirm ----------
@@ -292,7 +293,7 @@ const sicht: Spielsicht = {
   neueFigur: () => spieler.neueFigur(),
   figurKamera: (an) => { figurAnsicht = an; if (gestartet) spieler.kameraFrei = an; else ersterBlick = true; }, // vom Startbild aus ohne Kamerafahrt durch die Figur
   einstellungGeaendert: (k) => {
-    if (k === 'qualitaet') setzeStufe(wunschStufe());
+    if (k === 'qualitaet' || k === 'bildrate') waehleStufe();
     if (k === 'zeit') welt!.himmel.setze();
     if (k === 'schrift' || k === 'ruhig' || k === 'kontrast' || k === 'stick') lesbarkeit();
   },
@@ -547,7 +548,7 @@ function zielAnzeige(dt: number, pos: THREE.Vector3) {
   }
   const w = $('wegweiser');
   const zeigen = !!stueck && spielBereit() && wegAn(dt) && !mini.laeuft;
-  w.classList.toggle('an', zeigen);
+  klasse(w, 'an', zeigen);
   if (!zeigen) return;
   // Der Pfeil zeigt auf die nächste Ecke am Weg (spiel/wege.ts), die Zahl nennt den ganzen Weg
   const { ort: [zx, zy, zz], amZiel, art } = stueck!;
@@ -563,11 +564,12 @@ function zielAnzeige(dt: number, pos: THREE.Vector3) {
     const f = Math.max(Math.abs(x) / rx, y > 0 ? y / ryo : y / ryu, 1e-3);
     if (f > 1 || hinten) { x /= f; y /= f; }
   }
-  const px = ((x + 1) / 2) * innerWidth, py0 = ((1 - y) / 2) * innerHeight, py = eingabe.touch ? freiVonGriffen(px, py0) : py0;
-  w.style.transform = `translate(${px}px, ${py}px)`;
-  w.classList.toggle('tief', py > innerHeight * 0.45);
-  w.style.setProperty('--dreh', `${rand ? (Math.atan2(x, y) * 180) / Math.PI : 180}deg`);
-  w.lastElementChild!.textContent = (art && d < 14 ? `${art === 'lift' ? l({ de: 'Lift', en: 'Lift' }) : l({ de: 'Treppe', en: 'Stairs' })} · ` : '') + `${Math.round(weg)} m`;
+  const px = ((x + 1) / 2) * schirm.b, py0 = ((1 - y) / 2) * schirm.h, py = eingabe.touch ? freiVonGriffen(px, py0) : py0;
+  stil(w, 'transform', `translate(${halb(px)}px, ${halb(py)}px)`);
+  klasse(w, 'tief', py > schirm.h * 0.45);
+  stil(w, '--dreh', `${rand ? Math.round((Math.atan2(x, y) * 180) / Math.PI) : 180}deg`);
+  const wegText = (art && d < 14 ? `${art === 'lift' ? l({ de: 'Lift', en: 'Lift' }) : l({ de: 'Treppe', en: 'Stairs' })} · ` : '') + `${Math.round(weg)} m`;
+  if (w.lastElementChild!.textContent !== wegText) w.lastElementChild!.textContent = wegText;
   w.classList.toggle('nah', amZiel && d < 3);
   w.classList.toggle('rand', rand);
 }
@@ -575,8 +577,8 @@ function zielAnzeige(dt: number, pos: THREE.Vector3) {
 let miniUhr = 0;
 function minikarte(dt: number, pos: THREE.Vector3) {
   miniUhr -= dt;
-  $('minikarte').hidden = !stand.einst.minikarte;
-  if (miniUhr > 0 || !stand.einst.minikarte || eingabe.touch || innerWidth < 900) return;
+  const mk = $('minikarte'); if (mk.hidden === stand.einst.minikarte) mk.hidden = !stand.einst.minikarte;
+  if (miniUhr > 0 || !stand.einst.minikarte || eingabe.touch || schirm.b < 900) return;
   miniUhr = 0.07;
   const c = $<HTMLCanvasElement>('minikarte'), g = c.getContext('2d')!, m = 5.2;
   const stock = stockwerk(pos.y);
@@ -742,14 +744,14 @@ function anker(an: boolean, pos: THREE.Vector3) {
     if (vAnker.z > -0.3) return;
     vAnker.applyMatrix4(kamera.projectionMatrix);
     if (Math.abs(vAnker.x) > 1 || Math.abs(vAnker.y) > 1) return;
-    const x = ((vAnker.x + 1) / 2) * innerWidth, y = ((1 - vAnker.y) / 2) * innerHeight;
-    if (nahe?.id === id && !eingabe.touch) { amDing = true; k.classList.add('welt'); k.style.left = x + 'px'; k.style.top = y + 'px'; return; }
+    const x = halb(((vAnker.x + 1) / 2) * schirm.b), y = halb(((1 - vAnker.y) / 2) * schirm.h);
+    if (nahe?.id === id && !eingabe.touch) { amDing = true; klasse(k, 'welt', true); stil(k, 'left', x + 'px'); stil(k, 'top', y + 'px'); return; }
     let e = punktEl[n];
     if (!e) { e = el('i', 'ankerpunkt'); $('hud').append(e); punktEl.push(e); }
     n++;
-    e.className = 'ankerpunkt ' + art + (nahe?.id === id ? ' nah' : '');
-    e.style.transform = 'translate(' + x + 'px,' + y + 'px)';
-    e.style.opacity = String(Math.min(1, (weit - d) / (weit * 0.32)));
+    const kl = 'ankerpunkt ' + art + (nahe?.id === id ? ' nah' : ''); if (e.className !== kl) e.className = kl;
+    stil(e, 'transform', 'translate(' + x + 'px,' + y + 'px)');
+    stil(e, 'opacity', Math.min(1, (weit - d) / (weit * 0.32)).toFixed(2));
   };
   if (an) {
     for (const s of stationen) zeige(s.pos, s.figur ? 1.72 : 1.3, fortschritt.istGeloest(s.aufgabe.id) ? 'fertig' : s === zielStation && geschichte.aktiv ? 'ruft ziel' : 'offen', s.aufgabe.id);
@@ -762,9 +764,9 @@ function anker(an: boolean, pos: THREE.Vector3) {
   }
   // Ohne Touch behält der Knopf immer sein Aussehen in der Welt, sonst blitzt beim Ausblenden die große Form auf.
   // Ist das Ding gerade nicht im Bild, steht er unten in der Mitte.
-  if (eingabe.touch) { k.classList.remove('welt'); k.style.left = k.style.top = ''; }
-  else if (nahe && an && !amDing) { k.classList.add('welt'); k.style.left = '50%'; k.style.top = '80%'; }
-  for (let i = n; i < punktEl.length; i++) punktEl[i].style.opacity = '0';
+  if (eingabe.touch) { klasse(k, 'welt', false); stil(k, 'left', ''); stil(k, 'top', ''); }
+  else if (nahe && an && !amDing) { klasse(k, 'welt', true); stil(k, 'left', '50%'); stil(k, 'top', '80%'); }
+  for (let i = n; i < punktEl.length; i++) stil(punktEl[i], 'opacity', '0');
 }
 
 async function oeffne(s: Station) {
@@ -956,8 +958,7 @@ function freieKamera(dt: number, zeit: number) {
 }
 
 // ---------- Schleife ----------
-const uhr = new THREE.Clock();
-let angehalten = false, zeit = 0, bilder = 0, messung = 0, traege = 0, ruhigeZeit = 0, dichteMax = 1, bildNr = 0;
+let angehalten = false, zeit = 0, bildNr = 0;
 /**
  * Bremse: Der Browser nimmt Bilder schneller an, als eine schwache Grafikkarte sie zeichnet. Dann staut es sich, und nach ein paar
  * Sekunden steht das Bild für eine halbe bis mehrere Sekunden. Deshalb geht ein neues Bild erst hinaus, wenn höchstens eines noch in Arbeit ist.
@@ -970,56 +971,21 @@ async function grafikDa() {
   do await new Promise((r) => setTimeout(r, 12)); while (!grafikWeg && gl.getSyncParameter(z, gl.SYNC_STATUS) !== gl.SIGNALED && performance.now() < ende);
   gl.deleteSync(z);
 }
-function schleife() {
+function schleife(jetzt: number) {
   requestAnimationFrame(schleife);
   const gl = renderer.capabilities.isWebGL2 ? (renderer.getContext() as WebGL2RenderingContext) : null;
   if (gl && !grafikWeg) {
-    while (zaeune.length && (gl.getSyncParameter(zaeune[0].z, gl.SYNC_STATUS) === gl.SIGNALED || performance.now() - zaeune[0].t > 400)) gl.deleteSync(zaeune.shift()!.z);
-    if (zaeune.length >= 2) return;
+    while (zaeune.length && (gl.getSyncParameter(zaeune[0].z, gl.SYNC_STATUS) === gl.SIGNALED || performance.now() - zaeune[0].t > 100)) gl.deleteSync(zaeune.shift()!.z);
+    if (!schirmbilder++) luft = !zaeune.length; // beim ersten Schirmbild danach schon fertig?
   }
-  const roh = uhr.getDelta();
+  const ms = takt.faellig(jetzt); if (ms === null || zaeune.length >= 2) return;
+  takt.gezeichnet(jetzt); schirmbilder = 0;
   if (angehalten || grafikWeg) return;
-  messe(roh);
-  bild(Math.min(roh, 1 / 20));
+  if (gestartet && !document.hidden) automatik.miss(ms, luft, rechenzeit);
+  const start = performance.now(); bild(Math.min(ms / 1000, 1 / 20)); rechenzeit = performance.now() - start;
   if (gl) { const z = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); if (z) { zaeune.push({ z, t: performance.now() }); gl.flush(); } }
 }
-/**
- * Automatische Qualität: „Hoch“ bleibt nur, wenn es mindestens rund 40 Bilder schafft, denn darunter ruckelt es im Takt des Schirms, und „mittel“ sieht fast gleich aus.
- * Ab „mittel“ zählt ein scharfes Bild mit ruhigen 30 Bildern mehr als ein weiches mit 60: erst kleiner rechnen, dann eine Stufe herunter.
- * Läuft es lange ruhig und schnell, geht es wieder hinauf. Nach „hoch“ nur einmal je Sitzung und nur, wenn „mittel“ den Schirm voll ausreizt, damit es nicht pendelt.
- * Nach dem Start, einem Stufenwechsel und jedem Stocken (Laden, Ortswechsel) wird ein paar Sekunden nicht gemessen.
- */
-function messe(dt: number) {
-  const auto = stand.einst.qualitaet === 'auto';
-  if ((!auto && !(TOUCH && stufe > 0)) || document.hidden || !gestartet) return; // Am Handy passt sich die Auflösung auch bei fest gewählter Stufe an, die Stufe selbst bleibt
-  const jetzt = performance.now();
-  if (dt > 0.25) { schonBis = Math.max(schonBis, jetzt + 2500); bilder = messung = 0; return; }
-  if (jetzt < schonBis) { bilder = messung = 0; return; }
-  bilder++; messung += dt;
-  if (messung < 0.8) return;
-  const fps = bilder / messung, dauer = messung;
-  bilder = messung = 0;
-  const kleinste = 0.6;
-  const [ab, unter, warten] = stufe === 1 ? [57, 54, 45] : [38, 36, 30];
-  schnelleZeit = fps > ab ? schnelleZeit + dauer : fps < unter ? 0 : schnelleZeit;
-  zaeh = stufe === 2 ? Math.max(0, zaeh + (fps < 40 ? dauer : -dauer)) : 0;
-  if (auto && zaeh > 8) { zaeh = ruhigeZeit = schnelleZeit = 0; dichteMax = 1; setzeStufe(1); return; }
-  if (fps < 29 && dichte > kleinste) {
-    if (ruhigeZeit < 6) dichteMax = Math.max(kleinste, dichte - 0.05); // Diese Auflösung war zu viel
-    ruhigeZeit = schnelleZeit = 0; setzeDichte(Math.max(kleinste, dichte * THREE.MathUtils.clamp(Math.sqrt(fps / 34), 0.8, 0.95)));
-  } else if (fps > 42) {
-    ruhigeZeit += dauer;
-    if (ruhigeZeit > 5 && dichte < dichteMax - 0.01) { ruhigeZeit = 0; setzeDichte(Math.min(dichteMax, dichte + 0.08)); }
-    else if (ruhigeZeit > 40 && dichteMax < 1) { ruhigeZeit = 0; dichteMax = Math.min(1, dichteMax + 0.1); } // vielleicht war es nur fremde Last
-  }
-  if (!auto) return;
-  if (schnelleZeit > warten && dichte > 0.99 && stufe < wunschStufe() && hinauf[stufe] > 0) { hinauf[stufe]--; schnelleZeit = 0; dichteMax = 1; setzeStufe(stufe + 1); }
-  traege = fps < 26 && dichte <= kleinste + 0.01 ? traege + 1 : 0;
-  if (traege >= 3 && stufe > 0) { traege = 0; dichteMax = 1; schnelleZeit = 0; setzeStufe(stufe - 1); }
-}
-let schnelleZeit = 0, zaeh = 0;
-/** So oft darf es von dieser Stufe aus noch hinaufgehen */
-const hinauf = [2, 1];
+let schirmbilder = 0, luft = false, rechenzeit = 0;
 
 function bild(dt: number) {
   zeit += dt;
@@ -1085,6 +1051,7 @@ laden().catch((e) => {
   get takt() { return welt?.leben.takt; }, get klein() { return klein; }, get koennen() { return koennen; }, get kapsel() { return kapsel; }, get bewohner() { return bewohner; },
   stand, eingabe, oeffne, starte, reise,
   weg: (p: THREE.Vector3, z: P3) => wegsuche.suche(p, z),
+  automatik,
   anhalten: (a: boolean) => { angehalten = a; },
   tick: (n: number, dt = 1 / 60) => { for (let i = 0; i < n; i++) bild(dt); },
 };

@@ -5,7 +5,7 @@
 // rede, zeige, winke, haltung, blickZu. Bau der Dateien: werkzeuge/figuren.
 
 import * as THREE from 'three';
-import { sofort } from '../kern/speicher';
+import { gibBildFrei, sofort } from '../kern/speicher';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { deinterleaveGeometry, mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -15,6 +15,7 @@ import { belege } from './stoffe';
 import { haut } from './haut';
 import { lautJetzt, redetNoch, redeZu, type Laut, type Rede } from './lippen';
 import { gehende } from './sicht';
+import { mitMittelfassung, zeigeFassung, type Fassungen } from '../kern/vereinfache';
 import { imHaus } from './masse';
 import { tischVor } from './stellen';
 import { alsTon, haareUnterHaube, haube, gedaempft, haubenfarbe, leib, schal, dazu as anfuegen, winterjacke, type Leib } from './winterkleid';
@@ -88,6 +89,10 @@ const BASIS = `${import.meta.env.BASE_URL}figuren/`;
 const FRISUR: Record<string, string | null> = { kurz: 'short02', locken: 'afro01', lang: 'long01', dutt: 'ponytail01', zopf: 'braid01', tuch: 'tuch', undercut: 'short04', glatze: null, bob: 'bob01', scheitel: 'short03' };
 /** Anteil der mittleren Helligkeit, auf den die Texturen beim Bau gebracht wurden */
 const GRUND = 0.6;
+/** Ab welcher Entfernung (m) die Mittelfassung genügt, je Grafikstufe. Die Form weicht höchstens 4 mm ab */
+const MITTEL_AB = [2, 2.6, 4.5];
+let figurenStufe = 2;
+const massstabVon = (k: Koerper) => k.leib.raum.getMaxScaleOnAxis() || 1;
 const FERN_AB = 13;
 
 let verzeichnis: { koerper: Record<string, KoerperInfo> } | null = null;
@@ -106,7 +111,7 @@ const dran = (f: Figur) => !sparsam || f === spielerFigur;
 
 /** Stufe 0 = niedrig: Baukastenfiguren behalten, außer der Spielfigur. Darf jederzeit gerufen werden. */
 export function setzeFigurenStufe(n: number) {
-  sparsam = n <= 0; if (aus || sparsam || !wartend.size) return;
+  sparsam = n <= 0; figurenStufe = n; if (aus || sparsam || !wartend.size) return;
   void lade().then(async () => { for (const id of new Set([...wartend].map((f) => waehle(f.opt)))) { if (sparsam) return; await holeKoerper(id); await ruesteAuf(); } });
 }
 /** Dateien schon holen, während die Welt gebaut wird */
@@ -175,7 +180,14 @@ function tuchStoff(k: Koerper) {
 export const figurVorab = (leer: THREE.Texture) => (aus || stand.einst.qualitaet === 'niedrig' ? [] : [material(leer.clone(), false), material(leer.clone(), true, THREE.BackSide), material(leer.clone(), true, THREE.FrontSide), material(leer.clone(), true)]);
 const HANDY = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 /** Handys und Tablets laden Gesichter und Kleidung halb so groß (werkzeuge/figuren/klein.cjs): 18 Köpfe brauchten sonst rund 200 MB Grafikspeicher und beim Auspacken noch einmal so viel */
-const bild = (name: string) => { const l = new THREE.TextureLoader(); return HANDY && name !== 'haare.webp' ? l.loadAsync(`${BASIS}klein/${name}`).catch(() => l.loadAsync(BASIS + name)) : l.loadAsync(BASIS + name); };
+/** Auspacken abseits des Hauptfadens: Sonst tut es der Browser beim ersten Zeichnen, und das Spiel steht so lange (40 ms am PC, am Handy ein Vielfaches) */
+async function bild(name: string): Promise<THREE.Texture> {
+  for (const adr of HANDY && name !== 'haare.webp' ? [`${BASIS}klein/${name}`, BASIS + name] : [BASIS + name]) try {
+    const a = await fetch(adr); if (!a.ok) continue;
+    const t = new THREE.Texture(await createImageBitmap(await a.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }) as unknown as HTMLImageElement); t.flipY = false; t.needsUpdate = true; return t;
+  } catch { /* älterer Browser: unten der gewöhnliche Weg */ }
+  return new THREE.TextureLoader().loadAsync(BASIS + name);
+}
 
 /** Die Reihe beim Laden ist durch. Nach dem Start in „Niedrig“ fehlen Körper: Wer später einen braucht, holt ihn selbst. Vorher nicht, sonst lädt der Start alles auf einmal. */
 let fertig = false;
@@ -192,7 +204,7 @@ function holeKoerper(id: string) { let p = geholt.get(id); if (!p) geholt.set(id
 async function holeJetzt(id: string) {
   try {
     const [datei, karte] = await Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${BASIS}${id}.glb`), bild(`${id}.webp`)]);
-    const fertigGebaut = await inScheiben(baueKoerper(id, verzeichnis!.koerper[id], datei.scene, karte)); koerper[id] ??= fertigGebaut; if (HANDY) sofort(karte);
+    const fertigGebaut = await inScheiben(baueKoerper(id, verzeichnis!.koerper[id], datei.scene, karte)); koerper[id] ??= fertigGebaut; sofort(gibBildFrei(karte));
   } catch (e) { console.warn('Figur', id, 'nicht geladen', e); }
 }
 function lade(): Promise<void> {
@@ -651,7 +663,8 @@ function* mache(f: Figur, k: Koerper): Generator<void, void> {
   const netz = (g: THREE.BufferGeometry, m: THREE.Material, sichtbar: boolean) => {
     const s = new THREE.SkinnedMesh(g, m); s.bind(skelett, new THREE.Matrix4()); s.castShadow = true; s.receiveShadow = false; s.visible = sichtbar; s.frustumCulled = true;
     s.boundingSphere = g.boundingSphere!.clone(); s.boundingBox = g.boundingBox!.clone();
-    s.onBeforeRender = (_r, _s, kamera) => { n.gesehen = performance.now(); n.abstand = kamera.position.distanceTo(tmpW.setFromMatrixPosition(f.gruppe.matrixWorld)); };
+    s.onBeforeShadow = () => zeigeFassung(s.geometry, false); // im Schatten sieht man keine Einzelheiten
+    s.onBeforeRender = (_r, _s, kamera) => { n.gesehen = performance.now(); n.abstand = kamera.position.distanceTo(tmpW.setFromMatrixPosition(f.gruppe.matrixWorld)); zeigeFassung(s.geometry, n.abstand < MITTEL_AB[figurenStufe]); };
     modell.add(s); return s;
   };
   const sack = o.rucksack !== undefined, frisur = f.opt.frisur in FRISUR ? FRISUR[f.opt.frisur] : 'short02'; let h = frisur ? (k.haare[frisur] ?? k.haare.short02 ?? Object.values(k.haare)[0] ?? null) : null;
@@ -671,6 +684,7 @@ function* mache(f: Figur, k: Koerper): Generator<void, void> {
     return g;
   };
   n.kleid = yield* naehe(false); yield; if (WINTER && !mitKittel) n.warmesKleid = yield* naehe(true); yield;
+  for (const g of [n.kleid[0], n.warmesKleid?.[0]]) if (g) { mitMittelfassung(g, 0.3, 0.004 / massstabVon(k)); yield; }
   if (f.weg) { for (const g of [...n.kleid, ...(n.warmesKleid ?? [])]) g?.dispose(); return; } // inzwischen weggeräumt
   n.nah.push(netz(n.kleid[0]!, k.mat, true)); n.fern.push(netz(n.kleid[1]!, k.mat, false));
   if (h) { // aus der Nähe erst die Innenseite der Haare, dann die Außenseite; in der Ferne genügt ein Durchgang
@@ -698,11 +712,11 @@ function* mache(f: Figur, k: Koerper): Generator<void, void> {
 export function legeSackAb(f: Figur, an = false): THREE.Mesh | null {
   const n = f.neu; if (!n || f.opt.rucksack === undefined) return null;
   const nah = n.k.nah.index!.count, fern = n.k.fern.index!.count;
-  for (const k of [n.kleid, n.warmesKleid]) if (k) { k[0]!.setDrawRange(0, an ? Infinity : nah); k[1]!.setDrawRange(0, an ? Infinity : fern); }
+  for (const k of [n.kleid, n.warmesKleid]) if (k) { k[0]!.setDrawRange(0, an ? (k[0]!.userData.fassungen as Fassungen | undefined)?.fein ?? Infinity : nah); k[1]!.setDrawRange(0, an ? Infinity : fern); }
   if (an) return null;
-  const g = n.kleid[0]!, i = g.index!, eigen = new THREE.BufferGeometry(), kiste = new THREE.Box3(), v = new THREE.Vector3(), p = g.getAttribute('position');
+  const g = n.kleid[0]!, i = g.index!, ende = (g.userData.fassungen as Fassungen | undefined)?.fein ?? i.count, eigen = new THREE.BufferGeometry(), kiste = new THREE.Box3(), v = new THREE.Vector3(), p = g.getAttribute('position');
   for (const name of Object.keys(g.attributes)) if (!name.startsWith('skin')) eigen.setAttribute(name, g.attributes[name]);
-  eigen.setIndex(Array.from(i.array.slice(nah, i.count))); for (let j = nah; j < i.count; j++) kiste.expandByPoint(v.fromBufferAttribute(p, i.getX(j)).applyMatrix4(n.k.leib.raum));
+  eigen.setIndex(Array.from(i.array.slice(nah, ende))); for (let j = nah; j < ende; j++) kiste.expandByPoint(v.fromBufferAttribute(p, i.getX(j)).applyMatrix4(n.k.leib.raum));
   if (kiste.isEmpty()) return null;
   eigen.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
   const netz = new THREE.Mesh(eigen, n.nah[0].material), halt = new THREE.Mesh(); netz.castShadow = true; netz.matrixAutoUpdate = false;

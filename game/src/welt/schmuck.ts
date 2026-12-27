@@ -69,7 +69,7 @@ export function christbaum(b: Bauer, x: number, y: number, z: number, g: number)
 
 /** Lichterkette um eine Tanne (Baum aus baeume.ts: x, z, Höhe): Lämpchen in Tropfenform mit Fassung an einem dunkelgrünen Kabel, dazu ein Stern */
 export function lichterkette(b: Bauer, [x, z, h]: readonly number[]) {
-  const n = 210, r = pseudoZufall(12), birne = new THREE.LatheGeometry([[0, 0.034], [0.006, 0.031], [0.0125, 0.02], [0.0165, 0.006], [0.0155, -0.006], [0.0095, -0.018], [0.0075, -0.024]].reverse().map(([q, y]) => new THREE.Vector2(q, y)), 10), fassung = new THREE.CylinderGeometry(0.0095, 0.0085, 0.024, 8);
+  const n = 210, r = pseudoZufall(12), birne = new THREE.LatheGeometry([[0, 0.034], [0.006, 0.031], [0.0125, 0.02], [0.0165, 0.006], [0.0155, -0.006], [0.0095, -0.018], [0.0075, -0.024]].reverse().map(([q, y]) => new THREE.Vector2(q, y)), 6), fassung = new THREE.CylinderGeometry(0.0095, 0.0085, 0.024, 5, 1, true);
   const birnen = [0, 1, 2].map(() => [] as THREE.BufferGeometry[]), dunkel: THREE.BufferGeometry[] = [], kabel: THREE.Vector3[] = [], m = new THREE.Matrix4(), q0 = new THREE.Quaternion();
   for (let i = 0; i < n; i++) {
     const t = (i + 0.5) / n, k = 1 - Math.sqrt(1 - t * 0.985), y = h * (0.13 + 0.79 * k), w = i * 0.44 + r() * 0.14, q = h * (0.232 * (1 - k) + 0.016) * (0.9 + r() * 0.12); // unten mehr Lampen als oben, wie der Umfang
@@ -77,7 +77,7 @@ export function lichterkette(b: Bauer, [x, z, h]: readonly number[]) {
     birnen[i % 3].push(birne.clone().applyMatrix4(m)); const unten = new THREE.Vector3(0, -0.036, 0).applyMatrix4(m); dunkel.push(fassung.clone().applyMatrix4(m.clone().setPosition(unten))); kabel.push(unten);
     if (i) kabel.splice(-1, 0, kabel[kabel.length - 2].clone().lerp(unten, 0.5).add(new THREE.Vector3(0, -0.035 - r() * 0.03, 0))); // das Kabel hängt zwischen den Lampen durch
   }
-  dunkel.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(kabel), n * 5, 0.0035, 4)); const eins = new THREE.Matrix4();
+  dunkel.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(kabel), n * 3, 0.0035, 3)); const eins = new THREE.Matrix4();
   birnen.forEach((g, i) => b.form(mergeGeometries(g)!, eins, [0xffe3ae, 0xffdc9c, 0xffeac2][i], licht)); b.form(mergeGeometries(dunkel)!, eins, 0x1d3323, { ...deko, verlauf: false, schatten: false });
   const stern = new THREE.Shape(); for (let i = 0; i < 10; i++) { const w = (i / 10) * 6.2832 + Math.PI / 2, q = i % 2 ? 0.075 : 0.18; if (i) stern.lineTo(Math.cos(w) * q, Math.sin(w) * q); else stern.moveTo(Math.cos(w) * q, Math.sin(w) * q); }
   b.form(new THREE.ExtrudeGeometry(stern, { depth: 0.01, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.045, bevelOffset: -0.03, bevelSegments: 1 }).translate(0, 0, -0.005), new THREE.Matrix4().makeRotationY(0.65).setPosition(x, h * 1.02, z), 0xffe6b0, licht);

@@ -252,7 +252,7 @@ export function zeigeEinstellungen(sp: Spielsicht) {
     if (k === 'effekte') i.onchange = () => spieleNoten('E5');
     return el('label', 'zeile', el('span', '', name), i);
   };
-  const wahl = <K extends 'qualitaet' | 'zeit' | 'jahreszeit' | 'hilfe' | 'stick'>(name: string, k: K, werte: [Einstellungen[K], string][], danach?: () => void) => {
+  const wahl = <K extends 'qualitaet' | 'bildrate' | 'zeit' | 'jahreszeit' | 'hilfe' | 'stick'>(name: string, k: K, werte: [Einstellungen[K], string][], danach?: () => void) => {
     const sel = el('select');
     werte.forEach(([v, n]) => sel.append(new Option(n, v)));
     sel.value = e[k];
@@ -279,6 +279,7 @@ export function zeigeEinstellungen(sp: Spielsicht) {
     el('h3', '', l({ de: 'Ton', en: 'Sound' })), regler(x.musik, 'musik', 0, 1, 0.05), regler(x.effekte, 'effekte', 0, 1, 0.05),
     el('h3', '', l({ de: 'Bild', en: 'Picture' })),
     wahl(x.qualitaet, 'qualitaet', [['auto', x.auto], ['niedrig', x.niedrig], ['mittel', x.mittel], ['hoch', x.hoch2]]),
+    wahl(l({ de: 'Bilder je Sekunde', en: 'Frames per second' }), 'bildrate', [['auto', x.auto], ['60', l({ de: '60, flüssiger', en: '60, smoother' })], ['30', l({ de: '30, schöner und sparsamer', en: '30, prettier and saves battery' })]]),
     wahl(x.zeit, 'zeit', [['tag', x.tag], ['morgen', x.morgen], ['abend', x.abend], ['nacht', x.nacht], ['echt', x.echt]]),
     wahl(x.jahreszeit, 'jahreszeit', [['auto', x.jzAuto], ['fruehling', x.fruehling], ['sommer', x.sommer], ['herbst', x.herbst], ['winter', x.winter]], () => { laden.hidden = jahreszeit() === jzVorher; }),
     laden,

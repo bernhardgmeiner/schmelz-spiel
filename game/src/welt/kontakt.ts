@@ -37,7 +37,7 @@ export function kontaktSchatten(stapel: Map<string, THREE.BufferGeometry[]>) {
   const t = gemeinsam.uBoden.value as THREE.DataTexture, d = t.image.data as unknown as Uint8Array;
   if (t.image.width !== B) return; // Raumlicht fehlt
   const aus = (r: RegExp) => [...stapel].filter(([k]) => r.test(k)).flatMap(([, g]) => g);
-  const og1 = karte(aus(/^innen-(lehrer|direktion|sekretariat|galerie)\|innen/), GALERIE), og2 = karte(aus(/^innen-(klasse2|klasse3|stock2)\|innen/), OG2), labor = karte(aus(/^innen-labor\|innen/), BODEN);
+  const og1 = karte(aus(/^innen-(lehrer|direktion|sekretariat|galerie)[^|]*\|innen/), GALERIE), og2 = karte(aus(/^innen-(klasse2|klasse3|stock2)[^|]*\|innen/), OG2), labor = karte(aus(/^innen-labor[^|]*\|innen/), BODEN);
   for (let i = 0; i < B * T; i++) { d[i * 4] *= 0.45 + 0.55 * labor[i]; d[i * 4 + 1] = og1[i] * 255; d[i * 4 + 2] = og2[i] * 255; }
   t.needsUpdate = true;
 }

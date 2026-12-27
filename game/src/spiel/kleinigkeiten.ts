@@ -1,6 +1,7 @@
 // Hunderte kleine Aktionen: Dinge anfassen, Leute ansprechen, Tiere, der Bus. Sie zählen nicht zur Geschichte
 // und treten zurück, sobald etwas Wichtigeres in Reichweite ist. Texte und Zuordnung stehen in taten.ts.
 
+import { schirm } from '../kern/schirm';
 import { globus, wirfInTeich } from '../welt/dinge';
 import * as THREE from 'three';
 import { l, sprache } from '../i18n';
@@ -297,7 +298,7 @@ export class Kleinigkeiten {
     for (const b of [...this.blasen]) {
       b.rest -= dt; if (b.rest <= 0) { b.e.remove(); this.blasen.splice(this.blasen.indexOf(b), 1); continue; }
       const p = b.p(), v = this.v1.copy(p).applyMatrix4(this.kamera.matrixWorldInverse), hinten = v.z > -0.3; v.applyMatrix4(this.kamera.projectionMatrix);
-      const x = THREE.MathUtils.clamp((v.x + 1) / 2, 0.14, 0.86) * innerWidth, y0 = THREE.MathUtils.clamp((1 - v.y) / 2, 0.12, 0.8) * innerHeight;
+      const x = THREE.MathUtils.clamp((v.x + 1) / 2, 0.14, 0.86) * schirm.b, y0 = THREE.MathUtils.clamp((1 - v.y) / 2, 0.12, 0.8) * schirm.h;
       const y = kn && Math.abs(x - kn.x - kn.width / 2) < 90 + kn.width / 2 && y0 > kn.top - 10 && y0 < kn.bottom + 62 ? kn.top - 12 : y0;
       b.e.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`; b.e.style.opacity = hinten || !this.aktiv ? '0' : String(Math.min(1, b.rest * 4));
     }

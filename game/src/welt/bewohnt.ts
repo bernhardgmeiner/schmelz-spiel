@@ -153,18 +153,19 @@ const KARTON: Record<number, string> = { 3: '#5b6a70', 4: '#6d5644', 5: '#3a4148
 let gemalt = false;
 function male() {
   if (gemalt) return; gemalt = true;
-  setTimeout(() => {
-    const c = document.createElement('canvas'); c.width = SP * CB; c.height = ZE * CH; const g = c.getContext('2d')!;
-    BLAETTER.forEach((f, i) => {
+  { const c = document.createElement('canvas'); c.width = SP * CB; c.height = ZE * CH; const g = c.getContext('2d')!;
+    // Ein Blatt je Bild: alle 24 auf einmal würden sichtbar stocken
+    const eins = (i: number) => {
+      const f = BLAETTER[i]; if (!f) { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; papier().map = t; return; }
       g.save(); g.translate((i % SP) * CB, Math.floor(i / SP) * CH); g.beginPath(); g.rect(0, 0, CB, CH); g.clip(); g.fillStyle = KARTON[i] ?? ['#f8f6ef', '#f4f3ee', '#f7f2e6'][i % 3]; g.fillRect(0, 0, CB, CH); g.scale(CB / 100, CB / 100);
       if (KARTON[i]) { g.fillStyle = '#f3efe4'; g.fillRect(4.5, 4.5, 91, H0 - 9); } f(g);
       // Unten und rechts liegt der Rand im Schatten, sonst verschwindet weißes Papier auf der hellen Wand
       const kante = (x: number, y: number, b: number, h: number, a: number) => { g.fillStyle = `rgba(58,50,40,${a})`; g.fillRect(x, y, b, h); }; kante(0, H0 - 1.8, 100, 1.8, 0.42); kante(98.6, 0, 1.4, H0, 0.34); kante(0, 0, 0.8, H0, 0.16); kante(0, 0, 100, 0.8, 0.12);
       if (i !== 16) { g.fillStyle = i % 2 ? '#8f4a3e' : '#55636e'; g.beginPath(); g.arc(50, 4.4, 2.3, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.45)'; g.beginPath(); g.arc(49.3, 3.7, 0.8, 0, 7); g.fill(); }
-      g.restore();
-    });
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; papier().map = t;
-  }, 0);
+      g.restore(); setTimeout(eins, 20, i + 1);
+    };
+    setTimeout(eins, 0, 0);
+  }
 }
 /** [Blatt, dx, dy, Drehung, Größe]: Größe 1 = A4 hoch */
 type Blatt = [nr: number, dx: number, dy: number, dreh?: number, gross?: number];

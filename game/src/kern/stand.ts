@@ -23,6 +23,8 @@ export interface Einstellungen {
   umkehrenY: boolean;
   mausFangen: boolean;
   qualitaet: 'auto' | 'niedrig' | 'mittel' | 'hoch';
+  /** Bilder je Sekunde: ruhige 60, ruhige 30 oder was das Gerät schafft */
+  bildrate: 'auto' | '60' | '30';
   zeit: Zeit;
   jahreszeit: Jahreszeit;
   schrift: number;
@@ -89,7 +91,7 @@ const SCHLUESSEL = 'schmelz:v2:spiel';
 
 export const STANDARD_EINST: Einstellungen = {
   musik: 0.35, effekte: 0.7, maus: 1, umkehrenY: false, mausFangen: false,
-  qualitaet: 'auto', zeit: 'tag', jahreszeit: 'auto', schrift: 1,
+  qualitaet: 'auto', bildrate: 'auto', zeit: 'tag', jahreszeit: 'auto', schrift: 1,
   ruhig: typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches,
   hilfe: 'bedarf', minikarte: false, kameraFolgt: true,
   stick: 'rechts',

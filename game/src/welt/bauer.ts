@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { gibBildFrei, gibFrei, sofort } from '../kern/speicher';
+import { grobeFassung, waehleAus } from '../kern/vereinfache';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { durchsichtig } from './sicht';
 import { belege, fensterMaterial, scheibenMaterial, glasMaterial, stoffNr, type Spiegel, type Stoff } from './stoffe';
@@ -51,9 +52,15 @@ export const ABSTURZ = 2.6;
 /** Möbel an Wänden, auf denen niemand stehen soll (Bänke): Auch im Sprung kommt man nicht hinauf */
 export const NICHT_DRAUF = 1.4;
 
-export const ZELLE = 44;
+export const ZELLE = 24;
+/** Eine Kachel in einem Fernnetz: Ecke und ihr Stück der Dreiecksliste */
+export interface Bereich { x: number; z: number; start: number; zahl: number }
 /** Ab dieser Entfernung (Kamera zum Rand der Kachel, in Metern) zeigt eine Kachel im Freien ihre einfache Fassung */
 export const FERN = 48;
+/** Größenklassen kleiner Dinge in den Räumen (größte Kante in m) und Seitenlänge der Felder, in denen sie zusammengefasst sind */
+export const KLEIN = [0.12, 0.4, 1.6], FELD = 9;
+/** Ab so vielen Dreiecken bekommt ein Teil eine einfache Fassung für die Entfernung */
+const SCHWER = 240;
 
 /**
  * Verschweißt gleiche Ecken (Ort und Richtung). Gerundete Kästen und Kugeln kommen ohne gemeinsame Ecken aus three:
@@ -222,9 +229,18 @@ export class Bauer {
   }
 
   /** Beliebige Geometrie einfärben und einreihen. weite: gehört nur zur nahen oder nur zur fernen Fassung der Kachel (nur im Freien) */
-  form(geo: THREE.BufferGeometry, m: THREE.Matrix4, farbe: number, opt: BauOpt = {}, weite: '' | 'nah' | 'fern' = '') {
+  form(geo: THREE.BufferGeometry, m: THREE.Matrix4, farbe: number, opt: BauOpt = {}, weite: '' | 'nah' | 'fern' = '', fassung: '' | 'nah' | 'fern' = '') {
     if (!geo.index) geo = schweisse(geo);
     if (opt.nah && this.zone === 'aussen') { if (weite === 'fern') return; weite = 'nah'; }
+    // Schwere Teile (Kränze, Laternen, Instrumente) bekommen eine einfache Fassung für die Entfernung
+    let schwer: '' | 'nah' | 'fern' = fassung;
+    if (!weite && !fassung && (opt.art ?? this.standard) !== 'glas' && (this.zone === 'aussen' ? !['scheibe', 'mast'].includes(opt.art ?? this.standard) : RAEUME[this.zone]) && geo.index!.count >= (this.zone === 'aussen' ? SCHWER / 4 : SCHWER) * 3) {
+      const aussen = this.zone === 'aussen', f = grobeFassung(geo, 0.15, (aussen ? 0.03 : 0.012) / m.getMaxScaleOnAxis());
+      if (f) {
+        const o = { ...opt, farben: opt.farben && waehleAus(opt.farben, f.von, 3), uv: opt.uv && Array.from(waehleAus(opt.uv, f.von, 2)) };
+        if (aussen) { this.form(f.g, m, farbe, o, 'fern'); weite = 'nah'; } else { this.form(f.g, m, farbe, o, '', 'fern'); schwer = 'nah'; }
+      }
+    }
     const art = opt.art ?? this.standard, stoff = opt.stoff ?? this.stoff, matt = art === 'matt' || art === 'mast';
     // Nur Ort, Richtung und Reihenfolge übernehmen (ein ganzes clone() kopiert alles doppelt)
     const kopie = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute) => (a as THREE.BufferAttribute).isBufferAttribute && !(a as unknown as { isInterleavedBufferAttribute?: boolean }).isInterleavedBufferAttribute
@@ -282,10 +298,19 @@ export class Bauer {
     let zone = this.zone;
     if (art === 'mast') weite = ''; // wenige Dreiecke: ein einziges Netz für alle Masten
     else if (zone === 'aussen') {
-      zone += `:${Math.floor((bb.min.x + bb.max.x) / 2 / ZELLE)}:${Math.floor((bb.min.z + bb.max.z) / 2 / ZELLE)}`;
+      const zelle = weite ? ZELLE : ZELLE * 3;
+      zone += `:${Math.floor((bb.min.x + bb.max.x) / 2 / zelle)}:${Math.floor((bb.min.z + bb.max.z) / 2 / zelle)}`;
       // Was dünner als 14 cm ist (Pfosten, Latten, Fensterrahmen) oder kleiner als 40 cm, ist aus der Ferne kaum größer als ein Bildpunkt
       const [, d1, d2] = [bb.max.x - bb.min.x, hoehe, bb.max.z - bb.min.z].sort((a, b) => a - b); if (!weite && art === 'matt' && (d1 < 0.14 || d2 < 0.4)) weite = 'nah';
-    } else weite = '';
+    } else {
+      weite = '';
+      // Kleine Dinge in den Räumen kommen feldweise in eigene Netze: Gezeichnet wird nur, was im Blickfeld liegt und groß genug zu sehen ist (siehe index.ts)
+      const r = art === 'innen' || art === 'leucht' ? RAEUME[zone] : undefined, gross = Math.max(bb.max.x - bb.min.x, hoehe, bb.max.z - bb.min.z);
+      if (r && (schwer || gross < KLEIN[KLEIN.length - 1])) {
+        const feld = (m: number, a: number, e: number) => { const z = Math.max(1, Math.round((e - a) / FELD)); return Math.min(z - 1, Math.max(0, Math.floor((m - a) / (e - a) * z))); };
+        zone += `:${feld((bb.min.x + bb.max.x) / 2, r[0][0], r[1][0])}:${feld((bb.min.z + bb.max.z) / 2, r[0][2], r[1][2])}:${KLEIN.findIndex((g) => gross < g)}:${schwer}`;
+      }
+    }
     const k = `${zone}|${art}|${schatten ? 1 : 0}|${weite}`;
     let l = this.stapel.get(k);
     if (!l) this.stapel.set(k, (l = []));
@@ -297,6 +322,15 @@ export class Bauer {
     const zonen = new Map<string, THREE.Group>();
     kontaktSchatten(this.stapel);
     let menge = 0;
+    // Fernfassungen: je 4 x 4 Kacheln ein Netz, sonst kostet jede Kachel einen eigenen Zeichenaufruf. Die einzelnen Kacheln bleiben als Bereiche darin schaltbar (stelle in index.ts)
+    const teile = new Map<string, Bereich[]>();
+    for (const [k, geos] of [...this.stapel]) {
+      const [zone, art, s, weite] = k.split('|'); if (weite !== 'fern') continue;
+      const [name, x, z] = zone.split(':'), gross = `${name}:${Math.floor(+x / 4)}:${Math.floor(+z / 4)}|${art}|${s}|fern+`;
+      let l = this.stapel.get(gross), b = teile.get(gross); if (!l || !b) { this.stapel.set(gross, (l = [])); teile.set(gross, (b = [])); }
+      const vor = b[b.length - 1]; b.push({ x: +x * ZELLE, z: +z * ZELLE, start: vor ? vor.start + vor.zahl : 0, zahl: geos.reduce((n, g) => n + g.index!.count, 0) });
+      for (const g of geos) l.push(g); this.stapel.delete(k);
+    }
     for (const [k, geos] of this.stapel) {
       const [zone, art, s, weite] = k.split('|');
       const name = zone.split(':')[0];
@@ -305,7 +339,9 @@ export class Bauer {
       const netz = new THREE.Mesh(verschmelze(geos), art === 'innen' ? this.innenMaterial(name) : this.material[art as Exclude<Art, 'innen'>]);
       geos.forEach((x) => x.dispose()); geos.length = 0; gibFrei(netz.geometry); // die Einzelteile gleich vergessen, sonst liegt am Ende alles doppelt im Speicher
       this.stapel.delete(k); menge += netz.geometry.getAttribute('position').count; if (menge > 150000) { menge = 0; await new Promise((r) => setTimeout(r, 0)); }
-      netz.name = art; if (weite) { netz.userData.weite = weite; netz.userData.kachel = zone.split(':').slice(1).map((x) => +x * ZELLE); }
+      netz.name = art; if (zone.startsWith('innen-') && zone.includes(':')) { const q = zone.split(':'); netz.userData.klein = +q[3] < 0 ? KLEIN.length : +q[3]; netz.userData.fassung = q[4]; }
+      if (teile.has(k)) { netz.userData.weite = 'fern'; netz.userData.bereiche = teile.get(k); (netz as THREE.Mesh).material = [netz.material as THREE.Material]; netz.geometry.addGroup(0, Infinity, 0); }
+      else if (weite) { netz.userData.weite = weite; netz.userData.kachel = zone.split(':').slice(1).map((x) => +x * ZELLE); }
       netz.castShadow = s === '1';
       netz.receiveShadow = art === 'matt' || art === 'mast';
       if (art === 'glas') netz.renderOrder = 2;

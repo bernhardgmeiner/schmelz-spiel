@@ -98,6 +98,6 @@ export class Koennen {
     if (f.tat?.name === 'klatschen') { this.klatschIn -= dt; if (this.klatschIn <= 0) { this.klatschIn = 0.28; laut.klatsch(); } }
     this.ball.update(dt, this.eingabe.ballHalten, frei);
     const k = document.getElementById('ballknopf')!, an = frei && (this.ball.inHand || this.ball.nah); if (k.classList.contains('an') !== an) k.classList.toggle('an', an);
-    document.getElementById('hocke')!.classList.toggle('aktiv', this.spieler.hocke);
+    const h = document.getElementById('hocke')!; if (h.classList.contains('aktiv') !== this.spieler.hocke) h.classList.toggle('aktiv', this.spieler.hocke);
   }
 }

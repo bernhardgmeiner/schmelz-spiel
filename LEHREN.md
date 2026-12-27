@@ -200,3 +200,11 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Gebraucht und belegt trennen: Beim Laden waren bis 948 MB belegt, wirklich gebraucht wurden rund 634. Mit laufendem Aufräumen messen (`HeapProfiler.collectGarbage` im Takt), sonst optimiert man Abfall.
 - Farbe und Material liegen zusammen in 8 Byte je Punkt, die Richtung ebenso (`Bauer.form`). Das spart rund 60 MB an der Spitze, im Bild ist kein Unterschied zu sehen.
 - Gemeinsam gespeicherte Felder (`InterleavedBuffer`) gibt man über `.data` frei, nicht über das Attribut.
+
+## Flüssig auf allen Geräten (3.31)
+- Gleichmäßig zählt mehr als viele Bilder: 44 je Sekunde im Wechsel von 17 und 33 ms wirken unruhiger als ruhige 30. `kern/bildtakt.ts` kennt darum nur 60 oder 30.
+- Die Automatik senkt zuerst die Auflösung und merkt, wenn das nichts bringt. Bremst das Rechnen statt der Grafikkarte, ändert sie gleich die Grafikstufe. Für 60 geht sie von selbst nicht auf die einfachste Grafik hinunter.
+- Schwere Teile bekommen beim Laden eine einfache Fernfassung (`kern/vereinfache.ts`), Figuren eine Mittelfassung für Schatten und ab wenigen Metern. Große Netze in Portionen rechnen, sonst wächst der Speicher des Rechners und schrumpft nie wieder.
+- Kleine Kacheln sparen Dreiecke, kosten aber Zeichenaufrufe. Fernkacheln liegen deshalb zu 4 × 4 in einem Netz und werden als Bereiche geschaltet.
+- `innerWidth` und `getBoundingClientRect` mitten im Bild erzwingen jedes Mal eine neue Seitenberechnung. Größe aus `kern/schirm.ts` nehmen, Stile nur bei Änderung schreiben.
+- Bilder mit `createImageBitmap` auspacken und gleich hochladen, sonst steht das Spiel beim ersten Blick auf eine Figur.

@@ -3,7 +3,13 @@
 import * as THREE from 'three';
 import { ladeScans } from './scans';
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { Bauer, FERN, RAEUME, ZELLE } from './bauer';
+import { vereinfacherDa } from '../kern/vereinfache';
+import { Bauer, FERN, RAEUME, ZELLE, type Bereich } from './bauer';
+
+/** Je Grafikstufe (niedrig, mittel, hoch): bis zu welcher Entfernung draußen alle Einzelheiten zu sehen sind, und Faktor für KLEIN_WEITE */
+const WEITE_NAH = [5, 12, FERN], KLEIN_MASS = [0.7, 1, 1.4];
+/** Bis zu welcher Entfernung (m) kleine Dinge der Größenklassen aus KLEIN gezeichnet werden: darunter sind sie nur mehr ein paar Bildpunkte groß */
+const KLEIN_WEITE = [9, 20, 45, Infinity], FEIN_WEITE = 7;
 import { baueDachhof } from './dachhof';
 import { Himmel } from './himmel';
 import { baueGebaeude } from './gebaeude';
@@ -28,6 +34,8 @@ export interface Welt {
   /** Raumlicht und Spiegelungen nachführen (einmal pro Bild, vor dem Zeichnen). */
   licht: (sofort?: boolean) => void;
   spiegelung: (an: boolean) => void;
+  /** Wie weit kleine Dinge zu sehen sind: 0 niedrig, 1 mittel, 2 hoch */
+  detail: (stufe: number) => void;
   /** Übersetzt die Programme für die Spiegelbilder im Hintergrund. */
   /** Könnte man etwas an dieser Stelle gerade sehen? (für Figuren und Stationen) */
   zeigt: (p: THREE.Vector3) => boolean;
@@ -89,7 +97,7 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
   // Raumlicht, Karte und Luftbild laden nebenher, gebaut wird sofort
   const lichtDa = raumlicht.lade((a) => { licht = a; zeigeStand(); }), draussenDa = ladeDraussen(), scansDa = ladeScans();
   const pause = () => new Promise((r) => setTimeout(r, 0)); // der Ladebalken soll sich bewegen
-  laden(0.1); await pause();
+  laden(0.1); await vereinfacherDa; await pause();
   baueGebaeude(bauer);
   laden(0.25); await scansDa; await pause();
   const schilder = baueInnen(bauer, szene);
@@ -107,26 +115,39 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
 
   // Undurchsichtiges im Haus zuerst nur in die Tiefe zeichnen: Verdecktes kostet dann nichts mehr
   const tiefe = new THREE.MeshBasicMaterial({ colorWrite: false });
-  for (const [n, g] of zonen) if (n.startsWith('innen-')) for (const m of [...g.children] as THREE.Mesh[]) if (m.name === 'innen') { const t = new THREE.Mesh(m.geometry, tiefe); t.name = 'tiefe'; t.renderOrder = -10; t.matrixAutoUpdate = false; g.add(t); }
+  for (const [n, g] of zonen) if (n.startsWith('innen-')) for (const m of [...g.children] as THREE.Mesh[]) if (m.name === 'innen' && m.userData.klein === undefined) { const t = new THREE.Mesh(m.geometry, tiefe); t.name = 'tiefe'; t.renderOrder = -10; t.matrixAutoUpdate = false; g.add(t); }
   const kacheln: [THREE.Mesh, THREE.Box3][] = [];
   for (const m of zonen.get('aussen')!.children as THREE.Mesh[]) if (m.isMesh && m.geometry) { m.geometry.computeBoundingBox(); kacheln.push([m, m.geometry.boundingBox!]); }
   festsetzen(bauer.gruppe); for (const g of schilder.values()) festsetzen(g); // hier bewegt sich nichts mehr
-  let letzter = 0, schatten = true;
-  const weiteOrt = new THREE.Vector3(1e6, 0, 0), nahDran = new Map<THREE.Mesh, boolean>();
+  let letzter = 0, schatten = true, drinnen = false, feinheit = 1;
+  const weiteOrt = new THREE.Vector3(1e6, 0, 0), nahDran = new Map<number, boolean>();
   /** Welche Kacheln im Freien sind sichtbar, und in welcher Fassung (nah mit allen Einzelheiten, fern einfach)? */
   const stelle = () => {
-    let anders = false;
+    let anders = false; const FERN = drinnen ? 12 : WEITE_NAH[feinheit], fertig = new Set<number>();
+    // Raster statt Umriss, damit beide Fassungen einer Kachel am selben Ort umschalten; 6 m Spielraum gegen Hin und Her
+    const istNah = (x: number, z: number) => {
+      const k = x * 10007 + z; if (fertig.has(k)) return nahDran.get(k)!; fertig.add(k);
+      const nah = Math.hypot(Math.max(0, x - weiteOrt.x, weiteOrt.x - x - ZELLE), Math.max(0, z - weiteOrt.z, weiteOrt.z - z - ZELLE)) < (nahDran.get(k) ? FERN + 6 : FERN); nahDran.set(k, nah); return nah;
+    };
     for (const [m, bb] of kacheln) {
       let an = letzter === 0 || (letzter === 1 ? bb.min.z < 3 : letzter === 2 ? bb.max.z > 82 : bb.min.z < 84 || bb.min.x < -30 || bb.max.x > 30);
       const w = m.userData.weite as string | undefined;
-      if (w) { // Raster statt Umriss, damit beide Fassungen einer Kachel am selben Ort umschalten; 6 m Spielraum gegen Hin und Her
-        const [zx, zz] = m.userData.kachel as [number, number], d = Math.hypot(Math.max(0, zx - weiteOrt.x, weiteOrt.x - zx - ZELLE), Math.max(0, zz - weiteOrt.z, weiteOrt.z - zz - ZELLE));
-        const nah = d < (nahDran.get(m) ? FERN + 6 : FERN); nahDran.set(m, nah); an = an && nah === (w === 'nah');
+      if (w === 'nah') { const [x, z] = m.userData.kachel as [number, number]; an = an && istNah(x, z); }
+      else if (w && an) { // Nur die Bereiche zeichnen, die gerade nicht in der nahen Fassung stehen; was zusammenhängt, in einem Zug
+        const gr: { start: number; count: number; materialIndex: number }[] = []; let ende = -1;
+        for (const b of m.userData.bereiche as Bereich[]) if (!istNah(b.x, b.z)) { if (b.start === ende) gr[gr.length - 1].count += b.zahl; else gr.push({ start: b.start, count: b.zahl, materialIndex: 0 }); ende = b.start + b.zahl; }
+        const alt = m.geometry.groups; if (alt.length !== gr.length || gr.some((q, n) => q.start !== alt[n].start || q.count !== alt[n].count)) { m.geometry.groups = gr; anders = true; }
+        an = gr.length > 0;
       }
       if (m.visible !== an) { m.visible = an; anders = true; }
     }
     if (anders) himmel.schattenNeu = true;
   };
+
+  // Kleine Dinge in den Räumen: ab welcher Entfernung zum Feld sie wegbleiben, je Größenklasse (KLEIN). In der hohen Stufe weiter weg
+  const kleine: { m: THREE.Mesh; bb: THREE.Box3; g: number; f: string }[] = [], kleinOrt = new THREE.Vector3(1e6, 0, 0);
+  for (const g of zonen.values()) for (const m of g.children as THREE.Mesh[]) if (m.userData.klein !== undefined) { m.geometry.computeBoundingBox(); kleine.push({ m, bb: m.geometry.boundingBox!, g: m.userData.klein, f: m.userData.fassung }); }
+  const stelleKleine = () => { for (const { m, bb, g, f } of kleine) { const d = bb.distanceToPoint(kleinOrt), w = KLEIN_WEITE[g] * KLEIN_MASS[feinheit]; m.visible = d < (m.visible ? w + 1.5 : w) && (!f || (f === 'nah') === d < FEIN_WEITE * KLEIN_MASS[feinheit]); } };
 
   // ---------- Sichtbarkeit ----------
   const letzteKamera = new THREE.Vector3();
@@ -159,10 +180,10 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
   };
   const naechsteSeite = () => {
     const a = aufnahme!, sp = bauer.spiegel.get(`innen-${a.n}`)!, an = new Set(sichtVon(a.n, sp.uKPos.value)), alt = gemeinsam.uSpiegelAn.value, sch = renderer.shadowMap.needsUpdate, rt = renderer.getRenderTarget(), wuerfel = sp.uWuerfel.value;
-    zeige(an); leben.gruppe.visible = false; gemeinsam.uSpiegelAn.value = 0; renderer.shadowMap.needsUpdate = false; sp.uWuerfel.value = null; // sonst läse der Raum aus dem Bild, in das er gerade gezeichnet wird
+    zeige(an); leben.gruppe.visible = false; for (const q of kleine) q.m.visible = q.f !== 'nah'; gemeinsam.uSpiegelAn.value = 0; renderer.shadowMap.needsUpdate = false; sp.uWuerfel.value = null; // sonst läse der Raum aus dem Bild, in das er gerade gezeichnet wird
     a.ziel.texture.generateMipmaps = a.seite === 5; // die kleineren Stufen erst, wenn alle Seiten da sind
     renderer.setRenderTarget(a.ziel, a.seite); renderer.render(szene, a.kam.children[a.seite] as THREE.PerspectiveCamera); renderer.setRenderTarget(rt);
-    gemeinsam.uSpiegelAn.value = alt; renderer.shadowMap.needsUpdate = sch; leben.gruppe.visible = true; zeige(sichtbar); sp.uWuerfel.value = wuerfel;
+    gemeinsam.uSpiegelAn.value = alt; renderer.shadowMap.needsUpdate = sch; leben.gruppe.visible = true; zeige(sichtbar); stelleKleine(); sp.uWuerfel.value = wuerfel;
     if (++a.seite < 6) return;
     a.ziel.texture.needsPMREMUpdate = true; sp.uWuerfel.value = a.ziel.texture; const e = bilder.get(a.n)!; if (e.ziel !== a.ziel) { e.ziel.dispose(); e.ziel = a.ziel; } aufnahme = null;
   };
@@ -194,8 +215,9 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
       schatten = neu.has('aussen') || neu.has('dachhof');
       // Von drinnen sieht man durch die Türen nur einen Streifen, vom Vorplatz aus nichts hinter dem Haus
       const drin = raum !== 'aussen' && raum !== 'dachhof', vorne = !drin && k.z < 1 && Math.abs(k.x) < 26 && k.y < 11, streifen = raum === 'gang' ? 0 : drin ? (raum === 'turnsaal' ? 2 : 1) : vorne ? 3 : 0;
-      if (streifen !== letzter) {
-        letzter = streifen; himmel.schattenNeu = true; weiteOrt.copy(k); stelle();
+      if (k.distanceToSquared(kleinOrt) > 0.5) { kleinOrt.copy(k); stelleKleine(); }
+      if (streifen !== letzter || drin !== drinnen) {
+        letzter = streifen; drinnen = drin; himmel.schattenNeu = true; weiteOrt.copy(k); stelle();
       } else if (Math.hypot(k.x - weiteOrt.x, k.z - weiteOrt.z) > 4) { weiteOrt.copy(k); stelle(); }
     },
     licht: (sofort) => {
@@ -207,6 +229,7 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
       if (sofort) while (aufnahme) naechsteSeite();
       for (const n of sichtbar) if (n !== 'aussen' && n !== 'dachhof' && nimmAuf(n)) { if (!sofort) return; while (aufnahme) naechsteSeite(); }
     },
+    detail: (n) => { if (n === feinheit) return; feinheit = n; stelleKleine(); stelle(); },
     spiegelung: (an) => { spiegelAn = an; spurenAn(an); gemeinsam.uSpiegelAn.value = an ? 1 : 0; },
   };
 }

@@ -132,7 +132,7 @@ const SCHRITTE = { gehen: '16_15', gehenFlott: '39_04', joggen: '16_36', rennen:
   g_muede: 'Depressed_FW', g_stolz: 'Proud_FW', g_schwer: 'Heavyset_FW', g_handy: 'OnPhoneRight_FW', g_ruecken: 'ArmsBehindBack_FW', g_weit: '08_01', g_kind: '69_01', g_leicht: '55_04' };
 for (const [name, datei] of Object.entries(SCHRITTE)) {
   const b = liesBVH(datei), r = sucheSchritt(b, 30, 100), s = r.beste; if (!s) throw new Error('kein Schritt in ' + datei);
-  schreibe(name, schneide(U, ual, b, s, { geht: true, phase })); console.log(name, datei, s.v.toFixed(2), 'm/s', (s.T / 60).toFixed(2), 's Fehler', s.e.toFixed(3));
+  schreibe(name, schneide(U, ual, b, s, { geht: true, phase, knie: /^(joggen|rennen)$/.test(name) ? 1 : 0.45 })); console.log(name, datei, s.v.toFixed(2), 'm/s', (s.T / 60).toFixed(2), 's Fehler', s.e.toFixed(3));
 }
 const RUHE = { stehen: ['Neutral_ID', 7], s_froh: ['Elated_ID', 6], s_eilig: ['Rushed_ID', 6], s_halt: ['StartStop_ID', 7], arme: ['ArmsFolded_ID', 7], s_ruecken: ['ArmsBehindBack_ID', 7], s_stolz: ['Proud_ID', 6], handy: ['OnPhoneRight_ID', 8], reden: ['18_08', 9], reden2: ['18_08', 6, 7], trinken: ['14_37', 5] };
 for (const [name, [datei, sek, ab = 0]] of Object.entries(RUHE)) { const b = liesBVH(datei), s = sucheRuhe(b, sek, ab); schreibe(name, schneide(U, ual, b, s, { fps: name.startsWith('reden') ? 20 : 10 })); console.log(name, datei, (s.T / 60).toFixed(1), 's Fehler', s.e.toFixed(3)); }

@@ -114,10 +114,37 @@ export function sucheRuhe(b, sek, ab = 0) {
   best.e = Math.sqrt(best.e / 3); return best;
 }
 /**
+ * Streckt das Standbein. Die Kniemitte der Aufnahmen liegt anders als bei unserem Skelett: Übertragen blieb das tragende Knie
+ * 26 bis 37 Grad gebeugt (Menschen: 5 bis 18), alle gingen wie in der Hocke. Das Becken kommt so weit hinauf, bis die Beugung über 8 Grad
+ * nur noch den Anteil `knie` hat. Die Füße bleiben, wo sie sind, also ändern sich weder Schrittlänge noch Tempo.
+ */
+function strecke(U, welt, knie) {
+  const G = U.G, n = welt.length - 1, len = (v) => Math.hypot(...v), glied = (W, a, b) => qdreh(qmul(W[a], qinv(G[a].q)), minus(G[b].p, G[a].p));
+  const bein = (x, s) => { const H = plus(x.P, glied(x.W, 'pelvis', 'thigh' + s)), K = plus(H, glied(x.W, 'thigh' + s, 'calf' + s)); return { H, K, A: plus(K, glied(x.W, 'calf' + s, 'foot' + s)) }; };
+  const roh = welt.map((x) => {
+    let d = 0.035;
+    for (const s of ['_l', '_r']) {
+      if (U.fuss(x.W, x.P, s)[1] - G['ball' + s].p[1] > 0.03) continue; // schwingt gerade
+      const { H, K, A } = bein(x, s), a = len(minus(K, H)), b = len(minus(A, K)), c = len(minus(A, H)), k0 = Math.PI - Math.acos(Math.max(-1, Math.min(1, (a * a + b * b - c * c) / (2 * a * b)))), k1 = Math.min(k0, 8 * grad + Math.max(0, k0 - 8 * grad) * knie);
+      d = Math.min(d, Math.sqrt(Math.max(0, a * a + b * b + 2 * a * b * Math.cos(k1) - (A[0] - H[0]) ** 2 - (A[2] - H[2]) ** 2)) - (H[1] - A[1]));
+    }
+    return Math.max(0, d);
+  });
+  const breit = n * 0.045, d = roh.map((_, i) => { let s = 0, g = 0; for (let o = -Math.ceil(breit * 2.5); o <= breit * 2.5; o++) { const w = Math.exp(-0.5 * (o / breit) ** 2); s += roh[(((i + o) % n) + n) % n] * w; g += w; } return s / g; });
+  welt.forEach((x, i) => {
+    const alt = ['_l', '_r'].map((s) => bein(x, s)); x.P = [x.P[0], x.P[1] + d[i], x.P[2]];
+    ['_l', '_r'].forEach((s, j) => {
+      const { H, K, A } = alt[j], h = [H[0], H[1] + d[i], H[2]], a = len(minus(K, H)), b = len(minus(A, K)), zu = norm(minus(A, h)), c = Math.min(len(minus(A, h)), (a + b) * 0.9985), vor = plus(minus(K, H), [0, 0, 0.02]), q = vor.reduce((y, v, k) => y + v * zu[k], 0), pol = norm(minus(vor, mal(zu, q)));
+      const l = (a * a + c * c - b * b) / (2 * c), k = plus(h, plus(mal(zu, l), mal(pol, Math.sqrt(Math.max(0, a * a - l * l))))), z = plus(h, mal(zu, c));
+      x.W['thigh' + s] = qmul(zwischen(minus(K, H), minus(k, h)), x.W['thigh' + s]); x.W['calf' + s] = qmul(zwischen(minus(A, K), minus(z, k)), x.W['calf' + s]);
+    });
+  });
+}
+/**
  * Schneidet eine Schleife (rund) oder ein Stück heraus. Ergebnis: Drehung jedes Gelenks gegen sein Elterngelenk und Beckenweg.
  * geht: Vorwärtsweg wird herausgerechnet (das Spiel bewegt die Figur), Blick = Laufrichtung. phase: Lage des Schleifenanfangs im Schritt.
  */
-export function schneide(U, ual, b, s, { geht = false, phase = 0, rund = true, fps = 30, hoch = 0, kopf = 0.75 } = {}) {
+export function schneide(U, ual, b, s, { geht = false, phase = 0, rund = true, fps = 30, hoch = 0, kopf = 0.75, knie = 1 } = {}) {
   if (geht) phase += s.halb;
   const R = U.richte(b), T = s.T, N = Math.round((T / 60) * fps), G = U.G, bilder = [];
   let w0 = geht ? -s.kurs : 0;
@@ -152,6 +179,7 @@ export function schneide(U, ual, b, s, { geht = false, phase = 0, rund = true, f
   // Boden: Ballen und Knöchel so hoch wie in der Bindehaltung, wenn der Fuß steht
   const sort = welt.map((x) => Math.min(...['_l', '_r'].flatMap((q) => [U.fuss(x.W, x.P, q)[1] - G['ball' + q].p[1], U.fuss(x.W, x.P, q, 'foot')[1] - G['foot' + q].p[1]]))).sort((x, y) => x - y);
   const tief = sort[Math.floor(sort.length * (geht ? 0.12 : 0.3))]; for (const x of welt) x.P[1] += hoch - tief;
+  if (geht && knie < 1) strecke(U, welt, knie);
   const zeiten = new Float32Array(N + 1), aus = {}, bahn = new Float32Array((N + 1) * 3), eltern = Object.fromEntries(ual.map((g) => [g.name, g.eltern])), vor = {};
   for (let i = 0; i <= N; i++) {
     const x = geht ? ((((i / N - phase) % 1) + 1) % 1) * T : (i / N) * T, a = Math.min(T, Math.floor(x)), c = Math.min(T, a + 1), t = x - a, W = { root: G.root.q };

@@ -39,6 +39,8 @@ export interface Figur extends alt.Figur {
   neu?: Neu;
   /** Zustand, den beide Arten von Figur kennen */
   sitzt?: boolean; sitzhoehe?: number; /** sitzt im Unterricht */ lernt?: boolean; redet?: boolean; /** der Satz dazu, für die Lippen (lippen.ts) */ rede?: Rede; mundZu?: boolean; /** nickt beim Zuhören: Sekunden seit Beginn (negativ = wartet noch) */ nickt?: number; winkt?: number; zeigt?: number; ruhe?: Haltung; /** Sekunden, die noch gelacht wird */ lacht?: number;
+  /** steht der Spieler:in gegenüber und wartet, dass sie etwas sagt */
+  zugewandt?: boolean;
   blick?: THREE.Vector3 | null; spieler?: boolean; weg?: boolean;
   /** Sekunden seit dem Absprung, solange die Figur springt */
   sprung?: number;
@@ -58,7 +60,7 @@ export interface Wurf { ball: THREE.Vector3; hoch: number; frei: number; knie: n
 export interface Tat { name: string; t: number; rate: number; haelt?: boolean; rasch?: number }
 export interface Bodentreffer { y: number; nx: number; ny: number; nz: number }
 export type Bodenfrage = (x: number, y: number, z: number, aus: Bodentreffer) => boolean;
-interface Fuss { fest: boolean; w: number; hebt: number; ort: THREE.Vector3; gier: number; tritt: number; von: THREE.Vector3; hoch: number; kipp: THREE.Quaternion; neu: boolean }
+interface Fuss { /** Ballen im vorigen Bild und sein Tempo in der Bewegung (m/s) */ bx?: number; bz?: number; vb?: number; fest: boolean; w: number; hebt: number; ort: THREE.Vector3; gier: number; tritt: number; von: THREE.Vector3; hoch: number; kipp: THREE.Quaternion; neu: boolean }
 
 interface Koerper { sackAussen?: (x: number, y: number) => { z: number; w: number } | null;
   id: string; info: KoerperInfo; nah: THREE.BufferGeometry; fern: THREE.BufferGeometry; mitSack: THREE.BufferGeometry; mitSackFern: THREE.BufferGeometry;
@@ -76,6 +78,8 @@ interface Neu {
   b: Record<string, THREE.Bone>; zeit: number; ort: THREE.Vector3; tempo: number; takt: number; abstand: number; gesehen: number; istFern: boolean; gier: number; nick: number; dreh?: number; drehAlt?: number; winkMass: number; bild: number;
   laut?: Laut; stand?: { seite: number; rest: number; w: number; m: number; nr: number }; haltung?: { bis: number; name: string; nr: number }; standQ: Record<string, { basis: THREE.Quaternion; zuletzt: THREE.Quaternion }>; /** Geplauder ohne Untertitel */ eigen?: Rede; blinzel: number; /** Blickrichtung der Augen gegenüber dem Kopf */ augeG: number; augeN: number; takt0: number; lid?: THREE.Quaternion; mund: THREE.Mesh | null; sitzQ: Record<string, { basis: THREE.Quaternion; zuletzt: THREE.Quaternion }>;
   /** Sitzhöhe des Modells (weich nachgeführt) und Absenkung des Beckens durch die Fußstellung */
+  /** Blickkontakt mit der Spieler:in: Rest des laufenden Blicks, Pause bis zum nächsten, wohin der Kopf dazwischen geht */
+  kontakt?: { t: number; ruhe: number; nr: number; weg: number };
   sitzAkt: number; ikY: number; wechsel: number; fuss: [Fuss, Fuss] | null;
   /** Tempo, zu dem die gerade gemischte Bewegung passt: läuft der Mischung nach, nicht dem Körper */
   gangV: number;
@@ -1027,7 +1031,7 @@ export function lache(f: Figur, dauer = 1.8) { f.lacht = dauer; }
 /** Zustimmend nicken, nach einer kurzen Pause */
 export function nicke(f: Figur, warte = 0) { f.nickt = -warte; }
 /** Fester Blickpunkt (Welt) oder null für den selbstständigen Blick */
-export function blickZu(f: Figur, p: THREE.Vector3 | null) { f.blick = p; }
+export function blickZu(f: Figur, p: THREE.Vector3 | null) { f.blick = p ?? undefined; }
 /** Dreht die ganze Figur weich zu einem Punkt. */
 export function dreheZu(f: Figur, zu: THREE.Vector3, k = 0.08) {
   const p = f.gruppe.position, d = Math.atan2(zu.x - p.x, zu.z - p.z) + Math.PI - f.gruppe.rotation.y;
@@ -1237,6 +1241,24 @@ function wechselndeRuhe(n: Neu, st: Stil, zeit: number): string {
   return h.name;
 }
 const ziel: Record<string, number> = {};
+const FUSS_AB = 11, EBEN: Bodenfrage = () => false;
+/**
+ * Schaut diese Person gerade zur Spieler:in? Wie unter Fremden üblich: ein kurzer Blick, wenn jemand von vorn kommt, dann wieder weg.
+ * Von der Seite oder von hinten schaut niemand, und im Vorbeigehen folgt kein Kopf. Wer spricht oder grüßt, hält den Blick.
+ */
+function blickkontakt(f: Figur, n: Neu, dx: number, dy: number, dz: number, dt: number): boolean {
+  const d = Math.hypot(dx, dz), w = Math.atan2(dx, dz) + Math.PI - f.gruppe.rotation.y, seit = Math.abs(Math.atan2(Math.sin(w), Math.cos(w))), geht = n.tempo > 0.3;
+  if (Math.abs(dy) > 2.5) return false;
+  if (f.redet || f.winkt !== undefined || f.zeigt !== undefined) return d < 8 && seit < 1.75;
+  const k = (n.kontakt ??= { t: 0, ruhe: wuerfel(n.takt0, 6.3) * 2, nr: 0, weg: 0.3 }), da = geht ? d < 6.5 && d > 1.3 && seit < 0.6 : d < (f.zugewandt ? 3.5 : 4.5) && seit < 1;
+  if (k.t > 0) { k.t = da ? k.t - dt : 0; return k.t > 0; }
+  k.ruhe -= dt; if (!da || k.ruhe > 0) return false;
+  const a = wuerfel(n.takt0 + ++k.nr * 0.37, 3.1), b = wuerfel(n.takt0 + k.nr * 0.61, 8.7); k.weg = (a > 0.5 ? 1 : -1) * (0.22 + b * 0.25);
+  if (f.zugewandt) { k.t = 2.2 + b * 2.6; k.ruhe = 0.9 + a * 1.4; }
+  else if (geht) { k.ruhe = 7 + a * 9; if (b < 0.6) k.t = 0.6 + a * 0.6; if (b < 0.16) nicke(f, 0.15); } // manche nicken zum Gruß
+  else { k.ruhe = 5 + a * 9; if (b < 0.7) k.t = 0.8 + a * 1.1; }
+  return k.t > 0;
+}
 /** modus 0 = sitzt, 1 = steht oder geht, 2 = in der Luft */
 function schritt(f: Figur, zeit: number, modus: number) {
   const n = f.neu!, k = n.k, c = bewegung!.clips, st = (n.stil ??= stilVon(f, k));
@@ -1253,7 +1275,8 @@ function schritt(f: Figur, zeit: number, modus: number) {
   if (fern !== n.istFern) { n.istFern = fern; n.nah.forEach((s) => (s.visible = !fern)); n.fern.forEach((s) => (s.visible = fern)); }
   if (!gehende.has(f.gruppe)) gehende.set(f.gruppe, f.gruppe.position.clone());
   if (n.bild++ % 10 === 0) kleide(n, !imHaus(ort.x, ort.y + 0.5, ort.z));
-  const selten = ungesehen ? 6 : n.abstand > 30 ? 3 : n.abstand > FERN_AB ? 2 : 1;
+  // Wer geht, braucht mindestens 25 Haltungen je Sekunde, sonst gleitet der Körper und die Beine rucken nach
+  const selten = ungesehen ? 6 : n.tempo > 0.2 ? (n.abstand > FERN_AB && dt < 0.02 ? 2 : n.abstand > 38 ? 2 : 1) : n.abstand > 30 ? 3 : n.abstand > FERN_AB ? 2 : 1;
   // Ziele der Überblendung
   for (const name in ziel) ziel[name] = 0;
   let dauer = 1;
@@ -1366,11 +1389,11 @@ function schritt(f: Figur, zeit: number, modus: number) {
       if (n.bild % 12 === 0 || !naechster || naechster.weg) { let best = 3.6 * 3.6; naechster = null; for (const a of alle) { if (a === f || !a.gruppe.visible || !a.gruppe.parent) continue; const d = a.gruppe.getWorldPosition(tmpW).distanceToSquared(ort); if (d < best) { best = d; naechster = a; } } }
       if (naechster) p = naechster.gruppe.getWorldPosition(tmpW).setY(tmpW.y + (naechster.neu ? naechster.neu.k.info.auge * naechster.gruppe.scale.y - (naechster.sitzt ? 0.45 : 0) : 1.5));
     } else if (spielerFigur && spielerFigur.gruppe.visible) {
-      const s = spielerFigur.gruppe.position; if ((s.x - ort.x) ** 2 + (s.z - ort.z) ** 2 < 5.5 * 5.5 && Math.abs(s.y - ort.y) < 2.5) p = tmpW.copy(s).setY(s.y + 1.5);
+      const s = spielerFigur.gruppe.position; if (blickkontakt(f, n, s.x - ort.x, s.y - ort.y, s.z - ort.z, dt * selten)) p = tmpW.copy(s).setY(s.y + 1.5);
     }
   }
   if (insHeft) p = insHeft;
-  let gier = 0, nick = 0;
+  let gier = 0, nick = 0; const geht = modus === 1 ? THREE.MathUtils.smoothstep(n.tempo, 0.3, 0.8) : 0;
   if (ganz > 0.3) p = null; // im Handstand schaut man niemanden an
   if (p) {
     const blickY = tmpE.setFromQuaternion(f.gruppe.getWorldQuaternion(q1), 'YXZ').y;
@@ -1393,17 +1416,22 @@ function schritt(f: Figur, zeit: number, modus: number) {
     f.nickt += dt * selten; const D = 0.75 + wuerfel(n.takt0, 2.6) * 0.8; if (f.nickt > D) f.nickt = undefined; else if (f.nickt > 0) nick -= 0.34 * (1 - f.nickt / D) * Math.max(0, Math.sin(f.nickt * (10 + wuerfel(n.takt0, 9.1) * 3)));
   }
   if (f.lacht !== undefined) { const h = Math.min(1, f.lacht * 2) * (0.6 + wuerfel(n.takt0, 1.3) * 0.6); nick += h * 0.2; tmpE.set(h * (0.05 + 0.028 * Math.sin(zeit * 27 + n.takt0)), 0, 0); dreheImModell(n.b.spine_02, n.modell, q1.setFromEuler(tmpE)); }
-  if (n.abstand < 9 && !n.istFern) { schaue(n, gier - n.gier, nick - n.nick, zeit, !!p); mimik(f, n, dt * selten, zeit, !!p && !insHeft); }
+  const augen = gier; // Im Gehen schaut man mit den Augen zur Seite, der Kopf geht nur halb mit und bleibt beim Weg
+  if (geht > 0 && p && !f.blick) gier = THREE.MathUtils.clamp(gier * (1 - 0.5 * geht), -1.15 + 0.7 * geht, 1.15 - 0.7 * geht);
+  if (!f.spieler && !p) { nick -= 0.07 * geht; if (f.zugewandt && n.kontakt) { gier += n.kontakt.weg; nick -= 0.1; } }
+  if (n.abstand < 9 && !n.istFern) { schaue(n, (p ? augen : gier) - n.gier, nick - n.nick, zeit, !!p); mimik(f, n, dt * selten, zeit, !!p && !insHeft); }
   const nach = Math.min(1, dt * selten * 5); n.gier += (gier - n.gier) * nach; n.nick += (nick - n.nick) * nach;
   if (Math.abs(n.gier) > 0.004 || Math.abs(n.nick) > 0.004) {
     // Schaut jemand weiter zur Seite, dreht der ganze Oberkörper mit, nicht nur der Hals
     const weit = modus === 1 && n.tempo < 0.3 && ganz < 0.05 ? THREE.MathUtils.smoothstep(Math.abs(n.gier), 0.25, 0.9) : 0; if (weit > 0.01) dreheImModell(n.b.spine_02, n.modell, q1.setFromAxisAngle(Y, n.gier * 0.16 * weit));
-    q1.setFromAxisAngle(Y, n.gier * (0.2 + 0.04 * weit)).multiply(q2.setFromAxisAngle(X, -n.nick * 0.15)); dreheImModell(n.b.spine_03, n.modell, q1);
-    q1.setFromAxisAngle(Y, n.gier * (0.3 - 0.06 * weit)).multiply(q2.setFromAxisAngle(X, -n.nick * 0.35)); dreheImModell(n.b.neck_01, n.modell, q1);
-    q1.setFromAxisAngle(Y, n.gier * (0.5 - 0.14 * weit)).multiply(q2.setFromAxisAngle(X, -n.nick * 0.5)); dreheImModell(n.b.Head, n.modell, q1);
+    const hals = 0.2 * geht; // im Gehen dreht der Brustkorb nicht mit, er gehört zum Schritt
+    q1.setFromAxisAngle(Y, n.gier * (0.2 + 0.04 * weit - hals)).multiply(q2.setFromAxisAngle(X, -n.nick * 0.15)); dreheImModell(n.b.spine_03, n.modell, q1);
+    q1.setFromAxisAngle(Y, n.gier * (0.3 - 0.06 * weit + hals * 0.4)).multiply(q2.setFromAxisAngle(X, -n.nick * 0.35)); dreheImModell(n.b.neck_01, n.modell, q1);
+    q1.setFromAxisAngle(Y, n.gier * (0.5 - 0.14 * weit + hals * 0.6)).multiply(q2.setFromAxisAngle(X, -n.nick * 0.5)); dreheImModell(n.b.Head, n.modell, q1);
   }
   if (!n.istFern && n.abstand < 12) schwinge(f, n, dt * selten);
-  if (f.boden) fuesse(f, n, dt, ganz > 0.25 ? 3 : modus);
+  // Auch die anderen setzen ihre Füße fest auf, solange man es sehen kann: im Gehen rutscht nichts, beim Umdrehen wird nachgetreten
+  if (f.spieler ? f.boden : n.fuss || n.abstand < FUSS_AB) { f.boden ??= EBEN; fuesse(f, n, dt * selten, ganz > 0.25 ? 3 : !f.spieler && n.abstand > FUSS_AB + 1 ? 2 : modus); }
   if (modus === 0 && n.sitzend) { if (ganz < 0.3) sitzHaende(f, n, dt * selten, zeit); for (const [bn, m] of n.sitzend.grund) m.zuletzt.copy(bn.quaternion); }
   if (f.wurf) wurfArme(f, n, f.wurf, dt * selten);
 }
@@ -1692,9 +1720,12 @@ function fuesse(f: Figur, n: Neu, dt: number, modus: number) {
     if (u.neu) u.kipp.copy(qa); else u.kipp.slerp(qa, Math.min(1, dt * 10));
     const tragend = 1 - THREE.MathUtils.smoothstep(hA, kn + 0.03 * mass, kn + 0.14 * mass);
     tiefer = Math.min(tiefer, u.hoch * tragend); hoeher = Math.min(hoeher, u.hoch);
-    // Aufsetzen und Abheben nach der Höhe des Knöchels in der Bewegung
-    if (!u.fest && (hA < auf || hB < 0.02 * mass)) { u.fest = true; if (u.w < 0.02) u.ort.set(B.x, 0, B.z); else u.ort.set(B.x + (u.ort.x - B.x) * u.w, 0, B.z + (u.ort.z - B.z) * u.w); u.gier = gier; u.tritt = -1; }
-    else if (u.fest && hA > ab && hB > 0.04 * mass) { u.fest = false; u.tritt = -1; }
+    // Aufsetzen und Abheben nach der Höhe des Knöchels in der Bewegung. Im Gehen zählt auch das Tempo: Manche Gangart hebt die Zehen kaum,
+    // und ein flach nach vorn schwingender Fuß darf nicht kleben bleiben (sonst hinkt die Figur und schleift den Fuß nach)
+    if (dt > 1e-4) { const w = u.bx === undefined || u.neu ? 0 : Math.hypot(B.x - u.bx, B.z - u.bz!) / dt; u.vb = u.vb === undefined || u.neu ? w : u.vb + (w - u.vb) * Math.min(1, dt * 40); u.bx = B.x; u.bz = B.z; }
+    const schwingt = !langsam && (u.vb ?? 0) > n.tempo * (u.fest ? 0.6 : 0.45);
+    if (!u.fest && !schwingt && (hA < auf || hB < 0.02 * mass)) { u.fest = true; if (u.w < 0.02) u.ort.set(B.x, 0, B.z); else u.ort.set(B.x + (u.ort.x - B.x) * u.w, 0, B.z + (u.ort.z - B.z) * u.w); u.gier = gier; u.tritt = -1; }
+    else if (u.fest && (schwingt || (hA > ab && hB > 0.04 * mass))) { u.fest = false; u.tritt = -1; }
     u.w += ((u.fest ? 1 : 0) - u.w) * Math.min(1, dt * (u.fest ? 30 : 14));
     if (u.fest) {
       const d = Math.hypot(u.ort.x - B.x, u.ort.z - B.z), dg = Math.abs(wickel(u.gier - gier));

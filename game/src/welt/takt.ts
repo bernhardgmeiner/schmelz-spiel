@@ -278,7 +278,7 @@ export class Takt {
     if (p.tun === 'ball') { const b = this.baelle.find((q) => q.a === p || q.b === p)!; f.blick = s.blick; s.blick.copy(b.ort); return; }
     if ((s.uhr -= dt) > 0) return;
     s.uhr = 1.6 + Math.random() * 3.6; const z = Math.random();
-    if (nah && z < 0.45) { f.blick = undefined; return; } // kurz zur Spieler:in
+    if (nah && z < 0.15) { f.blick = undefined; return; } // kurz zur Spieler:in
     f.blick = s.blick;
     if (p.tun === 'lernt') {
       if (z < 0.55) s.blick.copy(p.vorne!); // nach vorn

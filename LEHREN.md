@@ -214,3 +214,9 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Unter Last ruft der Browser seltener auf und täuscht einen langsameren Schirm vor. Es zählt der schnellste beobachtete Takt.
 - `node tools/automatik-pruefung.mjs` spielt zehn Geräte in Sekunden durch. Nach jeder Änderung an `kern/bildtakt.ts` laufen lassen, danach die festen Stufen im echten Spiel messen, nicht nur „Automatisch“.
 - Beim Laden bremst das Übersetzen der rund 100 Grafikprogramme, nicht das Rechnen: Schnellerer Weltbau brachte nichts Messbares. Beim zweiten Besuch fallen 5 bis 8 von 22 s weg.
+
+## Gehen und Schauen der anderen (3.33)
+- Wer `bewege(f, …, zeit)` aufruft, übergibt die echte Uhr, höchstens mit festem Versatz. `zeit + phase` ließ die Uhr der Gehenden sechsmal zu schnell laufen: Ihr Tempo wurde als 0,2 statt 1,2 m/s gemessen, sie trippelten und rutschten 35 bis 87 % des Weges. Im Prüfstand war davon nichts zu sehen. Bewegungen immer auch im Spiel messen.
+- Übertragene Aufnahmen gegen die Kniekurve von Menschen halten (Standbein 5 bis 18 Grad). Unsere waren 26 bis 37 Grad gebeugt, `strecke()` in `werkzeuge/figuren/aufnahmen.mjs` hebt das Becken.
+- Fußhaftung löst nach dem Tempo des Fußes, nicht nur nach seiner Höhe. Sonst klebt ein flach schwingender Fuß, und die Figur hinkt.
+- Blickkontakt ist kurz und kommt nur von vorn: 0,6 bis 2 s, dann viele Sekunden nichts. Dauerndes Nachführen von Kopf oder Körper wirkt unheimlich.

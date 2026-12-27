@@ -145,14 +145,28 @@ export function animiere(stationen: Station[], zeit: number, pos: THREE.Vector3,
     if (s.figur) {
       s.figur.gruppe.visible = true; // raeumeSicht blendet sie danach aus, wenn sie der Kamera im Weg steht
       bewege(s.figur, 0, 0, zeit + s.pos.x);
-      if (d < 7) dreheZu(s.figur, s.pos, pos, 0.06);
+      wendeDich(s.figur, s.pos, pos, d, zeit, false);
     }
   }
 }
 
-function dreheZu(f: Figur, von: THREE.Vector3, zu: THREE.Vector3, k: number) {
-  const d = Math.atan2(zu.x - von.x, zu.z - von.z) + Math.PI - f.gruppe.rotation.y;
-  f.gruppe.rotation.y += Math.atan2(Math.sin(d), Math.cos(d)) * k;
+const wendung = new WeakMap<Figur, { heim: number; ist: number; soll: number; dreht: boolean; v: number; zeit: number }>();
+/**
+ * Dreht sich zur Spieler:in, aber wie ein Mensch: erst wenn sie wirklich herkommt, mit einer Bewegung statt dauernd nachgeführt,
+ * und wenn sie wieder geht, zurück in die alte Richtung. Früher folgte der ganze Körper schon ab sieben Metern jedem Schritt.
+ */
+function wendeDich(f: Figur, von: THREE.Vector3, zu: THREE.Vector3, d: number, zeit: number, spricht: boolean) {
+  const r = f.gruppe.rotation, k = wendung.get(f) ?? { heim: r.y, ist: r.y, soll: r.y, dreht: false, v: 0, zeit }; wendung.set(f, k);
+  if (Math.abs(r.y - k.ist) > 1e-6) { k.heim = k.soll = r.y; k.v = 0; k.dreht = false; } // wurde umgestellt
+  if (zeit - k.zeit > 1.5) { r.y = k.ist = k.soll = k.heim; k.dreht = false; k.v = 0; } // war außer Sicht: steht wieder wie zuvor da
+  const dt = Math.min(0.1, Math.max(0, zeit - k.zeit)), ab = (a: number) => Math.atan2(Math.sin(a - r.y), Math.cos(a - r.y)); k.zeit = zeit;
+  f.zugewandt = spricht || d < (f.zugewandt ? 3.4 : 2.7);
+  const wohin = f.zugewandt ? Math.atan2(zu.x - von.x, zu.z - von.z) + Math.PI : d > 5 ? k.heim : k.soll;
+  if (!k.dreht && Math.abs(ab(wohin)) > (spricht ? 0.12 : f.zugewandt ? 0.6 : 0.02)) k.dreht = true;
+  if (k.dreht) k.soll = wohin;
+  const rest = k.dreht ? ab(k.soll) : 0, v = THREE.MathUtils.clamp(rest * 3.4, -2.4, 2.4);
+  k.v += THREE.MathUtils.clamp(v - k.v, -7 * dt, 7 * dt); r.y += Math.abs(k.v * dt) > Math.abs(rest) ? rest : k.v * dt;
+  if (k.dreht && Math.abs(rest) < 0.015) { k.dreht = false; k.v = 0; } k.ist = r.y;
 }
 
 // ---------- Charaktere der Geschichte ----------
@@ -186,7 +200,7 @@ export function animiereCharaktere(liste: Bewohner[], zeit: number, pos: THREE.V
     if (!sichtbar) return;
     rede(b.f, imGespraech === b.c.id); b.f.mundZu = !mundOffen(); if (imGespraech === b.c.id) b.f.rede = satzJetzt() ?? undefined;
     bewege(b.f, 0, 0, zeit + i * 1.7);
-    if (d < 6) dreheZu(b.f, b.pos, pos, 0.08);
+    wendeDich(b.f, b.pos, pos, d, zeit, imGespraech === b.c.id);
     // Winkt einmal kurz, wenn man in die Nähe kommt
     if (d > 12) b.gruss = 0; else if (r && d < 8 && !b.gruss) b.gruss = zeit;
     if (r && b.gruss && zeit - b.gruss < 2.2) { b.f.arme[1].rotation.set(0.25, 0, 2.35); b.f.ellbogen[1].rotation.set(0.2, 0, 0.55 + Math.sin(zeit * 7) * 0.38); }

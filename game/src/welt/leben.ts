@@ -112,7 +112,7 @@ export class Leben {
       const innen = Math.sign((g.mitte[0] - g.x) * -rz + (g.mitte[1] - g.z) * rx) || 1;
       // wer umgedreht hat, geht auf der inneren Spur zurück und kommt den anderen nicht in die Quere
       // nie schneller als natürliches Gehen
-      let tempo = Math.min(g.weg.tempo, 1.35), seite = g.dir < 0 ? Math.min(g.platz, 0.45) : 0;
+      let tempo = Math.min(g.weg.tempo, 1.35) * (0.92 + 0.14 * ((g.f.takt * 0.731) % 1)), seite = g.dir < 0 ? Math.min(g.platz, 0.45) : 0;
       // ganz nah und vor der Nase: stehen bleiben. Seitlich daneben darf sie vorbei
       const nah = gleicheHoehe && ab < 0.8 && voraus > 0.05 && Math.abs(quer - g.seite * innen) < 0.5, imWeg = gleicheHoehe && voraus > -0.2 && voraus < 2.6 && Math.abs(quer - g.seite * innen) < 0.75;
       if (imWeg) {
@@ -131,7 +131,8 @@ export class Leben {
       g.seite += THREE.MathUtils.clamp(seite - g.seite, -0.7 * dt, 0.9 * dt);
       // Richtung: weich einlenken; in engen Kehren langsamer, damit kein Haken entsteht
       const wartet = g.v < 0.05 && tempo === 0;
-      const ziel = wartet && ab < 2.2 ? Math.atan2(sx, sz) + Math.PI : Math.atan2(dx, dz) + Math.PI;
+      // Nur wer angesprochen wurde, dreht sich her. Wer bloß warten muss, bleibt in seiner Richtung stehen
+      const ziel = wartet && ab < 2.2 && g.wartet < 0 ? Math.atan2(sx, sz) + Math.PI : Math.atan2(dx, dz) + Math.PI;
       const diff = Math.atan2(Math.sin(ziel - g.f.gruppe.rotation.y), Math.cos(ziel - g.f.gruppe.rotation.y));
       g.f.gruppe.rotation.y += Math.sign(diff) * Math.min(Math.abs(diff), (wartet ? 2.4 : 3.4) * dt, Math.abs(diff) * 9 * dt + 0.2 * dt);
       const schritt = g.v * dt * (wartet ? 0 : THREE.MathUtils.clamp(1.25 - Math.abs(diff) * 0.55, 0.35, 1));
@@ -140,14 +141,14 @@ export class Leben {
       const nach = Math.min(1, dt * 6);
       g.ox += (-rz * g.seite * innen - g.ox) * nach; g.oz += (rx * g.seite * innen - g.oz) * nach;
       p.x = g.x + g.ox; p.z = g.z + g.oz;
-      if (!weit) bewege(g.f, g.phase, g.v > 0.1 ? 0.8 : 0, zeit + g.phase);
+      if (!weit) bewege(g.f, g.phase, g.v > 0.1 ? 0.8 : 0, zeit); // hier nie die Phase dazuzählen: Sie wächst beim Gehen, die Uhr der Figur liefe sechsmal zu schnell und alle trippelten
     }
     this.ruhende.forEach((f, i) => {
       const [, y, , , sitzt] = RUHEND[i];
       f.gruppe.visible = f.gruppe.position.distanceToSquared(spieler) < (y > 0.6 || y < 0 ? 40 * 40 : 70 * 70) && zeigt(f.gruppe.position);
       if (!f.gruppe.visible) return;
       if (sitzt) sitze(f, zeit, y < BODEN ? 0.35 : 0.47); else bewege(f, 0, 0, zeit);
-      f.kopf.rotation.y = Math.sin(zeit * 0.5 + i * 2) * 0.3;
+      f.kopf.rotation.y = Math.sin(zeit * 0.37 + i * 2) * 0.1;
     });
     this.verkehr.update(dt, spieler, zeigt);
     this.fliegeSchwarm(dt, zeit, spieler, zeigt);

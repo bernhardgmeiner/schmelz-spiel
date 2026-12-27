@@ -229,3 +229,9 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Bodenplatten müssen bis unter die Wände reichen, sonst schaut im Spalt die Wiese durch.
 - Gestapelte Bauteile einer Wand (Mauer und Giebel): den Helligkeitsverlauf im oberen Teil abschalten (`verlauf: false`), sonst entsteht eine Naht.
 - Nicht jede bündige Fläche ist ein Fehler: Unterseiten im Fußboden sieht niemand. Erst mit einem Bild prüfen, dann ändern.
+
+## Zwei Durchgänge, eine Tiefe (3.34.1)
+
+- Bernhards Video vom iPhone 16: Boden und Decke fielen in schwarzen Kacheln aus, Figuren und Kästchen standen sauber darauf. Ursache: Das Haus wurde zuerst nur in die Tiefe gezeichnet und dann mit einem anderen Grafikprogramm in Farbe. Zwei Programme dürfen dieselbe Tiefe verschieden runden, Apples Chip tut es, und der Boden fällt durch seinen eigenen Tiefentest.
+- Regel: Wer dieselbe Fläche zweimal zeichnet, braucht in beiden Programmen `invariant gl_Position`. Am PC ist der Fehler nicht zu sehen, auch nicht im nachgestellten Handy.
+- Auf Handys, Tablets und Apple-Rechnern gibt es keinen Tiefen-Vordurchgang mehr: Ihre Grafikchips zeichnen in Kacheln und sortieren Verdecktes selbst aus.

@@ -411,6 +411,9 @@ float drin(vec3 p){ float a=abs(p.x), r=0.; bool f=false;
   return r; }`;
 
 const KOPF_V = DRIN + /* glsl */ `
+#ifdef SPIEGEL
+invariant gl_Position; // gleiche Tiefe wie im Vordurchgang (index.ts)
+#endif
 attribute float stoff; varying vec3 vWP; varying vec3 vWN; varying vec2 vS; flat varying float vStoff; varying float vDrin; uniform vec3 uGMin, uGGr;
 #ifdef TRAUFE
 attribute vec2 kante; varying vec2 vKante;

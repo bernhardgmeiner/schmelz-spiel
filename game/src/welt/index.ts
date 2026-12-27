@@ -113,9 +113,13 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
   const leben = new Leben(szene), zeiger = uhrZeiger(); let zeigerUhr = 0; szene.add(zeiger.netz);
   himmel.setze();
 
-  // Undurchsichtiges im Haus zuerst nur in die Tiefe zeichnen: Verdecktes kostet dann nichts mehr
+  // Undurchsichtiges im Haus zuerst nur in die Tiefe zeichnen: Verdecktes kostet dann nichts mehr. Nur auf PC-Grafikkarten: Handys, Tablets und
+  // Apple-Rechner zeichnen in Kacheln und sortieren Verdecktes selbst aus. Am iPhone rundete der zweite Durchgang die Tiefe zudem anders als der
+  // erste, Boden und Decke fielen in Kacheln durch den eigenen Tiefentest und blieben schwarz.
+  const kachelweise = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1 || /^Apple/.test(navigator.vendor) || /Mac|iP(hone|ad|od)|Android/.test(navigator.userAgent);
   const tiefe = new THREE.MeshBasicMaterial({ colorWrite: false });
-  for (const [n, g] of zonen) if (n.startsWith('innen-')) for (const m of [...g.children] as THREE.Mesh[]) if (m.name === 'innen' && m.userData.klein === undefined) { const t = new THREE.Mesh(m.geometry, tiefe); t.name = 'tiefe'; t.renderOrder = -10; t.matrixAutoUpdate = false; g.add(t); }
+  tiefe.onBeforeCompile = (s) => { s.vertexShader = 'invariant gl_Position;\n' + s.vertexShader; }; // beide Durchgänge müssen auf das letzte Bit gleich rechnen (siehe KOPF_V in stoffe.ts)
+  if (!kachelweise) for (const [n, g] of zonen) if (n.startsWith('innen-')) for (const m of [...g.children] as THREE.Mesh[]) if (m.name === 'innen' && m.userData.klein === undefined) { const t = new THREE.Mesh(m.geometry, tiefe); t.name = 'tiefe'; t.renderOrder = -10; t.matrixAutoUpdate = false; g.add(t); }
   const kacheln: [THREE.Mesh, THREE.Box3][] = [];
   for (const m of zonen.get('aussen')!.children as THREE.Mesh[]) if (m.isMesh && m.geometry) { m.geometry.computeBoundingBox(); kacheln.push([m, m.geometry.boundingBox!]); }
   festsetzen(bauer.gruppe); for (const g of schilder.values()) festsetzen(g); // hier bewegt sich nichts mehr

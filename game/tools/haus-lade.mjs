@@ -15,7 +15,7 @@ globalThis.window ??= globalThis;
 const attrappen = {
   name: 'attrappen', enforce: 'pre',
   load(id) {
-    if (/welt\/figur2\.ts$/.test(id)) return `import * as THREE from 'three'; export const baueFigur = () => ({ gruppe: new THREE.Group(), koerper: new THREE.Group() }); export const alsSpieler = () => {}, ausWahl = () => ({}), bewege = () => {}, entsorge = () => {}, schritte = () => -1;`;
+    if (/welt\/figur2\.ts$/.test(id)) return `import * as THREE from 'three'; export const baueFigur = () => ({ gruppe: new THREE.Group(), koerper: new THREE.Group() }); export const figurenNahe = () => {}, lande = () => {}, spiele = () => {}, springe = () => {}, tatInfo = () => null, sitze = () => {}, SITZ = {}, alsSpieler = () => {}, ausWahl = () => ({}), bewege = () => {}, entsorge = () => {}, schritte = () => -1;`;
     if (/kern\/ton\.ts$/.test(id)) return 'export const klang = new Proxy({}, { get: () => () => {} });';
   },
 };

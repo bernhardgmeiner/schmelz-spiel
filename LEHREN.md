@@ -243,3 +243,12 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Ärmel über nackten Armen: Das Bild darunter ist Haut. Nur seine Helligkeit verwenden, nie seinen Farbton, sonst wird Schwarz braun.
 - Jede Kombination auch im Freien prüfen: Dort kommen Winterjacke und Schal dazu.
 - Listen für Farben und Auswahl sind Nummern in alten Spielständen: nur hinten anhängen, nie umsortieren.
+
+## Umbau nach der Blaupause (3.36.0)
+
+- Alle Räume stehen in `welt/raumplan.ts` (Nummer, Stockwerk, Umriss, Tür). Wände, Türen, Schilder, Karte, Raumlicht und Wegpunkte lesen dort. Wer einen Raum verschiebt, ändert ihn nur dort und startet `npm run licht`.
+- Schwingtüren und Durchgänge brauchen eine eigene Bodenschwelle. Fehlt sie, klafft zwischen zwei Räumen ein Spalt, und der ganze Raum ist zu Fuß unerreichbar, ohne dass man es auf einem Bild sieht.
+- `node tools/tuer-pruefung.mjs` findet Möbel vor Türen in Sekunden, `node tools/wege-test.mjs` geht das Wegenetz ab. Nach jedem Umräumen beide laufen lassen.
+- Eine Wand gehört genau einer Zone. Endet ein Raum an einem Gang, der von dort aus nicht gezeichnet wird, schaut man ins Freie (Werksaal und R 50 hatten Himmel hinter der Tafel). Solche Räume brauchen eine eigene Farbschicht.
+- Wegweiser: Von einem erreichten Punkt darf der Pfeil nie zum vorigen zurückspringen. Steht das Ziel zwischen Tischen, zeigt er ab der Tür auf das Ziel selbst.
+- Möbelsätze (`b.satz`) sparen Speicher, `haus-flaechen.mjs` prüft deshalb nur den ersten Satz ganz und an den übrigen Plätzen die großen Teile.

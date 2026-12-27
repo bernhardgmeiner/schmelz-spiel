@@ -69,7 +69,8 @@ const pruefe = (k, winkel, absprung) => {
   for (const r of [Math.PI, Math.PI / 2, -Math.PI / 2, 2.4, -2.4, 0]) { sp.gierwinkel = w + r; for (let i = 0; i < 20; i++) sp.update(dt, taste, i * dt); if (sp.position.distanceTo(q) > 0.25) return; }
   fehl('STECKT FEST');
 };
-for (const k of kanten) for (const winkel of [0, 0.6, -0.6]) for (const absprung of [1.5, 0.9, 0.45]) pruefe(k, winkel, absprung);
+const [teil, teile] = (process.argv[2] ?? '1/1').split('/').map(Number); // in Teilen nebeneinander: node tools/haus-kanten.mjs 1/3
+for (const k of kanten.filter((_, i) => i % teile === teil - 1)) for (const winkel of [0, 0.6, -0.6]) for (const absprung of [1.5, 0.9, 0.45]) pruefe(k, winkel, absprung);
 for (const [s, m] of melde) { fehler += m.n; console.log(`${s}: ${m.n}×, z. B. von ${m.von.map((v) => v.toFixed(2))} Richtung ${m.d.map((v) => v.toFixed(1))} bis ${m.bis.map((v) => v.toFixed(2))}`); }
 console.log(`${spruenge} Sprünge mit Anlauf`, fehler ? `, ${fehler} Fehler` : ', keiner fällt, keiner steckt fest');
 await server.close(); process.exit(fehler ? 1 : 0);

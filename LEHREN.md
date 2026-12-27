@@ -252,3 +252,5 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Eine Wand gehört genau einer Zone. Endet ein Raum an einem Gang, der von dort aus nicht gezeichnet wird, schaut man ins Freie (Werksaal und R 50 hatten Himmel hinter der Tafel). Solche Räume brauchen eine eigene Farbschicht.
 - Wegweiser: Von einem erreichten Punkt darf der Pfeil nie zum vorigen zurückspringen. Steht das Ziel zwischen Tischen, zeigt er ab der Tür auf das Ziel selbst.
 - Möbelsätze (`b.satz`) sparen Speicher, `haus-flaechen.mjs` prüft deshalb nur den ersten Satz ganz und an den übrigen Plätzen die großen Teile.
+- Nach jedem Umbau liegt der gespeicherte Ort mancher Spielstände in einer Wand. `spieler.passt()` prüft das beim Start, sonst geht es am Reiseziel des Ortes oder am Vorplatz weiter. Auch Reiseziele (`BEREICHE`) damit prüfen.
+- Die Lichtdatei wächst mit der Zahl der Räume (2,4 auf 4,3 MB). Gröbere Stufen (Helligkeit 2, Richtung 8) bringen sie ohne sichtbaren Unterschied auf 3,2 MB.

@@ -186,6 +186,13 @@ export class Spieler {
   drehe(winkel: number) { this.richtung = this.richtungVor = this.figur.gruppe.rotation.y = winkel; this.drehrate = 0; }
 
   /** Sofort an einen Ort setzen. blick = Drehung der Figur (0 = Norden). */
+  /** Kann man an diesem Ort stehen? Nach einem Umbau liegt ein gespeicherter Ort vielleicht in einer Wand oder in der Luft. */
+  passt([x, y, z]: P3): boolean {
+    const boden = this.physik.castRay(new RAPIER.Ray({ x, y: y + 0.6, z }, { x: 0, y: -1, z: 0 }), 1.6, true, undefined, undefined, undefined, this.koerper);
+    if (!boden) return false;
+    const unten = y + 0.6 - boden.timeOfImpact;
+    return !this.physik.intersectionWithShape({ x, y: unten + 0.4 + HALBE_HOEHE + RADIUS * 0.8, z }, { x: 0, y: 0, z: 0, w: 1 }, new RAPIER.Capsule(HALBE_HOEHE - 0.2, RADIUS * 0.8), undefined, undefined, undefined, this.koerper);
+  }
   versetze([x, y, z]: P3, blick?: number) {
     this.steig = null; this.sitz = null; this.fahrt = null; this.wand = null; this.hinauf = null; this.aktion = null; this.pose = null; if (this.figur) this.figur.tat = undefined; this.hocke = false; this.kapselHoehe(false);
     const m = { x, y: y + HALBE_HOEHE + RADIUS + 0.03, z };

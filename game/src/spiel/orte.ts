@@ -51,7 +51,7 @@ export const BEREICHE: Bereich[] = [
   { id: 'turnsaal2', name: { de: '2. Turnsaal', en: 'Gym 2' }, kurz: { de: '2. Turnsaal', en: 'Gym 2' }, farbe: '#c98a10', flaeche: [10.3, 57, 26.4, 83], stock: 0, reise: [12, BODEN, 71.7], blick: O, innen: true },
   { id: 'chemie', name: { de: 'Chemiesaal', en: 'Chemistry room' }, kurz: { de: 'Chemie', en: 'Chemistry' }, farbe: '#8a5bb0', flaeche: [-2.3, 37.3, 12.1, 43.7], stock: 1, reise: [8.5, GALERIE, 38.4], blick: S, innen: true },
   { id: 'be1', name: { de: 'BE-Saal 1', en: 'Art room 1' }, kurz: { de: 'BE 1', en: 'Art 1' }, farbe: '#d94f70', flaeche: [3, 0.2, 12.1, 8.7], stock: 1, reise: [9, GALERIE, 7.5], blick: N, innen: true },
-  { id: 'be2', name: { de: 'BE-Saal 2', en: 'Art room 2' }, kurz: { de: 'BE 2', en: 'Art 2' }, farbe: '#d94f70', flaeche: [-12.1, 0.2, 0, 8.7], stock: 2, reise: [-3.2, OG2, 7.5], blick: N, innen: true },
+  { id: 'be2', name: { de: 'BE-Saal 2', en: 'Art room 2' }, kurz: { de: 'BE 2', en: 'Art 2' }, farbe: '#d94f70', flaeche: [-12.1, 0.2, 0, 8.7], stock: 2, reise: [-3.2, OG2, 7.9], blick: N, innen: true },
   { id: 'werk', name: { de: 'Werksaal', en: 'Workshop' }, kurz: { de: 'Werken', en: 'Workshop' }, farbe: '#8a5a34', flaeche: [0, 0.2, 12.1, 8.7], stock: 2, reise: [3.2, OG2, 7.5], blick: N, innen: true },
   { id: 'physik', name: { de: 'Physiksaal', en: 'Physics room' }, kurz: { de: 'Physik', en: 'Physics' }, farbe: '#4f7cab', flaeche: [-21.6, -12, -14.8, -2.7], stock: 2, reise: [-18.2, OG2, -3.6], blick: N, innen: true },
   { id: 'hartplatz', name: { de: 'Hartplatz', en: 'Hard court' }, kurz: { de: 'Hartplatz', en: 'Court' }, farbe: '#b5553f', flaeche: [-98.5, 1, -63.3, 66], stock: 0, reise: [-68, 0.1, 40], blick: W, innen: false },

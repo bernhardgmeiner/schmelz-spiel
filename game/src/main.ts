@@ -430,7 +430,10 @@ function starte() {
   $('hud').hidden = false;
   document.body.classList.remove('im-start');
   spieler.kameraFrei = false;
-  if (stand.ort && stand.einfuehrung) spieler.versetze([stand.ort[0], stand.ort[1], stand.ort[2]], stand.ort[3]);
+  if (stand.ort && stand.einfuehrung) {
+    const wo: [number, number, number] = [stand.ort[0], stand.ort[1], stand.ort[2]], b = spieler.passt(wo) ? null : bereichBei(...wo) ?? BEREICHE[0];
+    if (b) spieler.versetze(b.reise, b.blick); else spieler.versetze(wo, stand.ort[3]);
+  }
   else spieler.versetze(BEREICHE[0].reise, BEREICHE[0].blick);
   eingabeRegeln();
   hud();

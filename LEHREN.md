@@ -195,3 +195,8 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Felder und Zeichenflächen nach dem Hochladen freigeben (`kern/speicher.ts`). Prüfungen, die Flächen nachmessen, brauchen dafür `?behalten` in der Adresse.
 - Speicher am Prozess messen, mehrmals und nach dem Aufräumen. Ein einzelner Lauf schwankt um mehr als 100 MB und verleitet zu falschen Erfolgsmeldungen.
 - Ein Absturz am Handy hinterlässt keine Fehlermeldung. Eine Marke in localStorage zeigt ihn beim nächsten Start, dann geht die Grafik eine Stufe hinunter.
+
+## Speicher beim Laden (3.30)
+- Gebraucht und belegt trennen: Beim Laden waren bis 948 MB belegt, wirklich gebraucht wurden rund 634. Mit laufendem Aufräumen messen (`HeapProfiler.collectGarbage` im Takt), sonst optimiert man Abfall.
+- Farbe und Material liegen zusammen in 8 Byte je Punkt, die Richtung ebenso (`Bauer.form`). Das spart rund 60 MB an der Spitze, im Bild ist kein Unterschied zu sehen.
+- Gemeinsam gespeicherte Felder (`InterleavedBuffer`) gibt man über `.data` frei, nicht über das Attribut.

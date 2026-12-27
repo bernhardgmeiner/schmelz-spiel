@@ -7,7 +7,7 @@ function leere(this: THREE.BufferAttribute) { this.array = new (this.array.const
 export function gibFrei(g: THREE.BufferGeometry) {
   if (new URLSearchParams(location.search).has('behalten')) return; // für Prüfungen, die Flächen nachmessen
   if (!g.boundingSphere) g.computeBoundingSphere();
-  for (const a of [...Object.values(g.attributes), g.index]) if (a && 'onUpload' in a) (a as THREE.BufferAttribute).onUpload(leere);
+  for (const a of [...Object.values(g.attributes), g.index]) if (a) ('data' in a ? (a as THREE.InterleavedBufferAttribute).data as unknown as THREE.BufferAttribute : a as THREE.BufferAttribute).onUpload(leere);
 }
 /** Gezeichnetes Bild nach dem Hochladen vergessen. Nur für Bilder, die danach nicht mehr geändert werden */
 export function gibBildFrei<T extends THREE.Texture>(t: T): T {

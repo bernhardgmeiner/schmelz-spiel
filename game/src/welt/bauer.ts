@@ -259,18 +259,19 @@ export class Bauer {
     g.computeBoundingBox();
     const bb = g.boundingBox!, hoehe = bb.max.y - bb.min.y;
     const verlauf = matt && (opt.verlauf ?? hoehe > 0.4);
-    const c = new THREE.Color(farbe), farben = new Float32Array(n * 3);
+    // Farbe und Material zusammen in 8 Byte je Punkt, Richtung ebenso (statt 16 und 12): Auf Handys zählt jedes Megabyte, zu sehen ist der Unterschied nicht
+    const c = new THREE.Color(farbe), farbStoff = new Uint16Array(n * 4), mitStoff = matt || art === 'innen', nummer = mitStoff ? stoffNr(stoff) : 0, u16 = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 65535);
     if (matt || art === 'innen') zaehme(c);
     for (let i = 0; i < n; i++) {
       const f = verlauf ? 0.8 + 0.2 * Math.min(1, (pos.getY(i) - bb.min.y) / Math.min(hoehe, 1.6)) : 1;
-      const e = opt.farben; if (e) { farben[i * 3] = e[i * 3] * f; farben[i * 3 + 1] = e[i * 3 + 1] * f; farben[i * 3 + 2] = e[i * 3 + 2] * f; }
-      else { farben[i * 3] = c.r * f; farben[i * 3 + 1] = c.g * f; farben[i * 3 + 2] = c.b * f; }
+      const e = opt.farben, z = i * 4; farbStoff[z + 3] = nummer;
+      if (e) { farbStoff[z] = u16(e[i * 3] * f); farbStoff[z + 1] = u16(e[i * 3 + 1] * f); farbStoff[z + 2] = u16(e[i * 3 + 2] * f); }
+      else { farbStoff[z] = u16(c.r * f); farbStoff[z + 1] = u16(c.g * f); farbStoff[z + 2] = u16(c.b * f); }
     }
-    g.setAttribute('color', new THREE.BufferAttribute(farben, 3));
-    if (matt || art === 'innen') {
-      g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-      g.setAttribute('stoff', new THREE.BufferAttribute(new Float32Array(n).fill(stoffNr(stoff)), 1));
-    }
+    g.setAttribute('farbStoff', new THREE.BufferAttribute(farbStoff, 4));
+    const richtung = new Int16Array(n * 4); for (let i = 0; i < n; i++) { richtung[i * 4] = Math.round(nor.getX(i) * 32767); richtung[i * 4 + 1] = Math.round(nor.getY(i) * 32767); richtung[i * 4 + 2] = Math.round(nor.getZ(i) * 32767); }
+    g.setAttribute('normal', new THREE.BufferAttribute(richtung, 4, true));
+    if (mitStoff) g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     if (art === 'matt') {
       const k = new Int16Array(n * 2), [hoch, br] = opt.traufe ?? [0, 0]; // Zentimeter unter der Kante, Tausendstel quer dazu
       for (let i = 0; i < n; i++) { k[i * 2] = opt.traufe ? Math.round((hoch - pos.getY(i)) * 100) : 30000; k[i * 2 + 1] = br ? Math.round(quer[i] * br * 2000) : 0; }
@@ -322,7 +323,9 @@ function verschmelze(geos: THREE.BufferGeometry[]): THREE.BufferGeometry {
   for (const [name, a] of Object.entries(geos[0].attributes) as [string, THREE.BufferAttribute][]) {
     const feld = new (a.array.constructor as new (n: number) => THREE.TypedArray)(n * a.itemSize); let o = 0;
     for (const x of geos) { const b = x.getAttribute(name) as THREE.BufferAttribute; feld.set(b.array.length === b.count * b.itemSize ? b.array : b.array.subarray(0, b.count * b.itemSize), o); o += b.count * b.itemSize; }
-    g.setAttribute(name, new THREE.BufferAttribute(feld, a.itemSize, a.normalized));
+    if (name !== 'farbStoff') { g.setAttribute(name, new THREE.BufferAttribute(feld, a.itemSize, a.normalized)); continue; }
+    const paar = new THREE.InterleavedBuffer(feld, 4);
+    g.setAttribute('color', new THREE.InterleavedBufferAttribute(paar, 3, 0, true)); g.setAttribute('stoff', new THREE.InterleavedBufferAttribute(paar, 1, 3));
   }
   const ix = n > 65535 ? new Uint32Array(m) : new Uint16Array(m); let o = 0, v = 0;
   for (const x of geos) { const q = x.index!.array, z = x.index!.count; for (let i = 0; i < z; i++) ix[o++] = q[i] + v; v += x.getAttribute('position').count; }

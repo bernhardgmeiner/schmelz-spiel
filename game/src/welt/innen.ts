@@ -186,6 +186,8 @@ function decke(b: Bauer, y: number, boden: number, loch = LOCH) {
 function galerie(b: Bauer, haenge: Haenge) {
   const y = GALERIE, H = RH + 0.38;
   decke(b, y, F.OCKER);
+  // Streifen unter den Seitenwänden, an den vier Ecken geht man darüber in den Verteiler
+  for (const s of [-1, 1]) b.box(s * (x1 + 0.105), y - 0.02, (z0 + z1) / 2, 0.21, 0.02, z1 - z0, F.OCKER, { ...deko, stoff: 'lino' });
   bruestung(b, 'x', LOCH.z0, -LOCH.x, -3.3, y); bruestung(b, 'x', LOCH.z0, 3.3, LOCH.x, y); for (const s of [-1, 1]) bruestung(b, 'x', LOCH.z1, s > 0 ? STIEGE_U.xo : -LOCH.x, s > 0 ? LOCH.x : -STIEGE_U.xo, y);
   for (const s of [-1, 1]) {
     bruestung(b, 'z', s * LOCH.x, LOCH.z0, STIEGE_O.z2, y); bruestung(b, 'z', s * LOCH.x, STIEGE_O.z3, LOCH.z1, y);
@@ -242,6 +244,8 @@ function stock2(b: Bauer, haenge: Haenge) {
   const platte = (ax: number, bx: number, az: number, bz: number) => { const x = (ax + bx) / 2, z = (az + bz) / 2; b.in('innen-galerie', 'innen', () => b.box(x, y - 0.4, z, bx - ax, 0.38, bz - az, F.WEISS, { ...deko, stoff: 'akustik' })); b.box(x, y - 0.02, z, bx - ax, 0.02, bz - az, F.OCKER, { ...deko, stoff: 'lino' }); b.kollision(x, y - 0.2, z, bx - ax, 0.4, bz - az); };
   platte(x0, x1, z0, LOCH.z0); platte(x0, x1, LOCH.z1, z1); platte(LOCH.x, x1, LOCH.z0, LOCH.z1);
   platte(x0, -LOCH.x, LOCH.z0, LOCH.z1);
+  // Streifen unter den Seitenwänden: An den vier Ecken geht man darüber in den Verteiler
+  platte(x1, x1 + 0.2, z0, z1); platte(x0 - 0.2, x0, z0, z1);
   // Brüstung am Stiegenloch: offen ist nur der Austritt im Norden
   const gelaender = () => { for (const s of [-1, 1]) bruestung(b, 'z', s * (LOCH.x + 0.09), STIEGE_O.z1 + 0.1, HAUS_O.z1 + 0.02, y, 0); };
   gelaender();

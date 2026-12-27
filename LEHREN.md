@@ -254,3 +254,4 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Möbelsätze (`b.satz`) sparen Speicher, `haus-flaechen.mjs` prüft deshalb nur den ersten Satz ganz und an den übrigen Plätzen die großen Teile.
 - Nach jedem Umbau liegt der gespeicherte Ort mancher Spielstände in einer Wand. `spieler.passt()` prüft das beim Start, sonst geht es am Reiseziel des Ortes oder am Vorplatz weiter. Auch Reiseziele (`BEREICHE`) damit prüfen.
 - Die Lichtdatei wächst mit der Zahl der Räume (2,4 auf 4,3 MB). Gröbere Stufen (Helligkeit 2, Richtung 8) bringen sie ohne sichtbaren Unterschied auf 3,2 MB.
+- `haus-kanten.mjs 1/3`, `2/3`, `3/3` nebeneinander laufen lassen (je rund 10 Minuten). Der Absturztest fand einen 20 cm breiten Bodenspalt an den Ecken des 2. Stocks, den auf den Raumbildern niemand gesehen hatte.

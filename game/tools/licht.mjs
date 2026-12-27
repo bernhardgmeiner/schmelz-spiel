@@ -7,9 +7,8 @@ import { gzipSync } from 'node:zlib';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 const url = process.argv[2] ?? 'http://localhost:5199/vorschau.html';
-const req = createRequire(process.env.PLAYWRIGHT ?? 'C:/Users/kelle/.remake/node_modules/x.js');
-const { chromium } = req('playwright');
-const b = await chromium.launch({ args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const { chromium } = createRequire(process.env.PLAYWRIGHT ?? (process.platform === 'win32' ? 'C:/Users/kelle/.remake/node_modules/x.js' : import.meta.url))('playwright');
+const b = await chromium.launch({ args: process.platform === 'win32' ? ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const s = await b.newPage(); s.on('pageerror', (e) => console.log('Seite:', e.message));
 await s.goto(url + '?sommer'); await s.waitForFunction(() => document.title === 'bereit', null, { timeout: 90000 });
 const t = await s.evaluate(() => window.dreiecke()); await b.close();
@@ -43,10 +42,12 @@ while (liste.length) {
 // ---------- Rechnen ----------
 /** Räume im Erdgeschoß mit schrägen Wänden: Umrisse aus erdgeschoss.ts */
 const umriss = (x, z) => t.raeume.some(([s, p]) => { const a = s ? x * s : Math.abs(x); let d = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > z !== p[j][1] > z && a < ((p[j][0] - p[i][0]) * (z - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) d = !d; return d; });
+/** Räume und Verteiler aus raumplan.ts */
+const imEck = (x, z, p) => { let d = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > z !== p[j][1] > z && x < ((p[j][0] - p[i][0]) * (z - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) d = !d; return d; };
+const imPlan = (x, y, z) => t.boxen.find(([a, c, d, e, b]) => y > b - 0.1 && y < b + 3.68 && x > a - 0.15 && x < d + 0.15 && z > c - 0.15 && z < e + 0.15)?.[5] ?? t.ecken.find(([p, b]) => y > b - 0.1 && y < b + 3.68 && imEck(x, z, p))?.[2] ?? null;
 const gueltig = new SharedArrayBuffer(Z), V = new Uint8Array(gueltig);
 for (let c = 0; c < Z; c++) { const x = G.min[0] + (c % G.nx + 0.5) * G.zelle, y = G.min[1] + (Math.floor(c / G.nx) % G.ny + 0.5) * G.zelle, z = G.min[2] + (Math.floor(c / G.nx / G.ny) + 0.5) * G.zelle, X = Math.abs(x);
-  const raum = X > 13.95 && X < 21.3 && ((z > 9.9 && z < 22.6) || (z > 23.9 && z < 36.6));
-  if ((y > 0.2 && y < 4 && umriss(x, z)) || (X < 14 && z > 9 && z < 37.2 && y > -1.3 && y < 11.95) || (raum && y > 0.2 && y < 3.95) || (raum && x > 0 && y > 4.2 && y < 7.95) || (raum && y > 8.2 && y < 11.85 && (x > 0) === (z < 23)) || (X < 13.95 && z > 37.2 && z < 43.8 && y > 0.2 && y < 4) || (X < 1.6 && z > 43 && z < 57.2 && y > 0.2 && y < 3.8) || (X < 9.9 && z > 56.9 && z < 83 && y > 0.2 && y < 6.6)) V[c] = 1; }
+  if ((y > 0.2 && y < 4 && umriss(x, z)) || (X < 14 && z > 9 && z < 37.2 && y > -1.3 && y < 11.95) || imPlan(x, y, z) || (X > 13.95 && X < 21.3 && x > 0 && z > 23.9 && z < 36.6 && y > 0.2 && y < 3.95) || (X < 13.95 && z > 37.2 && z < 43.8 && y > 0.2 && y < 4) || (X < 1.6 && z > 43 && z < 57.2 && y > 0.2 && y < 3.8) || (z > 56.9 && z < 83 && y > 0.2 && (X < 10.15 ? y < 3.95 : X < 26.5 && y < 8.4))) V[c] = 1; }
 const karte = t.karte, bodenH = new SharedArrayBuffer(karte.b * karte.t * 4); new Float32Array(bodenH).set(t.bodenH);
 let alt = new SharedArrayBuffer(Z * 48), neu = new SharedArrayBuffer(Z * 48); const summe = new Float32Array(Z * 12);
 const w = cpus().length, W = Array.from({ length: w }, () => new Worker(new URL('./licht-kern.mjs', import.meta.url), { workerData: { pos, farbe, art, knoten, reihe, gitter: G, gueltig, bodenH, karte } }));
@@ -61,7 +62,7 @@ for (let glatt = 0; glatt < 2; glatt++) { const g = new Float32Array(F); for (le
 const voll = Uint8Array.from(V, (v) => (v === 1 ? 1 : 0));
 for (let r = 0; r < 3; r++) { const v2 = voll.slice(); for (let c = 0; c < Z; c++) if (!voll[c]) { const x = c % G.nx, y = Math.floor(c / G.nx) % G.ny, z = Math.floor(c / G.nx / G.ny); let s = 0; const a = new Float32Array(12); for (let dz = -1; dz <= 1; dz++) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy, q = z + dz; if (X < 0 || Y < 0 || q < 0 || X >= G.nx || Y >= G.ny || q >= G.nz) continue; const e = X + G.nx * (Y + G.ny * q); if (!voll[e]) continue; s++; for (let j = 0; j < 12; j++) a[j] += F[e * 12 + j]; } if (s) { for (let j = 0; j < 12; j++) F[c * 12 + j] = a[j] / s; v2[c] = 1; } } voll.set(v2); }
 const aus = new Uint8Array(12 * Z + karte.b * karte.t);
-const mittel = {}; for (let c = 0; c < Z; c++) if (V[c] === 1) { const z = G.min[2] + (Math.floor(c / G.nx / G.ny) + 0.5) * G.zelle, x = G.min[0] + (c % G.nx + 0.5) * G.zelle, y = G.min[1] + (Math.floor(c / G.nx) % G.ny + 0.5) * G.zelle, st = y > 7.9 ? 2 : y > 4 ? 1 : 0, k = z < 9 ? 'halle' : z > 57 ? 'turnsaal' : z > 37.2 ? 'gang' : Math.abs(x) < 14 ? (st < 2 ? 'atrium' : Math.abs(x) < 8.9 && z > 12.6 && z < 31.4 ? 'hof' : 'stock2') : `raum${st}${x > 0 ? 'O' : 'W'}${z < 23 ? 'N' : 'S'}`; const m = (mittel[k] ??= [0, 0, 0]); m[0]++; m[1] += F[c * 12 + 1]; m[2] += F[c * 12 + 4]; }
+const mittel = {}; for (let c = 0; c < Z; c++) if (V[c] === 1) { const z = G.min[2] + (Math.floor(c / G.nx / G.ny) + 0.5) * G.zelle, x = G.min[0] + (c % G.nx + 0.5) * G.zelle, y = G.min[1] + (Math.floor(c / G.nx) % G.ny + 0.5) * G.zelle, st = y > 7.9 ? 2 : y > 4 ? 1 : 0, k = imPlan(x, y, z) ?? (z < 9 ? 'halle' : z > 57 ? (Math.abs(x) < 10.2 ? 'trakt' : x < 0 ? 'turnsaal' : 'turnsaal2') : z > 37.2 ? 'gang' : Math.abs(x) < 14 ? (st < 2 ? 'atrium' : Math.abs(x) < 8.9 && z > 12.6 && z < 31.4 ? 'hof' : 'stock2') : 'klasse'); const m = (mittel[k] ??= [0, 0, 0]); m[0]++; m[1] += F[c * 12 + 1]; m[2] += F[c * 12 + 4]; }
 for (const k in mittel) console.log(k, 'Tag', (mittel[k][1] / mittel[k][0]).toFixed(2), 'Lampen', (mittel[k][2] / mittel[k][0]).toFixed(2));
 for (let e = 0; e < 12; e++) { let vor = 0; for (let c = 0; c < Z; c++) { let v = e < 6 ? 0 : 128; if (voll[c]) { const f = F[c * 12 + e]; v = e < 6 ? Math.round(Math.sqrt(Math.min(3, Math.max(0, f)) / 3) * 255) : Math.round(((Math.max(-1, Math.min(1, f)) * 0.5 + 0.5) * 255) / 4) * 4; } v &= 255; aus[e * Z + c] = (v - vor) & 255; vor = v; } }
 aus.set(new Uint8Array(boden), 12 * Z);

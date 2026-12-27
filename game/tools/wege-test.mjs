@@ -7,8 +7,8 @@
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT || 'playwright');
 const url = process.env.URL || 'http://localhost:5244/', wort = process.argv.slice(2), TEILE = 4;
-const br = await chromium.launch({ args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
-const uhr = setTimeout(async () => { console.log('ZEITGRENZE'); await br.close(); process.exit(3); }, 100000);
+const br = await chromium.launch({ args: process.platform === 'win32' ? ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const uhr = setTimeout(async () => { console.log('ZEITGRENZE'); await br.close(); process.exit(3); }, +(process.env.GRENZE || 100) * 1000);
 try {
   const p = await (await br.newContext({ viewport: { width: 480, height: 320 }, locale: 'de-AT' })).newPage();
   p.on('pageerror', (e) => console.log('FEHLER', e.message));
@@ -37,7 +37,7 @@ try {
       if (wort[0] === 'weg') liste.push(['Weg', zahl.slice(0, 3), zahl.slice(3)]);
       else {
         const start = [[0, 0.05, -10], [0, 0.35, 7.6], [27, 0.35, 2.9], [0, 0.35, 70], [-12, 4.35, 24], [11.4, 8.35, 20]];
-        const ziele = [...spiel.stationen.map((x) => [x.platz, x.pos.toArray()]), ...spiel.bewohner.map((b) => [b.c.id, b.pos.toArray()]), ['kapsel', [0, 8.3, 14.4]], ['brandl am Dach', [1.55, 8.3, 14.1]], ['klavier', [-16.74, 0.3, 31.7]], ['lauf', [24.6, 0, -84.5]], ['hartplatz', [-64.4, 0, 44]], ['kindergarten', [49.6, 0, 62]]];
+        const ziele = [...spiel.stationen.map((x) => [x.platz, x.pos.toArray()]), ...spiel.bewohner.map((b) => [b.c.id, b.pos.toArray()]), ['kapsel', [0, 8.3, 14.4]], ['brandl am Dach', [1.55, 8.3, 14.1]], ['klavier', [1.4, 8.3, 40]], ['turnsaal 2', [18.35, 0.3, 73]], ['direktion', [17.15, 4.3, 19.4]], ['r49', [18.2, 8.3, 48.2]], ['chemie', [8.5, 4.3, 38.4]], ['lauf', [24.6, 0, -84.5]], ['hartplatz', [-64.4, 0, 44]], ['kindergarten', [49.6, 0, 62]]];
         for (const [i, a] of start.entries()) for (const [n, z] of ziele) liste.push([`${i + 1} -> ${n}`, a, z]);
       }
       const t = wort[0] === 'weg' ? 0 : (zahl[0] || 1) - 1; let gut = 0;
@@ -48,14 +48,14 @@ try {
           const q = s.position;
           if (Math.hypot(q.x - z[0], q.z - z[2]) < 1.7 && Math.abs(q.y - z[1]) < 1) { ok = true; break; }
           if (i % 24 === 0) w = spiel.weg(q, z);
-          const k = `${w.ort.map(r)} ${w.art} ${Math.round(w.lang)} m`; if (w.ort.map(r).join() !== letzter) { spur.push(k); letzter = w.ort.map(r).join(); }
+          const k = `${wort[0] === "weg" ? `[${q.toArray ? q.toArray().map(r) : [q.x, q.y, q.z].map(r)}] ` : ""}${w.ort.map(r)} ${w.art} ${Math.round(w.lang)} m`; if (w.ort.map(r).join() !== letzter) { spur.push(k); letzter = w.ort.map(r).join(); }
           const d = Math.hypot(q.x - w.ort[0], q.z - w.ort[2]);
           if (w.art === 'lift' && d < 1.2) { const y = z[1] > 7 ? 8.3 : z[1] > 3.7 ? 4.3 : 0.3; if (Math.abs(y - q.y) > 1) { s.versetze([w.ort[0], y + 0.05, w.ort[2]], 0); w = null; i = i - (i % 24) + 23; w = spiel.weg(s.position, z); continue; } }
           richte(w.ort); schritt();
           if (i % 45 === 44) { const n = s.position, m = Math.hypot(n.x - alt.x, n.z - alt.z); strecke += m; still = m < 0.35 ? still + 1 : 0; alt = n; if (still > 1) break; }
           if (i % 1200 === 0) await new Promise((f) => setTimeout(f));
         }
-        if (ok) gut++; if (!ok || wort[0] === 'weg') aus.push(`${ok ? 'OK    ' : 'HÄNGT '} ${name}  bei ${s.position.toArray().map(r)}  ${ok && wort[0] !== 'weg' ? '' : spur.slice(-14).join(' | ')}`);
+        if (ok) gut++; if (!ok || wort[0] === 'weg') aus.push(`${ok ? 'OK    ' : 'HÄNGT '} ${name}  bei ${s.position.toArray().map(r)}  ${ok && wort[0] !== 'weg' ? '' : spur.slice(-24).join(' | ')}`);
       }
       aus.push(`${gut} Wege angekommen`);
       return aus;

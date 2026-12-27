@@ -2,7 +2,7 @@
 // Hier entsteht sie beim Laden aus den Umrissen der Möbel und wandert in die freien Farbkanäle derselben Textur (Grün = 1., Blau = 2. Stock).
 
 import type * as THREE from 'three';
-import { GALERIE, KARTE, OG2, BODEN } from './masse';
+import { GALERIE, KARTE, OG2 } from './masse';
 import { gemeinsam } from './stoffe';
 
 const B = KARTE.b, T = KARTE.t, ZELLE = KARTE.zelle, X0 = KARTE.x0, Z0 = KARTE.z0;
@@ -18,10 +18,10 @@ function weich(a: Float32Array, r: number): Float32Array {
 }
 
 /** Wie stark verdeckt das, was knapp über dem Boden steht? 1 = frei */
-function karte(geos: THREE.BufferGeometry[], boden: number): Float32Array {
+function karte(kaesten: THREE.Box3[], boden: number): Float32Array {
   const a = new Float32Array(B * T);
-  for (const g of geos) {
-    const { min, max } = g.boundingBox!, unten = min.y - boden, oben = max.y - boden;
+  for (const { min, max } of kaesten) {
+    const unten = min.y - boden, oben = max.y - boden;
     if (oben < 0.03 || unten > 0.95 || unten < -0.6) continue; // Belag, Lampen, Bilder, Teile des Stockwerks darunter
     const kraft = 1 - 0.62 * Math.max(0, unten) / 0.75, x0 = (min.x - X0) / ZELLE, x1 = (max.x - X0) / ZELLE, z0 = (min.z - Z0) / ZELLE, z1 = (max.z - Z0) / ZELLE;
     if (kraft <= 0 || (x1 - x0) * (z1 - z0) > 9000) continue;
@@ -33,11 +33,13 @@ function karte(geos: THREE.BufferGeometry[], boden: number): Float32Array {
   return a.map((_, i) => 1 - Math.min(0.8, eng[i] * 0.6 + weit[i] * 0.7));
 }
 
-export function kontaktSchatten(stapel: Map<string, THREE.BufferGeometry[]>) {
+export function kontaktSchatten(stapel: Map<string, THREE.BufferGeometry[]>, saetze: Map<string, { zone: string; m: THREE.Matrix4 }[]>) {
   const t = gemeinsam.uBoden.value as THREE.DataTexture, d = t.image.data as unknown as Uint8Array;
   if (t.image.width !== B) return; // Raumlicht fehlt
-  const aus = (r: RegExp) => [...stapel].filter(([k]) => r.test(k)).flatMap(([, g]) => g);
-  const og1 = karte(aus(/^innen-(lehrer|direktion|sekretariat|galerie)[^|]*\|innen/), GALERIE), og2 = karte(aus(/^innen-(klasse2|klasse3|stock2)[^|]*\|innen/), OG2), labor = karte(aus(/^innen-labor[^|]*\|innen/), BODEN);
-  for (let i = 0; i < B * T; i++) { d[i * 4] *= 0.45 + 0.55 * labor[i]; d[i * 4 + 1] = og1[i] * 255; d[i * 4 + 2] = og2[i] * 255; }
+  // Umrisse aller Innenteile, auch der Möbelsätze an jedem ihrer Plätze; karte() nimmt sich je Stockwerk, was knapp über dem Boden steht
+  const alle: THREE.Box3[] = [];
+  for (const [k, geos] of stapel) { const n = k.split('|')[0].split(':')[0]; if (!/\|innen\|/.test(k)) continue; if (n.startsWith('satz-')) { for (const { m } of saetze.get(n.slice(5)) ?? []) for (const g of geos) alle.push(g.boundingBox!.clone().applyMatrix4(m)); } else for (const g of geos) alle.push(g.boundingBox!); }
+  const og1 = karte(alle, GALERIE), og2 = karte(alle, OG2);
+  for (let i = 0; i < B * T; i++) { d[i * 4 + 1] = og1[i] * 255; d[i * 4 + 2] = og2[i] * 255; }
   t.needsUpdate = true;
 }

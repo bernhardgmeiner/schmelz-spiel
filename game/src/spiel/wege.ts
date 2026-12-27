@@ -3,7 +3,8 @@
 // für tools/wege-test.mjs: Das Werkzeug geht jede Strecke im Spiel ab und meldet, wo man hängen bleibt.
 // Wer Möbel oder Wände verschiebt, lässt danach den Test laufen und rückt hier die Punkte zurecht.
 
-import { BODEN, DACH_Y, GALERIE, GRUBE, OG2, stockwerk } from '../welt/masse';
+import { BODEN, DACH_Y, GALERIE, GRUBE, inMusik, OG2, stockwerk } from '../welt/masse';
+import { HOEHE, RAUMPLAN } from '../welt/raumplan';
 import { PUNKTE, type P3 } from './orte';
 
 type Ort = { x: number; y: number; z: number };
@@ -25,31 +26,50 @@ export const NETZ: Record<string, P3> = {
     verteilerO: [14.2, 6.7], saeuleO: [18, 6], buffet: [21.3, 5.6], bibTuer: [22.75, 4.85], bibIn: [23.7, 3.5], bibEng: [23.7, 2.75], bibSW: [24.9, 6.1], bibS: [31.9, 6.35], bibMitte: [27.2, 2.9], bibOst: [31.6, 2.5],
     saeuleSW: [15.6, 5.3], saeuleNW: [15.65, 1.6], saeuleNO: [20.4, 1.85], saeuleM: [20.5, 3.4], saeuleN: [18.4, 1.3], tor4: [21.3, 1.4], tor4i: [23.2, -0.5], speiseT: [16.5, -0.9], speiseM: [17, -4], speise: [16.55, -2.4], speiseN: [17, -10.4],
     verteilerW: [-12.8, 7.5], saeuleW: [-17.9, 3.4], tor1i: [-23.2, -0.6], tor1v: [-20.6, 1.7], tuer1b: [-21.2, 3.25], klasse1b: [-23.8, 3.2], tuer1a: [-17.95, 0.9], klasse1a: [-17.95, -2.4],
-    betreuungN: [18, 8.1], betreuung: [17, 12.5], betreuungT: [15.4, 16],
-    ringNW: [-10.8, 10.4], ringN: [0, 10.4], ringNO: [10.6, 10.4], ringO1: [10.6, 16], ringO2: [10.6, 24], ringO3: [10.6, 30], ringSO: [10.6, 33.2],
-    ringW1: [-10.8, 16], ringW2: [-10.6, 24], ringW3: [-10.6, 30], ringSW: [-10.6, 33.2], treppeOu: [8, 33.2], treppeWu: [-8, 33.2], liftVor: [0, 32.9], lift0: [PUNKTE.lift[0][0], PUNKTE.lift[0][2]],
-    grubeRW: [-7.6, 19.5], grubeRO: [7.6, 19.5],
-    labor: [-14.8, 16], laborN: [-14.8, 12.5], laborNW: [-18.2, 12.3], laborS: [-14.8, 20.6], musik: [-15.1, 30], musikM: [-17.6, 30.6], musikS: [-18, 32],
+    betreuungN: [18, 8.1], betreuung: [17, 11.2], betreuungT: [14.9, 16],
+    ringNW: [-10.8, 10.4], ringN: [0, 10.4], ringNO: [10.6, 10.4], ringO1: [10.6, 16], ringO2: [10.6, 24], ringO3: [11.6, 30.4], ringSO: [10.6, 33.2],
+    ringW1: [-10.8, 16], ringW2: [-10.6, 24], ringW3: [-11.6, 30.4], ringSW: [-10.6, 33.2], treppeOu: [11.1, 30.42], treppeWu: [-11.1, 30.42], ringS: [0, 34.2], lift0: [PUNKTE.lift[0][0], PUNKTE.lift[0][2]],
+    grubeRW: [-7.8, 22], grubeRO: [7.8, 22],
     klasse: [14.6, 30], klasseS: [14.7, 32.6], klasseM: [17.4, 32.6], klasseN: [17.4, 25.2],
-    suedTuerW: [-6.2, 35.4], suedTuerO: [6.3, 35.4], gangW: [-6.2, 40.2], gang: [0, 40.6], gangO: [6.3, 40.2],
-    gangWW: [-12.6, 40.4], gangOO: [12.6, 40.4], tor2v: [-16.4, 41.7], tor3v: [16.4, 41.7], tor2i: [-22.6, 44.8], tor3i: [22.6, 44.8],
-    schleuse: [0, 55.6], turnsaalN: [0, 59.5], turnsaal: [0, 69], turnsaalS: [0, 81.5],
+    gangW: [-6.8, 38.5], gang: [0, 38.5], gangO: [6.8, 38.5], gangWW: [-12.6, 38.6], gangOO: [12.6, 38.6], tor2v: [-16.4, 41.7], tor3v: [16.4, 41.7], tor2i: [-22.6, 44.8], tor3i: [22.6, 44.8],
+    schleuseN: [0, 42.6], schleuse: [0, 55.6], traktN: [0, 59], trakt: [0, 71.7], garderobe: [0, 75.4], traktS: [0, 81.4],
+    durchW: [-6.4, 71.7], durchO: [6.4, 71.7], halleW: [-11.6, 71.7], halleO: [11.6, 71.7], halleWm: [-18.35, 74.6], halleOm: [15, 74.6], garderobeW: [-4.4, 75.4], garderobeO: [4.4, 75.4],
   }),
   // Unten in den Sitzstufen
-  ...auf(GRUBE, { grubeW: [-3.6, 19.5], grubeO: [3.6, 19.5], grubeS: [0, 25] }),
-  // 1. Stock
+  ...auf(GRUBE, { grubeW: [-3.6, 22], grubeO: [3.6, 22], grubeS: [0, 25] }),
+  // 1. Stock. Verteiler: n = Norden, s = Süden, o = Osten, w = Westen; m = Mitte, t = Durchgang vom Rundgang
   ...auf(GALERIE, {
-    lift1: [PUNKTE.lift[1][0], PUNKTE.lift[1][2]], galS: [0, 32.9], galSO: [11.4, 33.2], galSW: [-11.8, 33.2], galO2: [11.4, 24.6], galW2: [-11.8, 24.6], galO1: [11.4, 16], galW1: [-12.2, 16],
-    galNO: [11, 10.9], galNW: [-11.8, 10.9], galN: [0, 11], treppeOo: [8, 24.6], treppeWo: [-8, 24.6], treppe2u: [-10.2, 23.8],
-    lehrer: [15.6, 16], direktion: [15.4, 26.95], direktionT: [12, 26.95], sekretariat: [15.2, 33.2],
+    lift1: [PUNKTE.lift[1][0], PUNKTE.lift[1][2]], galS: [0, 34.2], galSO: [11.4, 34], galSW: [-11.8, 34], galO2: [11.4, 24.6], galW2: [-11.8, 24.6], galO1: [11.4, 16], galW1: [-12.2, 16],
+    galNO: [11, 10.9], galNW: [-11.8, 10.9], galN: [0, 11], treppeOo: [2.6, 30.42], treppeWo: [-2.6, 30.42], treppeOs: [2.6, 32.6], treppeWs: [-2.6, 32.6], uO1: [9.6, 24.54], uW1: [-9.6, 24.54],
+    no1t: [13.1, 9.4], no1m: [16.2, 4.8], no1n: [18.2, -1], no1o: [22.9, 3.65], nw1t: [-13.1, 9.4], nw1m: [-16.2, 4.8], nw1n: [-18.2, -1], nw1o: [-22.9, 3.65],
+    so1t: [13, 35.7], so1m: [16.2, 39.1], so1n: [18.2, 44.9], so1o: [22.9, 40.25], sw1t: [-13, 35.7], sw1m: [-16.2, 39.1], sw1n: [-18.2, 44.9], sw1o: [-22.9, 40.25],
+    kanzleiT: [17.15, 8.4], sekretariat: [17.15, 11], sekretariatS: [17.15, 16.6], direktion: [17.15, 19.5],
   }),
+  // U-Stiegen: Podeste zwischen den Läufen
+  uO2: [6.8, 5.17, 24.54], uO3: [6.8, 7.43, 19.5], uW2: [-6.8, 5.17, 24.54], uW3: [-6.8, 7.43, 19.5],
   // 2. Stock und Dachgarten
   ...auf(OG2, {
-    lift2: [PUNKTE.lift[2][0], PUNKTE.lift[2][2]], og2S: [0, 32.9], og2SO: [11.4, 32.9], og2SW: [-11.8, 32.9], og2O: [11.4, 16], og2NO: [11.4, 11], og2N: [0, 11], og2NW: [-11.4, 11], og2W: [-12.3, 24], og2W1: [-12.3, 30], og2T: [-11.5, 14.9], treppe2o: [-10, 15.4],
+    lift2: [PUNKTE.lift[2][0], PUNKTE.lift[2][2]], og2S: [0, 32.9], og2SO: [11.4, 32.9], og2SW: [-11.8, 32.9], og2O: [11.4, 16], og2O2: [11.4, 24.6], og2NO: [11.4, 11], og2N: [0, 11], og2NW: [-11.4, 11], og2W: [-12.3, 24], og2W1: [-12.3, 30], og2T: [-11.8, 16], uO4: [9.6, 19.5], uW4: [-9.6, 19.5],
     raumO: [14.6, 16], raumW: [-14.7, 30], dachtuerW: [-6.3, 32.9], dachtuerO: [6.3, 32.9],
+    no2t: [13.1, 9.4], no2m: [16.2, 4.8], no2n: [18.2, -1], no2o: [22.9, 3.65], nw2t: [-13.1, 9.4], nw2m: [-16.2, 4.8], nw2n: [-18.2, -1], nw2o: [-22.9, 3.65],
+    so2t: [13, 35.7], so2m: [16.2, 39.1], so2n: [18.2, 44.9], so2o: [22.9, 40.25], sw2t: [-13, 35.7], sw2m: [-16.2, 39.1], sw2n: [-18.2, 44.9], sw2o: [-22.9, 40.25],
+    laborN: [-14.8, 12.3], laborNW: [-18, 12.1], musikM: inMusik(-17.6, 30.6), musikS: inMusik(-18, 32),
   }),
-  ...auf(DACH_Y, { dachSW: [-6.3, 30], dachSO: [6.3, 30], dachW: [-7, 15.2], dachO: [7, 15.2], dachN: [-1.7, 15.6], dachNO: [1.9, 15.6] }),
+  ...auf(DACH_Y, { dachSW: [-6.3, 30], dachSO: [6.3, 30], dachW1: [-4.9, 27], dachW2: [-4.9, 17.2], dachO1: [4.9, 27], dachO2: [4.9, 17.2], dachW: [-7, 15.2], dachO: [7, 15.2], dachN: [-1.7, 15.6], dachNO: [1.9, 15.6] }),
 };
+
+/** Räume mit Tür aus dem Raumplan: je ein Punkt vor der Tür (…V) und einer dahinter (…I) */
+const TUER_AB: Record<string, [string, number, number]> = {}; // Raum → nächster Punkt am Gang, Abstand davor und dahinter
+for (const [id, hub, vor, nach] of [['r8', 'tor3v', 1.2, 1.4], ['r9', 'tor3v', 1.2, 1.4], ['r12', 'tor2v', 1.2, 1.4], ['r13', 'tor2v', 1.2, 1.4], ['r10', 'gangO', 1.4, 1.2], ['r11', 'gangW', 1.4, 1.2], ['r14', 'ringW3', 1.4, 1], ['r15', 'ringW1', 1.4, 1], ['r18', 'foyerWv', 1.2, 1.2],
+  ['be1', 'galNO', 1.4, 1.2], ['r32', 'galN', 1.4, 1.2], ['r35', 'galW1', 1.4, 1], ['r30', 'galSW', 1.4, 1], ['r21', 'galSO', 1.4, 1], ['chemie', 'galSO', 1.4, 1.2], ['wagen', 'galSW', 1.4, 1.2],
+  ['werk', 'og2N', 1.4, 1.2], ['be2', 'og2N', 1.4, 1.2], ['labor', 'og2T', 1.4, 1], ['r46', 'og2SO', 1.4, 1], ['r50', 'og2SO', 1.4, 1.2], ['musik', 'og2S', 1.4, 1.2],
+  ...RAUMPLAN.filter((r) => /^e[12]/.test(r.tuer?.flur ?? '')).map((r) => [r.id, `${r.tuer!.flur.slice(2)}${r.stock}${r.form === 'arm' ? 'n' : 'o'}`, 0, 1.5])] as [string, string, number, number][]) TUER_AB[id] = [hub, vor, nach];
+let tuerKetten = '';
+for (const r of RAUMPLAN) {
+  const t = r.tuer, a = TUER_AB[r.id]; if (!t || !a) continue; const [hub, vor, nach] = a, y = HOEHE[r.stock], sx = Math.sin(t.n), sz = Math.cos(t.n);
+  if (vor) NETZ[`${r.id}V`] = [t.x - sx * vor, y, t.z - sz * vor]; NETZ[`${r.id}I`] = [t.x + sx * nach, y, t.z + sz * nach];
+  tuerKetten += `\n${hub} ${vor ? `${r.id}V ` : ''}${r.id}I`;
+}
 
 /** Strecken als Ketten: Jeder Punkt ist mit dem nächsten verbunden. */
 const KETTEN = `
@@ -62,34 +82,39 @@ eckW westN westM westS gartenWw gartenW, gartenWw gartenN, westM tor2a tor2i, we
 nordO uniS unten
 foyer foyerO verteilerO saeuleO buffet bibTuer bibIn bibMitte bibOst
 bibIn bibSW bibS, bibIn bibEng tor4 tor4i, tor4 saeuleNO saeuleM buffet, saeuleNO saeuleN speiseT speise speiseM speiseN, saeuleN saeuleNW saeuleSW verteilerO, saeuleSW saeuleO
-saeuleO betreuungN betreuung betreuungT ringO1
+saeuleO betreuungN betreuung, ringO1 betreuungT
 foyer foyerWv foyerW verteilerW saeuleW tuer1b klasse1b, saeuleW tor1v tor1i, saeuleW tuer1a klasse1a, tuer1a tor1i, tuer1b tor1v
 foyerW ringNW ringN ringNO foyerO
-ringNO ringO1 ringO2 ringO3 ringSO treppeOu liftVor treppeWu ringSW ringW3 ringW2 ringW1 ringNW
-liftVor lift0
-ringW1 labor laborN laborNW, labor laborS
-ringW3 musik musikM musikS
+ringNO ringO1 ringO2 ringO3 ringSO ringS ringSW ringW3 ringW2 ringW1 ringNW
+ringS lift0, ringO3 treppeOu, ringW3 treppeWu
 ringO3 klasse klasseS klasseM klasseN
-ringO1 grubeRO grubeO grubeW grubeRW ringW1, grubeO grubeS grubeW, grubeS liftVor
-treppeWu suedTuerW gangW gang gangO suedTuerO treppeOu, suedTuerW liftVor suedTuerO
+ringO2 grubeRO grubeO grubeW grubeRW ringW2, grubeO grubeS grubeW
+ringSW gangW gang gangO ringSO, gangW ringS gangO, ringS gang
 gangW gangWW tor2v tor2i, gangO gangOO tor3v tor3i
-gang schleuse turnsaalN turnsaal turnsaalS gartenN gartenM gartenS gartenSW gartenSO gartenS
+gang schleuseN schleuse traktN trakt garderobe traktS gartenN
+trakt durchW halleW halleWm, trakt durchO halleO halleOm, garderobe garderobeW, garderobe garderobeO
+gartenN gartenM gartenS gartenSW gartenSO gartenS
 gartenM gartenW, gartenM gartenO, gartenN gartenW, gartenN gartenO
 lift1 galS galSO galO2 galO1 galNO galN galNW galW1 galW2 galSW galS
-galO1 lehrer, galO2 direktionT direktion, direktionT galSO sekretariat
-galO2 treppeOo, galW2 treppe2u, galW2 treppeWo
-lift2 og2S dachtuerO og2SO og2O og2NO og2N og2NW og2T treppe2o, og2S dachtuerW og2SW og2W1 og2W og2NW
-og2O raumO, og2W1 raumW
-dachtuerW dachSW dachW dachN dachNO dachO dachSO dachtuerO
+galO2 uO1, galW2 uW1, treppeOo treppeOs galS, treppeWo treppeWs galS
+galNO no1t no1m no1n, no1m no1o, galNW nw1t nw1m nw1n, nw1m nw1o, galSO so1t so1m so1n, so1m so1o, galSW sw1t sw1m sw1n, sw1m sw1o
+no1m kanzleiT sekretariat sekretariatS direktion
+lift2 og2S dachtuerO og2SO og2O2 og2O og2NO og2N og2NW og2T og2W, og2S dachtuerW og2SW og2W1 og2W
+og2O uO4, og2T uW4
+og2NO no2t no2m no2n, no2m no2o, og2NW nw2t nw2m nw2n, nw2m nw2o, og2SO so2t so2m so2n, so2m so2o, og2SW sw2t sw2m sw2n, sw2m sw2o
+og2O raumO, og2W1 raumW, laborI laborN laborNW, musikI musikM musikS
+dachtuerW dachSW dachW1 dachW2 dachW dachN dachNO dachO dachO2 dachO1 dachSO dachtuerO
 `;
 /** Wege zwischen den Stockwerken: Art und Länge, wie sie der Wegweiser rechnet */
 const HINAUF: [string, string, 'lift' | 'treppe', number][] = [
   ['lift0', 'lift1', 'lift', 12], ['lift1', 'lift2', 'lift', 12], ['lift0', 'lift2', 'lift', 14],
-  ['treppeOu', 'treppeOo', 'treppe', 12], ['treppeWu', 'treppeWo', 'treppe', 12], ['treppe2u', 'treppe2o', 'treppe', 12],
+  ['treppeOu', 'treppeOo', 'treppe', 12], ['treppeWu', 'treppeWo', 'treppe', 12], ...['O', 'W'].flatMap((s) => [1, 2, 3].map((i): [string, string, 'treppe', number] => [`u${s}${i}`, `u${s}${i + 1}`, 'treppe', i === 2 ? 5 : 3])),
 ];
+/** Podeste mitten auf der Stiege: Dorthin zeigt der Wegweiser nur, wenn man schon auf der Stiege steht */
+const AUF_STIEGE = /^u[OW][23]$/;
 export interface Kante { a: string; b: string; art: '' | 'lift' | 'treppe'; lang: number }
 export const KANTEN: Kante[] = [];
-for (const kette of KETTEN.trim().split(/\n|,/)) {
+for (const kette of (KETTEN.trim() + tuerKetten).split(/\n|,/)) {
   const p = kette.trim().split(' ');
   for (let i = 1; i < p.length; i++) {
     const [a, b] = [NETZ[p[i - 1]], NETZ[p[i]]];
@@ -126,7 +151,7 @@ export class Wegsuche {
   /** Alle Punkte vom Ziel aus durchrechnen. Das geschieht nur, wenn sich das Ziel ändert. */
   private rechne(z: P3) {
     this.rest.clear(); this.zuletzt = null;
-    const o = ort(z), nah = Object.keys(NETZ).filter((n) => stockwerk(NETZ[n][1]) === stockwerk(z[1])).map((n) => ({ n, d: weit(ort(NETZ[n]), o) })).sort((a, b) => a.d - b.d);
+    const o = ort(z), nah = Object.keys(NETZ).filter((n) => !AUF_STIEGE.test(n) && stockwerk(NETZ[n][1]) === stockwerk(z[1])).map((n) => ({ n, d: weit(ort(NETZ[n]), o) })).sort((a, b) => a.d - b.d);
     let an = nah.slice(0, 12).filter(({ n, d }) => d < 16 && (d < 0.8 || this.frei(ort(NETZ[n]), o, true)));
     if (!an.length) an = nah.slice(0, 1);
     const offen = new Map(an.map(({ n, d }) => [n, { lang: d, k: null as Kante | null }]));
@@ -153,13 +178,13 @@ export class Wegsuche {
       if (f < -0.12 || f > 1.05 || Math.abs((pos.x - u[0]) * dz - (pos.z - u[2]) * dx) > 1.1 * Math.hypot(dx, dz) || pos.y < u[1] - 0.3 || pos.y > o[1] + 0.3) continue;
       const hoch = an(b) < an(a), fuss = f < 0.4 && stock === stockwerk(u[1]) && !aufTreppe, kopf = f > 0.75 && stock === stockwerk(o[1]) && !aufTreppe;
       if (aufTreppe || (fuss && this.rest.get(a)?.k?.art === 'treppe') || (kopf && this.rest.get(b)?.k?.art === 'treppe')) {
-        const n = aufTreppe ? (hoch ? b : a) : fuss ? b : a;
+        const w = this.rest.get(fuss ? a : b)?.k, n = aufTreppe ? (hoch ? b : a) : w ? (w.a === (fuss ? a : b) ? w.b : w.a) : fuss ? b : a; // am Podest geht es mit dem nächsten Lauf weiter
         return (this.zuletzt = { ort: NETZ[n], amZiel: false, lang: an(n), art: 'treppe' });
       }
     }
     const wahl: { n: string; d: number; w: number }[] = [];
     for (const [n, r] of this.rest) {
-      if (stockwerk(NETZ[n][1]) !== stock) continue;
+      if (AUF_STIEGE.test(n) || stockwerk(NETZ[n][1]) !== stock) continue;
       const d = weit(pos, ort(NETZ[n]));
       // Bei gleich langem Weg der weitere Punkt: So schaltet der Pfeil um, bevor man an der Ecke steht
       if (d < 45) wahl.push({ n, d, w: d * 0.97 + r.lang });

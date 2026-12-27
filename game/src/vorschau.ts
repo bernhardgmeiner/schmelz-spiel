@@ -5,6 +5,7 @@ import '@fontsource-variable/bricolage-grotesque/index.css';
 import { baueWelt } from './welt';
 import { LICHTRAUM } from './welt/erdgeschoss';
 import { BODEN, KARTE } from './welt/masse';
+import { ECKEN, ECKRAUM, ECKUMRISS, HOEHE, RAUMPLAN } from './welt/raumplan';
 import { GITTER, schattenFilter } from './welt/stoffe';
 import { istInnen } from './spiel/orte';
 import { stand } from './kern/stand';
@@ -38,11 +39,11 @@ const base64 = (a: ArrayBufferView) => { const u = new Uint8Array(a.buffer, a.by
       for (const [zone, g] of w.zonen) {
         if (zone === 'aussen') continue;
         for (const n of g.children as THREE.Mesh[]) {
-          if (!(n.name in nr)) continue;
+          if (!(n.name in nr) || n.userData.fassung === 'fern' || n.userData.merk) continue; // die grobe Zweitfassung nicht doppelt, Türen gehen auf und zu
           const q = n.geometry, P = q.getAttribute('position'), C = q.getAttribute('color'), I = q.index, m = I ? I.count : P.count;
           for (let i = 0; i < m; i += 3) {
             let r0 = 0, g0 = 0, b0 = 0;
-            for (let e = 0; e < 3; e++) { const j = I ? I.getX(i + e) : i + e; v.fromBufferAttribute(P, j); pos.push(v.x, v.y, v.z); r0 += C.getX(j) / 3; g0 += C.getY(j) / 3; b0 += C.getZ(j) / 3; }
+            for (let e = 0; e < 3; e++) { const j = I ? I.getX(i + e) : i + e; v.fromBufferAttribute(P, j).applyMatrix4(n.matrixWorld); pos.push(v.x, v.y, v.z); r0 += C.getX(j) / 3; g0 += C.getY(j) / 3; b0 += C.getZ(j) / 3; }
             farbe.push(r0 * 0.92, g0 * 0.92, b0 * 0.92); art.push(nr[n.name]);
           }
         }
@@ -50,7 +51,7 @@ const base64 = (a: ArrayBufferView) => { const u = new Uint8Array(a.buffer, a.by
       // Bodenhöhe im Erdgeschoß, 10-cm-Raster
       const bodenH = new Array<number>(KARTE.b * KARTE.t);
       for (let i = 0; i < bodenH.length; i++) { const x = KARTE.x0 + ((i % KARTE.b) + 0.5) * KARTE.zelle, z = KARTE.z0 + (Math.floor(i / KARTE.b) + 0.5) * KARTE.zelle; const grube = Math.abs(x) < 8 && z > 14 && z < 32; let y = BODEN; if (grube) { const h = p.castRay(new RAPIER.Ray({ x, y: BODEN + 0.05, z }, { x: 0, y: -1, z: 0 }), 3, true, undefined, (0xffff << 16) | 1); if (h) y = BODEN + 0.05 - h.timeOfImpact; } bodenH[i] = y; }
-      return { pos: base64(new Float32Array(pos)), farbe: base64(new Float32Array(farbe)), art: base64(new Uint8Array(art)), gitter: { min: GITTER.min.toArray(), zelle: GITTER.zelle, nx: GITTER.nx, ny: GITTER.ny, nz: GITTER.nz }, bodenH, karte: KARTE, raeume: LICHTRAUM };
+      return { pos: base64(new Float32Array(pos)), farbe: base64(new Float32Array(farbe)), art: base64(new Uint8Array(art)), gitter: { min: GITTER.min.toArray(), zelle: GITTER.zelle, nx: GITTER.nx, ny: GITTER.ny, nz: GITTER.nz }, bodenH, karte: KARTE, raeume: LICHTRAUM, boxen: RAUMPLAN.map((r) => [r.box[0], r.box[1], r.box[2], r.box[3], HOEHE[r.stock], r.id]), ecken: [...ECKEN.map((e) => [ECKUMRISS.get(e.id), HOEHE[e.stock], e.id]), ...ECKRAUM.map((e) => [e.p.map(([x, z]) => [e.s * x, 43.9 - z]), BODEN, e.id])] };
     },
   });
   document.title = 'bereit';

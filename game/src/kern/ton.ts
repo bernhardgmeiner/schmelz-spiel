@@ -117,7 +117,7 @@ function mischeRaum() {
 const RAEUME: Record<string, [number, number, number, number, number]> = {
   atrium: [520, 0.5, 0.05, 100, 0], gang: [380, 0.6, 0.025, 100, 0], galerie: [520, 0.5, 0.035, 100, 0], stock2: [380, 0.6, 0.02, 100, 0],
   bibliothek: [300, 1, 0.006, 100, 0], klasse: [300, 0.8, 0.012, 100, 0.002], labor: [2400, 2.5, 0.006, 100, 0.012],
-  musik: [300, 1, 0.004, 100, 0], turnsaal: [240, 0.5, 0.04, 100, 0.004], garten: [3400, 1.2, 0.012, 196, 0.0035], dach: [1800, 0.6, 0.02, 100, 0],
+  musik: [300, 1, 0.004, 100, 0], turnsaal: [240, 0.5, 0.04, 100, 0.004], turnsaal2: [240, 0.5, 0.04, 100, 0.004], trakt: [380, 0.6, 0.02, 100, 0], chemie: [2400, 2.5, 0.006, 100, 0.012], physik: [2400, 2.5, 0.006, 100, 0.012], garten: [3400, 1.2, 0.012, 196, 0.0035], dach: [1800, 0.6, 0.02, 100, 0],
 };
 /** Bereich, in dem die Spielfigur steht: bestimmt den Raumton. */
 export function setzeRaum(id: string) { if (id !== raum) { raum = id; mischeRaum(); } }

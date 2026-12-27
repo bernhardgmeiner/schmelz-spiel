@@ -9,8 +9,8 @@ const z = (de: string, en: string): Zweisprachig => ({ de, en });
 /** Die übrigen Orte stehen auf der Karte */
 const ORTE: [Zweisprachig, string[]][] = [
   [z('Draußen', 'Outside'), ['vorplatz', 'garten', 'stadion', 'kleingaerten']],
-  [z('Erdgeschoß', 'Ground floor'), ['atrium', 'bibliothek', 'klasse', 'labor', 'musik', 'turnsaal']],
-  [z('Oben', 'Upstairs'), ['galerie', 'dach']],
+  [z('Erdgeschoß', 'Ground floor'), ['atrium', 'bibliothek', 'klasse', 'turnsaal']],
+  [z('Oben', 'Upstairs'), ['galerie', 'labor', 'musik', 'dach']],
 ];
 
 export function waehleOrt(los: (b: Bereich) => void) {

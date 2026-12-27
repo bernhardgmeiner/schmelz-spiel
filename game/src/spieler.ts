@@ -554,7 +554,7 @@ export class Spieler {
   private untergrund(): Untergrund {
     const { x, y, z } = this.figur.gruppe.position;
     if (imDachhof(x, y, z)) return 'gras';
-    if (this.innen) return z > 57 && y < BODEN + 2 ? 'holz' : 'lino';
+    if (this.innen) return z > 57 && Math.abs(x) > 10.2 && y < BODEN + 2 ? 'holz' : 'lino';
     if (Math.hypot(x - STADION.x, (z < STADION.zS ? z - STADION.zS : z > STADION.zN ? z - STADION.zN : 0)) < 31.5 && z < -45) return 'gras';
     return (Math.abs(x) < 17 && z > 90 && z < 113) || (y < 0.6 && aufWiese(x, z)) ? 'gras' : 'stein';
   }

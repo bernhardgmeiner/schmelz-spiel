@@ -206,7 +206,7 @@ function imTakt({ szene, kamera, spieler, eingabe, gruppe }: Umfeld): Lauf {
 // ---------- Freiwurf ----------
 const WINKEL = (58 * Math.PI) / 180, G = 9.81, ZIEL = 0.66;
 /** Fünf Plätze zu je zwei Würfen: Ort am Boden und Punkte. Die rote Linie liegt sechs Meter vor dem Korb. */
-const PLAETZE: [x: number, z: number, punkte: number][] = [[0, FREIWURF_Z, 1], [-3.1, 78.2, 2], [3.1, 78.2, 2], [-4.4, 76.1, 3], [0, 74.25, 3]];
+const PLAETZE: [x: number, z: number, punkte: number][] = ([[0, FREIWURF_Z, 1], [-3.1, 78.2, 2], [3.1, 78.2, 2], [-4.4, 76.1, 3], [0, 74.25, 3]] as [number, number, number][]).map(([x, z, p]) => [KORB.x + x, z, p]);
 
 function freiwurf({ szene, kamera, spieler, eingabe }: Umfeld): Lauf {
   spieler.steuerbar = false; spieler.kameraFrei = true;

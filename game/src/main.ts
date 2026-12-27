@@ -833,11 +833,11 @@ function reise(z: P3, blick: number) {
 }
 function lift() {
   const w = oeffneFenster({ titel: 'Lift', klasse: 'schmal' });
-  const namen = [{ de: '2. Stock: Klassen und Dachgarten', en: '2nd floor: classrooms and roof garden' }, { de: '1. Stock: Galerie, Sekretariat, Direktion', en: '1st floor: gallery, offices' }, { de: 'Erdgeschoß: Atrium', en: 'Ground floor: atrium' }];
+  const namen = [{ de: '2. Stock: BIO-Saal, Musiksaal, Dachgarten', en: '2nd floor: biology and music rooms, roof garden' }, { de: '1. Stock: Galerie, Sekretariat, Direktion', en: '1st floor: gallery, offices' }, { de: 'Erdgeschoß: Atrium', en: 'Ground floor: atrium' }];
   const hier = stockwerk(spieler.position.y);
-  // Beim Aussteigen schaut man unten ins Atrium, oben den Gang entlang
+  // Beim Aussteigen schaut man unten nach Süden, oben den Gang entlang
   w.inhalt.append(el('div', 'menue-liste', ...namen.map((n, i) => {
-    const s = 2 - i, b = knopf(l(n), 'menuepunkt', () => { w.schliessen(); klang.lift(); const [px, py, pz] = PUNKTE.lift[s]; reise([px, py, pz], s ? -Math.PI / 2 : 0); }, s === 0 ? 'runter' : 'hoch');
+    const s = 2 - i, b = knopf(l(n), 'menuepunkt', () => { w.schliessen(); klang.lift(); const [px, py, pz] = PUNKTE.lift[s]; reise([px, py, pz], s ? -Math.PI / 2 : Math.PI); }, s === 0 ? 'runter' : 'hoch');
     b.disabled = s === hier;
     return b;
   })));

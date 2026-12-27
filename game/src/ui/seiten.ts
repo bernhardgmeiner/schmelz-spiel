@@ -3,6 +3,7 @@
 import { ladeKarte, type Karte } from '../welt/karte';
 import { auftragStand, offeneAuftraege, raeumeMitDingen, raumStand } from '../spiel/auftraege';
 import { UMRISS } from '../welt/gebaeude';
+import { RAUMPLAN } from '../welt/raumplan';
 import { STADION, stockwerk } from '../welt/masse';
 import type { Fortschritt } from '../fortschritt';
 import { l, setzeSprache, sprache, t } from '../i18n';
@@ -21,7 +22,7 @@ import { ALTERSSTUFEN, GESCHLECHTER, STARTFRISUR, koerperFuer, koerperWahl, type
 import { kapselbuch, type Geschichte } from '../spiel/geschichte';
 import { LEXIKON } from '../spiel/lexikon';
 import { SPIELNAMEN, wertText } from '../spiel/minispiele';
-import { BEREICHE, FUNDE, TAFELN, type Bereich, type P3 } from '../spiel/orte';
+import { BEREICHE, FUNDE, TAFELN, type Bereich, type P3, type Zweisprachig } from '../spiel/orte';
 import type { Station } from '../spiel/stationen';
 import { speichereDatei } from './datei';
 import { el, frage, knopf, oeffneFenster, symbol, type Symbolname } from './dom';
@@ -69,6 +70,10 @@ function s<K extends keyof SVGElementTagNameMap>(tag: K, attr: Record<string, st
   if (text) e.textContent = text;
   return e;
 }
+
+/** Diese Räume haben auf der Karte einen eigenen Ort (BEREICHE) */
+const MIT_ORT = new Set(['labor', 'musik', 'direktion', 'sekretariat', 'lehrer1', 'chemie', 'be1', 'be2', 'werk', 'physik']);
+const KURZ: Record<string, Zweisprachig> = { lehrer2: { de: 'Lehrer:innen 2', en: 'Staff 2' }, wagen: { de: 'Laptops', en: 'Laptops' }, nw2: { de: 'Klasse', en: 'Class' } };
 
 export function zeigeKarte(sp: Spielsicht) {
   // Beim Drehen des Geräts wechselt der Plan zwischen Hoch- und Querformat
@@ -131,11 +136,18 @@ export function zeigeKarte(sp: Spielsicht) {
       const platz = [0, 1, -1, 1.6, -1.6].map((k) => y + e + k * e * 3.6).find((cy) => !stoert(cy) && Math.abs(cy - y) < hoehe / 2 - e);
       text.setAttribute('y', String(platz ?? y + e));
     };
+    // Alle Räume aus dem Raumplan: Umriss und Nummer. Ortsflächen mit eigenem Namen kommen darüber
+    if (sicht !== 'umgebung') for (const r of RAUMPLAN) {
+      if (r.stock !== (sicht === 'og2' ? 2 : sicht === 'og1' ? 1 : 0) || MIT_ORT.has(r.id)) continue;
+      const [ax, az, bx, bz] = r.box, f = rechteck(ax, az, bx, bz), text = s('text', { x: f.x + f.width / 2, y: f.y + f.height / 2 + e * 0.9, class: 'plan-text', 'font-size': schrift * 0.86, 'text-anchor': 'middle' }, l(KURZ[r.id] ?? { de: r.schild.split('|')[0], en: r.schild.split('|')[0] }));
+      svg.append(s('rect', { ...f, rx: e * 0.6, fill: '#3f77b5', 'fill-opacity': 0.12, stroke: '#8a9db3', 'stroke-width': e * 0.3 }), text);
+      if (text.getComputedTextLength() > f.width * 1.02) text.remove();
+    }
     for (const b of BEREICHE.filter(inSicht).sort((p, q) => groesse(q) - groesse(p))) {
       if (sicht === 'umgebung' && Math.abs(b.reise[0]) < 35 && b.id !== 'garten' && b.id !== 'stadion') continue;
       const [ax, az, bx, bz] = b.flaeche, g = s('g', { class: war(b) ? 'plan-ort' : 'plan-ort fremd', tabindex: -1 });
       g.append(s('rect', { ...rechteck(ax, az, bx, bz), rx: e * 1.2, fill: b.farbe, 'fill-opacity': b.id === 'dach' ? 0.75 : 0.26, stroke: b.farbe, 'stroke-width': e * 0.5 }));
-      const mx = (ax + bx) / 2, mz = b.id === 'galerie' || b.id === 'stock2' ? 34 : b.id === 'gang' ? (quer ? 47 : 41) : (az + bz) / 2;
+      const mx = (ax + bx) / 2, mz = b.id === 'galerie' || b.id === 'stock2' ? 34 : b.id === 'gang' ? 38.7 : b.id === 'trakt' ? 66 : (az + bz) / 2;
       const name = s('text', { x: kx(mx, mz), y: ky(mx, mz), class: 'plan-text', 'font-size': schrift, 'text-anchor': 'middle' }, l(b.kurz));
       g.append(name);
       g.addEventListener('click', () => reise(b));
@@ -172,7 +184,7 @@ export function zeigeKarte(sp: Spielsicht) {
   };
   const groesse = (b: Bereich) => (b.flaeche[2] - b.flaeche[0]) * (b.flaeche[3] - b.flaeche[1]);
   const inSichtEg = (b: Bereich) => b.stock === 0 && b.flaeche[0] > -35 && b.flaeche[2] < 35 && b.flaeche[3] - b.flaeche[1] < 60;
-  w.inhalt.append(reiter, el('div', 'karte-reihe', bild, liste), el('p', 'hilfe', l({ de: 'Der vordere Teil des Erdgeschoßes ist nach dem Architektenplan gebaut. Alle anderen Räume sind nachempfunden.', en: 'The front of the ground floor follows the architects’ plan. All other rooms are only modelled loosely on the school.' })));
+  w.inhalt.append(reiter, el('div', 'karte-reihe', bild, liste), el('p', 'hilfe', l({ de: 'Lage und Nummern der Räume stimmen mit dem Haus überein. Die Einrichtung ist nachempfunden.', en: 'The rooms are where they are in the real building. The furniture is only modelled loosely.' })));
   zeichne();
 }
 

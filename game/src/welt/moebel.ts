@@ -6,7 +6,7 @@ import { schulsachen } from './geraete';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Bauer, bildflaeche, NICHT_DRAUF, SCHRIFT, type BauOpt } from './bauer';
 import { BODEN, RH } from './masse';
-import { merke, TISCHE } from './stellen';
+import { merke, merkeTisch, versatzJetzt } from './stellen';
 import { ortZahl, stelleScan } from './scans';
 import { belege } from './stoffe';
 
@@ -144,7 +144,7 @@ export function vorhangLos(b: Bauer, haenge: Haenge, z: number, fest: number, fr
   vorhangStoff ??= belege(new THREE.MeshLambertMaterial({ vertexColors: true }), { art: 'beide', stoff: 'gewebe' });
   const netz = new THREE.Mesh(mergeGeometries(geos), vorhangStoff); haenge(netz, fest, y + h / 2, z);
   const st = merke('vorhang', (fest + frei) / 2, y, z, 1.4, 0, l); st.netz = netz;
-  netz.userData.sperre = b.kollision((fest + frei) / 2, y + h / 2, z, l, h, tief * 2);
+  netz.userData.sperre = b.kollision((fest + frei) / 2, y + h / 2, z, l, h, tief * 2)!;
 }
 let vorhangStoff: THREE.MeshLambertMaterial | null = null;
 
@@ -161,7 +161,7 @@ export function heizkoerper(b: Bauer, x: number, y: number, z: number, l: number
   for (const h of [0.14, 0.62]) b.box(x - (X ? 0 : s * 0.0), y + h, z, X ? l : 0.05, 0.04, X ? 0.05 : l, 0xf3f1ea, deko);
 }
 
-export interface RaumOpt { boden: number; bodenStoff?: 'lino' | 'parkett' | 'glatt'; farben: [aussen: number, sued: number, innen: number, nord: number]; seite: 1 | -1; y?: number; tueren: number[]; tuerBr?: number; vorhang?: number; h?: number; /** Durchgänge in der Nordwand */ nord?: Oeffnung[] }
+export interface RaumOpt { boden: number; bodenStoff?: 'lino' | 'parkett' | 'glatt'; farben: [aussen: number, sued: number, innen: number, nord: number]; seite: 1 | -1; y?: number; tueren: number[]; tuerBr?: number; vorhang?: number; h?: number; /** Durchgänge in der Nordwand */ nord?: Oeffnung[]; sued?: Oeffnung[] }
 /**
  * Boden, Decke, Außen- und Querwände, Fensterband, Heizkörper und Lampen eines Raums.
  * Die Gangwand steht schon; hier kommt nur ihre Farbe auf der Raumseite dazu.
@@ -173,7 +173,7 @@ export function raum(b: Bauer, x0: number, x1: number, z0: number, z1: number, o
   b.box(mx, y - dick, mz, bx, dick, tz, o.boden, { stoff: o.bodenStoff ?? 'lino' });
   b.box(mx, y + h, mz, bx, 0.12, tz, F.DECKE, { stoff: 'raster' });
   wand(b, 'x', z0 - 0.1, x0, x1, y, h, 0.2, o.farben[3], o.nord);
-  wand(b, 'x', z1 + 0.1, x0, x1, y, h, 0.2, o.farben[1]);
+  wand(b, 'x', z1 + 0.1, x0, x1, y, h, 0.2, o.farben[1], o.sued);
   // Gangwand, Raumseite: dünne Farbschicht mit Türöffnungen
   wand(b, 'z', gx + s * 0.02, z0, z1, y, h, 0.04, o.farben[2], o.tueren.map((t): Oeffnung => [t, o.tuerBr ?? 1.9, 2.35]));
   // Fensterwand: Brüstung, Sturz, Pfeiler, Fensterband mit Rahmen
@@ -214,7 +214,7 @@ export function stuhl(b: Bauer, x: number, y: number, z: number, d: number, farb
 
 /** Schultisch auf Kufen- oder Vierfußgestell. */
 export function tisch(b: Bauer, x: number, y: number, z: number, br: number, t: number, platte: number, bein: number = F.STAHL, h = 0.74, kufen = false, d = 0) {
-  TISCHE.push({ x, y: y + h, z, br, t, d });
+  merkeTisch(x, y + h, z, br, t, d);
   const p = lokal(x, y, z, d), holz = platte === F.ERLE || platte === F.BUCHE || platte === 0x8a5a38;
   b.box(x, y + h - 0.03, z, br, 0.03, t, platte, { ...deko, drehung: d, stoff: holz ? 'holz' : 'glatt', rund: 0.008 });
   for (const s of [-1, 1]) {
@@ -253,7 +253,7 @@ export function uhr(b: Bauer, x: number, y: number, z: number, d = 0, r = 0.36) 
   b.form(new THREE.CylinderGeometry(r, r, 0.07, 36).rotateX(Math.PI / 2), M(0), F.SCHWARZ, deko);
   b.form(new THREE.CylinderGeometry(r * 0.92, r * 0.92, 0.02, 36).rotateX(Math.PI / 2), M(0.032), 0xfdfcf6, deko);
   for (let i = 0; i < 12; i++) b.form(new THREE.BoxGeometry(i % 3 ? 0.012 : 0.026, r * 0.15, 0.006).translate(0, r * 0.78, 0).rotateZ((i * Math.PI) / 6), M(0.045), 0x1a1a1c, deko);
-  UHREN.push({ m: M(0.052), r });
+  const zeiger = M(0.052), v = versatzJetzt(); if (v) zeiger.premultiply(v.m); UHREN.push({ m: zeiger, r });
 }
 const UHREN: { m: THREE.Matrix4; r: number }[] = [];
 /** Zeiger aller Wanduhren in einem Netz (ein Zeichenaufruf). stelle() dreht sie auf die Stunde. Schwarz bleibt schwarz, darum ohne Raumlicht. */

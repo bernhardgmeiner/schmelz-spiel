@@ -15,6 +15,8 @@ import { plakat, type Plakat } from './plakate';
 import { reihen } from './raeume';
 import { oesterreichkarte, weltkarte } from './schmuck';
 import { merke } from './stellen';
+import { klassenmoebel, richteEin } from './einrichtung';
+import { anEcke, ECKRAUM, RAUM } from './raumplan';
 
 const Y = BODEN, W = Math.PI / 2, S = Math.PI, GRAU = 0xa3a099, HELLBLAU = 0x7fa3bd, WAND = 0xeceae4;
 const spiegle = (p: P2[], s: number): P2[] => (s > 0 ? p : p.map(([x, z]) => [-x, z] as P2));
@@ -53,6 +55,7 @@ export function baueErdgeschoss(b: Bauer, haenge: Haenge) {
   in_('verteilerw', () => verteilerWest(b, haenge)); in_('klassew', () => klasseWest(b, haenge)); in_('klassen', () => klasseNord(b, haenge));
   in_('gang', () => { for (const s of [-1, 1] as const) verteilerHinten(b, haenge, s); });
   for (const s of [-1, 1] as const) for (const nr of [5, 19]) vorTor(b, haenge, nr, s);
+  for (const e of ECKRAUM) in_(e.id, () => eckklasse(b, haenge, e));
   terrasse(b);
 }
 
@@ -101,13 +104,13 @@ function foyer(b: Bauer, haenge: Haenge) {
   for (const k of [-1, 1]) { b.box((k * (TUER_BREITE / 2 + 0.03 + X + 0.2)) / 2, Y, 0.3, X + 0.2 - TUER_BREITE / 2 - 0.03, RH, 0.24, F.WEISS, { stoff: 'putz' }); mauer(new Flucht(b, [k * X, 0.2], [k * X, zW], [0, 3]), { sockel: F.SOCKEL }); }
   b.box(0, TUER_HOEHE - 0.45, 0.3, TUER_BREITE + 0.1, 0.2, 0.3, F.WEISS, deko);
   glastueren(b, new Flucht(b, [-X, 2.1], [X, 2.1], [0, 5]), 0, 2 * X, 3, { offen: [1] });
-  // Straßenseitige Wand des Foyers: links der Lager, rechts Büro und Buffet
+  // Straßenseitige Wand des Foyers: links R 18, rechts Büro und Buffet
   const w = new Flucht(b, [-X, zW], [-A[0], A[1]], [0, 8]), o = new Flucht(b, [X, zW], A, [0, 8]), LX = 7.55, LB = 3.95; // Buffetfront: Beginn und Breite
-  mauer(w, { sockel: F.SOCKEL }); mauer(o, { sockel: F.SOCKEL, loecher: [[LX + LB / 2 - X, 3.1, 2.42, 0.95]] });
-  tuerZu(b, haenge, -4.35, Y, zW, 0, 0x9da2a5, 'Lager'); tuerZu(b, haenge, 5.95, Y, zW, 0, 0x9da2a5, 'Schul-|wart:in');
+  mauer(w, { sockel: F.SOCKEL, loecher: [[4.35 - X, 1.3, 2.3]] }); mauer(o, { sockel: F.SOCKEL, loecher: [[LX + LB / 2 - X, 3.1, 2.42, 0.95]] });
+  tuerZu(b, haenge, 5.95, Y, zW, 0, 0x9da2a5, 'Schulwart:in|PORTIER');
   buffet(b, haenge, LX, LB, zW);
   // Säulen und Bänke an der Kante zum Atrium, darüber der Betonträger
-  b.box(0, Y + RH - 0.02, 8.85, 27.4, 0.42, 0.3, F.BETON, { ...deko, stoff: 'beton' }); b.kollision(0, Y + RH + 0.2, 8.85, 27.4, 0.42, 0.3);
+  b.box(0, Y + RH - 0.02, 8.85, 27.4, 0.4, 0.3, F.BETON, { ...deko, stoff: 'beton' }); b.kollision(0, Y + RH + 0.2, 8.85, 27.4, 0.42, 0.3);
   for (const s of [-1, 1]) {
     for (const x of [3, 7.3]) b.box(s * x, Y, 8.85, x < 4 ? 0.5 : 0.36, RH, 0.5, F.BETON, { stoff: 'beton', rund: 0.02 });
     truhe(b, s * 5.15, 8.85, 2.2); bank(b, s * 2.86, Y, 4.2, 0.4, 2.4); for (const z of [3.2, 4.2, 5.2]) b.box(s * 2.86, Y, z, 0.32, 0.42, 0.05, F.STAHL, deko);
@@ -121,7 +124,7 @@ function foyer(b: Bauer, haenge: Haenge) {
   // Glastüren zu den beiden Verteilern
   for (const s of [-1, 1]) {
     const g = new Flucht(b, [s * A[0], A[1]], [s * B[0], B[1]], [0, 9]); glastueren(b, g, 0, g.l, 2, { offen: [0, 1], auf: 1 });
-    const [x, z] = g.p(g.l / 2, 0.08); haenge(schild([s > 0 ? 'Bibliothek · Speisesaal' : 'R 15 bis R 18'], 1.9, 0.3, s > 0 ? '#2f9c95' : '#3f77b5'), x, Y + 2.85, z, g.blick);
+    const [x, z] = g.p(g.l / 2, 0.08); haenge(schild([s > 0 ? 'Bibliothek · Speisesaal' : 'R 16 · R 17'], 1.9, 0.3, s > 0 ? '#2f9c95' : '#3f77b5'), x, Y + 2.85, z, g.blick);
   }
 }
 /** Sitzbank mit geschlossenem Korpus zwischen den Säulen */
@@ -171,7 +174,7 @@ function verteilerOst(b: Bauer, haenge: Haenge) {
   boden(b, VERTEILER, GRAU); holzdecke(b, VERTEILER);
   w(B, C); const bild = w(C, D); { const [x, z] = bild.p(bild.l / 2, 0.02); haenge(plakat('jahresringe'), x, Y + 1.75, z, bild.blick); }
   w(D, E, { loecher: [[1.1, 1.25, 2.25]] }); tuerblatt(b, 18.6, Y, E[1] + 0.2, -W + 0.25, 1.1, 0x9da2a5);
-  haenge(nummernschild('14|NACHMITTAG'), 16.99, Y + 1.62, D[1] - 0.02, S);
+  haenge(nummernschild('R 5|KLASSE'), 16.99, Y + 1.62, D[1] - 0.02, S);
   const nische = w(E, [21.7, 9.55]); fensterwand(b, [24.5, 7.3], [21.8, 10], mitte, 2, { u: 1.85, farbe: WAND });
   w([24.4, 7.1], H); const zurBib = w(H, I, { loecher: [[H[0] - I[0] - 0.35, 1.6, 2.5]] }); void zurBib;
   // Sitzfenster zur Bibliothek
@@ -197,15 +200,15 @@ function verteilerOst(b: Bauer, haenge: Haenge) {
   for (const p of [U, V]) saeule(b, p[0], p[1], Math.PI / 4, 0.36);
   saeule(b, 14.7, 0.1);
   { const [x, z] = letzte.p(letzte.l / 2, 0.02); haenge(plakat('haiku'), x, Y + 1.75, z, letzte.blick); }
-  sitzinsel(b, 18.1, 3.5);
+  // Die Sitzinsel steht seitlich, damit der Weg von der Halle quer durch bis Tor 4 frei ist
+  sitzinsel(b, 16.35, 1.15);
   // Leseplatz in der Fensternische
   for (const s of [0.9, 2.3]) { const [x, z] = nische.p(s, 0.28); b.box(x, Y, z, 1.25, 1.1, 0.42, 0xdedcd5, { ...moebel, drehung: nische.dreh, stoff: 'glatt' }); b.box(x, Y + 1.1, z, 1.28, 0.03, 0.45, 0x8d8a85, { ...deko, drehung: nische.dreh }); }
   essplatz(b, 21.55, 7.05, 0.8, Math.PI / 4, [[0, 1], [0, -1]]);
-  essplatz(b, 14.2, -0.6, 0.75, Math.PI / 4, [[0, -1]]);
   for (const [x, z] of [[15.9, 1.3], [18.2, 0.9], [20.3, 3.4], [18.1, 5.8], [15.7, 5.2], [22, 7.3], [13.6, 7]]) scheibe(b, x, z);
   for (const [x, z] of [[17, 3.2], [19.3, 2.2], [19.4, 5]]) { b.zylinder(x, Y + RH - 0.012, z, 0.13, 0.13, 0.014, 0xd9dbdb, { ...deko, seiten: 20 }); b.zylinder(x, Y + RH - 0.016, z, 0.09, 0.09, 0.006, 0xfff6e4, { ...deko, art: 'leucht', seiten: 16 }); }
   tor(b, haenge, 5, 1);
-  { const h = new Flucht(b, H, I, mitte), [x, z] = h.p(h.l / 2, 0.02); haenge(schild(['Bibliothek'], 1.3, 0.28, '#2f9c95'), x, Y + 2.85, z, h.blick); const q = zumSaal.p(1.63, 0.29); haenge(schild(['Speisesaal'], 1.4, 0.28, '#c98a10'), q[0], Y + 2.85, q[1], zumSaal.blick); }
+  { const h = new Flucht(b, H, I, mitte), [x, z] = h.p(h.l / 2, 0.02); haenge(schild(['Bibliothek'], 1.3, 0.28, '#2f9c95'), x, Y + 2.85, z, h.blick); const q = zumSaal.p(1.63, 0.29); haenge(schild(['Speisesaal · R 3'], 1.9, 0.28, '#c98a10'), q[0], Y + 2.85, q[1], zumSaal.blick); }
 }
 
 // ---------- Speisesaal ----------
@@ -223,8 +226,10 @@ function speisesaal(b: Bauer, haenge: Haenge) {
   // Tablettwagen
   for (const [dx, dz] of [[-0.25, -0.3], [0.25, -0.3], [-0.25, 0.3], [0.25, 0.3]]) b.stab([20.85 + dx, Y, -3.9 + dz], [20.85 + dx, Y + 1.45, -3.9 + dz], 0.035, F.ALU, deko); for (let i = 0; i < 6; i++) b.box(20.85, Y + 0.25 + i * 0.21, -3.9, 0.5, 0.02, 0.6, i % 2 ? 0xb7694a : 0xc9cdcf, deko); b.kollision(20.85, Y + 0.7, -3.9, 0.55, 1.4, 0.65, undefined, true);
   for (const x of [16.6, 19.6]) for (const z of [-10.4, -7.6, -4.6]) scheibe(b, x, z);
-  (['gruss', 'wien', 'kinderrechte'] as Plakat[]).forEach((n, i) => haenge(plakat(n), 16.4 + i * 1.8, Y + 1.9, GI + 0.02));
-  uhr(b, 18.2, Y + 3.05, GI + 0.05, 0, 0.22); pflanze(b, 21, Y, -11.3, 1.2);
+  // Der Speisesaal ist zugleich Klassenzimmer (R 3)
+  tafel(b, haenge, 18.2, Y, GI, 0, 3, (g, w, h) => { g.fillStyle = 'rgba(255,255,255,.92)'; g.font = `600 ${h * 0.14}px ${SCHRIFT}`; g.fillText('R 3 · bis 11.40 Uhr Unterricht', w * 0.05, h * 0.24, w * 0.9); g.font = `500 ${h * 0.12}px ${SCHRIFT}`; g.fillStyle = '#ffe08a'; g.fillText('Danach bitte Tische abwischen!', w * 0.05, h * 0.52, w * 0.9); });
+  haenge(plakat('gruss'), 15.6, Y + 1.9, GI + 0.02); haenge(plakat('kinderrechte'), 20.7, Y + 1.9, GI + 0.02);
+  uhr(b, 18.2, Y + 3.2, GI + 0.05, 0, 0.22); pflanze(b, 21, Y, -11.3, 1.2);
 }
 
 // ---------- Bibliothek ----------
@@ -273,18 +278,9 @@ function nachmittag(b: Bauer, haenge: Haenge) {
   const v: P2 = [18, 9]; mauer(new Flucht(b, D, [14.05, 9.45], v), { t: 0.02, dicke: 0.03 }); mauer(new Flucht(b, E, [21.4, 9.25], v), { t: 0.02, dicke: 0.03 }); b.box(14.1, Y, 9.65, 0.2, RH, 0.5, F.WEISS, { stoff: 'putz' }); b.box(21.45, Y, 9.65, 0.3, RH, 0.7, F.WEISS, { stoff: 'putz' });
   raum(b, XI, XA, z0, z1, { boden: GRUEN, farben: [0xf6f0df, LACHS, 0xf6f0df, 0xf6f0df], seite: 1, tueren: [16], vorhang: 0x6f8fae, nord: [[17.6, 5, 3]] });
   // Wandblock mit eingebauten Kästen (im Plan der dunkle Block an der Gangwand)
-  b.box(XI + 0.55, Y, 12.75, 1.0, RH - 0.02, 2.5, 0x4a4c50, { stoff: 'glatt' }); for (let i = 0; i < 4; i++) { b.box(XI + 1.06, Y + 0.1, 11.82 + i * 0.62, 0.02, 2.2, 0.6, [0xe9e4d8, 0xdcc890][i % 2], deko); b.box(XI + 1.08, Y + 1.1, 12.05 + i * 0.62, 0.02, 0.14, 0.02, F.ALU, deko); }
-  // Sesselkreis aus roten Würfeln um den gestreiften Teppich
-  const cx = 18.4, cz = 15.3, ROT = 0xb23a34; for (let i = 0; i < 7; i++) b.box(cx, Y + 0.004, cz - 1.05 + i * 0.35, 2.7, 0.012, 0.35, [0xd9c9a4, 0xa8483c, 0x4a7a8a, 0xd9a432][i % 4], { ...deko, stoff: 'gewebe' });
-  const wuerfel = (x: number, z: number, d: number, f = ROT, blick = d) => { b.box(x, Y, z, 0.42, 0.42, 0.42, f, { ...moebel, drehung: d, rund: 0.03, stoff: 'gewebe' }); merke('sitz', x, Y, z, 0.6, blick, 0.45); };
-  for (let i = 0; i < 9; i++) { const a = -0.5 + i * 0.5; wuerfel(cx + Math.cos(a) * 1.75, cz + Math.sin(a) * 1.75, W - a, i % 4 === 2 ? 0xd9a432 : ROT, W - a); }
-  for (const [x, z] of [[17.6, 11.1], [18.02, 11.1], [17.6, 11.52], [19.6, 11.3]]) wuerfel(x, z, 0, x > 19 ? 0x3f658c : ROT);
-  // Bücherbord, gelber Tisch, Schaukelstuhl, Sofa
-  regal(b, 16.4, Y, z1 - 0.18, 2.6, 'x', false, 1.5, r, -1); tisch(b, 20.1, Y, 12.7, 0.8, 1.5, 0xe0b63a, F.ALU, 0.62); for (const k of [-0.4, 0.4]) stuhl(b, 19.45, Y, 12.7 + k, -W, 0x4a7a8a, F.ALU);
-  for (let i = 0; i < 5; i++) b.box(20 + (i % 2) * 0.2, Y + 0.63, 12.2 + i * 0.22, 0.12, 0.05 + (i % 3) * 0.03, 0.08, [0xc9502f, 0x3f77b5, 0x4a8a5a][i % 3], deko);
-  sofa(b, 19.2, Y, z1 - 0.5, 0, 2, 0x7a8f5a);
-  { const x = 20.45, z = 17.6; for (const k of [-0.24, 0.24]) { b.form(new THREE.TorusGeometry(0.9, 0.022, 6, 14, 1.1), new THREE.Matrix4().makeRotationZ(-S / 2 - 0.55).premultiply(new THREE.Matrix4().makeRotationY(W)).setPosition(x + k, Y + 0.92, z), F.ERLE, deko); b.stab([x + k, Y + 0.08, z - 0.2], [x + k, Y + 0.62, z - 0.22], 0.035, F.ERLE, deko); b.stab([x + k, Y + 0.08, z + 0.24], [x + k, Y + 1.15, z + 0.4], 0.035, F.ERLE, deko); b.stab([x + k, Y + 0.62, z - 0.24], [x + k, Y + 0.64, z + 0.32], 0.035, F.ERLE, deko); } b.box(x, Y + 0.4, z, 0.46, 0.03, 0.46, F.ERLE, { ...deko, stoff: 'holz' }); for (let i = 0; i < 5; i++) b.box(x, Y + 0.55 + i * 0.12, z + 0.3 + i * 0.018, 0.46, 0.05, 0.02, F.ERLE, { ...deko, stoff: 'holz' }); b.kollision(x, Y + 0.4, z, 0.55, 0.8, 0.7, undefined, true); }
-  haenge(plakat('linie'), 20.6, Y + 1.8, z1 - 0.02, S); uhr(b, 17.9, Y + 2.9, z1 - 0.05, S, 0.2); pflanze(b, 20.6, Y, 10.5, 1.1);
+  b.box(XI + 0.45, Y, 12.0, 0.8, RH - 0.02, 2.5, 0x4a4c50, { stoff: 'glatt' }); for (let i = 0; i < 4; i++) { b.box(XI + 0.86, Y + 0.1, 11.07 + i * 0.62, 0.02, 2.2, 0.6, [0xe9e4d8, 0xdcc890][i % 2], deko); b.box(XI + 0.88, Y + 1.1, 11.3 + i * 0.62, 0.02, 0.14, 0.02, F.ALU, deko); }
+  b.versetzt(17.95, Y, z1, S, () => klassenmoebel(b, haenge, { hb: 2.95, t: 9 }, 40, false, true));
+  regal(b, 20.92, Y, 11.2, 1.6, 'z', false, 1.0, r, -1); pflanze(b, 20.6, Y, 18.9, 1.1);
 }
 
 // ---------- Verteiler West und zwei Klassen ----------
@@ -292,12 +288,12 @@ function verteilerWest(b: Bauer, haenge: Haenge) {
   const mitte: P2 = [-18.1, 3.4], sp = (p: P2): P2 => [-p[0], p[1]], w = (a: P2, e: P2, o = {}) => { const f = new Flucht(b, sp(a), sp(e), mitte); mauer(f, { farbe: WAND, sockel: F.SOCKEL, ...o }); return f; };
   boden(b, spiegle(VERTEILERW, -1), GRAU); holzdecke(b, spiegle(VERTEILERW, -1));
   const zu = (f: Flucht, text: string) => { const [x, z] = f.p(f.l / 2, 0); tuerZu(b, haenge, x, Y, z, f.blick, F.GELB, text); };
-  w(B, C); const sued = w(C, WA); zu(w(WA, WB), '18|SAMMLUNG'); const k1 = w(WB, WC); w(WC, WD, { loecher: [[0.75, 1.1, 2.25]] }); const k2 = w(WD, [24.4, 0]);
-  const k3 = w([21.75, -2.65], WE); w(WE, WF, { loecher: [[0.85, 1.1, 2.25]] }); const k4 = w(WF, WG); zu(w(WG, WH), 'Schul-|ärztin'); const k5 = w(WH, A);
+  w(B, C); const sued = w(C, WA); zu(w(WA, WB), 'SAMMLUNG'); const k1 = w(WB, WC); w(WC, WD, { loecher: [[0.75, 1.1, 2.25]] }); const k2 = w(WD, [24.4, 0]);
+  const k3 = w([21.75, -2.65], WE); w(WE, WF, { loecher: [[0.85, 1.1, 2.25]] }); const k4 = w(WF, WG); const k6 = w(WG, WH); const k5 = w(WH, A);
   tuerblatt(b, -(WD[0] + 0.26), Y, 2.82, -W + 1.75, 1.02); tuerblatt(b, -18.5, Y, -0.62, 1.75, 1.02);
-  haenge(nummernschild('16|1B'), -WD[0] + 0.02, Y + 1.62, 3.98 + 0.03, W); haenge(nummernschild('15|1A'), -17.28, Y + 1.62, WE[1] + 0.02);
+  haenge(nummernschild('R 16|1B'), -WD[0] + 0.02, Y + 1.62, 3.98 + 0.03, W); haenge(nummernschild('R 17|1A'), -17.28, Y + 1.62, WE[1] + 0.02);
   const auf = (f: Flucht, n: Plakat, s = f.l / 2) => { const [x, z] = f.p(s, 0.03); haenge(plakat(n), x, Y + 1.85, z, f.blick); };
-  auf(sued, 'planeten'); auf(k1, 'magnet', 1.2); auf(k1, 'wurf', 2.6); auf(k4, 'licht', 1.3); auf(k4, 'spiegel', 2.6); auf(k5, 'wien'); void k2; void k3;
+  auf(sued, 'planeten'); auf(k1, 'magnet', 1.2); auf(k1, 'wurf', 2.6); auf(k4, 'licht', 1.3); auf(k4, 'spiegel', 2.6); auf(k5, 'wien'); auf(k6, 'puls'); void k2; void k3;
   // Garderobe an der langen Schräge
   { const g = k3; const [hx, hz] = g.p(1.9, 0); garderobe(b, hx, Y, hz, g.blick, { saat: 8, l: 2.8, voll: 0.68, rost: false }); const [x, z] = g.p(1.9, 0.24); b.box(x, Y + 0.4, z, 2.6, 0.04, 0.34, F.ERLE, { ...deko, drehung: g.dreh, stoff: 'holz' }); for (const q of [-1.1, 0, 1.1]) g.box(1.9 + q, Y, 0.24, 0.04, 0.4, 0.3, F.STAHL, deko); b.kollision(x, Y + 0.3, z, 2.6, 0.6, 0.4, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), g.dreh), true); }
   for (const [x, z] of [[15.6, 5.8], [17.4, 3.2], [19.4, 1.2], [21.6, -0.8], [19.2, 4.8], [13.6, 7.2]]) scheibe(b, -x, z);
@@ -339,12 +335,27 @@ function verteilerHinten(b: Bauer, haenge: Haenge, s: 1 | -1) {
   const w = (a: P2, e: P2, o = {}) => { const f = new Flucht(b, a, e, mitte); mauer(f, { sockel: F.SOCKEL, ...o }); return f; };
   const p = spiegle(HINTEN, s);
   boden(b, p, F.OCKER); decke(b, p, F.DECKE, Y + RH, 'raster');
-  w(q(X0, z0), q(19.2, z0)); const a = w(q(19.2, z0), q(21.7, 39.8)), t = w(q(21.7, 39.8), q(21.7, 41.3)); w(q(21.7, 41.3), q(24.4, 44)); w(q(21.65, 46.5), q(18.9, 43.75)); w(q(18.9, 43.75), q(X0, 43.75));
-  { const [x, z] = t.p(t.l / 2, 0); tuerZu(b, haenge, x, Y, z, t.blick, F.GELB, s > 0 ? '7|3A' : '11|4B'); } tuerZu(b, haenge, s * 16.6, Y, 43.75, S, F.GELB, s > 0 ? '8|3B' : '12|4C');
+  w(q(X0, z0), q(19.2, z0)); const a = w(q(19.2, z0), q(21.7, 39.8)), t = w(q(21.7, 39.8), q(21.7, 41.3), { loecher: [[0.75, 1.3, 2.3]] }); w(q(21.7, 41.3), q(24.4, 44)); w(q(21.65, 46.5), q(18.9, 43.75)); w(q(18.9, 43.75), q(X0, 43.75), { loecher: [[0.95, 1.3, 2.3]] });
+  void t;
   (['wasser', 'herz', 'planeten', 'wurf'] as Plakat[]).slice(s > 0 ? 0 : 2, s > 0 ? 2 : 4).forEach((n, i) => haenge(plakat(n), s * (15.2 + i * 1.9), Y + 1.9, z0 + 0.03)); { const [x, z] = a.p(a.l / 2, 0.03); haenge(plakat(s > 0 ? 'magnet' : 'jahresringe'), x, Y + 1.9, z, a.blick); }
-  sitzinselKlein(b, s * 18.6, 40.5); pflanze(b, s * 19, Y, 38, 1.2);
+  sitzinselKlein(b, s * 16.7, 38.3); pflanze(b, s * 19, Y, 38, 1.2);
   for (const [x, z] of [[15.6, 40.5], [18.6, 39], [18.6, 42.2], [21.6, 43.9]]) scheibe(b, s * x, z);
   tor(b, haenge, 19, s);
+}
+/** R 8, R 9, R 12 und R 13: Hülle nach dem Umriss im Raumplan */
+function eckklasse(b: Bauer, haenge: Haenge, e: (typeof ECKRAUM)[number]) {
+  const q = (x: number, z: number): P2 => anEcke({ s: e.s, sued: true }, x, z), m = q(e.quer ? 28 : 18.2, e.quer ? 3.6 : -6), fa = { r8: 0xe9e2c6, r9: 0xdcc3a4, r12: 0xc3cfdc, r13: 0xcbdccb }[e.id]!;
+  boden(b, e.p, 0x8d9499); decke(b, e.p, F.DECKE, Y + RH, 'raster');
+  const f = (a: P2, c: P2, n: number, o = {}) => fensterwand(b, q(...a), q(...c), m, n, { farbe: fa, ...o }), w = (a: P2, c: P2, d: number) => mauer(new Flucht(b, q(...a), q(...c), m), { t: 0.02, dicke: d, farbe: fa });
+  if (e.quer) {
+    f([24.5, 0], [34, 0], 3, { heiz: true }); f([34, 7.3], [24.5, 7.3], 3); f([34, 0], [34, 7.3], 0); w([24.4, 0.1], [21.9, 2.6], 0.03); w([21.95, 4], [24.6, 6.7], 0.24);
+    for (const x of [31.5, 28.6, 25.7]) for (const z of [2.2, 5.1]) { const [a, c] = q(x, z); scheibe(b, a, c, 0.36); }
+  } else {
+    f([14.6, -2.72], [14.6, -12.9], 5, { u: 1.85 }); f([14.6, -12.9], [21.8, -12.9], 0); f([21.8, -12.9], [21.8, -2.72], 3, { heiz: true });
+    w([14.7, -2.65], [17, -0.5], 0.2); w([17, -0.55], [17, 0.04], 0.2); w([18.9, 0.02], [21.7, -2.8], 0.03);
+    for (const x of [16.7, 19.7]) for (const z of [-10.4, -7.4, -4.4]) { const [a, c] = q(x, z); scheibe(b, a, c, 0.36); }
+  }
+  richteEin(b, haenge, RAUM.get(e.id)!);
 }
 function sitzinselKlein(b: Bauer, x: number, z: number) { b.zylinder(x, Y, z, 0.7, 0.66, 0.42, 0x3f658c, { ...deko, seiten: 40, stoff: 'gewebe' }); b.zylinder(x, Y + 0.42, z, 0.71, 0.71, 0.04, 0x4a739b, { ...deko, seiten: 40, stoff: 'gewebe' }); b.kollisionRund(x, Y, z, 0.7, 0.46); for (const a of [W, -W]) merke('sitz', x + Math.sin(a) * 0.45, Y, z + Math.cos(a) * 0.45, 0.6, a + S, 0.46); }
 

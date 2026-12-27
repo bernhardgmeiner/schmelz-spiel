@@ -58,7 +58,7 @@ export function baueGebaeude(b: Bauer) {
   const winter = jahreszeit() === 'winter', r = pseudoZufall(4);
   b.in('aussen', 'matt', () => {
     for (const s of [1, -1]) UMRISS.forEach(([a, art], i) => { const e = UMRISS[i + 1]?.[0]; if (!e || i === UMRISS.length - 1) return; const p: P2 = [a[0] * s, a[1]], q: P2 = [e[0] * s, e[1]]; wand(b, art === 'hof' ? new Wand(b, q, p, -s) : new Wand(b, p, q, s), art, i, s); });
-    dach(b, winter, r); turnsaaltrakt(b, winter); gang(b); kletterwand(b, r); aussentreppe(b);
+    dach(b, winter, r); turnsaaltrakt(b, winter); gang(b); kletterwand(b, r); aussentreppe(b); aussenstiegeNO(b);
   });
 }
 
@@ -137,7 +137,7 @@ function dach(b: Bauer, winter: boolean, r: () => number) {
 function turnsaaltrakt(b: Bauer, winter: boolean) {
   const M = { stoff: 'putz', ...deko } as BauOpt, dachf = winter ? 0xeff3f6 : 0xa9a498;
   for (const s of [-1, 1]) {
-    const x = s * 18.35; b.kollision(x, 4.5, 69.8, 16.5, 9, 27.4);
+    const x = s * 18.35; b.kollision(s * 26.55, 4.5, 69.8, 0.3, 9, 27.4); b.kollision(x, 4.5, 83.35, 16.5, 9, 0.3); b.kollision(x, 4.5, 56.25, 16.5, 9, 0.3); b.kollision(x, 8.75, 69.8, 16.5, 0.3, 27.4); b.kollision(s * 10.15, 8, 69.8, 0.2, 2, 27.4);
     // Unterteil hell, darüber gelbe Tafeln, Lichtband
     const w = new Wand(b, [s * 26.7, 56.1], [s * 26.7, 83.5], s), n = 9, t = w.l / n;
     const zug = (W: Wand, l: number, band: boolean, k: number) => {
@@ -152,7 +152,10 @@ function turnsaaltrakt(b: Bauer, winter: boolean) {
     b.box(s * 18.35, 8.6, 69.8, 16.5, 0.1, 27.2, dachf, { ...deko, stoff: 'erde' }); b.box(s * 16, 6.9, 56.0, 12, 2.1, 0.3, GELB, M);
     for (let i = 0; i < 4; i++) { b.box(s * 18, 8.7, 60 + i * 6.2, 3.2, 0.5, 1.4, 0xd6d9d8, deko); b.box(s * 18, 9.2, 60 + i * 6.2, 3, 0.06, 1.2, 0xbcd3dc, deko); }
   }
-  // Mittelteil über dem Turnsaal
+  // Rückseite des Mittelteils: Garderoben mit hohen Fenstern, in der Mitte die Glaswand (trakt.ts)
+  for (const s of [-1, 1]) { b.box(s * 6.39, 0, 83.0, 7.22, 5.7, 0.3, CREME, M); b.kollision(s * 6.39, 2.85, 83, 7.22, 5.7, 0.3); }
+  b.box(0, 3.7, 83.0, 5.58, 2.0, 0.3, CREME, M);
+  // Mittelteil über dem Gang
   b.box(0, 6.72, 69.9, 20, 0.12, 26.4, dachf, { ...deko, stoff: 'erde' }); b.box(0, 5.68, 83.0, 20, 1.36, 0.3, CREME, M); b.box(0, 7.04, 83.0, 20.1, 0.07, 0.42, 0xaab1b4, { ...deko, stoff: 'metall' }); b.kollision(0, 6.4, 83, 20, 1.4, 0.3);
   for (const s of [-1, 1]) { b.box(s * 5.8, 0, 56.7, 8.5, 7, 0.3, CREME, M); b.kollision(s * 5.8, 3.5, 56.7, 8.5, 7, 0.3); } b.box(0, 4.3, 56.7, 3.2, 2.7, 0.3, CREME, M); b.box(0, 7.0, 56.7, 20, 0.07, 0.42, 0xaab1b4, { ...deko, stoff: 'metall' });
 }
@@ -174,6 +177,20 @@ function kletterwand(b: Bauer, r: () => number) {
   const F = [0xe0483b, 0xf6c92f, 0x4fa35f, 0xf3ede0, 0xe0633c, 0x6a57a8, 0xf4a9b8];
   for (let i = 0; i < 120; i++) b.kugel(x - 0.2, 0.7 + r() * 3.3, z - 3.15 + r() * 6.3, 0.05 + r() * 0.05, F[Math.floor(r() * 7)], { ...deko, sx: 0.75, sy: 0.7 + r() * 0.5, sz: 0.8 + r() * 0.7, fein: 0 });
   b.box(x - 1.35, 0, z, 2.3, 0.28, 7.0, 0x2456a0, { stoff: 'gewebe', rund: 0.06, moebel: true });
+}
+
+/** Außenstiege im Nordosten: vom Verteiler im 1. Stock (Notausgang) über dem Vordach von Tor 4 hinunter, laut Blaupause vom 27.12.2026 */
+function aussenstiegeNO(b: Bauer) {
+  const o: BauOpt = { ...deko, stoff: 'metall' }, y = 4.3, za = -2.1, zb = -0.85, xa = 25.6, xe = 32, n = 23, R = Math.SQRT1_2, D = Math.PI * 0.75;
+  const gel = (a: number[], e: number[]) => { b.stab([a[0], a[1] + 1.05, a[2]], [e[0], e[1] + 1.05, e[2]], 0.05, STAHL, o); b.stab([a[0], a[1] + 0.55, a[2]], [e[0], e[1] + 0.55, e[2]], 0.028, STAHL, o); const k = Math.max(1, Math.round(Math.hypot(e[0] - a[0], e[2] - a[2]) / 1.1)); for (let i = 0; i <= k; i++) { const p = a.map((v, j) => v + ((e[j] - v) * i) / k); b.stab(p, [p[0], p[1] + 1.05, p[2]], 0.04, STAHL, o); } };
+  // Tür in der Schräge und Podest davor
+  const mx = 23.15, mz = -1.36; b.box(mx + R * 0.05, y, mz - R * 0.05, 1.1, 2.25, 0.1, 0x6f787d, { ...o, drehung: D }); b.box(mx + R * 0.11, y + 0.9, mz - R * 0.11, 0.7, 1.1, 0.03, 0xffffff, { ...deko, art: 'scheibe', drehung: D });
+  b.box(mx + R * 0.72, y - 0.14, mz - R * 0.72, 2.3, 0.12, 1.4, 0x9aa2a6, { ...o, drehung: D }); b.box(24.95, y - 0.135, (za + zb) / 2, 1.5, 0.11, zb - za, 0x9aa2a6, o);
+  for (let i = 0; i < n; i++) b.box(xa + ((i + 0.5) * (xe - xa)) / n, y - ((i + 1) * y) / n - 0.0, (za + zb) / 2, 0.29, 0.04, zb - za - 0.06, 0xaab1b5, o);
+  for (const z of [za, zb]) { b.stab([xa, y - 0.1, z], [xe, 0.05, z], 0.05, STAHL, { ...o, breite: 0.2 } as BauOpt); gel([xa, y, z], [xe, 0.1, z]); }
+  gel([24.6, y, za], [xa, y, za]); gel([22.95, y, -3.1], [24.6, y, za]);
+  for (const [x, z, h] of [[25.6, za, y], [25.6, zb, y], [28.8, za, 2.1], [28.8, zb, 2.1]]) b.stab([x, 0, z], [x, h, z], 0.1, STAHL, o);
+  for (const [x, w, h] of [[30.4, 3.2, 1.6], [27.2, 3.2, 3.6]]) b.kollision(x, h / 2, (za + zb) / 2, w, h, zb - za);
 }
 
 /** Graue Stahltreppe mit Podesten, wie am Westflügel */

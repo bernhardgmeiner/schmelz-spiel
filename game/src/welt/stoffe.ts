@@ -401,13 +401,13 @@ void stoffLesen(){
 /** Liegt der Punkt im Haus? Gleiche Regel wie imHaus in masse.ts */
 const DRIN = /* glsl */ `
 float drin(vec3 p){ float a=abs(p.x), r=0.; bool f=false;
-  if(p.y<4.&&a>11.85){ float z=p.z>21.95?43.9-p.z:p.z; if(z<9.8) f=z<-2.72?z>-12.&&a>14.8&&a<21.6:z<0.?a+z>12.15&&a-z<24.25:z<7.1?a<33.8&&(a-z<24.25||z>.2):a+z<31.5; }
+  if(p.y<12.1&&a>11.85){ float z=p.z>21.95?43.9-p.z:p.z; if(z<9.8) f=z<-2.72?z>-12.&&a>14.8&&a<21.6:z<0.?a+z>12.15&&a-z<24.25:z<7.1?a<33.8&&(a-z<24.25||z>.2):a+z<31.5; }
   if(f) r=1.;
-  else if(p.y>12.1||p.z<.2||p.z>82.9||(p.y>7.8&&a<8.8&&p.z>12.7&&p.z<31.3)) r=0.;
-  else if(p.z<9.) r=a<14.4&&p.y<4.?1.:0.;
-  else if(p.z<44.) r=a<21.2&&(p.z<37.2||p.y<4.)?1.:0.;
+  else if(p.y>12.1||p.z<.2||p.z>82.9||(p.y>7.8&&a<8.8&&p.z>12.7&&p.z<31.3&&!(a>5.8&&p.z>18.5&&p.z<25.54)&&!(a<1.35&&p.z>28.7))) r=0.;
+  else if(p.z<9.) r=a<14.4?1.:0.;
+  else if(p.z<44.) r=a<21.2?1.:0.;
   else if(p.z<57.) r=a<1.6&&p.y<4.?1.:0.;
-  else r=a<9.9&&p.y<6.6?1.:0.;
+  else r=(a<10.?p.y<6.6:a<26.4&&p.y<8.4)?1.:0.;
   return r; }`;
 
 const KOPF_V = DRIN + /* glsl */ `

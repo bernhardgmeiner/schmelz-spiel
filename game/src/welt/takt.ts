@@ -10,7 +10,8 @@ import { baueStoffBall } from '../spiel/ballhaut';
 import { CHARAKTERE, FUNDE, PLAETZE, PUNKTE } from '../spiel/orte';
 import { pseudoZufall } from './bauer';
 import { baueFigur, bewege, FRISUREN, HAAR, HAUT, haltung, HOSE, JACKE, lache, nicke, rede, schritte, SITZ, sitze, winke, zeige, type Figur, type Wurf, spiele } from './figur2';
-import { BODEN, GALERIE, GRUBE, HARTPLATZ, imHaus, MATTEN, OG2 } from './masse';
+import { BODEN, GALERIE, GRUBE, HARTPLATZ, imHaus, MATTEN, OG2, TURN_X } from './masse';
+import { HOEHE, RAUMPLAN } from './raumplan';
 import { STELLEN } from './stellen';
 
 export type Phase = 'stunde' | 'pause' | 'aus';
@@ -128,15 +129,21 @@ export class Takt {
     this.klasse('1b', [-31, -24, BODEN, 0.4, 7], 10, [-33.4, 3.65], 8, [-32.2, 4.5, O]);
     this.klasse('2b', [14, 21, OG2, 10.5, 19.6], 10, [17.7, 22.3], 3, [16.8, 20.8, 0]);
     this.klasse('6a', [-21, -14, OG2, 24.5, 33.6], 10, [-17.6, 36.3], 6, [-16.9, 34.5, 0]);
+    // Räume aus dem Raumplan: in den gewöhnlichen Klassen sitzen in der Stunde einige, wer lehrt, steht neben der Tafel
+    RAUMPLAN.forEach((r, i) => {
+      if (r.art !== 'klasse' || i % 3 === 1) return; const [x0, z0, x1, z1] = r.box, mx = (x0 + x1) / 2, sued = (z0 + z1) / 2 > 22, y = HOEHE[r.stock], s = Math.sign(mx);
+      const [vx, vz] = r.form === 'arm' ? [s * 18.2, sued ? 56.3 : -11.7] : r.form === 'quer' ? [s * 33.5, sued ? 40.25 : 3.65] : [s * 17.5, r.tuer!.z - z0 < 4.4 ? z1 : z0], zx = Math.sign(mx - vx), zz = Math.sign((z0 + z1) / 2 - vz), q = r.form === 'quer';
+      this.klasse(r.id, [x0, x1, y, z0, z1], 8, [vx, vz], i + 20, [vx + (q ? zx * 0.9 : 0.9), vz + (q ? 0.9 : zz * 0.9), q ? Math.atan2(-zx, 0) : Math.atan2(0, -zz)]);
+    });
     this.klasse('klasse', [14, 21, BODEN, 24.5, 32.6], 8, [17.16, 34.6], 4);
-    this.tische('musik', 'stunde', this.sessel(-19, -15.5, BODEN, 26.2, 29, 4, 2), 0.4);
-    const hocker = (x: number, z: number): Partial<Platz> => ({ x, z, n: 0, sitz: 0.6, beine: 0.6 });
-    this.tische('labor', 'stunde', [hocker(-18.85, 14.62), hocker(-17.9, 14.62), hocker(-16.95, 16.92), hocker(-16, 16.92), hocker(-19.8, 19.22)], 0.45);
+    this.tische('musik', 'stunde', this.sessel(-4.2, -1.2, OG2, 38.7, 42.3, 4, 2), 0.4);
+    const hocker = (x: number, z: number): Partial<Platz> => ({ x, y: OG2, z, n: 0, sitz: 0.6, beine: 0.6 });
+    this.tische('labor', 'stunde', [hocker(-18.85, 13.82), hocker(-17.9, 13.82), hocker(-16.95, 15.67), hocker(-16, 15.67), hocker(-19.8, 17.52)], 0.45);
     this.tische('atrium', 'stunde', this.sessel(11, 13.2, BODEN, 19, 20.2, 2, 9), 0.6);
     // Pause: aus den Türen ins Atrium
     const tuer = (x: number, z: number, ...w: [number, number][]) => { const s = Math.sign(x); return [[s * 14.95, z - 1.6], [s * 14.75, z], [s * 13.2, z], ...w] as [number, number][]; }; // beginnt neben der Tür
     this.zaehl = 0;
-    this.kreis(12.5, 33.2, 3, { szene: 'atrium', weg: tuer(14, 30, [12.7, 31.7]) }); this.kreis(-12.75, 32.3, 3, { szene: 'atrium', weg: tuer(-14, 30, [-13, 31.2]) }); this.kreis(-12.8, 13.2, 2, { szene: 'atrium', weg: tuer(-14, 16, [-13, 14.4]) }, 0.45);
+    this.kreis(12.5, 33.2, 3, { szene: 'atrium', weg: tuer(14, 30, [12.7, 31.7]) }); this.kreis(-12.9, 33, 3, { szene: 'atrium' }); this.kreis(-12.95, 13.2, 2, { szene: 'atrium' }, 0.45);
     const stufe = (x: number, z: number, n: number): Partial<Platz> => ({ x, z, n, y: GRUBE, sitz: 0.71, beine: 0.35 });
     this.zaehl = 1; this.gruppe([stufe(6.42, 18.1, W), stufe(6.42, 18.85, W - 0.25)], { szene: 'atrium' }); this.gruppe([stufe(-6.42, 22.7, O), stufe(-6.42, 23.45, O - 0.2)], { szene: 'atrium' });
     this.zaehl = 2; this.tische('atrium', 'pause', this.sessel(11, 13.4, BODEN, 12, 27.6, 6, 12));
@@ -145,15 +152,16 @@ export class Takt {
     this.tische('speise', 'pause', this.sessel(15.5, 21.5, BODEN, -11, -2.8, 9, 21));
     this.tische('verteiler', 'pause', this.sessel(16.5, 19.7, BODEN, 1.9, 5.1, 2, 4));
     this.kreis(-16.2, 6.4, 2, { szene: 'verteilerw' }, 0.42);
-    this.kreis(10.9, 38.15, 2, { szene: 'gang' }, 0.42, W); this.kreis(-10.9, 38.15, 2, { szene: 'gang' }, 0.42, W);
-    this.kreis(9.75, 22.6, 2, { szene: 'galerie', y: GALERIE }, 0.42, 0.2); this.kreis(-9.75, 29, 2, { szene: 'stock2', y: OG2 }, 0.42, 0.2);
+    this.kreis(12.2, 41.4, 2, { szene: 'gang' }, 0.42, W); this.kreis(-12.8, 41.6, 2, { szene: 'gang' }, 0.42, W);
+    this.kreis(17.2, 5.2, 3, { szene: 'galerie', y: GALERIE }, 0.5); this.kreis(-17.4, 39, 2, { szene: 'galerie', y: GALERIE }, 0.42); this.kreis(-17.2, 4.9, 3, { szene: 'stock2', y: OG2 }, 0.5); this.kreis(17.4, 39, 2, { szene: 'stock2', y: OG2 }, 0.42);
+    this.kreis(9.75, 21.6, 2, { szene: 'galerie', y: GALERIE }, 0.42, 0.2); this.kreis(-9.75, 29, 2, { szene: 'stock2', y: OG2 }, 0.42, 0.2);
     for (const [s, f, saat] of [['1a', [-21.8, -14.6, BODEN, -10, -2.7], 5], ['1b', [-31, -24, BODEN, 0.4, 7], 8], ['2b', [14, 21, OG2, 10.5, 19.6], 3], ['6a', [-21, -14, OG2, 24.5, 33.6], 6]] as [string, [number, number, number, number, number], number][]) { this.zaehl = 0; this.gruppe(this.sessel(...f, 2, saat), { szene: s }); }
     // Ballspiele: im Turnsaal immer, auf dem Hartplatz in der Pause
-    this.ballpaar({ szene: 'turnsaal', wann: 'immer', y: BODEN }, [2.8, 64.4], [6.3, 66.1]);
-    this.zaehl = 2; this.gruppe([{ ...this.sessel(8, 9.2, BODEN, 68, 69, 1, 1)[0] }], { szene: 'turnsaal', wann: 'immer', tun: 'steht' }, 0);
+    this.ballpaar({ szene: 'turnsaal', wann: 'immer', y: BODEN }, [-TURN_X + 2.6, 63.2], [-TURN_X + 5.6, 65.2]);
+    this.zaehl = 2; this.gruppe([{ ...this.sessel(-26, -25, BODEN, 66, 70, 1, 1)[0] }], { szene: 'turnsaal', wann: 'immer', tun: 'steht' }, 0);
     // Drei turnen auf den Matten, zwei laufen Runden
     this.zaehl = 0; this.gruppe(MATTEN.map(([x, z, n]) => ({ x, z, n })), { szene: 'turnsaal', wann: 'immer', tun: 'uebt', y: BODEN + 0.03 }, 0);
-    this.zaehl = 0; this.runde([-7.4, 60.2, 7.5, 82, 2.2], 2, { szene: 'turnsaal', wann: 'immer', y: BODEN });
+    this.zaehl = 0; this.runde([-TURN_X - 6.4, 60.4, -TURN_X + 6.6, 81.8, 2.2], 2, { szene: 'turnsaal', wann: 'immer', y: BODEN });
     this.runde([HARTPLATZ.x - HARTPLATZ.b / 2 + 1.6, HARTPLATZ.z - HARTPLATZ.l / 2 + 1.6, HARTPLATZ.x + HARTPLATZ.b / 2 - 1.6, HARTPLATZ.z + HARTPLATZ.l / 2 - 1.6, 5], 2, { szene: 'hartplatz', wann: 'pause', y: 0 });
     this.ballpaar({ szene: 'hartplatz', wann: 'pause', y: 0 }, [-72, 35.4], [-75.6, 37]);
     this.zaehl = 1; this.kreis(-70.4, 42.6, 3, { szene: 'hartplatz', y: 0 });
@@ -405,7 +413,7 @@ export class Takt {
     const q = o.wer!.f.gruppe.position, w = Math.atan2(q.x - g.position.x, q.z - g.position.z) + S - g.rotation.y; g.rotation.y += Math.atan2(Math.sin(w), Math.cos(w)) * Math.min(1, dt * 6);
   }
   private prall(b: Ballspiel, pos: THREE.Vector3, staerke: number) {
-    const d = b.ort.distanceTo(pos), raum = b.a.szene === 'turnsaal' ? pos.z > 56 : true; if (d < 26) laut.prall(staerke * (raum ? 1 : 0.35) * Math.min(1, 4 / Math.max(1, d)), this.richtung(b.ort.x, b.ort.z));
+    const d = b.ort.distanceTo(pos), raum = b.a.szene === 'turnsaal' ? pos.z > 56 && pos.x < -10 : true; if (d < 26) laut.prall(staerke * (raum ? 1 : 0.35) * Math.min(1, 4 / Math.max(1, d)), this.richtung(b.ort.x, b.ort.z));
   }
   private ball = new THREE.Vector3(); private achse = new THREE.Vector3();
 

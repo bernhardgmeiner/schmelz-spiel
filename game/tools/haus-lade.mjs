@@ -20,12 +20,12 @@ const attrappen = {
   },
 };
 
-export async function ladeHaus({ jahreszeit = 'winter', beiForm } = {}) {
+export async function ladeHaus({ jahreszeit = 'winter', beiForm, vorher } = {}) {
   const wurzel = new URL('..', import.meta.url).pathname.replace(/^\/([A-Z]:)/i, '$1');
   const server = await createServer({ root: wurzel, configFile: false, logLevel: 'error', appType: 'custom', server: { middlewareMode: true, hmr: false, ws: false, watch: null }, optimizeDeps: { noDiscovery: true }, plugins: [attrappen] });
   const hol = (p) => server.ssrLoadModule(p);
   const RAPIER = (await import('@dimforge/rapier3d-compat')).default, THREE = await import('three');
-  await RAPIER.init();
+  await RAPIER.init(); await vorher?.(hol);
   (await hol('/src/kern/stand.ts')).stand.einst.jahreszeit = jahreszeit;
   const { Bauer } = await hol('/src/welt/bauer.ts');
   const physik = new RAPIER.World({ x: 0, y: -9.81, z: 0 }), szene = new THREE.Scene(), b = new Bauer(szene, physik);

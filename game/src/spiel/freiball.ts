@@ -6,7 +6,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import type { Spieler } from '../spieler';
 import { klang, laut } from '../kern/ton';
 import { baueStoffBall } from './ballhaut';
-import { BODEN, HARTPLATZ } from '../welt/masse';
+import { HARTPLATZ } from '../welt/masse';
 import { KORB } from '../welt/turnsaal';
 import { blickZu, spiele, winke, zeige, type Figur, type Wurf } from '../welt/figur2';
 
@@ -14,7 +14,8 @@ const R = 0.12, G = 9.8, FEST = RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC;
 /** Ringe: Mitte und Richtung vom Ring zum Brett */
 interface Ring { p: THREE.Vector3; zx: number; zz: number; ab: number }
 const RINGE: Ring[] = [
-  { p: KORB.clone(), zx: 0, zz: 1, ab: 0.38 }, { p: new THREE.Vector3(0, BODEN + 3.05, 59.2), zx: 0, zz: -1, ab: 0.38 },
+  { p: KORB.clone(), zx: 0, zz: 1, ab: 0.38 }, { p: new THREE.Vector3(KORB.x, KORB.y, 59.2), zx: 0, zz: -1, ab: 0.38 },
+  { p: new THREE.Vector3(-KORB.x, KORB.y, KORB.z), zx: 0, zz: 1, ab: 0.38 }, { p: new THREE.Vector3(-KORB.x, KORB.y, 59.2), zx: 0, zz: -1, ab: 0.38 },
   ...[-5.5, 5.5].flatMap((z) => [1, -1].map((s) => ({ p: new THREE.Vector3(HARTPLATZ.x + s * (HARTPLATZ.b / 2 + 0.25 - 1.35), 3.05, HARTPLATZ.z + z), zx: s, zz: 0, ab: 0.4 }))),
 ];
 /** Kleinfeldtore am Sportplatz: Torlinie x, Mitte z, Richtung ins Netz */

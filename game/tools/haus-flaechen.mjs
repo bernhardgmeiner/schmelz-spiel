@@ -3,11 +3,14 @@ import { ladeHaus } from './haus-lade.mjs';
 import { baum } from './haus-strahl.mjs';
 
 const MIN = +(process.argv[2] ?? 4) / 1e4, NAH = 0.0007;
-const teile = [];
-const { THREE, server, hol } = await ladeHaus({ beiForm: (b, geo, m, farbe, opt) => {
+const teile = []; let stellen;
+const { THREE, server, hol } = await ladeHaus({ vorher: async (hol) => { stellen = await hol('/src/welt/stellen.ts'); }, beiForm: (b, geo, m, farbe, opt) => {
   const art = opt.art ?? b.standard; if (art === 'glas') return;
+  if (b.nur === 'form') return; // Möbelsätze: der erste Platz ganz, an den übrigen nur die großen Teile
+  const v = stellen.versatzJetzt(), satz = b.nur === 'fest' ? [...b.saetze.values()].find((l) => l.length && l[l.length - 1].m === v.m) : null;
+  if (satz && satz.length > 1) { geo.boundingBox ?? geo.computeBoundingBox(); const k = geo.boundingBox.clone().applyMatrix4(m), g = [k.max.x - k.min.x, k.max.y - k.min.y, k.max.z - k.min.z].sort((p, q) => p - q); if (g[1] < 0.5) return; }
   const e = new Error();
-  const g = geo.index ? geo.toNonIndexed() : geo.clone(); g.applyMatrix4(m);
+  const g = geo.index ? geo.toNonIndexed() : geo.clone(); g.applyMatrix4(m); if (v) g.applyMatrix4(v.m);
   teile.push({ p: g.getAttribute('position').array, farbe, art, stoff: opt.stoff ?? b.stoff, zone: b.zone, e });
 } });
 console.log(teile.length, 'Teile');

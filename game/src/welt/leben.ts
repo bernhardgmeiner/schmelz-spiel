@@ -8,7 +8,7 @@ import { baueFigur, bewege, FRISUREN, HAAR, HAUT, haltung, HOSE, JACKE, RUCKSACK
 import { belege } from './stoffe';
 import { pseudoZufall } from './bauer';
 import { Busverkehr } from './busverkehr';
-import { BODEN, GALERIE, GRUBE, OG2 } from './masse';
+import { BODEN, GALERIE, GRUBE, OG2, TURN_X } from './masse';
 import { Takt } from './takt';
 import { jahreszeit } from '../kern/stand';
 
@@ -17,8 +17,8 @@ type Weg = { punkte: [number, number][]; y: number; tempo: number };
 export const WEGE: Weg[] = [
   { punkte: [[-4.2, -9], [-4.2, -17.6], [4.2, -17.6], [4.2, -9]], y: 0, tempo: 1.2 },
   { punkte: [[-34, -23.2], [34, -23.2], [34, -23.6], [-34, -23.6]], y: 0, tempo: 1.5 },
-  { punkte: [[-11.4, 10.8], [-11.4, 35.2], [-10.8, 35.2], [-10.8, 10.8]], y: BODEN, tempo: 1.2 },
-  { punkte: [[-17, 41.4], [17, 41.4], [17, 39.6], [-17, 39.6]], y: BODEN, tempo: 1.3 },
+  { punkte: [[-12, 10.8], [-12, 35.2], [-11.4, 35.2], [-11.4, 10.8]], y: BODEN, tempo: 1.2 },
+  { punkte: [[-12.8, 39.1], [12.8, 39.1], [12.8, 38.2], [-12.8, 38.2]], y: BODEN, tempo: 1.3 },
   { punkte: [[49.2, 4], [49.2, 76], [48.3, 76], [48.3, 4]], y: 0, tempo: 1.4 },
   { punkte: [[11, 10.8], [-11, 10.8], [-11, 10.2], [11, 10.2]], y: BODEN, tempo: 1.2 },
   { punkte: [[-11.9, 11], [-11.9, 34.6], [-11.4, 34.6], [-11.4, 11]], y: GALERIE, tempo: 1.2 },
@@ -32,7 +32,7 @@ const IM_HAUS = [2, 5, 6, 7, 9];
 export const RUHEND: [number, number, number, number, boolean][] = [
   // Sitzplätze auf den Atriumstufen: vorn an der Stufenkante, damit die Unterschenkel davor hängen. y ist bei Sitzenden die Sitzfläche.
   [-6.42, GRUBE + 0.71, 17.6, -Math.PI / 2, true], [-6.42, GRUBE + 0.71, 18.4, -Math.PI / 2 - 0.25, true], [6.42, GRUBE + 0.71, 20.4, Math.PI / 2, true], [1.8, GRUBE + 0.71, 28.92, 0, true], [2.53, GRUBE + 0.71, 28.93, 0.3, true], [-9.6, BODEN, 21, -Math.PI / 2, false],
-  [-10.4, 0.5, -12.1, 0, true], [9.95, BODEN, 5.45, Math.PI, false], [16.62, BODEN + 0.47, -8.7, Math.PI / 2, true], [20.53, BODEN + 0.47, -7.91, 0, true], [-4.6, BODEN, 72.4, -0.29, false], [17, 0.02, -100, -Math.PI / 2, false], [-9.4, GALERIE, 20, -Math.PI / 2, false], [-9.4, GALERIE, 21, -Math.PI / 2 - 0.6, false],
+  [-10.4, 0.5, -12.1, 0, true], [9.95, BODEN, 5.45, Math.PI, false], [16.62, BODEN + 0.47, -8.7, Math.PI / 2, true], [20.53, BODEN + 0.47, -7.91, 0, true], [-TURN_X - 4.5, BODEN, 71.6, -0.29, false], [17, 0.02, -100, -Math.PI / 2, false], [-9.4, GALERIE, 20, -Math.PI / 2, false], [-9.4, GALERIE, 21, -Math.PI / 2 - 0.6, false],
 ];
 
 export class Leben {

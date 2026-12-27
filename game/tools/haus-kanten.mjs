@@ -24,7 +24,7 @@ rein(0, Math.round(7.5 / Z), 0.3);
 while (offen.length) {
   const c = offen.pop();
   for (const [di, dk] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-    const i = c.i + di, k = c.k + dk, x = i * Z + VX, z = k * Z + VZ; if (z < 0.6 || z > 82.4 || Math.abs(x) > 21.5 || da(i, k, c.y)) continue;
+    const i = c.i + di, k = c.k + dk, x = i * Z + VX, z = k * Z + VZ; if (!imHaus(x, 2, z) || da(i, k, c.y)) continue;
     const y = boden(x, c.y + 0.55, z, false, 1.1); if (Math.abs(y - c.y) > 0.42 || !frei(x, y, z)) continue;
     rein(i, k, y);
   }

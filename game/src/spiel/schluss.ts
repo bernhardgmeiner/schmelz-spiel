@@ -24,7 +24,7 @@ export const SACHEN: { id: string; ding: Ding; text: Record<Weg, Zweisprachig> }
     selbst: z('Das Rechenheft. Seite 12: 7 mal 8 ist 54, mit rotem Hakerl. Der Winkler wird eine Woche davon reden.', 'The maths book. Page 12: 7 times 8 is 54, with a red tick. Winkler will be on about it for a week.') } },
   { id: 'musik', ding: 'noten', text: {
     leise: z('Acht Takte vom Wolfgang. Ich kann Noten lesen, es hat nur nie wer gefragt. Das geht so.', 'Eight bars by Wolfgang. I can read music, it’s just that nobody’s ever asked. It goes like this.'),
-    alle: z('Acht Takte. Der Flügel steht zwei Stockwerke tiefer, also summe ich sie euch vor.', 'Eight bars. The piano’s two floors down, so I’ll hum them for you.'),
+    alle: z('Acht Takte. Der Flügel steht drüben im Musiksaal, also summe ich sie euch vor.', 'Eight bars. The piano’s over in the music room, so I’ll hum them for you.'),
     selbst: z('Die Noten vom Wolfgang. So klingt das also. Den Rest soll Frau Falkner machen.', 'Wolfgang’s music. So that’s what it sounds like. Frau Falkner can do the rest.') } },
   { id: 'galerie', ding: 'zeitung', text: {
     leise: z('Die Zeitung der Renate. Vorne steht: am Nachmittag Gewitter. Gestimmt hat es, wir sind beim Zumachen nass geworden.', 'Renate’s newspaper. The front page says: storms in the afternoon. They got that right, we were soaked by the time we’d closed the lid.'),

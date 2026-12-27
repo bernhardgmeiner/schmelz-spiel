@@ -21,7 +21,8 @@ import { Raumlicht } from './licht';
 import { uhrZeiger } from './moebel';
 import { stunde } from '../kern/stand';
 import { raumImErdgeschoss } from './erdgeschoss';
-import { imDachhof, imHaus, stockwerk } from './masse';
+import { HAUS_O, imDachhof, imHaus, OG2, stockwerk } from './masse';
+import { ECKEN, ECKRAUM, HOEHE, imVieleck, RAUM, raumImPlan, RAUMPLAN, TUER_NAH, TUER_WEIT } from './raumplan';
 import { festsetzen } from './matrizen';
 import { gemeinsam, ladeStoffe, spurenAn } from './stoffe';
 
@@ -46,44 +47,63 @@ export interface Welt {
 }
 
 const OSTEN = ['verteiler', 'speise', 'bibliothek'], WESTEN = ['verteilerw', 'klassew', 'klassen'];
-const UNTEN = ['mehrzweck', 'klasse', 'labor', 'musik'], OBEN = ['lehrer', 'direktion', 'sekretariat'];
+const UNTEN = ['mehrzweck', 'klasse'], ECK1 = ECKEN.filter((e) => e.stock === 1).map((e) => e.id), ECK2 = ECKEN.filter((e) => e.stock === 2).map((e) => e.id);
 
 /** In welchem Raum steht die Kamera? */
 export function raumBei(x: number, y: number, z: number): string {
   if (imDachhof(x, y, z)) return 'dachhof';
   if (!imHaus(x, y, z)) return 'aussen';
   const s = stockwerk(y), a = Math.abs(x);
-  if (z > 57) return 'turnsaal';
-  if (z > 37.2 && s === 0) return 'gang';
-  if (s === 0 && z < 10) { const n = raumImErdgeschoss(x, z); if (n) return n; }
+  if (z > 57) return a < 10.25 ? 'trakt' : x < 0 ? 'turnsaal' : 'turnsaal2';
+  if (y > OG2 - 0.5 && a > HAUS_O.x0 - 0.1 && a < 8.95 && z > HAUS_O.z0 && z < HAUS_O.z1) return 'stiege';
+  if (s === 0) {
+    for (const e of ECKRAUM) if (e.s * x > 0 && imVieleck(x, z, e.p)) return e.id;
+    const n = (z < 10 && raumImErdgeschoss(x, z)) || raumImPlan(0, x, z); if (n && !ECKRAUM.some((e) => e.id === n)) return n;
+    if (z > 37.2) return 'gang';
+  } else { const n = raumImPlan(s, x, z); if (n) return n; return s === 1 ? 'galerie' : 'stock2'; }
   if (z < 9) return 'halle';
-  if (a > 13.95) for (const [n, [mi, ma]] of Object.entries(RAEUME)) if (x > mi[0] - 0.2 && x < ma[0] + 0.2 && z > mi[2] - 0.8 && z < ma[2] + 0.8 && y > mi[1] - 0.6 && y < ma[1] + 0.4 && !/atrium|galerie|stock2|halle|gang|verteiler/.test(n)) return n.slice(6);
-  return s === 0 ? 'atrium' : s === 1 ? 'galerie' : 'stock2';
+  if (a > 13.95) for (const [n, [mi, ma]] of Object.entries(RAEUME)) if (x > mi[0] - 0.2 && x < ma[0] + 0.2 && z > mi[2] - 0.8 && z < ma[2] + 0.8 && y > mi[1] - 0.6 && y < ma[1] + 0.4 && UNTEN.includes(n.slice(6))) return n.slice(6);
+  return 'atrium';
 }
 
+/** Was man von hier aus sehen kann. Räume mit Flügeltür kommen dazu, solange ihre Tür offen steht (baueWelt). */
 export function sichtVon(raum: string, k: THREE.Vector3): string[] {
+  const HAUS = ['halle', 'atrium', 'galerie', 'stiege', 'gang'], amLoch = Math.abs(k.x) > 7 && k.z > 15 && k.z < 28.5;
   switch (raum) {
     case 'aussen': {
       const d = Math.hypot(Math.max(0, Math.abs(k.x) - 24), Math.max(0, -k.z, k.z - 84));
       if (d > 60) return ['aussen'];
-      return ['aussen', ...(k.z < 1 ? ['halle', 'atrium', 'galerie'] : []), ...(k.z < 12 && k.x > 9 ? OSTEN : []), ...(k.z < 12 && k.x < -9 ? WESTEN : []), ...(k.z > 34 && k.z < 60 && Math.abs(k.x) > 13 ? ['gang'] : []), ...(k.z > 82 ? ['turnsaal'] : []), ...(k.y > 9 ? ['dachhof'] : [])];
+      return ['aussen', ...(k.z < 1 ? ['halle', 'atrium', 'galerie'] : []), ...(k.z < 12 && k.x > 9 ? OSTEN : []), ...(k.z < 12 && k.x < -9 ? WESTEN : []), ...(k.z > 34 && k.z < 60 && Math.abs(k.x) > 13 ? ['gang'] : []), ...(k.z > 82 ? ['trakt'] : []), ...(k.y > 9 ? ['dachhof'] : [])];
     }
-    case 'dachhof': return ['dachhof', 'stock2', ...(Math.abs(k.z - 16) < 3.5 ? ['klasse2'] : []), ...(Math.abs(k.z - 28.5) < 5.5 ? ['klasse3'] : []), ...(k.x < -4 ? ['galerie'] : []), ...(k.y > 11 ? ['aussen'] : [])];
-    case 'halle': return ['aussen', 'halle', 'atrium', 'galerie', 'gang', ...(k.z > 5 ? UNTEN : []), ...(k.z > 5.5 && k.x > -7 ? OSTEN : []), ...(k.z > 5.5 && k.x < 7 ? WESTEN : [])];
-    case 'verteiler': return [...OSTEN, 'mehrzweck', 'halle', 'atrium', 'galerie', 'aussen'];
-    case 'verteilerw': return [...WESTEN, 'halle', 'atrium', 'galerie', 'aussen'];
+    case 'dachhof': return ['dachhof', 'stock2', 'e2no', 'e2nw', 'e2so', 'e2sw', ...(Math.abs(k.z - 16) < 3.5 ? ['klasse2'] : []), ...(Math.abs(k.z - 28.5) < 5.5 ? ['klasse3'] : []), ...(k.y > 11 ? ['aussen'] : [])];
+    case 'halle': return ['aussen', ...HAUS, ...(Math.abs(k.x) < 3 ? ['trakt'] : []), ...(k.z > 5 ? UNTEN : []), ...(k.z > 5.5 && k.x > -7 ? OSTEN : []), ...(k.z > 5.5 && k.x < 7 ? WESTEN : [])];
+    case 'verteiler': return [...OSTEN, 'mehrzweck', 'halle', 'atrium', 'galerie', 'stiege', 'aussen'];
+    case 'verteilerw': return [...WESTEN, 'halle', 'atrium', 'galerie', 'stiege', 'aussen'];
     case 'speise': case 'bibliothek': return [...OSTEN, 'halle', 'mehrzweck', 'aussen'];
     case 'klassew': case 'klassen': return [...WESTEN, 'halle', 'aussen'];
-    case 'mehrzweck': return ['mehrzweck', 'atrium', 'galerie', ...(k.z < 14 ? [...OSTEN, 'halle'] : [])];
-    case 'atrium': return ['halle', 'atrium', 'galerie', 'gang', ...UNTEN, ...(k.z < 26 || k.x < 4 ? OSTEN.slice(0, k.z < 15 ? 3 : 1) : []), ...(k.z < 26 || k.x > -4 ? WESTEN.slice(0, k.z < 15 ? 3 : 1) : []), ...(Math.abs(k.x) < 7.2 ? ['aussen'] : [])];
-    case 'gang': return ['gang', 'atrium', 'galerie', 'klasse', 'musik', ...(Math.abs(k.x) < 9 ? ['turnsaal', 'halle'] : []), 'aussen'];
-    case 'turnsaal': return ['turnsaal', 'gang', 'aussen', 'atrium', 'galerie'];
-    case 'galerie': return ['galerie', 'atrium', 'halle', 'gang', 'verteiler', 'verteilerw', ...UNTEN, ...OBEN, ...(k.x < -8 ? ['stock2'] : [])];
-    case 'stock2': return ['stock2', 'dachhof', 'klasse2', 'klasse3', ...(k.x < -7.4 ? ['galerie'] : []), ...(k.x < -8.5 && k.z > 11 && k.z < 27 ? ['atrium'] : [])];
-    case 'klasse2': case 'klasse3': return [raum, 'stock2', 'dachhof'];
-    default: return OBEN.includes(raum) ? [raum, 'galerie', 'atrium'] : [raum, 'atrium', 'galerie'];
+    case 'mehrzweck': return ['mehrzweck', 'atrium', 'galerie', 'stiege', ...(k.z < 14 ? [...OSTEN, 'halle'] : [])];
+    case 'atrium': return [...HAUS, ...ECK1, ...UNTEN, ...(Math.abs(k.x) < 8 && k.z > 12 ? ['trakt'] : []), ...(k.z < 26 || k.x < 4 ? OSTEN.slice(0, k.z < 15 ? 3 : 1) : []), ...(k.z < 26 || k.x > -4 ? WESTEN.slice(0, k.z < 15 ? 3 : 1) : []), ...(Math.abs(k.x) < 7.2 ? ['aussen'] : [])];
+    case 'gang': return [...HAUS, 'e1no', 'e1nw', 'klasse', 'trakt', 'aussen'];
+    case 'trakt': return ['trakt', 'gang', 'aussen', 'atrium', 'galerie', ...(Math.abs(k.z - 71.7) < 9 ? ['turnsaal', 'turnsaal2'] : [])];
+    case 'turnsaal': case 'turnsaal2': return ['trakt', ...(Math.abs(k.z - 71.7) < 3.5 ? ['turnsaal', 'turnsaal2'] : [raum])];
+    case 'galerie': return [...HAUS, 'verteiler', 'verteilerw', ...UNTEN, ...ECK1, ...(amLoch ? ['stock2'] : [])];
+    case 'stiege': return ['stiege', 'stock2', 'galerie', 'atrium', 'dachhof'];
+    case 'stock2': return ['stock2', 'dachhof', 'stiege', 'klasse2', 'klasse3', ...ECK2, ...(amLoch ? ['galerie', 'atrium'] : [])];
   }
+  if (raum.startsWith('e1')) return [...ECK1, 'galerie', 'atrium', 'stiege', ...(raum === 'e1no' ? ['sekretariat'] : [])];
+  if (raum.startsWith('e2')) return [...ECK2, 'stock2', 'dachhof', 'stiege'];
+  if (raum === 'sekretariat') return [raum, 'e1no', 'galerie'];
+  const flur = RAUM.get(raum)?.tuer?.flur;
+  if (!flur || flur === 'atrium') return [raum, 'atrium', 'galerie', 'stiege', 'halle'];
+  if (flur === 'galerie') return [raum, 'galerie', 'atrium', 'stiege'];
+  if (flur === 'stock2') return [raum, 'stock2', 'dachhof', 'stiege'];
+  if (flur === 'gang') return [raum, 'gang', 'atrium', 'galerie', 'aussen'];
+  if (flur === 'halle') return [raum, 'halle', 'atrium', 'galerie'];
+  return [raum, flur, flur.startsWith('e2') ? 'stock2' : 'galerie'];
 }
+
+/** So viele Rundumbilder bleiben gleichzeitig im Speicher, die ältesten fallen heraus */
+const BILDER_MAX = matchMedia('(pointer: coarse)').matches ? 14 : 26;
 
 export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, renderer: THREE.WebGLRenderer, melde: (a: number) => void, vorab?: (himmel: Himmel, gruppe: THREE.Group) => void): Promise<Welt> {
   // Der Balken zeigt Aufbau und Geladenes zusammen: Sonst steht er bei langsamem Netz, bis das Raumlicht da ist
@@ -119,10 +139,21 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
   const kachelweise = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1 || /^Apple/.test(navigator.vendor) || /Mac|iP(hone|ad|od)|Android/.test(navigator.userAgent);
   const tiefe = new THREE.MeshBasicMaterial({ colorWrite: false });
   tiefe.onBeforeCompile = (s) => { s.vertexShader = 'invariant gl_Position;\n' + s.vertexShader; }; // beide Durchgänge müssen auf das letzte Bit gleich rechnen (siehe KOPF_V in stoffe.ts)
-  if (!kachelweise) for (const [n, g] of zonen) if (n.startsWith('innen-')) for (const m of [...g.children] as THREE.Mesh[]) if (m.name === 'innen' && m.userData.klein === undefined) { const t = new THREE.Mesh(m.geometry, tiefe); t.name = 'tiefe'; t.renderOrder = -10; t.matrixAutoUpdate = false; g.add(t); }
+  if (!kachelweise) for (const [n, g] of zonen) if (n.startsWith('innen-')) for (const m of [...g.children] as THREE.Mesh[]) if (m.name === 'innen' && m.userData.klein === undefined && !m.userData.merk) { const t = new THREE.Mesh(m.geometry, tiefe); t.position.copy(m.position); t.quaternion.copy(m.quaternion); t.name = 'tiefe'; t.renderOrder = -10; t.matrixAutoUpdate = false; g.add(t); }
   const kacheln: [THREE.Mesh, THREE.Box3][] = [];
   for (const m of zonen.get('aussen')!.children as THREE.Mesh[]) if (m.isMesh && m.geometry) { m.geometry.computeBoundingBox(); kacheln.push([m, m.geometry.boundingBox!]); }
   festsetzen(bauer.gruppe); for (const g of schilder.values()) festsetzen(g); // hier bewegt sich nichts mehr
+  // ---------- Flügeltüren: gehen auf, wenn jemand davor steht, und fallen wieder zu ----------
+  const blaetter = RAUMPLAN.filter((r) => r.tuer && !r.offen).map((r) => ({ id: r.id, t: r.tuer!, y: HOEHE[r.stock], stock: r.stock, soll: false, auf: 0, netze: (zonen.get(`innen-${r.tuer!.flur}`)?.children ?? []).filter((m) => m.userData.merk === r.id) as THREE.Mesh[] }));
+  const HOCH = new THREE.Vector3(0, 1, 0); let tuerZeit = 0;
+  const tueren = (k: THREE.Vector3, stock: number, drin: string, sofort: boolean) => {
+    const jetzt = performance.now(), dt = sofort ? 9 : Math.min(0.1, (jetzt - tuerZeit) / 1000); tuerZeit = jetzt;
+    for (const d of blaetter) {
+      d.soll = d.stock === stock && (d.id === drin || Math.hypot(k.x - d.t.x, k.z - d.t.z) < (d.soll ? TUER_WEIT : TUER_NAH));
+      const auf = d.soll ? Math.min(1, d.auf + dt * 2.6) : Math.max(0, d.auf - dt * 1.4); if (auf === d.auf) continue; d.auf = auf;
+      const w = d.t.n - 1.62 * auf * auf * (3 - 2 * auf); for (const m of d.netze) { m.quaternion.setFromAxisAngle(HOCH, w); m.updateMatrix(); m.matrixWorld.copy(m.matrix); }
+    }
+  };
   let letzter = 0, schatten = true, drinnen = false, feinheit = 1;
   const weiteOrt = new THREE.Vector3(1e6, 0, 0), nahDran = new Map<number, boolean>();
   /** Welche Kacheln im Freien sind sichtbar, und in welcher Fassung (nah mit allen Einzelheiten, fern einfach)? */
@@ -150,11 +181,11 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
 
   // Kleine Dinge in den Räumen: ab welcher Entfernung zum Feld sie wegbleiben, je Größenklasse (KLEIN). In der hohen Stufe weiter weg
   const kleine: { m: THREE.Mesh; bb: THREE.Box3; g: number; f: string }[] = [], kleinOrt = new THREE.Vector3(1e6, 0, 0);
-  for (const g of zonen.values()) for (const m of g.children as THREE.Mesh[]) if (m.userData.klein !== undefined) { m.geometry.computeBoundingBox(); kleine.push({ m, bb: m.geometry.boundingBox!, g: m.userData.klein, f: m.userData.fassung }); }
+  for (const g of zonen.values()) for (const m of g.children as THREE.Mesh[]) if (m.userData.klein !== undefined) { m.geometry.computeBoundingBox(); kleine.push({ m, bb: m.geometry.boundingBox!.clone().applyMatrix4(m.matrixWorld), g: m.userData.klein, f: m.userData.fassung }); }
   const stelleKleine = () => { for (const { m, bb, g, f } of kleine) { const d = bb.distanceToPoint(kleinOrt), w = KLEIN_WEITE[g] * KLEIN_MASS[feinheit]; m.visible = d < (m.visible ? w + 1.5 : w) && (!f || (f === 'nah') === d < FEIN_WEITE * KLEIN_MASS[feinheit]); } };
 
   // ---------- Sichtbarkeit ----------
-  const letzteKamera = new THREE.Vector3();
+  const letzteKamera = new THREE.Vector3(), tuerOrt = new THREE.Vector3(1e6, 0, 0);
   let raum = '', sichtbar = new Set<string>();
   const zeige = (an: Set<string>) => {
     // Der Treppenkopf vertritt den 2. Stock, wenn man nur durch die Öffnung hinaufschaut
@@ -164,7 +195,7 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
 
   // ---------- Spiegelungen ----------
   // Jeder Raum bekommt ein Rundumbild von sich selbst, aufgenommen beim ersten Betreten.
-  const bilder = new Map<string, { ziel: THREE.WebGLCubeRenderTarget; stand: number }>();
+  const bilder = new Map<string, { ziel: THREE.WebGLCubeRenderTarget; stand: number }>(); // die Reihenfolge ist zugleich das Alter
   let lichtStand = 1, spiegelAn = true;
   /** Laufende Aufnahme: je Bild eine der sechs Seiten, alle zusammen in einem Bild würden sichtbar stocken */
   let aufnahme: { n: string; ziel: THREE.WebGLCubeRenderTarget; kam: THREE.CubeCamera; seite: number } | null = null;
@@ -173,6 +204,7 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
     if (!sp || !spiegelAn) return false;
     let e = bilder.get(n);
     if (e && e.stand === lichtStand) return false;
+    if (!e && bilder.size >= BILDER_MAX) for (const [alt, q] of bilder) if (!sichtbar.has(alt) && alt !== raum) { bauer.spiegel.get(`innen-${alt}`)!.uWuerfel.value = null; q.ziel.dispose(); bilder.delete(alt); break; }
     const neu = !e;
     if (!e) { e = { ziel: new THREE.WebGLCubeRenderTarget(matchMedia('(pointer: coarse)').matches ? 128 : 192, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), stand: 0 }; bilder.set(n, e); }
     e.stand = lichtStand;
@@ -202,7 +234,7 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
       const n = raumBei(p.x, p.y + 0.6, p.z);
       if (n === raum) return true;
       if (!sichtbar.has(n)) return false;
-      return n === 'aussen' ? Math.hypot(p.x - letzteKamera.x, p.z - letzteKamera.z) < 26 && p.z < 1 || raum === 'aussen' : raum === 'aussen' ? p.distanceToSquared(letzteKamera) < 24 * 24 : ['atrium', 'galerie', 'halle', 'verteiler', 'verteilerw', 'gang', 'stock2', 'dachhof', 'turnsaal'].includes(n) || p.distanceToSquared(letzteKamera) < 14 * 14;
+      return n === 'aussen' ? Math.hypot(p.x - letzteKamera.x, p.z - letzteKamera.z) < 26 && p.z < 1 || raum === 'aussen' : raum === 'aussen' ? p.distanceToSquared(letzteKamera) < 24 * 24 : ['atrium', 'galerie', 'halle', 'verteiler', 'verteilerw', 'gang', 'stock2', 'stiege', 'dachhof', 'trakt', 'turnsaal', 'turnsaal2', ...ECK1, ...ECK2].includes(n) || p.distanceToSquared(letzteKamera) < 14 * 14;
     },
     sichtbarkeit: (k, figurY = Infinity) => {
       draussen.update(k); letzteKamera.copy(k);
@@ -214,11 +246,12 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
       }
       raum = raumBei(k.x, Math.min(k.y, figurY + 2.2), k.z);
       zeiger.netz.visible = raum !== 'aussen' || (k.z > -30 && k.z < 1 && Math.abs(k.x) < 6); if (zeigerUhr++ % 30 === 0) zeiger.stelle(stunde()); // die große Uhr sieht man auch vom Eingang aus
-      const neu = new Set(sichtVon(raum, k));
+      const neu = new Set(sichtVon(raum, k)); tueren(k, stockwerk(Math.min(k.y, figurY + 1)), raum, !sichtbar.size || k.distanceToSquared(tuerOrt) > 25); tuerOrt.copy(k);
+      for (const d of blaetter) if (d.auf > 0 && neu.has(d.t.flur)) neu.add(d.id);
       if (neu.size !== sichtbar.size || [...neu].some((n) => !sichtbar.has(n))) { sichtbar = neu; zeige(neu); himmel.schattenNeu = true; }
       schatten = neu.has('aussen') || neu.has('dachhof');
       // Von drinnen sieht man durch die Türen nur einen Streifen, vom Vorplatz aus nichts hinter dem Haus
-      const drin = raum !== 'aussen' && raum !== 'dachhof', vorne = !drin && k.z < 1 && Math.abs(k.x) < 26 && k.y < 11, streifen = raum === 'gang' ? 0 : drin ? (raum === 'turnsaal' ? 2 : 1) : vorne ? 3 : 0;
+      const drin = raum !== 'aussen' && raum !== 'dachhof', vorne = !drin && k.z < 1 && Math.abs(k.x) < 26 && k.y < 11, streifen = raum === 'gang' ? 0 : drin ? (raum === 'trakt' || raum.startsWith('turnsaal') ? 2 : 1) : vorne ? 3 : 0;
       if (k.distanceToSquared(kleinOrt) > 0.5) { kleinOrt.copy(k); stelleKleine(); }
       if (streifen !== letzter || drin !== drinnen) {
         letzter = streifen; drinnen = drin; himmel.schattenNeu = true; weiteOrt.copy(k); stelle();

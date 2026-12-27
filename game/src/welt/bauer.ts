@@ -10,6 +10,8 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { durchsichtig } from './sicht';
 import { belege, fensterMaterial, scheibenMaterial, glasMaterial, stoffNr, type Spiegel, type Stoff } from './stoffe';
 import { kontaktSchatten } from './kontakt';
+import { planRaeume } from './raumplan';
+import { machVersatz, setzeStumm, setzeVersatz, versatzJetzt } from './stellen';
 
 /** matt = Außenlicht · mast = ebenso, wird aber durchsichtig, wenn es der Kamera im Weg steht · innen = vorberechnetes Raumlicht · leucht = Lampen · glas · fenster = Tageslicht durchs Fenster */
 export type Art = 'matt' | 'mast' | 'innen' | 'leucht' | 'glas' | 'fenster' | 'scheibe';
@@ -100,15 +102,12 @@ export const RAEUME: Record<string, [number[], number[], number[]]> = {
   'innen-stock2': [[-13.7, 8.3, 9], [13.7, 11.9, 37], [11.3, 10, 22]],
   'innen-bibliothek': [[23, 0.3, 0.4], [33.6, 3.9, 6.9], [28, 2.1, 2.8]],
   'innen-klasse': [[14, 0.3, 24], [21.1, 3.9, 36.5], [17.5, 1.9, 30]],
-  'innen-labor': [[-21.1, 0.3, 10], [-14, 3.9, 22.5], [-17.5, 1.9, 16]],
-  'innen-musik': [[-21.1, 0.3, 24], [-14, 3.9, 36.5], [-17.5, 1.9, 29]],
-  'innen-lehrer': [[14, 4.3, 10], [21.1, 7.9, 22.5], [17.5, 5.9, 16]],
-  'innen-direktion': [[14, 4.3, 24], [21.1, 7.9, 29.6], [17.5, 5.9, 26.8]],
-  'innen-sekretariat': [[14, 4.3, 30], [21.1, 7.9, 36.5], [17.5, 5.9, 33.2]],
-  'innen-klasse2': [[14, 8.3, 10], [21.1, 11.9, 22.5], [17.5, 9.9, 16]],
-  'innen-klasse3': [[-21.1, 8.3, 24], [-14, 11.9, 36.5], [-17.5, 9.9, 30]],
+  'innen-stiege': [[-8.9, 4.3, 18.6], [8.9, 11.9, 25.5], [7, 9.6, 22]],
+  'innen-trakt': [[-10, 0.3, 57], [10, 3.7, 82.8], [0, 1.9, 70]],
+  'innen-turnsaal': [[-26.3, 0.3, 57], [-10.4, 8.3, 82.8], [-18.35, 2.6, 70]],
+  'innen-turnsaal2': [[10.4, 0.3, 57], [26.3, 8.3, 82.8], [18.35, 2.6, 70]],
+  ...Object.fromEntries(planRaeume()),
   'innen-gang': [[-22, 0.3, 37.3], [22, 3.9, 43.7], [0, 1.9, 40.5]],
-  'innen-turnsaal': [[-9.7, 0.3, 57], [9.7, 6.4, 82.8], [0, 2.4, 70]],
 };
 
 /** Helle Tagesräume mit hellen Wänden: etwas mehr Unterschied zwischen Licht und Schatten */
@@ -129,6 +128,11 @@ export class Bauer {
   standard: Art = 'matt';
   /** Oberfläche, wenn keine angegeben ist */
   stoff: Stoff = 'glatt';
+  /** Der Versatz ist in m schon eingerechnet (form ruft sich für die grobe Fassung selbst auf) */
+  private imForm = false;
+  /** Beim Möbelsatz: erst nur die Form (Vorlage), dann je Platz nur das Feste */
+  private nur: '' | 'form' | 'fest' = '';
+  private saetze = new Map<string, { zone: string; m: THREE.Matrix4; merk?: string }[]>();
   private stapel = new Map<string, THREE.BufferGeometry[]>();
   private wuerfel = new THREE.BoxGeometry(1, 1, 1);
   private runde = new Map<string, THREE.BufferGeometry>();
@@ -168,6 +172,17 @@ export class Bauer {
     f();
     this.zone = z; this.standard = a;
   }
+  /** Alles innerhalb von f steht um (x, y, z) verschoben und um d gedreht (Bogenmaß um die Hochachse, gegen den Uhrzeigersinn von oben). Darf geschachtelt sein. */
+  versetzt(x: number, y: number, z: number, d: number, f: () => void) { const vor = versatzJetzt(); setzeVersatz(machVersatz(x, y, z, d)); f(); setzeVersatz(vor); }
+  /**
+   * Möbelsatz, der öfter vorkommt: f baut um den Ursprung (y = 0 ist der Boden). Die Netze entstehen nur einmal und stehen dann in jedem Raum,
+   * das spart Ladezeit und Speicher. Sperren und Stellen bekommt jeder Platz eigene. Schilder und Uhren gehören nicht hinein.
+   */
+  satz(name: string, x: number, y: number, z: number, d: number, f: () => void, merk?: string) {
+    let l = this.saetze.get(name); const vor = versatzJetzt(), zone = this.zone;
+    if (!l) { this.saetze.set(name, (l = [])); this.zone = `satz-${name}`; this.nur = 'form'; setzeStumm(true); setzeVersatz(null); f(); setzeVersatz(vor); setzeStumm(false); this.nur = ''; this.zone = zone; }
+    this.nur = 'fest'; this.versetzt(x, y, z, d, () => { l!.push({ zone, m: versatzJetzt()!.m, merk }); f(); }); this.nur = '';
+  }
   /** Alles innerhalb von f hat diese Oberfläche. */
   mit(stoff: Stoff, f: () => void) { const s = this.stoff; this.stoff = stoff; f(); this.stoff = s; }
 
@@ -196,22 +211,25 @@ export class Bauer {
   }
 
   kollision(x: number, y: number, z: number, b: number, h: number, t: number, q?: THREE.Quaternion, moebel = false) {
+    const v = versatzJetzt(); if (v) { const p = v3([x, y, z]).applyMatrix4(v.m); [x, y, z] = [p.x, p.y, p.z]; q = q ? v.q.clone().multiply(q) : v.q; }
     const d = RAPIER.ColliderDesc.cuboid(b / 2, h / 2, t / 2).setTranslation(x, y, z)
       .setCollisionGroups(moebel ? GRUPPE_MOEBEL : GRUPPE_WAND);
     if (q) d.setRotation(q);
-    return this.physik.createCollider(d);
+    return this.nur === 'form' ? null : this.physik.createCollider(d);
   }
 
   /** Unsichtbarer Zylinder um Pflanzen und Bäume, Bezugspunkt unten. Bremst die Figur, nicht die Kamera. */
   kollisionRund(x: number, y: number, z: number, r: number, h: number) {
-    this.physik.createCollider(RAPIER.ColliderDesc.cylinder(h / 2, r).setTranslation(x, y + h / 2, z).setCollisionGroups(GRUPPE_MOEBEL));
+    const v = versatzJetzt(); if (v) { const p = v3([x, y, z]).applyMatrix4(v.m); [x, y, z] = [p.x, p.y, p.z]; }
+    if (this.nur !== 'form') this.physik.createCollider(RAPIER.ColliderDesc.cylinder(h / 2, r).setTranslation(x, y + h / 2, z).setCollisionGroups(GRUPPE_MOEBEL));
   }
 
   /** Sperre über einer Absturzkante von a nach e, waagrecht oder schräg. Bremst die Figur, nicht die Kamera. */
   absturz(a: number[], e: number[], unten = -0.03, oben = ABSTURZ, dicke = 0.2) {
+    const v = versatzJetzt(); if (v) { a = v3(a).applyMatrix4(v.m).toArray(); e = v3(e).applyMatrix4(v.m).toArray(); }
     const l = Math.hypot(e[0] - a[0], e[2] - a[2]), nx = ((e[2] - a[2]) / l) * dicke / 2, nz = (-(e[0] - a[0]) / l) * dicke / 2, p: number[] = [];
     for (const q of [a, e]) for (const s of [-1, 1]) for (const h of [unten, oben]) p.push(q[0] + s * nx, q[1] + h, q[2] + s * nz);
-    this.physik.createCollider(RAPIER.ColliderDesc.convexHull(new Float32Array(p))!.setCollisionGroups(GRUPPE_MOEBEL));
+    if (this.nur !== 'form') this.physik.createCollider(RAPIER.ColliderDesc.convexHull(new Float32Array(p))!.setCollisionGroups(GRUPPE_MOEBEL));
   }
 
   /** Schmale hohe Dinge im Freien, die bis zur Kamera reichen: Laternen, Pfosten, Torstangen */
@@ -222,8 +240,9 @@ export class Bauer {
     const g = new THREE.CylinderGeometry(ro, ru, h, opt.seiten ?? 14);
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(opt.kippX ?? 0, opt.drehung ?? 0, opt.kippZ ?? 0, 'YXZ'));
     this.form(g, new THREE.Matrix4().compose(new THREE.Vector3(x, y + h / 2, z), q, new THREE.Vector3(1, 1, 1)), farbe, opt);
-    if (opt.kollision) {
-      this.physik.createCollider(RAPIER.ColliderDesc.cylinder(h / 2, Math.max(ro, ru)).setTranslation(x, y + h / 2, z)
+    if (opt.kollision && this.nur !== 'form') {
+      const v = versatzJetzt(), o = v3([x, y, z]); if (v) o.applyMatrix4(v.m);
+      this.physik.createCollider(RAPIER.ColliderDesc.cylinder(h / 2, Math.max(ro, ru)).setTranslation(o.x, o.y + h / 2, o.z)
         .setCollisionGroups(opt.moebel === false ? GRUPPE_WAND : GRUPPE_MOEBEL));
     }
   }
@@ -236,15 +255,17 @@ export class Bauer {
 
   /** Beliebige Geometrie einfärben und einreihen. weite: gehört nur zur nahen oder nur zur fernen Fassung der Kachel (nur im Freien) */
   form(geo: THREE.BufferGeometry, m: THREE.Matrix4, farbe: number, opt: BauOpt = {}, weite: '' | 'nah' | 'fern' = '', fassung: '' | 'nah' | 'fern' = '') {
+    if (this.nur === 'fest') return;
     if (!geo.index) geo = schweisse(geo);
     if (opt.nah && this.zone === 'aussen') { if (weite === 'fern') return; weite = 'nah'; }
+    const v = versatzJetzt(); if (v && !this.imForm) m = v.m.clone().multiply(m);
     // Schwere Teile (Kränze, Laternen, Instrumente) bekommen eine einfache Fassung für die Entfernung
     let schwer: '' | 'nah' | 'fern' = fassung;
-    if (!weite && !fassung && (opt.art ?? this.standard) !== 'glas' && (this.zone === 'aussen' ? !['scheibe', 'mast'].includes(opt.art ?? this.standard) : RAEUME[this.zone]) && geo.index!.count >= (this.zone === 'aussen' ? SCHWER / 4 : SCHWER) * 3) {
+    if (!weite && !fassung && (opt.art ?? this.standard) !== 'glas' && (this.zone === 'aussen' ? !['scheibe', 'mast'].includes(opt.art ?? this.standard) : RAEUME[this.zone] || this.nur) && geo.index!.count >= (this.zone === 'aussen' ? SCHWER / 4 : SCHWER) * 3) {
       const aussen = this.zone === 'aussen', f = grobeFassung(geo, 0.15, (aussen ? 0.03 : 0.012) / m.getMaxScaleOnAxis());
       if (f) {
         const o = { ...opt, farben: opt.farben && waehleAus(opt.farben, f.von, 3), uv: opt.uv && Array.from(waehleAus(opt.uv, f.von, 2)) };
-        if (aussen) { this.form(f.g, m, farbe, o, 'fern'); weite = 'nah'; } else { this.form(f.g, m, farbe, o, '', 'fern'); schwer = 'nah'; }
+        this.imForm = true; if (aussen) { this.form(f.g, m, farbe, o, 'fern'); weite = 'nah'; } else { this.form(f.g, m, farbe, o, '', 'fern'); schwer = 'nah'; } this.imForm = false;
       }
     }
     const art = opt.art ?? this.standard, stoff = opt.stoff ?? this.stoff, matt = art === 'matt' || art === 'mast';
@@ -313,7 +334,8 @@ export class Bauer {
       weite = '';
       // Kleine Dinge in den Räumen kommen feldweise in eigene Netze: Gezeichnet wird nur, was im Blickfeld liegt und groß genug zu sehen ist (siehe index.ts)
       const r = art === 'innen' || art === 'leucht' ? RAEUME[zone] : undefined, gross = Math.max(bb.max.x - bb.min.x, hoehe, bb.max.z - bb.min.z);
-      if (r && (schwer || gross < KLEIN[KLEIN.length - 1])) {
+      if (this.nur) { if (schwer || gross < KLEIN[KLEIN.length - 1]) zone += `:0:0:${KLEIN.findIndex((g) => gross < g)}:${schwer}`; }
+      else if (r && (schwer || gross < KLEIN[KLEIN.length - 1])) {
         const feld = (m: number, a: number, e: number) => { const z = Math.max(1, Math.round((e - a) / FELD)); return Math.min(z - 1, Math.max(0, Math.floor((m - a) / (e - a) * z))); };
         zone += `:${feld((bb.min.x + bb.max.x) / 2, r[0][0], r[1][0])}:${feld((bb.min.z + bb.max.z) / 2, r[0][2], r[1][2])}:${KLEIN.findIndex((g) => gross < g)}:${schwer}`;
       }
@@ -327,7 +349,7 @@ export class Bauer {
   /** Verschmilzt alles; danach sind die Netze in Gruppen je Zone abgelegt. Macht kurze Pausen, damit der Browser die Einzelteile dazwischen wegräumen kann. */
   async fertig(): Promise<Map<string, THREE.Group>> {
     const zonen = new Map<string, THREE.Group>();
-    kontaktSchatten(this.stapel);
+    kontaktSchatten(this.stapel, this.saetze);
     let menge = 0;
     // Fernfassungen: je 4 x 4 Kacheln ein Netz, sonst kostet jede Kachel einen eigenen Zeichenaufruf. Die einzelnen Kacheln bleiben als Bereiche darin schaltbar (stelle in index.ts)
     const teile = new Map<string, Bereich[]>();
@@ -340,20 +362,20 @@ export class Bauer {
     }
     for (const [k, geos] of this.stapel) {
       const [zone, art, s, weite] = k.split('|');
-      const name = zone.split(':')[0];
-      let g = zonen.get(name);
-      if (!g) { g = new THREE.Group(); g.name = name; zonen.set(name, g); this.gruppe.add(g); }
+      const name = zone.split(':')[0], gruppe = (n: string) => { let g = zonen.get(n); if (!g) { g = new THREE.Group(); g.name = n; zonen.set(n, g); this.gruppe.add(g); } return g; };
       const netz = new THREE.Mesh(verschmelze(geos), art === 'innen' ? this.innenMaterial(name) : this.material[art as Exclude<Art, 'innen'>]);
       geos.forEach((x) => x.dispose()); geos.length = 0; gibFrei(netz.geometry); // die Einzelteile gleich vergessen, sonst liegt am Ende alles doppelt im Speicher
       this.stapel.delete(k); menge += netz.geometry.getAttribute('position').count; if (menge > 150000) { menge = 0; await new Promise((r) => setTimeout(r, 0)); }
-      netz.name = art; if (zone.startsWith('innen-') && zone.includes(':')) { const q = zone.split(':'); netz.userData.klein = +q[3] < 0 ? KLEIN.length : +q[3]; netz.userData.fassung = q[4]; }
+      netz.name = art; if (/^(innen|satz)-/.test(zone) && zone.includes(':')) { const q = zone.split(':'); netz.userData.klein = +q[3] < 0 ? KLEIN.length : +q[3]; netz.userData.fassung = q[4]; }
       if (teile.has(k)) { netz.userData.weite = 'fern'; netz.userData.bereiche = teile.get(k); (netz as THREE.Mesh).material = [netz.material as THREE.Material]; netz.geometry.addGroup(0, Infinity, 0); }
       else if (weite) { netz.userData.weite = weite; netz.userData.kachel = zone.split(':').slice(1).map((x) => +x * ZELLE); }
       netz.castShadow = s === '1';
       netz.receiveShadow = art === 'matt' || art === 'mast';
       if (art === 'glas') netz.renderOrder = 2;
       netz.matrixAutoUpdate = false;
-      g.add(netz);
+      // Möbelsatz: ein Netz je Platz, alle mit derselben Geometrie
+      if (name.startsWith('satz-')) for (const { zone: wo, m, merk } of this.saetze.get(name.slice(5))!) { const k = new THREE.Mesh(netz.geometry, art === 'innen' ? this.innenMaterial(wo) : netz.material); k.name = art; Object.assign(k.userData, netz.userData, { merk }); k.renderOrder = netz.renderOrder; m.decompose(k.position, k.quaternion, k.scale); gruppe(wo).add(k); }
+      else gruppe(name).add(netz);
     }
     this.stapel.clear();
     return zonen;

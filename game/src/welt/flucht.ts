@@ -26,11 +26,11 @@ export class Flucht {
 
 /** Mitte, Breite, Oberkante, Unterkante der Öffnung */
 export type Loch = [number, number, number, number?];
-export interface MauerOpt { t?: number; dicke?: number; farbe?: number; loecher?: Loch[]; sockel?: number; h?: number; leiste?: boolean; /** Wandenden kürzen, damit an Hausecken nichts durch die Fassade ragt */ rand?: [number, number] }
+export interface MauerOpt { t?: number; dicke?: number; farbe?: number; loecher?: Loch[]; sockel?: number; h?: number; y?: number; leiste?: boolean; /** Wandenden kürzen, damit an Hausecken nichts durch die Fassade ragt */ rand?: [number, number] }
 
 /** Wandstück mit Öffnungen. Die Raumseite liegt bei t, die Wand reicht dahinter um ihre Dicke zurück. */
 export function mauer(w: Flucht, o: MauerOpt = {}) {
-  const t0 = o.t ?? 0, d = o.dicke ?? 0.24, m = t0 - d / 2, f = o.farbe ?? F.WEISS, h = o.h ?? RH, y = BODEN;
+  const t0 = o.t ?? 0, d = o.dicke ?? 0.24, m = t0 - d / 2, f = o.farbe ?? F.WEISS, h = o.h ?? RH, y = o.y ?? BODEN;
   const stueck = (s0: number, s1: number, y0: number, y1: number) => {
     if (s1 - s0 < 0.01 || y1 - y0 < 0.01) return;
     w.box((s0 + s1) / 2, y + y0, m, s1 - s0, y1 - y0, d, f, { stoff: 'putz' });
@@ -71,18 +71,18 @@ export function glastueren(b: Bauer, w: Flucht, s0: number, s1: number, paare: n
 }
 
 /** Außenwand von innen: a und e sind die Ecken der Fassade, die Fenster liegen genau hinter den Fenstern außen. */
-export function fensterwand(b: Bauer, a: P2, e: P2, hin: P2, n: number, o: { u?: number; farbe?: number; heiz?: boolean; sockel?: number } = {}) {
-  const kante = (p: P2) => (Math.abs(p[0]) > 33.9 || p[1] < -12.1 ? 0.22 : 0), w = new Flucht(b, a, e, hin), t = w.l / (n || 1), u = o.u ?? 0.95, ob = 2.95, d = 0.24, f = o.farbe ?? F.WEISS;
-  mauer(w, { t: 0.42, dicke: d, farbe: f, rand: [kante(a), kante(e)], sockel: o.sockel, loecher: Array.from({ length: n }, (_, i): Loch => [(i + 0.5) * t, t - 0.52, ob, u]) });
+export function fensterwand(b: Bauer, a: P2, e: P2, hin: P2, n: number, o: { u?: number; farbe?: number; heiz?: boolean; sockel?: number; y?: number } = {}) {
+  const Y = o.y ?? BODEN, kante = (p: P2) => (Math.abs(p[0]) > 33.9 || p[1] < -12.1 || p[1] > 56.7 ? 0.22 : 0), w = new Flucht(b, a, e, hin), t = w.l / (n || 1), u = o.u ?? 0.95, ob = 2.95, d = 0.24, f = o.farbe ?? F.WEISS;
+  mauer(w, { t: 0.42, dicke: d, y: Y, farbe: f, rand: [kante(a), kante(e)], sockel: o.sockel, loecher: Array.from({ length: n }, (_, i): Loch => [(i + 0.5) * t, t - 0.52, ob, u]) });
   for (let i = 0; i < n; i++) {
     const m = (i + 0.5) * t, br = t - 0.52, M: BauOpt = { ...deko, stoff: 'glatt' };
-    w.sperre(m - br / 2, m + br / 2, BODEN + u, BODEN + ob, 0.3, d);
-    w.box(m, BODEN + u, 0.25, br, ob - u, 0.02, 0xffffff, { ...deko, art: 'fenster' });
-    for (const q of u > 1.5 ? [-br / 2 + 0.04, br / 2 - 0.04] : [-br / 2 + 0.04, 0, br / 2 - 0.04]) w.box(m + q, BODEN + u, 0.3, q ? 0.08 : 0.1, ob - u, 0.09, F.WEISS, M);
-    for (const [y, h] of u > 1.5 ? [[u, 0.07], [ob - 0.07, 0.07]] : [[u, 0.07], [ob - 0.07, 0.07], [ob - 0.62, 0.06]]) w.box(m, BODEN + y, 0.3, br, h, 0.09, F.WEISS, M);
-    w.box(m, BODEN + u - 0.03, 0.42, br + 0.06, 0.04, 0.16, 0xf1efe8, M);
+    w.sperre(m - br / 2, m + br / 2, Y + u, Y + ob, 0.3, d);
+    w.box(m, Y + u, 0.25, br, ob - u, 0.02, 0xffffff, { ...deko, art: 'fenster' });
+    for (const q of u > 1.5 ? [-br / 2 + 0.04, br / 2 - 0.04] : [-br / 2 + 0.04, 0, br / 2 - 0.04]) w.box(m + q, Y + u, 0.3, q ? 0.08 : 0.1, ob - u, 0.09, F.WEISS, M);
+    for (const [y, h] of u > 1.5 ? [[u, 0.07], [ob - 0.07, 0.07]] : [[u, 0.07], [ob - 0.07, 0.07], [ob - 0.62, 0.06]]) w.box(m, Y + y, 0.3, br, h, 0.09, F.WEISS, M);
+    w.box(m, Y + u - 0.03, 0.42, br + 0.06, 0.04, 0.16, 0xf1efe8, M);
     if (o.heiz && u < 1.5 && Math.min(Math.abs(w.tx), Math.abs(w.tz)) < 0.2) { // an schrägen Wänden ragte er durch die Fassade
-      const [x, z] = w.p(m, 0.52), X = Math.abs(w.tx) > Math.abs(w.tz); heizkoerper(b, x, BODEN, z, Math.min(2.2, br), X ? 'x' : 'z', X ? -Math.sign(w.nz) : -Math.sign(w.nx)); }
+      const [x, z] = w.p(m, 0.52), X = Math.abs(w.tx) > Math.abs(w.tz); heizkoerper(b, x, Y, z, Math.min(2.2, br), X ? 'x' : 'z', X ? -Math.sign(w.nz) : -Math.sign(w.nx)); }
   }
   return w;
 }
@@ -91,7 +91,7 @@ const form = (p: P2[], k: 1 | -1) => new THREE.ShapeGeometry(new THREE.Shape(p.m
 /** Boden mit freiem Umriss */
 export function boden(b: Bauer, p: P2[], farbe: number, stoff: BauOpt['stoff'] = 'lino', y = BODEN) {
   b.form(form(p, -1).rotateX(-Math.PI / 2), new THREE.Matrix4().makeTranslation(0, y, 0), farbe, { ...deko, stoff });
-  prisma(b, p, y > 0 ? 0 : GRUBE, y);
+  prisma(b, p, y > 1 ? y - 0.4 : y > 0 ? 0 : GRUBE, y);
 }
 /** Feste Körper unter einem Umriss: ein Prisma je Dreieck */
 export function prisma(b: Bauer, p: P2[], y0: number, y1: number) {

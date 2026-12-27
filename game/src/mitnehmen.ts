@@ -14,6 +14,8 @@ const LEUTE = ['brandl', 'novak', 'yildiz', 'okafor', 'winkler', 'sanja', 'ferdl
 const BESUCHT = ['vorplatz', 'atrium', 'bibliothek', 'klasse', 'labor', 'musik', 'gang', 'turnsaal', 'garten', 'galerie', 'lehrer', 'direktion', 'sekretariat', 'dach', 'stock2', 'stadion', 'kleingaerten', 'hartplatz'];
 // Seit 3.3, nach dem Architektenplan: steht ganz am Ende des Codes, weil in der Mitte jede Ergänzung alles Folgende verschiebt.
 const BESUCHT_NEU = ['verteiler', 'speise', 'nachmittag', 'verteilerw', 'klasse1a', 'klasse1b'];
+// Seit 3.36, nach der Blaupause
+const BESUCHT_336 = ['trakt', 'turnsaal2', 'chemie', 'be1', 'be2', 'werk', 'physik'];
 const FUND = ['schilling', 'murmel', 'fahrschein', 'lesezeichen', 'zettel', 'kappe', 'kassette', 'knopf', 'startnummer', 'samen', 'foto', 'schluessel'];
 const TAFEL = ['name', 'exerzierplatz', 'friedhof', 'zukunft', 'nibelungen', 'usz', 'schule', 'rapid', 'bezirk', 'wien', 'marcus', 'bienen'];
 /** Reihenfolge wie AUFTRAEGE in spiel/auftraege.ts. Steht ganz hinten im Code, Neues nur ans Ende dieser Liste. */
@@ -94,6 +96,7 @@ export function spielCode(paket: string, aufgaben: Aufgabe[], f: Fortschritt): s
   s.zahl((stand.best.freiwurf ?? 0) - 31, 3); // über 31 reicht der Platz oben nicht
   s.menge(AUFTRAG, stand.auftraege);
   s.zahl(stand.best.takt ?? 0, 7);
+  s.menge(BESUCHT_336, stand.besucht);
   while (s.bits.length && !s.bits[s.bits.length - 1]) s.bits.pop();
   while (s.bits.length % 5) s.bits.push(0);
   let text = '';
@@ -138,6 +141,7 @@ export function liesSpielCode(eingabe: string, paket: string, aufgaben: Aufgabe[
   const korbDazu = l.zahl(3); if (korb === 31 && korbDazu) s.best.freiwurf = 31 + korbDazu;
   s.auftraege = l.menge(AUFTRAG);
   const takt = l.zahl(7); if (takt) { s.best.takt = takt; s.gespielt.push('takt'); }
+  s.besucht.push(...l.menge(BESUCHT_336));
   return m;
 }
 
@@ -167,7 +171,7 @@ export function liesSpielDatei(text: string, paket: string, aufgaben: Aufgabe[])
     if (Object.hasOwn(g, a.id)) { const v = Math.max(1, ganz(objekt(g[a.id]).versuche)); m.geloest[a.id] = { punkte: punkteFuer(a.punkte, v), versuche: v }; const z = objekt(g[a.id]).gezeigt; if (typeof z === 'boolean') m.geloest[a.id].gezeigt = z; }
     else if (Object.hasOwn(fe, a.id) && ganz(fe[a.id])) m.fehler[a.id] = ganz(fe[a.id]);
   }
-  s.siegel = menge(r.siegel, RAEUME); s.gesprochen = menge(r.gesprochen, LEUTE); s.spuren = menge(r.spuren, RAEUME); s.besucht = menge(r.besucht, [...BESUCHT, ...BESUCHT_NEU]);
+  s.siegel = menge(r.siegel, RAEUME); s.gesprochen = menge(r.gesprochen, LEUTE); s.spuren = menge(r.spuren, RAEUME); s.besucht = menge(r.besucht, [...BESUCHT, ...BESUCHT_NEU, ...BESUCHT_336]);
   s.fund = menge(r.fund, FUND); s.tafeln = menge(r.tafeln, TAFEL); s.gespielt = menge(r.gespielt, [...SPIELE, 'takt']); s.auftraege = menge(r.auftraege, AUFTRAG);
   s.stufe = leseStufe(r.stufe); s.kapsel = r.kapsel === true; s.wende = r.wende === true;
   s.entscheidung = WEGE.find((w) => w === r.entscheidung) ?? ''; s.beitrag = BEITRAG.find((b) => b === r.beitrag) ?? ''; s.finale = Math.min(9, ganz(r.finale));

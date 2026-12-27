@@ -68,9 +68,15 @@ const SCHWER = 240;
  */
 function schweisse(g: THREE.BufferGeometry): THREE.BufferGeometry {
   const p = g.getAttribute('position'), n = g.getAttribute('normal'), von = g.index, anz = von ? von.count : p.count;
-  const nr = new Map<string, number>(), ix: number[] = [], pos: number[] = [], nor: number[] = [], k = (v: number) => Math.round(v * 2e4);
+  const nr = new Map<string, number>(), ix: number[] = [], pos: number[] = [], nor: number[] = [], k = (v: number) => Math.round(v * 2e4), P = p.array, N = n.array, fertig = new Int32Array(p.count).fill(-1), schnell = p.itemSize === 3 && n.itemSize === 3 && P instanceof Float32Array && N instanceof Float32Array;
   for (let i = 0; i < anz; i++) {
-    const j = von ? von.getX(i) : i, key = `${k(p.getX(j))},${k(p.getY(j))},${k(p.getZ(j))},${Math.round(n.getX(j) * 500)},${Math.round(n.getY(j) * 500)},${Math.round(n.getZ(j) * 500)}`;
+    const j = von ? von.getX(i) : i; if (fertig[j] >= 0) { ix.push(fertig[j]); continue; }
+    if (schnell) {
+      const o = j * 3, key = k(P[o]) + ',' + k(P[o + 1]) + ',' + k(P[o + 2]) + ',' + Math.round(N[o] * 500) + ',' + Math.round(N[o + 1] * 500) + ',' + Math.round(N[o + 2] * 500);
+      let e = nr.get(key); if (e === undefined) { nr.set(key, (e = pos.length / 3)); pos.push(P[o], P[o + 1], P[o + 2]); nor.push(N[o], N[o + 1], N[o + 2]); }
+      ix.push((fertig[j] = e)); continue;
+    }
+    const key = `${k(p.getX(j))},${k(p.getY(j))},${k(p.getZ(j))},${Math.round(n.getX(j) * 500)},${Math.round(n.getY(j) * 500)},${Math.round(n.getZ(j) * 500)}`;
     let e = nr.get(key);
     if (e === undefined) { nr.set(key, (e = pos.length / 3)); pos.push(p.getX(j), p.getY(j), p.getZ(j)); nor.push(n.getX(j), n.getY(j), n.getZ(j)); }
     ix.push(e);
@@ -243,33 +249,34 @@ export class Bauer {
     }
     const art = opt.art ?? this.standard, stoff = opt.stoff ?? this.stoff, matt = art === 'matt' || art === 'mast';
     // Nur Ort, Richtung und Reihenfolge übernehmen (ein ganzes clone() kopiert alles doppelt)
-    const kopie = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute) => (a as THREE.BufferAttribute).isBufferAttribute && !(a as unknown as { isInterleavedBufferAttribute?: boolean }).isInterleavedBufferAttribute
-      ? new THREE.BufferAttribute((a.array as Float32Array).slice(0, a.count * a.itemSize), a.itemSize, a.normalized) : a.clone() as THREE.BufferAttribute;
-    const roh = new THREE.BufferGeometry();
-    roh.setAttribute('position', kopie(geo.getAttribute('position'))); roh.setAttribute('normal', kopie(geo.getAttribute('normal')));
-    roh.setIndex(kopie(geo.index!));
-    const pos = roh.getAttribute('position') as THREE.BufferAttribute, nor = roh.getAttribute('normal') as THREE.BufferAttribute;
+    const zahlen = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute) => {
+      const q = a.array; if (q instanceof Float32Array && !a.normalized && (a as THREE.BufferAttribute).isBufferAttribute) return q.slice(0, a.count * 3);
+      const f = new Float32Array(a.count * 3); for (let i = 0; i < a.count; i++) { f[i * 3] = a.getX(i); f[i * 3 + 1] = a.getY(i); f[i * 3 + 2] = a.getZ(i); } return f;
+    };
+    // P und N sind dieselben Felder wie in pos und nor: Der direkte Zugriff ist um ein Vielfaches schneller als getX, und hier läuft jedes Teil der Welt durch
+    const roh = new THREE.BufferGeometry(), P = zahlen(geo.getAttribute('position')), N = zahlen(geo.getAttribute('normal')), pos = new THREE.BufferAttribute(P, 3), nor = new THREE.BufferAttribute(N, 3), ixAlt = geo.index!;
+    roh.setAttribute('position', pos); roh.setAttribute('normal', nor); roh.setIndex(new THREE.BufferAttribute((ixAlt.array as Uint16Array).slice(0, ixAlt.count), 1));
     const n = pos.count, uv = new Float32Array(n * 2);
     // Holz läuft entlang der längsten Seite, alles andere liegt im Weltraster (Fugen gehen durch)
     const lokal = stoff === 'holz' || stoff === 'rinde' || stoff === 'gewebe';
     if (lokal) {
       const s = new THREE.Vector3().setFromMatrixScale(m), t = new THREE.Vector3().setFromMatrixPosition(m);
       roh.computeBoundingBox();
-      const g = roh.boundingBox!.getSize(new THREE.Vector3()).multiply(s), dim = [g.x, g.y, g.z];
+      const g = roh.boundingBox!.getSize(new THREE.Vector3()).multiply(s), dim = [g.x, g.y, g.z], masse = [s.x, s.y, s.z];
       const ox = (t.x * 3.7 + t.z * 1.9) % 5, oy = (t.y * 2.3 + t.z * 5.1) % 5;
       for (let i = 0; i < n; i++) {
-        const p = [pos.getX(i) * s.x, pos.getY(i) * s.y, pos.getZ(i) * s.z], a = [Math.abs(nor.getX(i)), Math.abs(nor.getY(i)), Math.abs(nor.getZ(i))];
-        const k = a[0] > a[1] && a[0] > a[2] ? 0 : a[1] > a[2] ? 1 : 2, e = [0, 1, 2].filter((w) => w !== k).sort((c, d) => dim[d] - dim[c]);
-        uv[i * 2] = p[e[0]] + ox; uv[i * 2 + 1] = p[e[1]] + oy;
+        const o = i * 3, a = Math.abs(N[o]), h = Math.abs(N[o + 1]), c = Math.abs(N[o + 2]), k = a > h && a > c ? 0 : h > c ? 1 : 2;
+        let e = k === 0 ? 1 : 0, f = k === 2 ? 1 : 2; if (dim[f] > dim[e]) { const w = e; e = f; f = w; } // längere Seite zuerst
+        uv[i * 2] = P[o + e] * masse[e] + ox; uv[i * 2 + 1] = P[o + f] * masse[f] + oy;
       }
     }
-    const quer = opt.traufe ? Float32Array.from({ length: n }, (_, i) => pos.getX(i)) : []; // Lage quer im Einheitswürfel, vor dem Einbau
+    const quer = opt.traufe ? Float32Array.from({ length: n }, (_, i) => P[i * 3]) : []; // Lage quer im Einheitswürfel, vor dem Einbau
     const g = roh.applyMatrix4(m);
     if (!lokal) for (let i = 0; i < n; i++) {
-      const a = Math.abs(nor.getX(i)), h = Math.abs(nor.getY(i)), c = Math.abs(nor.getZ(i));
-      if (h >= a && h >= c) { uv[i * 2] = pos.getX(i); uv[i * 2 + 1] = pos.getZ(i); }
-      else if (a > c) { uv[i * 2] = pos.getZ(i); uv[i * 2 + 1] = pos.getY(i); }
-      else { uv[i * 2] = pos.getX(i); uv[i * 2 + 1] = pos.getY(i); }
+      const o = i * 3, a = Math.abs(N[o]), h = Math.abs(N[o + 1]), c = Math.abs(N[o + 2]);
+      if (h >= a && h >= c) { uv[i * 2] = P[o]; uv[i * 2 + 1] = P[o + 2]; }
+      else if (a > c) { uv[i * 2] = P[o + 2]; uv[i * 2 + 1] = P[o + 1]; }
+      else { uv[i * 2] = P[o]; uv[i * 2 + 1] = P[o + 1]; }
     }
     if (opt.uv) uv.set(opt.uv);
     g.computeBoundingBox();
@@ -279,18 +286,18 @@ export class Bauer {
     const c = new THREE.Color(farbe), farbStoff = new Uint16Array(n * 4), mitStoff = matt || art === 'innen', nummer = mitStoff ? stoffNr(stoff) : 0, u16 = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 65535);
     if (matt || art === 'innen') zaehme(c);
     for (let i = 0; i < n; i++) {
-      const f = verlauf ? 0.8 + 0.2 * Math.min(1, (pos.getY(i) - bb.min.y) / Math.min(hoehe, 1.6)) : 1;
+      const f = verlauf ? 0.8 + 0.2 * Math.min(1, (P[i * 3 + 1] - bb.min.y) / Math.min(hoehe, 1.6)) : 1;
       const e = opt.farben, z = i * 4; farbStoff[z + 3] = nummer;
       if (e) { farbStoff[z] = u16(e[i * 3] * f); farbStoff[z + 1] = u16(e[i * 3 + 1] * f); farbStoff[z + 2] = u16(e[i * 3 + 2] * f); }
       else { farbStoff[z] = u16(c.r * f); farbStoff[z + 1] = u16(c.g * f); farbStoff[z + 2] = u16(c.b * f); }
     }
     g.setAttribute('farbStoff', new THREE.BufferAttribute(farbStoff, 4));
-    const richtung = new Int16Array(n * 4); for (let i = 0; i < n; i++) { richtung[i * 4] = Math.round(nor.getX(i) * 32767); richtung[i * 4 + 1] = Math.round(nor.getY(i) * 32767); richtung[i * 4 + 2] = Math.round(nor.getZ(i) * 32767); }
+    const richtung = new Int16Array(n * 4); for (let i = 0; i < n; i++) { richtung[i * 4] = Math.round(N[i * 3] * 32767); richtung[i * 4 + 1] = Math.round(N[i * 3 + 1] * 32767); richtung[i * 4 + 2] = Math.round(N[i * 3 + 2] * 32767); }
     g.setAttribute('normal', new THREE.BufferAttribute(richtung, 4, true));
     if (mitStoff) g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     if (art === 'matt') {
       const k = new Int16Array(n * 2), [hoch, br] = opt.traufe ?? [0, 0]; // Zentimeter unter der Kante, Tausendstel quer dazu
-      for (let i = 0; i < n; i++) { k[i * 2] = opt.traufe ? Math.round((hoch - pos.getY(i)) * 100) : 30000; k[i * 2 + 1] = br ? Math.round(quer[i] * br * 2000) : 0; }
+      for (let i = 0; i < n; i++) { k[i * 2] = opt.traufe ? Math.round((hoch - P[i * 3 + 1]) * 100) : 30000; k[i * 2 + 1] = br ? Math.round(quer[i] * br * 2000) : 0; }
       g.setAttribute('kante', new THREE.BufferAttribute(k, 2));
     }
     // Fassadenfenster werfen auch Schatten: Von außen sind die Räume ausgeblendet, sonst scheint die Sonne durchs ganze Haus und malt Fenster auf den Schnee

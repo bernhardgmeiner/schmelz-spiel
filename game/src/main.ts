@@ -1010,8 +1010,8 @@ function bild(dt: number) {
   welt!.sichtbarkeit(kamera.position, gestartet && !mini.laeuft ? pos.y : undefined);
   // Kleine Dinge, die man von hier nicht sieht oder nicht erkennt, kosten sonst je zwei bis zwanzig Zeichenaufrufe
   const nahGenug = (p: THREE.Vector3, w: number) => p.distanceToSquared(kamera.position) < w * w && welt!.offen(p);
-  for (const x of tafeln) x.g.visible = nahGenug(x.pos, 60);
-  for (const x of funde.liste) x.g.visible = !x.weg && nahGenug(x.pos, 30);
+  for (const x of tafeln) x.g.visible = nahGenug(x.pos, [32, 45, 60][stufe]);
+  for (const x of funde.liste) x.g.visible = !x.weg && nahGenug(x.pos, [14, 22, 30][stufe]);
   nachlass.update(nahGenug);
   kapsel.gruppe.visible = !!kapselSicht || nahGenug(kapsel.gruppe.position, 45);
   animiere(stationen, zeit, inspekt?.figur ? kamera.position : mitte, welt!.zeigt); // wer eine Aufgabe stellt, schaut in die Kamera

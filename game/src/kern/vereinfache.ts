@@ -13,9 +13,10 @@ function vereinfache(g: THREE.BufferGeometry, anteil: number, fehler: number): U
   const portionen = Math.ceil(ix.count / 3 / PORTION), aus: Uint32Array[] = []; let menge = 0;
   for (let n = 0; n < portionen; n++) {
     const liste = ix.array.subarray(Math.floor((ix.count / 3) * (n / portionen)) * 3, Math.floor((ix.count / 3) * ((n + 1) / portionen)) * 3);
-    const nr = new Map<number, number>(), klein = new Uint32Array(liste.length), von: number[] = [];
-    for (let i = 0; i < liste.length; i++) { let k = nr.get(liste[i]); if (k === undefined) { nr.set(liste[i], (k = von.length)); von.push(liste[i]); } klein[i] = k; }
-    const orte = new Float32Array(von.length * 3); von.forEach((q, i) => { orte[i * 3] = p.getX(q); orte[i * 3 + 1] = p.getY(q); orte[i * 3 + 2] = p.getZ(q); });
+    const nr = new Int32Array(p.count).fill(-1), klein = new Uint32Array(liste.length), von: number[] = [];
+    for (let i = 0; i < liste.length; i++) { let k = nr[liste[i]]; if (k < 0) { nr[liste[i]] = k = von.length; von.push(liste[i]); } klein[i] = k; }
+    const orte = new Float32Array(von.length * 3); const F = p.array instanceof Float32Array && (p as THREE.BufferAttribute).isBufferAttribute && p.itemSize === 3 ? p.array : null;
+    von.forEach((q, i) => { if (F) { orte[i * 3] = F[q * 3]; orte[i * 3 + 1] = F[q * 3 + 1]; orte[i * 3 + 2] = F[q * 3 + 2]; } else { orte[i * 3] = p.getX(q); orte[i * 3 + 1] = p.getY(q); orte[i * 3 + 2] = p.getZ(q); } });
     const neu = M.simplify(klein, orte, 3, Math.floor((liste.length * anteil) / 3) * 3, fehler / (M.getScale(orte, 3) || 1), portionen > 1 ? ['LockBorder'] : [])[0].map((q) => von[q]);
     aus.push(neu); menge += neu.length;
   }

@@ -10,14 +10,14 @@ export class Bildtakt {
   /** Abstand zweier Bilder des Schirms in ms (60 Hz: 16,7) */
   schirm = 1000 / 60;
   ziel: 60 | 30 = 60;
-  private letzter = 0; private bild = 0; private proben: number[] = [];
+  private letzter = 0; private bild = 0; private proben: number[] = []; private gemessen = false;
   /** So viele Schirmbilder kommt ein Spielbild zu stehen */
   get je() { return Math.max(1, Math.round(1000 / this.ziel / this.schirm)); }
   get soll() { return this.je * this.schirm; }
   /** Bei jedem Schirmbild aufrufen. Liefert die Zeit seit dem letzten Spielbild in ms, oder null, wenn noch keines fällig ist */
   faellig(jetzt: number): number | null {
     const d = jetzt - this.letzter; this.letzter = jetzt;
-    if (d > 3 && d < 50) { this.proben.push(d); if (this.proben.length >= 90) { this.proben.sort((a, b) => a - b); this.schirm = Math.min(34, Math.max(5, this.proben[18])); this.proben = []; } }
+    if (d > 3 && d < 50) { this.proben.push(d); if (this.proben.length >= 90) { this.proben.sort((a, b) => a - b); const s = Math.min(34, Math.max(5, this.proben[18])); this.schirm = this.gemessen ? Math.min(this.schirm, s) : s; this.gemessen = true; this.proben = []; /* Unter Last ruft der Browser seltener auf: Der schnellste Takt zählt */ } }
     const seit = jetzt - this.bild; return seit < (this.je - 0.5) * this.schirm ? null : seit;
   }
   /** Das Spielbild wird jetzt gezeichnet */
@@ -71,8 +71,10 @@ export class Automatik {
     // 60 gibt es von selbst nur mit ordentlichem Bild. Sonst lieber ruhige 30, dafür schöner
     const zu30 = this.takt.ziel === 60 && this.rate === 'auto' && (this.sprosse <= Math.max(1, this.unten) || v < 0.62);
     const p = this.probe; this.probe = null;
-    if (p && v < p.v * 1.03) { this.nutzlos = true; this.dichteMax = 1; if (this.sprosse === this.unten) this.aufloesung(p.d); } // Kleiner rechnen hilft hier nicht: Es liegt an den Einzelheiten
-    if (!this.nutzlos && this.dichte > KLEINSTE + 0.01) { this.probe = { v, d: this.dichte }; const d = Math.max(KLEINSTE, this.dichte * Math.min(0.94, Math.max(0.8, Math.sqrt(v)))); this.dichteMax = Math.max(KLEINSTE, this.dichte - 0.04); this.aufloesung(d); return; }
+    const ausweg = zu30 || this.sprosse > this.unten;
+    // Kleiner rechnen hilft hier nicht: Es liegt an den Einzelheiten. Gibt es keine einfachere Stufe mehr, geht es trotzdem weiter hinunter, denn der Vergleich trügt, wenn man inzwischen woanders steht
+    if (p && v < p.v * 1.03 && ausweg) { this.nutzlos = true; this.dichteMax = 1; }
+    if ((!this.nutzlos || (!ausweg && !prozessor)) && this.dichte > KLEINSTE + 0.01) { this.probe = { v, d: this.dichte }; const d = Math.max(KLEINSTE, this.dichte * Math.min(0.9, Math.max(0.8, Math.sqrt(v)))); this.dichteMax = Math.max(KLEINSTE, this.dichte - 0.04); this.aufloesung(d); return; }
     if (zu30) { this.takt.ziel = 30; this.gescheitert.fill(0); this.wechsle(Math.min(this.oben, Math.max(this.unten, 2))); this.merke(); return; }
     if (this.sprosse > this.unten) { this.gescheitert[this.sprosse]++; this.wechsle(this.sprosse - 1); this.merke(); return; }
   }

@@ -208,3 +208,9 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Kleine Kacheln sparen Dreiecke, kosten aber Zeichenaufrufe. Fernkacheln liegen deshalb zu 4 × 4 in einem Netz und werden als Bereiche geschaltet.
 - `innerWidth` und `getBoundingClientRect` mitten im Bild erzwingen jedes Mal eine neue Seitenberechnung. Größe aus `kern/schirm.ts` nehmen, Stile nur bei Änderung schreiben.
 - Bilder mit `createImageBitmap` auspacken und gleich hochladen, sonst steht das Spiel beim ersten Blick auf eine Figur.
+
+## Automatik ohne Sackgassen (3.32)
+- Eine Automatik, die sich „das hilft nicht“ merkt, braucht immer noch einen Ausweg. Bei fester Grafikstufe blieb sie sonst bei 25 Bildern stehen, statt die Auflösung zu senken.
+- Unter Last ruft der Browser seltener auf und täuscht einen langsameren Schirm vor. Es zählt der schnellste beobachtete Takt.
+- `node tools/automatik-pruefung.mjs` spielt zehn Geräte in Sekunden durch. Nach jeder Änderung an `kern/bildtakt.ts` laufen lassen, danach die festen Stufen im echten Spiel messen, nicht nur „Automatisch“.
+- Beim Laden bremst das Übersetzen der rund 100 Grafikprogramme, nicht das Rechnen: Schnellerer Weltbau brachte nichts Messbares. Beim zweiten Besuch fallen 5 bis 8 von 22 s weg.

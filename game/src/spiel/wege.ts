@@ -63,7 +63,7 @@ const TUER_AB: Record<string, [string, number, number]> = {}; // Raum → nächs
 for (const [id, hub, vor, nach] of [['r8', 'tor3v', 1.2, 1.4], ['r9', 'tor3v', 1.2, 1.4], ['r12', 'tor2v', 1.2, 1.4], ['r13', 'tor2v', 1.2, 1.4], ['r10', 'gangO', 1.4, 1.2], ['r11', 'gangW', 1.4, 1.2], ['r14', 'ringW3', 1.4, 1], ['r15', 'ringW1', 1.4, 1], ['r18', 'foyerWv', 1.2, 1.2],
   ['be1', 'galNO', 1.4, 1.2], ['r32', 'galN', 1.4, 1.2], ['r35', 'galW1', 1.4, 1], ['r30', 'galSW', 1.4, 1], ['r21', 'galSO', 1.4, 1], ['chemie', 'galSO', 1.4, 1.2], ['wagen', 'galSW', 1.4, 1.2],
   ['werk', 'og2N', 1.4, 1.2], ['be2', 'og2N', 1.4, 1.2], ['labor', 'og2T', 1.4, 1], ['r46', 'og2SO', 1.4, 1], ['r50', 'og2SO', 1.4, 1.2], ['musik', 'og2S', 1.4, 1.2],
-  ...RAUMPLAN.filter((r) => /^e[12]/.test(r.tuer?.flur ?? '')).map((r) => [r.id, `${r.tuer!.flur.slice(2)}${r.stock}${r.form === 'arm' ? 'n' : 'o'}`, 0, 1.5])] as [string, string, number, number][]) TUER_AB[id] = [hub, vor, nach];
+  ...RAUMPLAN.filter((r) => /^e[12]/.test(r.tuer?.flur ?? '')).map((r) => [r.id, `${r.tuer!.flur.slice(2)}${r.stock}${r.form === 'arm' ? 'n' : 'o'}`, 0, r.id === 'physik' ? 0.8 : 1.5])] as [string, string, number, number][]) TUER_AB[id] = [hub, vor, nach];
 let tuerKetten = '';
 for (const r of RAUMPLAN) {
   const t = r.tuer, a = TUER_AB[r.id]; if (!t || !a) continue; const [hub, vor, nach] = a, y = HOEHE[r.stock], sx = Math.sin(t.n), sz = Math.cos(t.n);
@@ -146,6 +146,8 @@ export class Wegsuche {
   /** Restweg von jedem Punkt bis zum Ziel, und welche Strecke als nächste kommt */
   private rest = new Map<string, { lang: number; k: Kante | null }>();
   private zuletzt: Wegstueck | null = null;
+  /** Steht das Ziel so zwischen Möbeln, dass kein Punkt freie Sicht darauf hat: der Punkt davor */
+  private davor: { o: Ort; lang: number } | null = null;
   constructor(private frei: Frei) {}
 
   /** Alle Punkte vom Ziel aus durchrechnen. Das geschieht nur, wenn sich das Ziel ändert. */
@@ -153,7 +155,8 @@ export class Wegsuche {
     this.rest.clear(); this.zuletzt = null;
     const o = ort(z), nah = Object.keys(NETZ).filter((n) => !AUF_STIEGE.test(n) && stockwerk(NETZ[n][1]) === stockwerk(z[1])).map((n) => ({ n, d: weit(ort(NETZ[n]), o) })).sort((a, b) => a.d - b.d);
     let an = nah.slice(0, 12).filter(({ n, d }) => d < 16 && (d < 0.8 || this.frei(ort(NETZ[n]), o, true)));
-    if (!an.length) an = nah.slice(0, 1);
+    this.davor = null;
+    if (!an.length) { an = nah.slice(0, 1); if (an[0]) this.davor = { o: ort(NETZ[an[0].n]), lang: an[0].d }; }
     const offen = new Map(an.map(({ n, d }) => [n, { lang: d, k: null as Kante | null }]));
     while (offen.size) {
       let n = '', best = Infinity;
@@ -169,6 +172,9 @@ export class Wegsuche {
     if (kenn !== this.ziel) { this.ziel = kenn; this.rechne(z); }
     const stock = stockwerk(pos.y), direkt = weit(pos, ort(z));
     if (stock === stockwerk(z[1]) && (direkt < 1.5 || (direkt < 40 && this.frei(pos, ort(z), true)))) return (this.zuletzt = { ort: z, amZiel: true, lang: direkt, art: '' });
+    // Am letzten Punkt vorbei: Von hier zeigt der Pfeil auf das Ziel selbst, sonst spränge er zurück zur Tür
+    const v = this.davor;
+    if (v && stock === stockwerk(z[1]) && v.lang < 12 && direkt < v.lang + 0.9 && weit(pos, v.o) < v.lang + 1 && (this.zuletzt?.amZiel || this.frei(pos, v.o, true))) return (this.zuletzt = { ort: z, amZiel: true, lang: direkt, art: '' });
     // Auf der Treppe: hinauf oder hinunter, je nachdem, wo der kürzere Weg weitergeht
     for (const [a, b, art] of HINAUF) {
       if (art !== 'treppe') continue;
@@ -194,11 +200,15 @@ export class Wegsuche {
     const alt = this.zuletzt, bisher = alt && !alt.amZiel ? wahl.find((x) => NETZ[x.n] === alt.ort && x.d > 1.2 && x.w < wahl[0].w + 2.5) : undefined;
     if (bisher && this.frei(pos, ort(NETZ[bisher.n]))) return (this.zuletzt = { ort: NETZ[bisher.n], amZiel: false, lang: bisher.d + this.rest.get(bisher.n)!.lang, art: this.rest.get(bisher.n)!.k?.art ?? '' });
     const stueck = ({ n, d }: { n: string; d: number }): Wegstueck => ({ ort: NETZ[n], amZiel: false, lang: d + this.rest.get(n)!.lang, art: this.rest.get(n)!.k?.art ?? '' });
+    const hier = wahl.find((x) => x.d < 0.7), kante = hier && this.rest.get(hier.n)!.k;
     for (const x of wahl.slice(0, 40)) {
       const s = stueck(x);
       // An der Ecke angekommen: Der nächste Punkt gilt, außer hier geht es hinauf oder hinunter
       if (x.d < 0.7 && !s.art) continue;
-      if (this.frei(pos, ort(NETZ[x.n]))) return (this.zuletzt = s);
+      if (!this.frei(pos, ort(NETZ[x.n]))) continue;
+      // Nie von einem erreichten Punkt wieder zurück: Dann führt die Strecke des Netzes weiter, auch wenn eine Möbelkante knapp im Blick steht
+      if (hier && kante && !kante.art && this.rest.get(x.n)!.lang > this.rest.get(hier.n)!.lang + 0.3) { const n = kante.a === hier.n ? kante.b : kante.a; return (this.zuletzt = { ort: NETZ[n], amZiel: false, lang: weit(pos, ort(NETZ[n])) + this.rest.get(n)!.lang, art: this.rest.get(n)!.k?.art ?? '' }); }
+      return (this.zuletzt = s);
     }
     // Zwischen Möbeln oder auf der Treppe: beim letzten Punkt bleiben, sonst der nächste
     if (this.zuletzt && !this.zuletzt.amZiel) return { ...this.zuletzt, lang: Math.max(direkt, this.zuletzt.lang) };

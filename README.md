@@ -9,7 +9,7 @@
 | [AUFGABEN-ANLEITUNG.md](AUFGABEN-ANLEITUNG.md) | wie Lehrkräfte ihr eigenes Material ins Spiel bringen, dahinter die Tabelle |
 | [HANDOFF.md](HANDOFF.md) | Ausgangslage und 3D-Modell |
 
-## Stand: Version 3.34.1
+## Stand: Version 3.35
 
 **„Sieben Seiten“** (Start ohne Paket): Auf dem Schuldach steht seit 1973 eine Zeitkapsel, die 1998 geöffnet hätte werden sollen. Aus dem Kapselbuch fehlen sieben Seiten. Wer die Stationen löst und mit den Leuten im Haus redet, setzt das Buch wieder zusammen und erfährt, warum.
 
@@ -18,6 +18,7 @@
 - Umgebung aus amtlichen Karten: echte Häuser, Wege, Bäume und Gärten rund um die Schule
 - Bild wie in einem heutigen Spiel: fotografierte Materialien, vorberechnetes Raumlicht, Kontaktschatten, Spiegelungen, Belichtung, die sich wie ein Auge anpasst
 - Menschen verschiedenen Alters mit Skelett, aufgenommenen Bewegungen und Mimik: Sie lächeln, lachen miteinander, trinken, schreiben, zeigen auf; Geschlecht und Alter der eigenen Figur wählt man vor dem ersten Start, alles Weitere im Figureneditor
+- Figureneditor in fünf Reitern (Figur, Gesicht, Haare, Kleidung, Extras): 15 Frisuren, 7 Oberteile mit Mustern und Motiven, 5 Hosen und Röcke, Kopfbedeckungen, Brillen, Schmuck, Schals, 8 fertige Outfits, Zufall und Rückgängig; die Figur lässt sich dabei drehen
 - Sportplätze neben der Schule nach echten Aufnahmen gestaltet
 - 38 Aufgaben aus vielen Fächern, dazu eigenes Material der Lehrkräfte als Quest: einfügen, benennen, als Link, QR-Code oder Datei weitergeben (ohne Konto, ohne Server)
 - Die Spielfigur kann springen (auch weit), sich ducken und schleichen, rutschen, rollen, auf Tische, Kästen und Mauern steigen, an Boulderwand und Sprossenwand klettern, turnen, tanzen und gestikulieren; dazu ein Ball zum Prellen, Werfen, Zuspielen und Schießen. Übersicht im Spiel mit Taste G oder dem Männchen-Knopf

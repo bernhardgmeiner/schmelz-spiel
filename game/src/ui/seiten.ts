@@ -9,6 +9,7 @@ import { l, setzeSprache, sprache, t } from '../i18n';
 import { erzeugeCode } from '../code';
 import type { Aufgabe } from '../aufgaben/daten';
 import { paketName } from '../paketname';
+import { figurwahl, wuerfle, type Figurblick } from './figurwahl';
 import { stufenFrage, stufenZeile } from './stufe';
 import { istQuestPaket } from '../aufgaben/quest';
 import { alle } from '../aufgaben/speicher';
@@ -16,7 +17,7 @@ import { liesSpielCode, liesSpielDatei, spielCode, spielDatei, type Mitgebracht,
 import { imRundgang, jahreszeit, speichere, stand, type Einstellungen } from '../kern/stand';
 import { lautstaerke, spieleNoten } from '../kern/ton';
 import { beiStimmen, kannVorlesen } from '../kern/vorlesen';
-import { ALTERSSTUFEN, FRISUREN, GESCHLECHTER, HAAR, HAUT, HOSE, JACKE, RUCKSACK, STARTFRISUR, koerperFuer, koerperWahl, type Altersstufe, type Geschlecht, type Wahl } from '../welt/figur2';
+import { ALTERSSTUFEN, GESCHLECHTER, STARTFRISUR, koerperFuer, koerperWahl, type Altersstufe, type Geschlecht, type Wahl } from '../welt/figur2';
 import { kapselbuch, type Geschichte } from '../spiel/geschichte';
 import { LEXIKON } from '../spiel/lexikon';
 import { SPIELNAMEN, wertText } from '../spiel/minispiele';
@@ -41,7 +42,9 @@ export interface Spielsicht {
   ort: () => { x: number; y: number; z: number; blick: number };
   reise: (ziel: P3, blick: number) => void;
   neueFigur: () => void;
-  figurKamera: (an: boolean) => void;
+  /** Kamera vor die eigene Figur: ganz, nur Kopf, Oberkörper oder Beine; dreh = wie weit sich die Figur dabei wegdreht */
+  figurKamera: (an: boolean, blick?: Figurblick, dreh?: number) => void;
+  figurDrehen: (um: number) => void;
   einstellungGeaendert: (k: keyof Einstellungen) => void;
   neustart: () => void;
   /** ersetzt den Spielstand durch einen mitgebrachten und lädt neu */
@@ -292,11 +295,6 @@ export function zeigeEinstellungen(sp: Spielsicht) {
 }
 
 // ---------- Figur ----------
-const FRISURNAMEN: Record<string, { de: string; en: string }> = {
-  kurz: { de: 'Kurz', en: 'Short' }, locken: { de: 'Locken', en: 'Curls' }, lang: { de: 'Lang', en: 'Long' }, dutt: { de: 'Pferdeschwanz', en: 'Ponytail' },
-  zopf: { de: 'Zopf', en: 'Braid' }, tuch: { de: 'Kopftuch', en: 'Headscarf' }, undercut: { de: 'Undercut', en: 'Undercut' }, glatze: { de: 'Glatze', en: 'Bald' },
-};
-
 /** Muss beim ersten Spielstart noch nach der Figur gefragt werden? */
 export const figurOffen = () => !(stand.figur as Wahl).gefragt && !(stand.figur as Wahl).koerper; // wer schon einen Körper gewählt hat (alte Spielstände), wird nicht mehr gefragt
 
@@ -317,20 +315,6 @@ export function zeigeFigur(sp: Spielsicht, erst?: () => void) {
     titel: mitStufe ? t().vorStart : erst ? l({ de: 'Deine Figur', en: 'Your character' }) : t().figur, klasse: erst ? 'seitlich figur-erst' : 'seitlich',
     beiZu: () => { sp.figurKamera(false); if (startKarte) startKarte.style.visibility = startVorher; if (weiter) { const los = weiter; weiter = undefined; f.gefragt = true; if (mitStufe) stand.stufe ||= 'unter'; speichere(); if (mitStufe) sp.neueStufe(); los(); } },
   });
-  const geaendert = () => { speichere(); sp.neueFigur(); };
-  const farben = (name: string, k: 'haut' | 'haar' | 'jacke' | 'hose' | 'rucksack', werte: number[]) => {
-    const reihe = el('div', 'farben');
-    reihe.setAttribute('role', 'group'); reihe.setAttribute('aria-label', name);
-    const male = () => reihe.replaceChildren(...werte.map((v, i) => {
-      const b = el('button', f[k] === i ? 'farbe an' : 'farbe');
-      b.type = 'button'; b.style.background = `#${v.toString(16).padStart(6, '0')}`;
-      b.setAttribute('aria-label', `${name} ${i + 1}`); b.setAttribute('aria-pressed', String(f[k] === i));
-      b.onclick = () => { f[k] = i; geaendert(); male(); (reihe.children[i] as HTMLElement).focus(); };
-      return b;
-    }));
-    male();
-    return el('div', 'wahl', el('span', '', name), reihe);
-  };
   /** Eine Reihe beschrifteter Knöpfe, von denen höchstens einer gilt. Pfeiltasten wandern durch die Reihe. */
   const karten = <T extends string>(name: string, werte: [T, string][], ist: () => T | null, setze: (id: T) => void, klasse = '') => {
     const reihe = el('div', `karten ${klasse}`);
@@ -346,31 +330,37 @@ export function zeigeFigur(sp: Spielsicht, erst?: () => void) {
       return b;
     }));
     male();
-    const aus = el('div', 'wahl', el('span', '', name), reihe); (aus as HTMLElement & { male?: () => void }).male = male;
-    return aus;
+    return Object.assign(el('div', 'wahl', el('span', '', name), reihe), { male });
   };
   const x = t(), kw = () => koerperWahl(f);
   // Solange die Frisur nicht selbst gewählt wurde, bringt die Wahl von Geschlecht und Alter eine passende mit
   const selbst = () => f.selbst ?? (f.frisur !== 'kurz');
-  const start = () => { const k = kw(); if (!selbst() && k.g) { f.frisur = STARTFRISUR[k.g][k.a]; f.selbst = false; } (frisuren as HTMLElement & { male?: () => void }).male?.(); };
+  const start = () => { const k = kw(); if (!selbst() && k.g) { f.frisur = STARTFRISUR[k.g][k.a]; f.selbst = false; } auswahl.zeichne(); };
+  // Jede Änderung lässt sich zurücknehmen, auch ein Wurf mit „Zufall“
+  const schritte: string[] = []; let zuletzt = JSON.stringify(f);
+  const geaendert = () => { const jetzt = JSON.stringify(f); if (jetzt !== zuletzt) { schritte.push(zuletzt); if (schritte.length > 60) schritte.shift(); zuletzt = jetzt; } zurueck.disabled = !schritte.length; speichere(); sp.neueFigur(); };
+  const zurueck = knopf(l({ de: 'Rückgängig', en: 'Undo' }), '', () => {
+    const alt = schritte.pop(); if (!alt) return; for (const k of Object.keys(f)) delete (f as unknown as Record<string, unknown>)[k]; Object.assign(f, JSON.parse(zuletzt = alt));
+    zurueck.disabled = !schritte.length; speichere(); sp.neueFigur(); neuMalen(); if (zurueck.disabled) (w.wurzel.querySelector('.fenster') as HTMLElement).focus({ preventScroll: true });
+  });
+  zurueck.disabled = true;
+  const auswahl = figurwahl(f, geaendert, (blick, dreh) => sp.figurKamera(true, blick, dreh));
   const koerper = [
-    karten<Geschlecht>(l({ de: 'Geschlecht', en: 'Gender' }), GESCHLECHTER.map(([id, name]) => [id, l(name)]), () => kw().g, (g) => { f.koerper = koerperFuer(g, kw().a); f.ohne = false; start(); (koerper[1] as HTMLElement & { male?: () => void }).male?.(); }, 'gross'),
+    karten<Geschlecht>(l({ de: 'Geschlecht', en: 'Gender' }), GESCHLECHTER.map(([id, name]) => [id, l(name)]), () => kw().g, (g) => { f.koerper = koerperFuer(g, kw().a); f.ohne = false; start(); koerper[1].male(); }, 'gross'),
     karten<Altersstufe>(l({ de: 'Alter', en: 'Age' }), ALTERSSTUFEN.map(([id, name]) => [id, l(name)]), () => (f.koerper ? kw().a : null), (a) => { f.ohne = kw().g === null; f.koerper = koerperFuer(kw().g ?? 'd', a); start(); }, 'gross'),
   ];
   // Wer nur das Alter umstellt, hat damit kein Geschlecht gewählt: Die neutrale Figur gibt es in beiden Größen (f.ohne merkt sich das).
-  const frisuren = karten(x.frisur, FRISUREN.map((h): [string, string] => [h, l(FRISURNAMEN[h])]), () => f.frisur, (h) => { f.frisur = h; f.selbst = true; });
-  const aussehen = [
-    farben(x.haut, 'haut', HAUT), frisuren, farben(x.haar, 'haar', HAAR),
-    farben(x.jacke, 'jacke', JACKE), farben(x.hose, 'hose', HOSE), farben(x.rucksack, 'rucksack', RUCKSACK),
-  ];
-  const zufall = () => {
-    const z = (m: number) => Math.floor(Math.random() * m);
-    Object.assign(f, { haut: z(HAUT.length), haar: z(HAAR.length), jacke: z(JACKE.length), hose: z(HOSE.length), rucksack: z(RUCKSACK.length), frisur: FRISUREN[z(FRISUREN.length)], selbst: true });
-    geaendert();
-  };
+  const neuMalen = () => { for (const k of koerper) k.male(); auswahl.zeichne(); };
+  // Drehen: Knöpfe neben der Figur oder daneben ziehen
+  const drehen = (d: number, name: string, bild: string) => { const b = el('button', '', el('span', '', bild)); b.type = 'button'; b.setAttribute('aria-label', name); b.onclick = () => sp.figurDrehen(d); return b; };
+  w.wurzel.append(el('div', 'figur-drehen', drehen(-Math.PI / 4, l({ de: 'Figur nach links drehen', en: 'Turn character left' }), '↺'), drehen(Math.PI / 4, l({ de: 'Figur nach rechts drehen', en: 'Turn character right' }), '↻')));
+  let zieht = -1, von = 0;
+  w.wurzel.addEventListener('pointerdown', (e) => { if (e.target !== w.wurzel) return; zieht = e.pointerId; von = e.clientX; w.wurzel.setPointerCapture(e.pointerId); });
+  w.wurzel.addEventListener('pointermove', (e) => { if (e.pointerId !== zieht) return; sp.figurDrehen((e.clientX - von) * 0.012); von = e.clientX; });
+  for (const n of ['pointerup', 'pointercancel'] as const) w.wurzel.addEventListener(n, () => { zieht = -1; });
   if (erst) {
-    const mehr = el('div', 'figur-mehr', ...aussehen); mehr.hidden = true;
-    const auf = knopf(l({ de: 'Aussehen anpassen', en: 'Change the look' }), 'still', () => { mehr.hidden = !mehr.hidden; auf.setAttribute('aria-expanded', String(!mehr.hidden)); if (!mehr.hidden) (mehr.querySelector('button') as HTMLElement | null)?.focus(); }, 'figur');
+    const mehr = el('div', 'figur-mehr', auswahl.wurzel); mehr.hidden = true;
+    const auf = knopf(l({ de: 'Aussehen anpassen', en: 'Change the look' }), 'still', () => { mehr.hidden = !mehr.hidden; auf.setAttribute('aria-expanded', String(!mehr.hidden)); if (!mehr.hidden) { mehr.scrollIntoView({ block: 'start' }); (mehr.querySelector('button') as HTMLElement | null)?.focus({ preventScroll: true }); } }, 'figur');
     auf.setAttribute('aria-expanded', 'false');
     w.inhalt.append(
       ...(mitStufe ? [stufenFrage(), el('h3', '', l({ de: 'Deine Figur', en: 'Your character' }))] : []),
@@ -382,9 +372,11 @@ export function zeigeFigur(sp: Spielsicht, erst?: () => void) {
     requestAnimationFrame(() => ((mitStufe ? w.inhalt.querySelector('button') : w.inhalt.querySelector('button[aria-pressed="true"]') ?? w.wurzel.querySelector('.fenster')) as HTMLElement | null)?.focus({ preventScroll: true }));
     return;
   }
-  w.inhalt.append(...koerper, ...aussehen);
-  w.fuss.append(
-    knopf(l({ de: 'Zufall', en: 'Random' }), '', () => { zufall(); w.schliessen(); zeigeFigur(sp); }, 'neu'),
+  const paar = el('div', 'figur-koerper', ...koerper); w.inhalt.append(auswahl.wurzel, paar);
+  // Geschlecht und Alter stehen im ersten Reiter ganz oben
+  auswahl.wurzel.children[0].after(paar);
+  w.fuss.append(zurueck,
+    knopf(l({ de: 'Zufall', en: 'Random' }), '', () => { wuerfle(f); geaendert(); neuMalen(); sp.figurKamera(true, 'ganz'); }, 'neu'),
     knopf(x.fertig, 'haupt', w.schliessen));
 }
 

@@ -40,7 +40,7 @@ import { baueWelt, type Welt } from './welt';
 import { DACH_Y, stockwerk } from './welt/masse';
 import { bildketteMoeglich, bildtonEinrichten, Nach } from './welt/nach';
 import { SICHT } from './welt/sicht';
-import { aufsetzer, augenhoehe, blickZu, figurenEingesetzt, figurenVorladen, raeumeSicht, setzeFigurenStufe, winke } from './welt/figur2';
+import { aufsetzer, augenhoehe, blickZu, figurenEingesetzt, figurenVorladen, raeumeSicht, setzeAnprobe, setzeFigurenStufe, winke } from './welt/figur2';
 import { Winterspur } from './welt/winterspur';
 import { aufWiese } from './welt/umgebung';
 import { matrizen } from './welt/matrizen';
@@ -130,11 +130,12 @@ function setzeDichte(d: number) {
   if (Math.abs(gesetztPx - px) > 1e-3) { gesetztPx = px; renderer.setPixelRatio(px); groesse(); }
 }
 let gesetztPx = -1;
+const grundFov = () => (kamera.aspect < 0.8 ? 72 : 56);
 function groesse() {
   renderer.setSize(innerWidth, innerHeight);
   kamera.aspect = innerWidth / innerHeight;
   // Hochformat: weiter aufziehen, sonst sieht man zu wenig vom Raum
-  kamera.fov = kamera.aspect < 0.8 ? 72 : 56;
+  kamera.fov = grundFov();
   if (spieler) spieler.sichtfeld = kamera.fov;
   kamera.updateProjectionMatrix();
 }
@@ -291,7 +292,20 @@ const sicht: Spielsicht = {
   ort: () => { const p = spieler.position; return { x: p.x, y: p.y, z: p.z, blick: spieler.figur.gruppe.rotation.y }; },
   reise,
   neueFigur: () => spieler.neueFigur(),
-  figurKamera: (an) => { figurAnsicht = an; if (gestartet) spieler.kameraFrei = an; else ersterBlick = true; }, // vom Startbild aus ohne Kamerafahrt durch die Figur
+  figurKamera: (an, blick = 'ganz', dreh = 0) => {
+    if (an !== figurAnsicht) {
+      const g = spieler.figur.gruppe; setzeAnprobe(an);
+      if (an) {
+        // Steht die Figur vor einer Wand, dreht sie sich dorthin, wo Platz für die Kamera ist
+        fUr = fVorn = g.rotation.y; const p = g.position.clone(); p.y += 1.3;
+        for (const w of [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6, Math.PI]) if (frei(p, p.clone().add(new THREE.Vector3(-Math.sin(fUr + w) * 2.3, 0, -Math.cos(fUr + w) * 2.3)))) { fVorn = fUr + w; break; }
+        fIst = 0; spieler.drehe(fVorn);
+      } else { spieler.drehe(fUr); kamera.fov = grundFov(); kamera.updateProjectionMatrix(); }
+      if (gestartet) spieler.kameraFrei = an; else ersterBlick = true; // vom Startbild aus ohne Kamerafahrt durch die Figur
+    }
+    figurAnsicht = an; figurBlick = blick; fSoll = dreh; fIst -= Math.round((fIst - fSoll) / (2 * Math.PI)) * 2 * Math.PI;
+  },
+  figurDrehen: (um) => { fSoll += um; },
   einstellungGeaendert: (k) => {
     if (k === 'qualitaet' || k === 'bildrate') waehleStufe();
     if (k === 'zeit') welt!.himmel.setze();
@@ -308,7 +322,9 @@ const sicht: Spielsicht = {
   foto: () => starteFoto(),
   mitAufgaben: () => mitAufgaben(),
 };
-let figurAnsicht = false;
+let figurAnsicht = false, figurBlick: 'ganz' | 'kopf' | 'oben' | 'beine' = 'ganz';
+/** Figurfenster: Blickrichtung vorher, Richtung zur Kamera, gewünschte und erreichte Drehung */
+let fUr = 0, fVorn = 0, fSoll = 0, fIst = 0;
 
 /** Schulstufe gewählt oder gewechselt: Offene Stationen bekommen die passende Fassung, Gelöstes bleibt stehen. */
 function wechsleStufe() {
@@ -862,11 +878,20 @@ const kZiel = new THREE.Vector3(), kBlick = new THREE.Vector3(), kBlickAkt = new
 function freieKamera(dt: number, zeit: number) {
   let schnell = 5;
   if (figurAnsicht) {
-    const g = spieler.figur.gruppe, r = g.rotation.y;
+    fIst += (fSoll - fIst) * Math.min(1, dt * 7); spieler.drehe(fVorn + fIst);
+    const g = spieler.figur.gruppe, r = fVorn, auge = augenhoehe(spieler.figur);
+    // Für Kopf, Oberkörper und Beine ein längeres Brennmaß, damit das Gesicht nicht verzerrt
+    const fov = figurBlick === 'ganz' ? grundFov() : kamera.aspect < 0.8 ? 50 : 34; if (Math.abs(kamera.fov - fov) > 0.05) { kamera.fov += (fov - kamera.fov) * Math.min(1, dt * 6); kamera.updateProjectionMatrix(); }
     const vorn = new THREE.Vector3(-Math.sin(r), 0, -Math.cos(r)), quer = new THREE.Vector3(vorn.z, 0, -vorn.x);
     // Die Figur steht groß im freien Teil des Bilds: neben dem Fenster oder, am Handy hochkant, über dem Blatt
     const f = document.querySelector('.fenster')?.getBoundingClientRect(), tanH = Math.tan(THREE.MathUtils.degToRad(kamera.fov / 2));
-    if (f && f.width > innerWidth * 0.8 && f.top > innerHeight * 0.15) {
+    if (figurBlick !== 'ganz') {
+      // mitte = Höhe der Bildmitte, hoehe = wie viel zu sehen ist
+      const [mitte, hoehe] = figurBlick === 'kopf' ? [auge - 0.03, 0.62] : figurBlick === 'oben' ? [auge * 0.8, 0.98] : [auge * 0.29, 1.12], tan = Math.tan(THREE.MathUtils.degToRad(fov / 2)), blatt = !!f && f.width > innerWidth * 0.8 && f.top > innerHeight * 0.15;
+      const freiH = blatt ? THREE.MathUtils.clamp(f!.top / innerHeight, 0.25, 1) : 1, d = THREE.MathUtils.clamp(hoehe / (2 * tan * freiH), 0.95, 5), anteil = blatt || !f ? 0 : Math.min(0.62, f.width / innerWidth);
+      kZiel.copy(g.position).addScaledVector(vorn, d).add(new THREE.Vector3(0, mitte + 0.06, 0));
+      kBlick.copy(g.position).add(new THREE.Vector3(0, mitte - (0.5 - freiH / 2) * 2 * tan * d, 0)).addScaledVector(quer, d * tan * kamera.aspect * anteil);
+    } else if (f && f.width > innerWidth * 0.8 && f.top > innerHeight * 0.15) {
       const freiH = THREE.MathUtils.clamp(f.top / innerHeight, 0.25, 1), d = THREE.MathUtils.clamp(2.35 / (2 * tanH * freiH), 2.2, 7);
       kZiel.copy(g.position).addScaledVector(vorn, d).add(new THREE.Vector3(0, 1.15, 0));
       kBlick.copy(g.position).add(new THREE.Vector3(0, 0.9 - (0.5 - freiH / 2) * 2 * tanH * d, 0));

@@ -150,11 +150,19 @@ export class Spieler {
     this.versetze(start, blick);
   }
 
+  /** Figur vor der letzten Änderung, solange die neue noch gebaut wird */
+  private alteFigur: Figur | null = null;
   neueFigur() {
-    const alt = this.figur;
-    this.figur = baueFigur(ausWahl(stand.figur)); alsSpieler(this.figur);
+    // Die alte Figur bleibt stehen, bis die neue fertig ist, sonst blitzt bei jeder Änderung die Baukastenfigur auf
+    const vorher = this.figur, alt = this.alteFigur ?? (vorher?.neu ? vorher : null); if (vorher && vorher !== alt) entsorge(vorher);
+    this.alteFigur = null; const neu = this.figur = baueFigur(ausWahl(stand.figur)); alsSpieler(neu);
     this.figur.boden = this.boden;
-    if (alt) { this.figur.gruppe.position.copy(alt.gruppe.position); this.figur.gruppe.rotation.copy(alt.gruppe.rotation); entsorge(alt); }
+    if (vorher) { neu.gruppe.position.copy(vorher.gruppe.position); neu.gruppe.rotation.copy(vorher.gruppe.rotation); }
+    if (alt) {
+      this.alteFigur = alt; neu.koerper.visible = false; let weg = false;
+      const tausch = () => { if (weg) return; weg = true; neu.koerper.visible = true; if (this.figur === neu) { this.alteFigur = null; entsorge(alt); } };
+      neu.beiFertig = tausch; setTimeout(tausch, 6000);
+    }
     this.szene.add(this.figur.gruppe);
   }
 
@@ -276,7 +284,7 @@ export class Spieler {
   }
   /** Weg, den die Figur selbst nimmt: hinauf aufs Hindernis oder an der Wand. true = dieses Bild ist erledigt */
   private besonders(dt: number, e: Eingabe, zeit: number): boolean {
-    const g = this.figur.gruppe;
+    const g = this.figur.gruppe; if (this.alteFigur) { this.alteFigur.gruppe.position.copy(g.position); this.alteFigur.gruppe.rotation.copy(g.rotation); this.alteFigur.gruppe.visible = g.visible; }
     if (this.hinauf) {
       const h = this.hinauf; h.t = Math.min(1, h.t + dt / 0.72); const auf = THREE.MathUtils.smoothstep(h.t, 0.05, 0.62), vor = THREE.MathUtils.smoothstep(h.t, 0.42, 0.95);
       this.ort.set(h.von.x + (h.nach.x - h.von.x) * vor, h.von.y + (h.nach.y - h.von.y) * auf, h.von.z + (h.nach.z - h.von.z) * vor);

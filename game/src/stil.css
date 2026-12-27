@@ -288,6 +288,15 @@ a { color: #1f5c96; font-weight: 700; }
 body:has(.seitlich) #start { opacity: 0; visibility: hidden; }
 .figur-vorspann { margin: 0 0 1rem; }
 .figur-erst .hilfe { margin: -.3rem 0 .8rem; }
+.figurwahl:not([data-reiter="figur"]) .figur-koerper { display: none; }
+.figurwahl .reiter { position: sticky; top: 0; z-index: 1; margin: 0 -.2rem 1rem; padding: .2rem; background: var(--papier); box-shadow: 0 -1.2rem 0 var(--papier); flex-wrap: nowrap; gap: .25rem; }
+.grosse-schrift .figurwahl .reiter { flex-wrap: wrap; }
+.fenster .figurwahl .reiter button { flex: 1 1 auto; padding: .4em .35em; min-height: 44px; }
+.fenster .figurwahl .karten button { min-height: 44px; }
+.figur-drehen { position: fixed; left: calc((100vw - 27rem) / 2); bottom: 1.6rem; display: flex; gap: .7rem; transform: translateX(-50%); }
+.figur-drehen button { width: 48px; height: 48px; border: 2px solid var(--feldrand); border-radius: 50%; background: var(--papier); color: var(--tinte); font: 700 24px/1 var(--text); cursor: pointer; }
+.seitlich:has(.figur-drehen) { touch-action: none; }
+.seitlich:has(.figur-drehen) .fenster { touch-action: pan-y; }
 .figur-mehr { margin-top: 1rem; }
 .fenster button.still { background: none; border-color: transparent; padding: .4em .2em; text-decoration: underline; text-underline-offset: .2em; }
 .tasten-liste { display: grid; grid-template-columns: auto 1fr; gap: .5rem 1.2rem; margin: 0; align-items: baseline; }
@@ -771,3 +780,5 @@ body:is(.im-gespraech, .an-der-kapsel) #meldungen { visibility: hidden; }
   .touch #mehr { --gl: calc(148px + var(--links)); --gu: 34px; }
   #ballknopf { --gl: calc(22px + var(--links)); --gu: 98px; }
 }
+@media (max-width: 760px) { .figur-drehen { left: auto; right: .8rem; top: calc(.8rem + env(safe-area-inset-top)); bottom: auto; transform: none; flex-direction: column; } }
+@media (max-width: 760px) { .seitlich:has(.figur-drehen) .fenster-fuss { gap: .4rem; } .seitlich:has(.figur-drehen):not(.figur-erst) .fenster-fuss button { flex: 1 1 auto; padding-inline: .5em; font-size: min(1rem, 4.2vw); } }

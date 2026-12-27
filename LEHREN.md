@@ -235,3 +235,11 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Bernhards Video vom iPhone 16: Boden und Decke fielen in schwarzen Kacheln aus, Figuren und Kästchen standen sauber darauf. Ursache: Das Haus wurde zuerst nur in die Tiefe gezeichnet und dann mit einem anderen Grafikprogramm in Farbe. Zwei Programme dürfen dieselbe Tiefe verschieden runden, Apples Chip tut es, und der Boden fällt durch seinen eigenen Tiefentest.
 - Regel: Wer dieselbe Fläche zweimal zeichnet, braucht in beiden Programmen `invariant gl_Position`. Am PC ist der Fehler nicht zu sehen, auch nicht im nachgestellten Handy.
 - Auf Handys, Tablets und Apple-Rechnern gibt es keinen Tiefen-Vordurchgang mehr: Ihre Grafikchips zeichnen in Kacheln und sortieren Verdecktes selbst aus.
+
+## Kleidung aus dem Körper schneiden (3.35.0)
+
+- Kleidung ist kein eigenes Modell: `schneiderei.ts` verschiebt und färbt die Punkte des Körpers, `trenne()` zieht an Saum und Bündchen eine glatte Schnittlinie. Wo zwei Stoffe im selben Dreieck zusammentreffen, mischt die Grafikkarte sonst Farben und Kennzahlen zu bunten Flecken.
+- Grenzen im Shader gelten in der Ruhehaltung, und dort stehen die Arme waagrecht. „Über 1,33 m“ heißt also nicht „Kopf“, sondern auch „Handgelenk“ (violette Punkte). Kopf immer auch seitlich begrenzen.
+- Ärmel über nackten Armen: Das Bild darunter ist Haut. Nur seine Helligkeit verwenden, nie seinen Farbton, sonst wird Schwarz braun.
+- Jede Kombination auch im Freien prüfen: Dort kommen Winterjacke und Schal dazu.
+- Listen für Farben und Auswahl sind Nummern in alten Spielständen: nur hinten anhängen, nie umsortieren.

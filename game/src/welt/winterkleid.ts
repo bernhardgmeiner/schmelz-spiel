@@ -58,7 +58,7 @@ export function winterjacke(g: THREE.BufferGeometry, l: Leib, bereich: (i: numbe
     }
     if (b === 'riemen') { // die Riemen liegen über der dicken Jacke: vom Rumpf weg nach außen, an der Schulter nach oben
       let fest = 0; for (let k = 0; k < 4; k++) if (l.namen[si.getComponent(i, k)] === 'Sack') fest += sw.getComponent(i, k);
-      v.fromBufferAttribute(alt, i).applyMatrix4(l.raum); const q = new THREE.Vector3(v.x * 0.35, v.y - Math.min(v.y, l.auge - 0.36), v.z).normalize().multiplyScalar(0.0125 * (1 - fest));
+      v.fromBufferAttribute(alt, i).applyMatrix4(l.raum); const q = new THREE.Vector3(v.x * 0.35, v.y - Math.min(v.y, l.auge - 0.36), v.z).normalize().multiplyScalar(0.018 * (1 - 0.3 * fest));
       v.add(q).applyMatrix4(zurueck); pos[i * 3] = v.x; pos[i * 3 + 1] = v.y; pos[i * 3 + 2] = v.z; continue;
     }
     d /= m; pos[i * 3] = alt.getX(i) + nor.getX(i) * d; pos[i * 3 + 1] = alt.getY(i) + nor.getY(i) * d; pos[i * 3 + 2] = alt.getZ(i) + nor.getZ(i) * d;
@@ -67,9 +67,9 @@ export function winterjacke(g: THREE.BufferGeometry, l: Leib, bereich: (i: numbe
 }
 
 /** Haare unter der Haube weglassen, der Rest hängt darunter heraus */
-export function haareUnterHaube(g: THREE.BufferGeometry, l: Leib) {
+export function haareUnterHaube(g: THREE.BufferGeometry, l: Leib, rand = (z: number) => kante(l, z)) {
   const p = g.getAttribute('position'), ix = g.index!, oben = new Uint8Array(p.count), v = new THREE.Vector3(), neu: number[] = [];
-  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(l.raum); oben[i] = +(v.y > kante(l, v.z) + 0.012); }
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(l.raum); oben[i] = +(v.y > rand(v.z) + 0.012); }
   for (let i = 0; i < ix.count; i += 3) { const a = ix.getX(i), b = ix.getX(i + 1), c = ix.getX(i + 2); if (!oben[a] && !oben[b] && !oben[c]) neu.push(a, b, c); }
   g.setIndex(neu);
 }

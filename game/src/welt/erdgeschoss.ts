@@ -23,7 +23,7 @@ const spiegle = (p: P2[], s: number): P2[] => (s > 0 ? p : p.map(([x, z]) => [-x
 // Verteiler Ost, von der Glastür zum Foyer gegen den Uhrzeigersinn
 const A: P2 = [11.72, 6.62], B: P2 = [13.85, 8.75], C: P2 = [14.3, 9.2], D: P2 = [16.9, 6.9], E: P2 = [19.05, 6.9], G: P2 = [24.15, 6.85], H: P2 = [23, 5.65], I: P2 = [21.73, 4.3], J: P2 = [21.73, 2.5], K: P2 = [22.95, 1.4], L: P2 = [24.4, 0];
 const M: P2 = [21.55, -2.6], N: P2 = [20.3, 1.1], P: P2 = [18.7, -0.27], Q: P2 = [15.75, -1.6], R: P2 = [14.8, -2.55], T1: P2 = [12, -0.1], T: P2 = [13.1, 1], U: P2 = [14.36, 2.3], V: P2 = [14.36, 4.1], V2: P2 = [13.1, 5.3];
-const VERTEILER: P2[] = [A, B, C, D, E, [21.75, 9.75], [24.35, 7.15], G, H, I, J, K, L, [24.4, -0.04], [21.75, -2.68], P, Q, R, [14.65, -2.6], [11.95, 0.05], T1, T, U, V, V2];
+const VERTEILER: P2[] = [A, B, C, D, E, [21.75, 9.75], [24.35, 7.15], G, H, I, J, K, L, [24.4, -0.04], [21.75, -2.68], [21.48, -2.7], P, Q, R, [14.65, -2.6], [11.95, 0.05], T1, T, U, V, V2];
 const SPEISE: P2[] = [M, [21.6, -12], [14.8, -12], [14.8, -2.75], Q, P];
 const BIBLIOTHEK: P2[] = [I, J, K, [24.4, 0.1], [33.8, 0.1], [33.8, 7.2], [24.4, 7.2], H];
 const VORRAUM: P2[] = [D, E, [21.4, 9.3], [21.4, 10], [14.05, 10], [14.05, 9.45]];
@@ -31,13 +31,13 @@ const VORRAUM: P2[] = [D, E, [21.4, 9.3], [21.4, 10], [14.05, 10], [14.05, 9.45]
 const WA: P2 = [16.9, 6.9], WB: P2 = [18.9, 6.9], WC: P2 = [21.7, 4.1], WD: P2 = [21.7, 2.6], WE: P2 = [18.8, -0.35], WF: P2 = [17.1, -0.35], WG: P2 = [14.4, 2.35], WH: P2 = [14.4, 4];
 const VERTEILERW: P2[] = [A, B, C, WA, WB, WC, WD, [24.4, 0], [24.4, -0.04], [21.75, -2.68], WE, WF, WG, WH];
 const KLASSEW: P2[] = [WC, WD, [24.4, 0.1], [33.8, 0.1], [33.8, 7.2], [24.4, 7.2]];
-const KLASSEN: P2[] = [WE, WF, [14.8, -2.7], [14.8, -12], [21.6, -12], [21.6, -2.7]];
+const KLASSEN: P2[] = [WE, WF, [14.64, -2.62], [14.8, -2.8], [14.8, -12], [21.6, -12], [21.6, -2.7]];
 const FOYER: P2[] = [[-3.1, 0.2], [3.1, 0.2], [3.1, 6.6], A, B, [13.7, 9], [-13.7, 9], [-B[0], B[1]], [-A[0], A[1]], [-3.1, 6.6]];
 const KUECHE: P2[] = [[7.4, 0.3], [11.9, 0.3], T, U, V, V2, [11.6, 6.6], [7.4, 6.6]];
 
 /** Räume im vorderen Erdgeschoß für die Sichtbarkeit: Name, Seite, Umriss */
 export const RAUMNETZ: [string, 1 | -1, P2[]][] = [['verteiler', 1, VERTEILER], ['speise', 1, SPEISE], ['bibliothek', 1, BIBLIOTHEK], ['mehrzweck', 1, VORRAUM], ['verteilerw', -1, VERTEILERW], ['klassew', -1, KLASSEW], ['klassen', -1, KLASSEN]];
-const HINTEN: P2[] = [[13.9, 37.25], [19.2, 37.25], [21.75, 39.8], [21.75, 41.3], [24.35, 43.9], [21.75, 46.5], [18.9, 43.8], [13.9, 43.8]];
+const HINTEN: P2[] = [[13.9, 37.25], [19.2, 37.25], [21.75, 39.8], [21.75, 41.3], [24.42, 43.93], [21.72, 46.62], [18.87, 43.87], [13.9, 43.87]]; // reicht unter die Wände, sonst schaut im Spalt die Wiese durch
 /** Umrisse für die Lichtrechnung (Seite 0: beide Seiten): Nur dort liegen Messpunkte, nicht in den Hohlräumen hinter schrägen Wänden */
 export const LICHTRAUM: [number, P2[]][] = [...RAUMNETZ.map(([, s, p]): [number, P2[]] => [s, p]), [0, FOYER], [1, KUECHE], [0, HINTEN]];
 export function raumImErdgeschoss(x: number, z: number): string | null {
@@ -354,7 +354,7 @@ const TORNAME: Record<string, string> = { '5:1': 'Tor 4', '5:-1': 'Tor 1', '19:1
 function tor(b: Bauer, haenge: Haenge, nr: number, s: 1 | -1) {
   const { a, e, s0, s1, paare } = torMass(nr, s), w = new Flucht(b, a, e, [s * 18.1, nr < 9 ? 3.4 : 40.5]), m = (s0 + s1) / 2;
   mauer(w, { t: 0.42, dicke: 0.24, farbe: WAND, sockel: nr > 9 || s < 0 ? F.SOCKEL : undefined, loecher: [[m, s1 - s0, 2.6]] });
-  for (const k of [s0, s1]) w.box(k + (k === s0 ? -0.02 : 0.02), Y, 0.22, 0.04, 2.6, 0.42, RAHMEN, deko); w.box(m, Y + 2.58, 0.22, s1 - s0, 0.04, 0.42, RAHMEN, deko);
+  for (const k of [s0, s1]) w.box(k + (k === s0 ? -0.02 : 0.02), Y, 0.23, 0.04, 2.6, 0.45, RAHMEN, deko); w.box(m, Y + 2.58, 0.23, s1 - s0, 0.04, 0.45, RAHMEN, deko); // steht weiter vor als Anstrich und Leiste
   glastueren(b, w, s0, s1, paare, { t: 0.12, h: 2.6, offen: paare > 1 ? [0, 1] : [0], auf: 1 });
   const [x, z] = w.p(m, 0.44); haenge(schild([`Ausgang · ${TORNAME[`${nr}:${s}`]}`], 1.6, 0.3, '#12924f'), x, Y + 2.95, z, w.blick);
   const [mx, mz] = w.p(m, 1.3); b.box(mx, Y, mz, s1 - s0, 0.012, 1.4, 0x33373b, { ...deko, drehung: w.dreh, stoff: 'gewebe' });
@@ -363,7 +363,7 @@ function tor(b: Bauer, haenge: Haenge, nr: number, s: 1 | -1) {
 function vorTor(b: Bauer, haenge: Haenge, nr: number, s: 1 | -1) {
   const { a, e, s0, s1 } = torMass(nr, s), w = new Flucht(b, a, e, [s * 18.1, nr < 9 ? 3.4 : 40.5]), m = (s0 + s1) / 2, br = s1 - s0 + 0.5, BE: BauOpt = { stoff: 'beton' };
   w.box(m, 0, -0.72, br, Y, 1.56, 0xb9b4a9, BE); for (let k = 0; k < 2; k++) { w.box(m, 0, -1.67 - k * 0.34, br, Y - 0.1 * (k + 1), 0.34, 0xb9b4a9, BE); w.box(m, Y - 0.1 * (k + 1) - 0.004, -1.82 - k * 0.34, br - 0.03, 0.012, 0.06, 0xf2cc34, deko); }
-  prisma(b, [w.p(s0, 0.5), w.p(s1, 0.5), w.p(s1, -0.1), w.p(s0, -0.1)], 0, Y); w.box(m, Y - 0.02, 0.1, s1 - s0, 0.02, 0.24, 0x6d7277, deko);
+  prisma(b, [w.p(s0, 0.5), w.p(s1, 0.5), w.p(s1, -0.1), w.p(s0, -0.1)], 0, Y); w.box(m, Y - 0.02, 0.1, s1 - s0, 0.026, 0.24, 0x6d7277, { ...deko, stoff: 'metall' }); // Schwelle: 6 mm über Podest und Boden, bündig flackern alle drei
   for (const k of [-1, 1]) { const q = m + (k * br) / 2 - k * 0.05; for (const t of [-0.15, -1.4]) { const [x, z] = w.p(q, t); b.stab([x, Y, z], [x, Y + 0.95, z], 0.04, 0x8d9599, { ...deko, stoff: 'metall' }); } const [ax, az] = w.p(q, -0.1), [ex, ez] = w.p(q, -1.45); b.stab([ax, Y + 0.95, az], [ex, Y + 0.95, ez], 0.045, 0x8d9599, { ...deko, stoff: 'metall' }); w.sperre(q - 0.03, q + 0.03, Y, Y + 1.1, -0.78, 1.35); }
   w.box(m, Y + 2.78, -0.75, br + 0.3, 0.06, 1.6, 0x7fd6cf, { ...deko, art: 'glas' }); for (const k of [-1, 1]) w.box(m + (k * br) / 2, Y + 2.68, -0.75, 0.07, 0.1, 1.6, 0x2f7a56, { ...deko, stoff: 'metall' });
   const [x, z] = w.p(s0 > 1 ? s0 - 0.7 : m, s0 > 1 ? -0.03 : -1.57); haenge(schild([TORNAME[`${nr}:${s}`]], 0.95, 0.42, '#17324a'), x, s0 > 1 ? 2.1 : Y + 2.98, z, w.blick + S);
@@ -372,6 +372,6 @@ function vorTor(b: Bauer, haenge: Haenge, nr: number, s: 1 | -1) {
 function terrasse(b: Bauer) {
   const p: P2[] = [[21.9, -12.1], [24.9, -12.1], [27.6, -8.7], [21.9, -3.1]];
   b.form(new THREE.ShapeGeometry(new THREE.Shape(p.map(([x, z]) => new THREE.Vector2(x, -z)))).rotateX(-W), new THREE.Matrix4().makeTranslation(0, 0.1, 0), 0xa9784a, { ...deko, stoff: 'holz' }); prisma(b, p, 0, 0.1);
-  p.forEach((a, i) => { const e = p[(i + 1) % 4]; if (i === 3) return; const l = Math.hypot(e[0] - a[0], e[1] - a[1]); b.box((a[0] + e[0]) / 2, 0, (a[1] + e[1]) / 2, l, 0.1, 0.05, 0x7a5433, { ...deko, drehung: Math.atan2(a[1] - e[1], e[0] - a[0]), stoff: 'holz' }); });
+  p.forEach((a, i) => { const e = p[(i + 1) % 4]; if (i === 3) return; const l = Math.hypot(e[0] - a[0], e[1] - a[1]); b.box((a[0] + e[0]) / 2, 0, (a[1] + e[1]) / 2, l, 0.094, 0.05, 0x7a5433, { ...deko, drehung: Math.atan2(a[1] - e[1], e[0] - a[0]), stoff: 'holz' }); });
   for (const [x, z] of [[23.6, -10.4], [25.2, -8.5], [23.3, -6.9]]) { b.zylinder(x, 0.8, z, 0.42, 0.42, 0.03, 0xd8d9d6, { ...deko, seiten: 28, stoff: 'metall' }); b.zylinder(x, 0.1, z, 0.03, 0.03, 0.7, F.STAHL, deko); b.zylinder(x, 0.1, z, 0.24, 0.26, 0.03, F.STAHL, { ...deko, seiten: 20 }); b.kollisionRund(x, 0.1, z, 0.4, 0.75); for (const a of [0.4, 2.5, 4.6]) { const hx = x + Math.cos(a) * 0.72, hz = z + Math.sin(a) * 0.72; b.zylinder(hx, 0.1, hz, 0.19, 0.17, 0.45, [0x3f658c, 0xd9a432, 0x4a7a58][Math.floor(a) % 3], { ...deko, seiten: 22 }); b.kollisionRund(hx, 0.1, hz, 0.19, 0.45); } }
 }

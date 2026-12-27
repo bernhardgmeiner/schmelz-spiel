@@ -220,3 +220,12 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Übertragene Aufnahmen gegen die Kniekurve von Menschen halten (Standbein 5 bis 18 Grad). Unsere waren 26 bis 37 Grad gebeugt, `strecke()` in `werkzeuge/figuren/aufnahmen.mjs` hebt das Becken.
 - Fußhaftung löst nach dem Tempo des Fußes, nicht nur nach seiner Höhe. Sonst klebt ein flach schwingender Fuß, und die Figur hinkt.
 - Blickkontakt ist kurz und kommt nur von vorn: 0,6 bis 2 s, dann viele Sekunden nichts. Dauerndes Nachführen von Kopf oder Körper wirkt unheimlich.
+
+## Flächen auf gleicher Höhe (3.34)
+
+- Bernhards Handyvideo zeigte flackernde Blöcke am Boden. Ursache: Weg und Asphalt lagen in derselben Ebene (6) der `Lagen`, auf rund 27 m² exakt gleich hoch. Welche Fläche gewinnt, entscheidet dann der Rundungsfehler der Grafikkarte. Am PC sieht man davon oft nur einen Teil.
+- Regel: Zwei verschieden aussehende Flächen nie in dieselbe Ebene legen. Zwischenwerte (5.5, 2.5) sind erlaubt und kosten nur ein Netz mehr.
+- Dasselbe gilt im Haus: Anstrich, Türrahmen und Schwellen müssen ein paar Millimeter vorstehen, nie bündig enden.
+- Bodenplatten müssen bis unter die Wände reichen, sonst schaut im Spalt die Wiese durch.
+- Gestapelte Bauteile einer Wand (Mauer und Giebel): den Helligkeitsverlauf im oberen Teil abschalten (`verlauf: false`), sonst entsteht eine Naht.
+- Nicht jede bündige Fläche ist ein Fehler: Unterseiten im Fußboden sieht niemand. Erst mit einem Bild prüfen, dann ändern.

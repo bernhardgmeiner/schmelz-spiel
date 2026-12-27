@@ -110,7 +110,7 @@ function wegeUndPlaetze(l: Lagen, m: Maske, k: Karte, winter: boolean) {
     if (/track|swimming/.test(p.art) || (p.art === 'soccer' && p.g.some(([x, z]) => x > -52 && x < 24 && z > -178 && z < -68)) || (p.art === 'multi' && p.g.some(([x, z]) => x < -62 && x > -102 && z > 0 && z < 67))) continue;
     if (p.art === 'athletics' && p.g.some(([x, z]) => x > -60 && x < 40 && z > -205 && z < -44)) continue;
     const [f, st] = /soccer|hockey/.test(p.art) ? [0x5f8a3e, 'gras'] : p.belag === 'sand' ? [0xd9c08e, 'erde'] : p.art === 'playground' ? [0xc2ab80, 'erde'] : p.belag === 'concrete' ? [0x9a9a96, 'beton'] : p.belag === 'clay' ? [0xb8704a, 'erde'] : p.art === 'tennis' ? [0x4a7f9a, 'tartan'] : p.g.some(([x]) => x > 100) && p.art === 'multi' ? [0x3f6f42, 'gras'] : [TARTAN, 'tartan'];
-    l.flaeche(p.g, winter && f !== TARTAN ? s(f as number) : (f as number), st as 'gras', 3); if (st !== 'gras' || p.belag !== 'grass') m.flaeche(p.g);
+    l.flaeche(p.g, winter && f !== TARTAN ? s(f as number) : (f as number), st as 'gras', 2.5); if (st !== 'gras' || p.belag !== 'grass') m.flaeche(p.g);
   }
   for (const w of k.wege) {
     if (w.k === 1) {
@@ -133,7 +133,8 @@ function wegeUndPlaetze(l: Lagen, m: Maske, k: Karte, winter: boolean) {
   // Kieswege zwischen den Beeten, dazwischen Wiese
   for (const [x, z, br, t] of [[0, 95.4, 3, 7.2], [0, 111, 3, 5], [0, 95.8, 30, 1.7], [0, 105.4, 30, 1.7], [-8, 100.6, 1.7, 10], [8, 100.6, 1.7, 10]]) { l.rechteck(x, z, br, t, s(0xcbb387), 'erde', 6.9); m.rechteck(x - br / 2, z - t / 2, x + br / 2, z + t / 2); }
   for (const [x, z] of [[-10.5, 94], [-10.5, 97.6], [-5.4, 97.6], [10.5, 97.6], [5.4, 97.6], [10.5, 107.5], [5.4, 107.5], [-5.4, 107.5]]) m.rechteck(x - 1.8, z - 0.8, x + 1.8, z + 0.8);
-  m.rechteck(-15.2, 102, -9.6, 109); m.rechteck(-2.9, 99.8, 2.5, 105.2); m.rechteck(11.5, 89.3, 15.5, 92.7); l.band([[-39, 86], [17, 86], [48, 86]], 2.6, s(WEG), 'kies', 6); m.band([[-39, 86], [48, 86]], 2.8);
+  m.rechteck(-15.2, 102, -9.6, 109); m.rechteck(-2.9, 99.8, 2.5, 105.2); m.rechteck(11.5, 89.3, 15.5, 92.7); // unter dem Asphalt: Auf gleicher Ebene kämpfen beide um jeden Bildpunkt (am Handy Flimmern in Blöcken). Bis unter die Straße hinein, sonst bleibt ein Streifen Wiese
+  l.band([[-33, 86.4], [17, 86.4], [48, 86.4]], 3.4, s(WEG), 'kies', 5.5); m.band([[-33, 86.4], [48, 86.4]], 3.6);
 }
 function striche(l: Lagen, g: P2[]) {
   let rest = 0;
@@ -319,7 +320,7 @@ function kleingaerten(b: Bauer, k: Karte, zufall: () => number, winter: boolean)
           b.stab([ax, y, az], [bx, y, bz], 0.11, 0x8b9296, { ...deko, nah: true, stoff: 'metall', seiten: 6 }); b.stab([gx, y, gz], [fx, y - 0.3, fz], 0.07, 0x8b9296, { ...deko, nah: true, schatten: false, stoff: 'metall', seiten: 5 }); b.stab([fx, y - 0.3, fz], [fx, 0.05, fz], 0.07, 0x8b9296, { ...deko, nah: true, schatten: false, stoff: 'metall', seiten: 5 }); }
       }
       if (!fern && B > 4.5) { const [kx, kz] = P(B * 0.28, D * 0.12); b.box(kx, H + G * 0.55, kz, 0.42, G * 0.45 + 0.55, 0.42, 0xb7a592, { ...deko, drehung: d, stoff: 'putz' }); b.box(kx, H + G + 0.55, kz, 0.54, 0.07, 0.54, winter ? 0xeef2f5 : 0x8f8b84, { ...deko, drehung: d }); }
-      const gf = new THREE.Shape([[-D / 2, 0], [D / 2, 0], [0, G]].map(([p, q]) => new THREE.Vector2(p, q))); b.form(new THREE.ExtrudeGeometry(gf, { depth: B, bevelEnabled: false }).translate(0, 0, -B / 2).rotateY(Math.PI / 2), new THREE.Matrix4().makeRotationY(d).setPosition(x, H, z), f, { ...deko, stoff: holz ? 'holz' : 'putz' });
+      const gf = new THREE.Shape([[-D / 2, 0], [D / 2, 0], [0, G]].map(([p, q]) => new THREE.Vector2(p, q))); b.form(new THREE.ExtrudeGeometry(gf, { depth: B, bevelEnabled: false }).translate(0, 0, -B / 2).rotateY(Math.PI / 2), new THREE.Matrix4().makeRotationY(d).setPosition(x, H, z), f, { ...deko, verlauf: false /* setzt die Wand darunter fort, die oben schon voll hell ist */, stoff: holz ? 'holz' : 'putz' });
     }
     if (fern) continue;
     // Türen und Fenster auf beiden Längsseiten

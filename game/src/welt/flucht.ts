@@ -35,7 +35,7 @@ export function mauer(w: Flucht, o: MauerOpt = {}) {
     if (s1 - s0 < 0.01 || y1 - y0 < 0.01) return;
     w.box((s0 + s1) / 2, y + y0, m, s1 - s0, y1 - y0, d, f, { stoff: 'putz' });
     if (y0 < 0.01 && o.leiste !== false) {
-      const u = (s0 < 0.01 ? 0 : 0.012), v = (s1 > w.l - 0.01 ? 0 : 0.012), mitte = (s0 - u + s1 + v) / 2, l = s1 - s0 + u + v;
+      const u = (s0 < 0.01 ? 0.006 : 0.012), v = (s1 > w.l - 0.01 ? 0.006 : 0.012) /* bündig mit dem Wandende würde der Anstrich flackern */, mitte = (s0 - u + s1 + v) / 2, l = s1 - s0 + u + v;
       if (o.sockel) w.box(mitte, y, m, l, Math.min(1.02, y1), d + 0.02, o.sockel, { ...deko, stoff: 'glatt' });
       w.box(mitte, y, m, l + 0.004, Math.min(0.1, y1), d + 0.036, o.sockel ? 0x34404c : LEISTE, deko);
     }

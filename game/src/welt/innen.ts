@@ -297,7 +297,7 @@ function stock2(b: Bauer, haenge: Haenge) {
   b.in('innen-kopf', 'innen', () => {
     const kx = (x0 - LOCH.x) / 2, kb = -LOCH.x - x0, km = (z0 + z1) / 2, kl = z1 - z0;
     gelaender(); b.box(kx, y + H, km, kb, 0.1, kl, F.DECKE, { ...deko, stoff: 'raster' });
-    for (const [x, z, bx, bz] of [[x0 - 0.05, km, 0.1, kl], [-LOCH.x - 0.05, (LOCH.z0 + LOCH.z1) / 2, 0.1, LOCH.z1 - LOCH.z0], [kx, z0 - 0.05, kb, 0.1], [kx, z1 + 0.05, kb, 0.1]]) { b.box(x, y, z, bx, H, bz, F.WEISS, { ...deko, stoff: 'putz' }); b.box(x, y, z, bx + 0.02, 1.02, bz + 0.02, F.SOCKEL, deko); }
+    for (const [x, z, bx, bz] of [[x0 - 0.05, km, 0.1, kl], [-LOCH.x - 0.08, (LOCH.z0 + LOCH.z1) / 2, 0.1, LOCH.z1 - LOCH.z0 - 0.04] /* hinter dem Beton des Dachgartens, nicht bündig */, [kx, z0 - 0.05, kb, 0.1], [kx, z1 + 0.05, kb, 0.1]]) { b.box(x, y, z, bx, H, bz, F.WEISS, { ...deko, stoff: 'putz' }); b.box(x, y, z, bx + 0.02, 1.02, bz + 0.02, F.SOCKEL, deko); }
     for (const z of [13.5, 18.5, 23.5]) rasterleuchte(b, -11.7, y + H, z, 1.8, 'z');
   });
   b.box(0, y + H, (z0 + LOCH.z0 - 0.1) / 2, x1 - x0, 0.1, LOCH.z0 - 0.1 - z0, F.DECKE, { stoff: 'raster' }); b.box(0, y + H, (z1 + LOCH.z1 + 0.1) / 2, x1 - x0, 0.1, z1 - LOCH.z1 - 0.1, F.DECKE, { stoff: 'raster' });

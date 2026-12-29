@@ -57,8 +57,8 @@ export function klassenmoebel(b: Bauer, haenge: Haenge, { hb, t, weg = 0 }: { hb
   if (!schmal && saat % 2) projektor(b, 0.3, 3.05, 0, 0); uhr(b, -hb + 0.55, 2.85, 0.05, 0, 0.19);
   b.satz(`pult${art}`, schmal ? -0.9 : -1.7, 0, 1.25, 0, () => { tisch(b, 0, 0, 0, 1.4, 0.7, 0xf4f3ee, F.STAHL); stuhl(b, 0, 0, -0.66, S, F.SCHWARZ, F.ALU); computer(b, -0.35, 0.745, 0, S); kram(b, 0.4, 0.745, 0.05, 6); });
   const [platte, bein, sitz, rohr] = [[F.BUCHE, 0x2f62a8, F.BUCHE, 0x2f62a8], [0xf4f3ee, F.STAHL, F.SCHWARZ, F.ALU], [F.ERLE, 0x8a3a34, F.ERLE, 0x8a3a34]][art];
-  const reihe = schmal ? [-0.86, 0.86] : [-2.02, 0, 2.02], ab = t < 9.3 ? 1.42 : 1.55;
-  b.satz(`reihen${art}-${n}-${reihe.length}-${ab}`, weg * 0.42, 0, 0, 0, () => reihen(b, 1, 0, 2.75, n, ab, reihe, platte, bein, sitz, rohr, false, art * 2 + 1, -1));
+  const reihe = schmal ? [-0.86, 0.86] : [-2.02, 0, 2.02], ab = t < 6 ? 1.3 : t < 9.3 ? 1.42 : 1.55;
+  b.satz(`reihen${art}-${n}-${reihe.length}-${ab}`, weg * 0.42, 0, 0, 0, () => reihen(b, 1, 0, t < 6 ? 2.58 : 2.75, n, ab, reihe, platte, bein, sitz, rohr, false, art * 2 + 1, -1));
   // Rückwand: Regal, Karte oder Zettel
   const l = weg ? 2.4 : schmal ? 1.6 : 2, rx = hb - l / 2 - (weg ? 0.35 : 0.06); // neben der Tür bleibt frei
   if (t > 8.4 && !ohneRueck) b.satz(`kasten${art}-${l}`, rx, 0, t - 0.02, S, () => klassenregal(b, 0, 0, 0, 0, l, 5 + art * 6));

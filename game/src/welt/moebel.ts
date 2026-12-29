@@ -73,10 +73,10 @@ export function tuerblatt(b: Bauer, x: number, y: number, z: number, d: number, 
 }
 
 /** Geschlossene Tür mit Zarge an einer Wand. n = Richtung, in die sie zeigt (Bogenmaß, 0 = +z). */
-export function tuerZu(b: Bauer, haenge: Haenge, x: number, y: number, z: number, n: number, farbe: number = F.GELB, text = '') {
+export function tuerZu(b: Bauer, haenge: Haenge, x: number, y: number, z: number, n: number, farbe: number = F.GELB, text = '', rahmen: number = F.SCHWARZ) {
   merke('tuer', x, y, z, 1.2, n);
   const p = lokal(x, y, z, n);
-  for (const [dx, br, dy, h] of [[-0.53, 0.09, 0, 2.2], [0.53, 0.09, 0, 2.2], [0, 1.15, 2.13, 0.09]]) { const [a, , c] = p(dx, 0, 0.03); b.box(a, y + dy, c, br, h, 0.12, F.SCHWARZ, { ...deko, drehung: n, stoff: 'glatt' }); }
+  for (const [dx, br, dy, h] of [[-0.53, 0.09, 0, 2.2], [0.53, 0.09, 0, 2.2], [0, 1.15, 2.13, 0.09]]) { const [a, , c] = p(dx, 0, 0.03); b.box(a, y + dy, c, br, h, 0.12, rahmen, { ...deko, drehung: n, stoff: 'glatt' }); }
   const [ax, , az] = p(0, 0, 0.03); b.box(ax, y, az, 0.98, 2.13, 0.05, farbe, { ...deko, drehung: n, stoff: 'glatt' });
   const [gx, gy, gz] = p(0.4, 1.02, 0.07), [hx, , hz] = p(0.28, 1.02, 0.09);
   b.box(gx, gy - 0.1, gz, 0.045, 0.2, 0.02, F.ALU, { ...deko, drehung: n }); b.stab([gx, gy, gz], [hx, gy, hz], 0.022, F.ALU, deko);

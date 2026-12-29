@@ -51,9 +51,9 @@ function tuer(b: Bauer, haenge: Haenge, r: Raum, t: Tuer) {
 const FELDER_N = [-11.85, -8.9, -5.95, -3, 0, 3, 5.95, 8.9, 11.85], FELDER_S = [-11.85, -8.417, -4.983, -1.55, 0, 1.55, 4.983, 8.417, 11.85];
 
 function huelle(b: Bauer, r: Raum) {
-  const y = HOEHE[r.stock], [x0, z0, x1, z1] = r.box, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, m: P2 = [mx, mz], s = Math.sign(mx), fa = FARBEN[pseudoZufall(r.id.length * 97 + r.id.charCodeAt(r.id.length - 1) * 31 + r.stock * 7)() * FARBEN.length | 0], sued = mz > 22;
+  const y = HOEHE[r.stock], [x0, z0, x1, z1] = r.box, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, m: P2 = [mx, mz], s = Math.sign(mx), saal = r.id === 'musik', fa = saal ? 0xf1efe7 : FARBEN[pseudoZufall(r.id.length * 97 + r.id.charCodeAt(r.id.length - 1) * 31 + r.stock * 7)() * FARBEN.length | 0], sued = mz > 22;
   if (r.form === 'seite') { raum(b, x0, x1, z0, z1, { boden: r.stock === 1 ? 0x9a948a : 0x8d9499, farben: [0xf4f2ea, fa, fa, 0xf4f2ea], seite: s > 0 ? 1 : -1, y, tueren: r.tuer ? [r.tuer.z] : [], tuerBr: TB, vorhang: r.stock ? undefined : 0x5f7f68, h: r.stock === 2 ? 3.5 : RH }); return; }
-  b.box(mx, y - (y > 1 ? 0.27 : 0.3), mz, x1 - x0, y > 1 ? 0.27 : 0.3, z1 - z0, r.stock === 1 ? 0x9a948a : 0x8d9499, { stoff: 'lino' });
+  b.box(mx, y - (y > 1 ? 0.27 : 0.3), mz, x1 - x0, y > 1 ? 0.27 : 0.3, z1 - z0, saal ? 0xaeb0a0 : r.stock === 1 ? 0x9a948a : 0x8d9499, { stoff: 'lino' });
   b.box(mx, y + RH, mz, x1 - x0, 0.12, z1 - z0, F.DECKE, { stoff: 'raster' });
   const w = (a: P2, e: P2, n: number, o: { u?: number; heiz?: boolean; farbe?: number } = {}) => fensterwand(b, a, e, m, n, { farbe: 0xf1efe7, y, ...o });
   if (r.form === 'arm') {
@@ -71,7 +71,7 @@ function huelle(b: Bauer, r: Raum) {
       if (a > pos + 0.02) w([pos, zf], [a, zf], 0); w([Math.max(a, x0 - 0.06), zf], [Math.min(e, x1 + 0.06), zf], 1, { heiz: true }); pos = e;
     }
     if (x1 > pos + 0.02) w([pos, zf], [x1, zf], 0);
-    const l = (x1 - x0) / Math.max(1, Math.round((x1 - x0) / 3.4)); for (let x = x0 + l / 2; x < x1; x += l) for (const z of z1 - z0 > 5 ? [-1.7, 1.7] : [0]) rasterleuchte(b, x, y + RH, mz + z, 2.4, 'x');
+    const l = (x1 - x0) / Math.max(1, Math.round((x1 - x0) / 3.4)); if (!saal) for (let x = x0 + l / 2; x < x1; x += l) for (const z of z1 - z0 > 5 ? [-1.7, 1.7] : [0]) rasterleuchte(b, x, y + RH, mz + z, 2.4, 'x');
     // Farbschicht an den Enden: Die Wand selbst gehört dem Verteiler, und der ist von hier aus nicht sichtbar
     if (r.stock) for (const x of [x0 - 0.018, x1 + 0.018]) b.box(x, y, mz, 0.03, RH, z1 - z0 + 0.1, fa, { ...deko, stoff: 'putz' });
     // Gegen den Verteiler steht dessen Wand.

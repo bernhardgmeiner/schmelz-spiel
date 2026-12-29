@@ -15,17 +15,20 @@ export const RAUM_X = [14, 21.1] as const;
 /** Öffnung in der Mitte: halbe Breite, Nord- und Südkante */
 export const LOCH = { x: 8.9, z0: 12.6, z1: 31.4 };
 /**
- * Stiegen und Lift nach Bernhards Blaupause (27.12.2026), je Längsseite eine von jeder Art.
- * Unten: gerade, beiderseits des Lifts, steigt zur Mitte hin (von |x| = xu nach xo). Oben: U-förmig vom 1. in den 2. Stock,
- * Lauf a hinein, langer Lauf nach Norden, Lauf c wieder hinaus zum Gang.
+ * Stiegen und Lift nach Bernhards Blaupause (27.12.2026) und seinen Fotos vom Atrium (29.12.2026).
+ * U: gerade, beiderseits des Lifts, vom Erdgeschoß zur Mitte hinauf (|x| von xu nach xo), mit Absatz zwischen xa und xb.
+ * O: Doppelstiege an jeder Längsseite, in jedem Geschoß gleich. Zwei schmale Läufe (Mitte zm ± zs, Breite bs) führen vom Gang (xg) auf
+ * einen Balkon über der Grube (xp bis xi), von dort führt ein breiter Lauf (Breite bm) zurück ins nächste Stockwerk.
  */
-export const STIEGE_U = { z: 30.42, br: 1.4, xu: 10.6, xo: 3.6 };
-export const STIEGE_O = { x0: 6.1, x1: 7.5, x2: 8.9, z0: 18.8, z1: 20.2, z2: 23.84, z3: 25.24, br: 1.4, tritt: 0.28 };
+export const STIEGE_U = { z: 30.42, br: 1.4, xu: 10.6, xa: 7.63, xb: 6.53, xo: 3.29 };
+export const STIEGE_O = { xg: 8.9, xi: 5.78, xp: 4.5, zm: 22.02, bm: 2.6, zs: 2.2, bs: 1.4, z0: 18.38, z1: 25.66 };
 /** Öffnung für Stiege und Lift in der Decke über dem Atrium; im Dachgarten stehen darüber die beiden Stiegenhäuser und der Liftkopf */
-export const HAUS_O = { x0: 5.9, x1: 8.9, z0: 18.6, z1: 25.44 };
+export const HAUS_O = { x0: 4.3, x1: 8.9, z0: 18.34, z1: 25.7 };
 export const LIFT = { x: 0, z: 30.1, b: 1.25, z0: 28.8, z1: 31.4 };
 /** Stufenhöhe: 23 Stufen je Stockwerk */
 export const STUFEN = 23;
+/** Stufen bis zum Absatz oder Balkon, der Rest führt weiter hinauf */
+export const STUFEN_A = 11;
 /** Mitte der beiden Turnsäle (|x|); der 1. Turnsaal liegt im Westen, der 2. im Osten */
 export const TURN_X = 18.35;
 export const FREIWURF_Z = 80.6 - 4.225;

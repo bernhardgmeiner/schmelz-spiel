@@ -136,7 +136,7 @@ export class Takt {
       this.klasse(r.id, [x0, x1, y, z0, z1], 8, [vx, vz], i + 20, [vx + (q ? zx * 0.9 : 0.9), vz + (q ? 0.9 : zz * 0.9), q ? Math.atan2(-zx, 0) : Math.atan2(0, -zz)]);
     });
     this.klasse('klasse', [14, 21, BODEN, 24.5, 32.6], 8, [17.16, 34.6], 4);
-    this.tische('musik', 'stunde', this.sessel(-4.2, -1.2, OG2, 38.7, 42.3, 4, 2), 0.4);
+    this.tische('musik', 'stunde', this.sessel(-2.4, 1.4, OG2, 40.5, 43, 6, 2), 0.4);
     const hocker = (x: number, z: number): Partial<Platz> => ({ x, y: OG2, z, n: 0, sitz: 0.6, beine: 0.6 });
     this.tische('labor', 'stunde', [hocker(-18.85, 13.82), hocker(-17.9, 13.82), hocker(-16.95, 15.67), hocker(-16, 15.67), hocker(-19.8, 17.52)], 0.45);
     this.tische('atrium', 'stunde', this.sessel(11, 13.2, BODEN, 19, 20.2, 2, 9), 0.6);
@@ -145,7 +145,7 @@ export class Takt {
     this.zaehl = 0;
     this.kreis(12.5, 33.2, 3, { szene: 'atrium', weg: tuer(14, 30, [12.7, 31.7]) }); this.kreis(-12.9, 33, 3, { szene: 'atrium' }); this.kreis(-12.95, 13.2, 2, { szene: 'atrium' }, 0.45);
     const stufe = (x: number, z: number, n: number): Partial<Platz> => ({ x, z, n, y: GRUBE, sitz: 0.71, beine: 0.35 });
-    this.zaehl = 1; this.gruppe([stufe(6.42, 18.1, W), stufe(6.42, 18.85, W - 0.25)], { szene: 'atrium' }); this.gruppe([stufe(-6.42, 22.7, O), stufe(-6.42, 23.45, O - 0.2)], { szene: 'atrium' });
+    this.zaehl = 1; this.gruppe([stufe(2.3, 13.08, Math.PI), stufe(3.02, 13.07, Math.PI - 0.25)], { szene: 'atrium' }); this.gruppe([stufe(0.1, 13.08, Math.PI), stufe(0.84, 13.08, Math.PI - 0.2)], { szene: 'atrium' });
     this.zaehl = 2; this.tische('atrium', 'pause', this.sessel(11, 13.4, BODEN, 12, 27.6, 6, 12));
     this.zaehl = 0; this.gruppe([{ x: 10.35, z: 17.9, n: W }], { szene: 'atrium', tun: 'steht', erw: true });
     this.zaehl = 0; this.gruppe([{ x: 9.55, z: 7.2, n: 0 }, { x: 8.75, z: 7.22, n: O + 0.2 }, { x: 7.95, z: 7.18, n: O }], { szene: 'buffet' });

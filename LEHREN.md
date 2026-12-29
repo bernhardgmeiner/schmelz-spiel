@@ -255,3 +255,12 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Nach jedem Umbau liegt der gespeicherte Ort mancher Spielstände in einer Wand. `spieler.passt()` prüft das beim Start, sonst geht es am Reiseziel des Ortes oder am Vorplatz weiter. Auch Reiseziele (`BEREICHE`) damit prüfen.
 - Die Lichtdatei wächst mit der Zahl der Räume (2,4 auf 4,3 MB). Gröbere Stufen (Helligkeit 2, Richtung 8) bringen sie ohne sichtbaren Unterschied auf 3,2 MB.
 - `haus-kanten.mjs 1/3`, `2/3`, `3/3` nebeneinander laufen lassen (je rund 10 Minuten). Der Absturztest fand einen 20 cm breiten Bodenspalt an den Ecken des 2. Stocks, den auf den Raumbildern niemand gesehen hatte.
+
+## Atrium und Musiksaal nach Fotos (3.37.0)
+- Die Stiegen an den Längsseiten stehen in `welt/stiegen.ts` (`doppelstiege`): zwei schmale Läufe zu einem Balkon über der Grube, ein breiter zurück nach oben, vom Erdgeschoß bis in den 2. Stock. Alle Maße liegen in `masse.ts` (`STIEGE_U`, `STIEGE_O`, `HAUS_O`); Wegenetz, Personen und Dachgarten rechnen damit.
+- Ein Balkon zwischen zwei Stockwerken zählt für den Wegweiser zu keinem davon. Sonst sieht er das Ziel unten in der Grube und zeigt durchs Geländer (`zwischen` in `wege.ts`).
+- Wer von der Grube nach Süden schaut, hat links Osten. Was man vom Foto abliest, hängt sonst spiegelverkehrt.
+- Stufen als einzelne Kästen zeigen seitlich Zacken. Ein schmales weißes Randprofil verdeckt sie.
+- Konzertplakate (`welt/konzertplakate.ts`): Text, Farben und Reihenfolge wie an der Wand, aber neu gesetzt und ohne Gesichter. `satz` streckt Text genau in ein Feld wie Holzlettern. Wo am Foto echte Namen von Schüler:innen stehen, stehen im Spiel Unterrichtsfächer.
+- Bilder aus `bildSpaeter` entstehen einzeln nach dem ersten Hinsehen. Testbilder brauchen vorher rund 1,5 s Wartezeit.
+- Nach jedem Umbau `tools/haus-flaechen.mjs` mit dem alten Stand vergleichen, denn rund 18 Fundstellen sind harmlos und alt.

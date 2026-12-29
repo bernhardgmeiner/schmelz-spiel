@@ -12,7 +12,7 @@ import { jahreszeit } from '../kern/stand';
 
 const deko: BauOpt = { kollision: false };
 /** Oberlicht des Atriums von oben */
-const OX = 3.75, OZ0 = 17.85, OZ1 = 28.4, OH = 1.15;
+const OX = 2.8, OZ0 = 17.85, OZ1 = 28.4, OH = 1.15;
 
 export function baueDachhof(b: Bauer, himmel: Himmel) {
   const y = OG2, winter = jahreszeit() === 'winter', { x: X, z0, z1 } = LOCH, WEISS = 0xe9e7e0, RAHMEN = 0x9aa3a6;
@@ -57,14 +57,14 @@ export function baueDachhof(b: Bauer, himmel: Himmel) {
   const scheibe = new THREE.MeshLambertMaterial({ color: winter ? 0xe4edf2 : 0x8fb4c6, emissive: 0xffe2a8, emissiveIntensity: 0 });
   himmel.leuchtend.push({ mat: scheibe, staerke: 0.75 });
   const glas = new THREE.Mesh(new THREE.PlaneGeometry(2 * OX, ol).rotateX(-Math.PI / 2), scheibe); glas.position.set(0, y + OH + 0.01, om); glas.receiveShadow = true; glas.name = 'oberlicht'; glas.updateMatrixWorld();
-  for (let i = 0; i <= 6; i++) b.box(0, y + OH, OZ0 + 0.1 + (i * (ol - 0.2)) / 6, 2 * OX + 0.2, 0.07, 0.09, 0xeef0ef, deko); for (const x of [-OX, -1.87, 0, 1.87, OX]) b.box(x, y + OH, om, 0.08, 0.06, ol + 0.1, 0xeef0ef, deko);
+  for (let i = 0; i <= 6; i++) b.box(0, y + OH, OZ0 + 0.1 + (i * (ol - 0.2)) / 6, 2 * OX + 0.2, 0.07, 0.09, 0xeef0ef, deko); for (const x of [-OX, -OX / 2, 0, OX / 2, OX]) b.box(x, y + OH, om, 0.08, 0.06, ol + 0.1, 0xeef0ef, deko);
 
   // ---------- Holzdeck im Norden, Kieswege zu den Türen ----------
   b.box(0, y - 0.02, 15.05, 11.6, 0.035, 4.5, winter ? 0xc9b9a4 : 0xb58a5a, { ...deko, stoff: 'holz', verlauf: false });
   for (let z = 12.95; z < 17.3; z += 0.18) b.box(0, y + 0.012, z, 11.6, 0.005, 0.014, 0x5e452c, deko);
   // Der Weg führt von der Tür hinter dem Stiegenhaus zur Mitte und daneben zum Deck
   const stein = (x: number, z: number) => b.box(x, y - 0.02, z, 1.5, 0.05, 0.66, 0xc9c5ba, { ...deko, stoff: 'beton', drehung: ((z * 7) % 1 - 0.5) * 0.02, rund: 0.012 });
-  for (const s of [-1, 1]) { for (let z = 17.75; z < 27.9; z += 0.72) stein(s * 4.85, z); for (let z = 26.4; z < 31.3; z += 0.72) stein(s * 6.42, z); }
+  for (const s of [-1, 1]) { for (let z = 17.75; z < 27.9; z += 0.72) stein(s * 3.56, z); for (let z = 26.4; z < 31.3; z += 0.72) stein(s * 6.42, z); }
   // Sedumbeete mit Kiesrand
   const r = pseudoZufall(21), S = [0x8a4a3a, 0xa8563c, 0x6f8a3e, 0x93a24a, 0x5f7a38, 0xb4724a, 0x7f9446];
   const beet = (ax: number, bx: number, az: number, bz: number, n: number) => {
@@ -74,7 +74,7 @@ export function baueDachhof(b: Bauer, himmel: Himmel) {
   };
   for (const s of [-1, 1]) { const m = (a: number, e: number, za2: number, zb: number, n: number) => beet(Math.min(s * a, s * e), Math.max(s * a, s * e), za2, zb, n); m(1.6, 5.45, 28.9, 31.1, 60); m(7.25, 8.6, 13.1, 18.3, 34); m(7.3, 8.6, 25.8, 31.1, 34); }
   // Gräserkästen
-  for (const [x, z, w, t] of [[-2.7, 17.0, 2.8, 0.7], [2.7, 17.0, 2.8, 0.7], [-7.0, 13.2, 0.0, 0]] as number[][]) {
+  for (const [x, z, w, t] of [[-1.4, 17.0, 2.2, 0.7], [1.4, 17.0, 2.2, 0.7], [-7.0, 13.2, 0.0, 0]] as number[][]) {
     if (!w) continue;
     b.box(x, y, z, w, 0.42, t, 0x8a5a3c, { ...deko, stoff: 'holz' }); b.kollision(x, y + NICHT_DRAUF / 2, z, w, NICHT_DRAUF, t, undefined, true); b.box(x, y + 0.4, z, w - 0.1, 0.03, t - 0.1, 0x4f3a28, { ...deko, stoff: 'erde' });
     for (let i = 0; i < 90; i++) { const px = x + (r() - 0.5) * (w - 0.2), pz = z + (r() - 0.5) * (t - 0.2), h = 0.35 + r() * 0.55; b.stab([px, y + 0.42, pz], [px + (r() - 0.5) * 0.25, y + 0.42 + h, pz + (r() - 0.5) * 0.25], 0.012, winter ? 0xcbb98a : [0xc9b45a, 0xa9b050, 0xdcc88a, 0x86a04c][i % 4], { ...deko, seiten: 3, schatten: false }); }
@@ -82,7 +82,7 @@ export function baueDachhof(b: Bauer, himmel: Himmel) {
   // Sockel der Zeitkapsel
   b.zylinder(0, y + 0.015, 14.4, 1.15, 1.2, 0.1, 0xd9d4c8, { seiten: 40, stoff: 'beton' }); b.zylinder(0, y + 0.11, 14.4, 0.42, 0.52, 0.66, 0xe6e2d8, { seiten: 32, kollision: true, moebel: false, stoff: 'beton' });
   // Bank, Liegestühle, Lichterkette
-  merke('lichterkette', 5.4, y, 13.1, 1.8); merke('graeser', -3.4, y, 17, 0.8); merke('graeser', 3.6, y, 17, 0.8); merke('oberlicht', -OX, y, 24, 1.1); merke('oberlicht', OX, y, 21, 1.1);
+  merke('lichterkette', 5.4, y, 13.1, 1.8); merke('graeser', -2.2, y, 17, 0.8); merke('graeser', 2.2, y, 17, 0.8); merke('oberlicht', -OX, y, 24, 1.1); merke('oberlicht', OX, y, 21, 1.1);
   bank(b, -3.6, y, 13.0, 2.2, 0.42, 0xa87848); for (const s of [-0.9, 0.9]) b.box(-3.6 + s, y, 13.0, 0.06, 0.42, 0.38, 0x3b4147, deko);
   if (!winter) for (const [x, c] of [[-5.1, 0xe0633c], [-4.2, 0x2f8f9a]] as number[][]) liegestuhl(b, x, y, 15.7, c);
   for (const [ax, bx] of [[-5.7, 5.7]]) for (let i = 0; i <= 24; i++) { const t = i / 24, px = ax + (bx - ax) * t, py = y + 2.95 - Math.sin(t * Math.PI) * 0.42; b.kugel(px, py, 12.95, 0.045, [0xfff0b0, 0xffd9a0][i % 2], { ...deko, art: 'leucht' }); if (i) { const u = (i - 1) / 24; b.stab([ax + (bx - ax) * u, y + 3.0 - Math.sin(u * Math.PI) * 0.42, 12.95], [px, py + 0.05, 12.95], 0.012, 0x2a2d31, { ...deko, schatten: false }); } }

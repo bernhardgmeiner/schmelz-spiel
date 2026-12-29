@@ -29,33 +29,36 @@ export const NETZ: Record<string, P3> = {
     betreuungN: [18, 8.1], betreuung: [17, 11.2], betreuungT: [14.9, 16],
     ringNW: [-10.8, 10.4], ringN: [0, 10.4], ringNO: [10.6, 10.4], ringO1: [10.6, 16], ringO2: [10.6, 24], ringO3: [11.6, 30.4], ringSO: [10.6, 33.2],
     ringW1: [-10.8, 16], ringW2: [-10.6, 24], ringW3: [-11.6, 30.4], ringSW: [-10.6, 33.2], treppeOu: [11.1, 30.42], treppeWu: [-11.1, 30.42], ringS: [0, 34.2], lift0: [PUNKTE.lift[0][0], PUNKTE.lift[0][2]],
-    grubeRW: [-7.8, 22], grubeRO: [7.8, 22],
+    grubeRW: [-8.3, 21.3], grubeRO: [8.3, 21.3],
     klasse: [14.6, 30], klasseS: [14.7, 32.6], klasseM: [17.4, 32.6], klasseN: [17.4, 25.2],
     gangW: [-6.8, 38.5], gang: [0, 38.5], gangO: [6.8, 38.5], gangWW: [-12.6, 38.6], gangOO: [12.6, 38.6], tor2v: [-16.4, 41.7], tor3v: [16.4, 41.7], tor2i: [-22.6, 44.8], tor3i: [22.6, 44.8],
     schleuseN: [0, 42.6], schleuse: [0, 55.6], traktN: [0, 59], trakt: [0, 71.7], garderobe: [0, 75.4], traktS: [0, 81.4],
     durchW: [-6.4, 71.7], durchO: [6.4, 71.7], halleW: [-11.6, 71.7], halleO: [11.6, 71.7], halleWm: [-18.35, 74.6], halleOm: [15, 74.6], garderobeW: [-4.4, 75.4], garderobeO: [4.4, 75.4],
   }),
   // Unten in den Sitzstufen
-  ...auf(GRUBE, { grubeW: [-3.6, 22], grubeO: [3.6, 22], grubeS: [0, 25] }),
+  ...auf(GRUBE, { grubeW: [-3.6, 21.3], grubeO: [3.6, 21.3], grubeS: [0, 25] }),
   // 1. Stock. Verteiler: n = Norden, s = Süden, o = Osten, w = Westen; m = Mitte, t = Durchgang vom Rundgang
   ...auf(GALERIE, {
     lift1: [PUNKTE.lift[1][0], PUNKTE.lift[1][2]], galS: [0, 34.2], galSO: [11.4, 34], galSW: [-11.8, 34], galO2: [11.4, 24.6], galW2: [-11.8, 24.6], galO1: [11.4, 16], galW1: [-12.2, 16],
-    galNO: [11, 10.9], galNW: [-11.8, 10.9], galN: [0, 11], treppeOo: [2.6, 30.42], treppeWo: [-2.6, 30.42], treppeOs: [2.6, 32.6], treppeWs: [-2.6, 32.6], uO1: [9.6, 24.54], uW1: [-9.6, 24.54],
+    galNO: [11, 10.9], galNW: [-11.8, 10.9], galN: [0, 11], treppeOo: [2.6, 30.42], treppeWo: [-2.6, 30.42], treppeOs: [2.6, 32.6], treppeWs: [-2.6, 32.6],
     no1t: [13.1, 9.4], no1m: [16.2, 4.8], no1n: [18.2, -1], no1o: [22.9, 3.65], nw1t: [-13.1, 9.4], nw1m: [-16.2, 4.8], nw1n: [-18.2, -1], nw1o: [-22.9, 3.65],
     so1t: [13, 35.7], so1m: [16.2, 39.1], so1n: [18.2, 44.9], so1o: [22.9, 40.25], sw1t: [-13, 35.7], sw1m: [-16.2, 39.1], sw1n: [-18.2, 44.9], sw1o: [-22.9, 40.25],
     kanzleiT: [17.15, 8.4], sekretariat: [17.15, 11], sekretariatS: [17.15, 16.6], direktion: [17.15, 19.5],
   }),
-  // U-Stiegen: Podeste zwischen den Läufen
-  uO2: [6.8, 5.17, 24.54], uO3: [6.8, 7.43, 19.5], uW2: [-6.8, 5.17, 24.54], uW3: [-6.8, 7.43, 19.5],
+  // Doppelstiegen an den Längsseiten: f = Fuß der schmalen Läufe, b = Balkon, k = Kopf des breiten Laufs; n = Norden, s = Süden, m = Mitte (neben der Stange)
+  ...Object.fromEntries([['O', 1], ['W', -1]].flatMap(([h, s]) => [BODEN, GALERIE].flatMap((y, i): [string, P3][] => {
+    const x = (a: number) => a * (s as number), nr = `${h}${i}`, b = y + (4 * 11) / 23;
+    return [[`fn${nr}`, [x(9.7), y, 19.82]], [`fs${nr}`, [x(9.7), y, 24.22]], [`bn${nr}`, [x(5.1), b, 19.82]], [`bs${nr}`, [x(5.1), b, 24.22]], [`bm${nr}`, [x(5.1), b, 22.7]], [`km${nr}`, [x(9.7), y + 4, 22.7]]];
+  }))),
   // 2. Stock und Dachgarten
   ...auf(OG2, {
-    lift2: [PUNKTE.lift[2][0], PUNKTE.lift[2][2]], og2S: [0, 32.9], og2SO: [11.4, 32.9], og2SW: [-11.8, 32.9], og2O: [11.4, 16], og2O2: [11.4, 24.6], og2NO: [11.4, 11], og2N: [0, 11], og2NW: [-11.4, 11], og2W: [-12.3, 24], og2W1: [-12.3, 30], og2T: [-11.8, 16], uO4: [9.6, 19.5], uW4: [-9.6, 19.5],
+    lift2: [PUNKTE.lift[2][0], PUNKTE.lift[2][2]], og2S: [0, 32.9], og2SO: [11.4, 32.9], og2SW: [-11.8, 32.9], og2O: [11.4, 16], og2O2: [11.4, 24.6], og2NO: [11.4, 11], og2N: [0, 11], og2NW: [-11.4, 11], og2W: [-12.3, 24], og2W1: [-12.3, 30], og2T: [-11.8, 16],
     raumO: [14.6, 16], raumW: [-14.7, 30], dachtuerW: [-6.3, 32.9], dachtuerO: [6.3, 32.9],
     no2t: [13.1, 9.4], no2m: [16.2, 4.8], no2n: [18.2, -1], no2o: [22.9, 3.65], nw2t: [-13.1, 9.4], nw2m: [-16.2, 4.8], nw2n: [-18.2, -1], nw2o: [-22.9, 3.65],
     so2t: [13, 35.7], so2m: [16.2, 39.1], so2n: [18.2, 44.9], so2o: [22.9, 40.25], sw2t: [-13, 35.7], sw2m: [-16.2, 39.1], sw2n: [-18.2, 44.9], sw2o: [-22.9, 40.25],
-    laborN: [-14.8, 12.3], laborNW: [-18, 12.1], musikM: inMusik(-17.6, 30.6), musikS: inMusik(-18, 32),
+    laborN: [-14.8, 12.3], laborNW: [-18, 12.1], musikM: inMusik(-16.85, 27.4), musikS: inMusik(-16.85, 32.3),
   }),
-  ...auf(DACH_Y, { dachSW: [-6.3, 30], dachSO: [6.3, 30], dachW1: [-4.9, 27], dachW2: [-4.9, 17.2], dachO1: [4.9, 27], dachO2: [4.9, 17.2], dachW: [-7, 15.2], dachO: [7, 15.2], dachN: [-1.7, 15.6], dachNO: [1.9, 15.6] }),
+  ...auf(DACH_Y, { dachSW: [-6.3, 30], dachSO: [6.3, 30], dachW1: [-3.56, 27.3], dachW2: [-3.56, 17.4], dachW3: [-6.2, 17.4], dachO1: [3.56, 27.3], dachO2: [3.56, 17.4], dachO3: [6.2, 17.4], dachW: [-7, 15.2], dachO: [7, 15.2], dachN: [-1.7, 15.6], dachNO: [1.9, 15.6] }),
 };
 
 /** Räume mit Tür aus dem Raumplan: je ein Punkt vor der Tür (…V) und einer dahinter (…I) */
@@ -88,7 +91,7 @@ foyerW ringNW ringN ringNO foyerO
 ringNO ringO1 ringO2 ringO3 ringSO ringS ringSW ringW3 ringW2 ringW1 ringNW
 ringS lift0, ringO3 treppeOu, ringW3 treppeWu
 ringO3 klasse klasseS klasseM klasseN
-ringO2 grubeRO grubeO grubeW grubeRW ringW2, grubeO grubeS grubeW
+ringO2 grubeRO grubeO grubeW grubeRW ringW2, ringO2 fnO0, ringO2 fsO0, ringW2 fnW0, ringW2 fsW0, grubeO grubeS grubeW
 ringSW gangW gang gangO ringSO, gangW ringS gangO, ringS gang
 gangW gangWW tor2v tor2i, gangO gangOO tor3v tor3i
 gang schleuseN schleuse traktN trakt garderobe traktS gartenN
@@ -96,22 +99,22 @@ trakt durchW halleW halleWm, trakt durchO halleO halleOm, garderobe garderobeW, 
 gartenN gartenM gartenS gartenSW gartenSO gartenS
 gartenM gartenW, gartenM gartenO, gartenN gartenW, gartenN gartenO
 lift1 galS galSO galO2 galO1 galNO galN galNW galW1 galW2 galSW galS
-galO2 uO1, galW2 uW1, treppeOo treppeOs galS, treppeWo treppeWs galS
+galO2 fnO1, galO2 fsO1, galO2 kmO0, galW2 fnW1, galW2 fsW1, galW2 kmW0, treppeOo treppeOs galS, treppeWo treppeWs galS
 galNO no1t no1m no1n, no1m no1o, galNW nw1t nw1m nw1n, nw1m nw1o, galSO so1t so1m so1n, so1m so1o, galSW sw1t sw1m sw1n, sw1m sw1o
 no1m kanzleiT sekretariat sekretariatS direktion
 lift2 og2S dachtuerO og2SO og2O2 og2O og2NO og2N og2NW og2T og2W, og2S dachtuerW og2SW og2W1 og2W
-og2O uO4, og2T uW4
+og2O2 kmO1, og2W kmW1
 og2NO no2t no2m no2n, no2m no2o, og2NW nw2t nw2m nw2n, nw2m nw2o, og2SO so2t so2m so2n, so2m so2o, og2SW sw2t sw2m sw2n, sw2m sw2o
 og2O raumO, og2W1 raumW, laborI laborN laborNW, musikI musikM musikS
-dachtuerW dachSW dachW1 dachW2 dachW dachN dachNO dachO dachO2 dachO1 dachSO dachtuerO
+dachtuerW dachSW dachW1 dachW2 dachW3 dachW dachN dachNO dachO dachO3 dachO2 dachO1 dachSO dachtuerO
 `;
 /** Wege zwischen den Stockwerken: Art und Länge, wie sie der Wegweiser rechnet */
 const HINAUF: [string, string, 'lift' | 'treppe', number][] = [
   ['lift0', 'lift1', 'lift', 12], ['lift1', 'lift2', 'lift', 12], ['lift0', 'lift2', 'lift', 14],
-  ['treppeOu', 'treppeOo', 'treppe', 12], ['treppeWu', 'treppeWo', 'treppe', 12], ...['O', 'W'].flatMap((s) => [1, 2, 3].map((i): [string, string, 'treppe', number] => [`u${s}${i}`, `u${s}${i + 1}`, 'treppe', i === 2 ? 5 : 3])),
+  ['treppeOu', 'treppeOo', 'treppe', 12], ['treppeWu', 'treppeWo', 'treppe', 12], ...['O0', 'O1', 'W0', 'W1'].flatMap((n): [string, string, 'treppe', number][] => [[`fn${n}`, `bn${n}`, 'treppe', 5], [`fs${n}`, `bs${n}`, 'treppe', 5], [`bn${n}`, `bm${n}`, 'treppe', 3], [`bs${n}`, `bm${n}`, 'treppe', 1.6], [`bm${n}`, `km${n}`, 'treppe', 5]]),
 ];
 /** Podeste mitten auf der Stiege: Dorthin zeigt der Wegweiser nur, wenn man schon auf der Stiege steht */
-const AUF_STIEGE = /^u[OW][23]$/;
+const AUF_STIEGE = /^b[nsm][OW][01]$/;
 export interface Kante { a: string; b: string; art: '' | 'lift' | 'treppe'; lang: number }
 export const KANTEN: Kante[] = [];
 for (const kette of (KETTEN.trim() + tuerKetten).split(/\n|,/)) {
@@ -139,6 +142,8 @@ export interface Wegstueck {
 }
 
 const ort = ([x, y, z]: P3): Ort => ({ x, y, z });
+/** Auf einem Balkon der Doppelstiege, mitten zwischen zwei Stockwerken? Von dort führt kein gerader Weg zu einem Ziel, auch wenn man es unten in der Grube sieht. */
+const zwischen = (y: number) => { const h = y - BODEN - 4 * Math.floor((y - BODEN) / 4); return y > BODEN && h > 0.9 && h < 3.3; };
 const weit = (a: Ort, b: Ort) => Math.hypot(a.x - b.x, a.z - b.z);
 
 export class Wegsuche {
@@ -171,10 +176,10 @@ export class Wegsuche {
     const kenn = z.map((v) => v.toFixed(1)).join();
     if (kenn !== this.ziel) { this.ziel = kenn; this.rechne(z); }
     const stock = stockwerk(pos.y), direkt = weit(pos, ort(z));
-    if (stock === stockwerk(z[1]) && (direkt < 1.5 || (direkt < 40 && this.frei(pos, ort(z), true)))) return (this.zuletzt = { ort: z, amZiel: true, lang: direkt, art: '' });
+    if (stock === stockwerk(z[1]) && !zwischen(pos.y) && (direkt < 1.5 || (direkt < 40 && this.frei(pos, ort(z), true)))) return (this.zuletzt = { ort: z, amZiel: true, lang: direkt, art: '' });
     // Am letzten Punkt vorbei: Von hier zeigt der Pfeil auf das Ziel selbst, sonst spränge er zurück zur Tür
     const v = this.davor;
-    if (v && stock === stockwerk(z[1]) && v.lang < 12 && direkt < v.lang + 0.9 && weit(pos, v.o) < v.lang + 1 && (this.zuletzt?.amZiel || this.frei(pos, v.o, true))) return (this.zuletzt = { ort: z, amZiel: true, lang: direkt, art: '' });
+    if (v && !zwischen(pos.y) && stock === stockwerk(z[1]) && v.lang < 12 && direkt < v.lang + 0.9 && weit(pos, v.o) < v.lang + 1 && (this.zuletzt?.amZiel || this.frei(pos, v.o, true))) return (this.zuletzt = { ort: z, amZiel: true, lang: direkt, art: '' });
     // Auf der Treppe: hinauf oder hinunter, je nachdem, wo der kürzere Weg weitergeht
     for (const [a, b, art] of HINAUF) {
       if (art !== 'treppe') continue;

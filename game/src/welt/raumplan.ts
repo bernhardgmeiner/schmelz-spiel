@@ -63,7 +63,7 @@ export const RAUMPLAN: Raum[] = [
   seite('klasse3', 'R 55|KLASSE', 2, 'eigen', -1, 24, 36.5, 30, true), seite('klasse2', 'R 66|KLASSE', 2, 'eigen', 1, 10, 22.5, 16, true),
   seite('r46', 'R 46|KLASSE', 2, 'klasse', 1, 27.9, 35.4, 32.2),
   imQuer('r48', 'R 48|KLASSE', 2, 'klasse', 1, true), inArm('r49', 'R 49|KLASSE', 2, 'klasse', 1, true),
-  streifen('r50', 'R 50|KLASSE', 2, 'klein', 6.38, 12.02, true, 7.2), streifen('musik', 'MUSIKSAAL', 2, 'eigen', -12.02, 6.22, true, 0),
+  streifen('r50', 'R 50|KLASSE', 2, 'klein', 6.38, 12.02, true, 7.2), streifen('musik', 'MUSIKSAAL', 2, 'eigen', -12.02, 6.22, true, -3.3),
   imQuer('r56', 'R 56|KLASSE', 2, 'klasse', -1, true), inArm('r57', 'R 57|KLASSE', 2, 'klasse', -1, true),
 ];
 export const RAUM = new Map(RAUMPLAN.map((r) => [r.id, r]));

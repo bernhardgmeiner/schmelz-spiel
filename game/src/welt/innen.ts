@@ -4,14 +4,15 @@
 // Raumaufteilung, Stiegen und Lift nach der Blaupause, die Bernhard ausgefüllt hat (raumplan.ts).
 
 import * as THREE from 'three';
-import { Bauer, bildflaeche, pseudoZufall, schild, SCHRIFT, type BauOpt } from './bauer';
+import { Bauer, bildflaeche, bildSpaeter, pseudoZufall, schild, SCHRIFT, type BauOpt } from './bauer';
 import { spind, wuzzler } from './geraete';
 import { ARBEITEN, garderobe, korktafel, loescher, papierkorb, stapel, streuzettel, UNTERRICHT, zettel, ZETTEL } from './bewohnt';
 import { baueEingang } from './eingang';
 import { baueErdgeschoss, essplatz, rauten } from './erdgeschoss';
 import { boden } from './flucht';
 import { ATRIUM, BODEN, GALERIE, GRUBE, HAUS_O, LIFT, LOCH, OG2, RH, STIEGE_O, STIEGE_U, STUFE, type P2 } from './masse';
-import { lift, stiegenOben, stiegenUnten } from './stiegen';
+import { bruestung, lift, stiegenOben, stiegenUnten, WEISSBETON } from './stiegen';
+import { mobile } from './mobile';
 import { baueStockwerke, tuerLoecher } from './stockwerke';
 import { bank, deko, F, LAMPE, licht, lautsprecher, nummernschild, pflanze, rasterleuchte, sofa, stuhl, tisch, tuerblatt, tuerZu, uhr, vorhangLos, wand, type Haenge } from './moebel';
 import { baueRaeume } from './raeume';
@@ -58,15 +59,6 @@ function streue(b: Bauer, y: number, saat: number, felder: [number, number, numb
   }
 }
 
-/** Brüstung aus Sichtbeton mit Holzhandlauf auf kurzen dunklen Stützen */
-export function bruestung(b: Bauer, laengs: 'x' | 'z', fest: number, a: number, e: number, y: number, unter = 0.42) {
-  const X = laengs === 'x', m = (a + e) / 2, l = e - a, q = (p: number, yy: number, lx: number, h: number, t: number, f: number, o: BauOpt) => b.box(X ? p : fest, yy, X ? fest : p, X ? lx : t, h, X ? t : lx, f, o);
-  q(m, y - unter, l, unter + 0.82, 0.18, F.BETON, { ...deko, stoff: 'beton' });
-  for (let p = a + 0.35; p < e; p += 1.35) q(p, y + 0.82, 0.05, 0.12, 0.05, F.SCHWARZ, deko);
-  q(m, y + 0.93, l + 0.02, 0.1, 0.17, F.HOLZ, { ...deko, stoff: 'holz', rund: 0.03 });
-  b.absturz(X ? [a, y, fest] : [fest, y, a], X ? [e, y, fest] : [fest, y, e]);
-}
-
 function strahler(b: Bauer, x: number, y: number, z: number, d: number) {
   merke('strahler', x, y - 1, z, 0, d);
   b.zylinder(x, y, z, 0.09, 0.11, 0.26, 0x1c1d20, { ...deko, kippX: 0.9, drehung: d, seiten: 14 });
@@ -80,19 +72,20 @@ function notausgang(b: Bauer, haenge: Haenge, x: number, y: number, z: number, d
 }
 
 // ---------- Atrium, Erdgeschoß ----------
+const ROST = 0x9a4f2c, GRUBENBLAU = 0x6c8fc6, POLSTER = 0x5b769c;
 const GRUND = { x: 5.5, z0: 14, z1: 28 }; // blaue Fläche unten
 const TIEFE = 0.9; // Auftritt der Sitzstufen
 
 function atrium(b: Bauer, haenge: Haenge) {
-  const mz = (z0 + z1) / 2, r = pseudoZufall(5);
+  const mz = (z0 + z1) / 2;
   // Grube mit Sitzstufen aus hellem Linoleum
-  b.box(0, GRUBE - 0.3, mz, x1 - x0, 0.3, z1 - z0, 0x2c5f9e, { stoff: 'lino' });
-  streue(b, GRUBE, 21, [[-GRUND.x, GRUND.z0, GRUND.x, 19.2], [-GRUND.x, 22.8, GRUND.x, GRUND.z1]], 0.5, 0xe0d3b0);
+  b.box(0, GRUBE - 0.3, mz, x1 - x0, 0.3, z1 - z0, GRUBENBLAU, { stoff: 'lino' });
+  streue(b, GRUBE, 21, [[-3.4, 14.2, 3.4, 16.2], [-GRUND.x + 0.4, 16.4, GRUND.x - 0.4, 25.4], [-3.4, 25.8, 3.4, 27.8]], 0.62, 0xe3cf9a);
   rauten(b, BODEN, 23, [[-13.4, 9.2, 13.4, 9.9], [-13.4, 10.4, -9.9, 36.6], [9.9, 10.4, 13.4, 36.6], [-9, 33.2, 9, 36.6]], 0.3, 0x3f658c);
   for (let k = 1; k <= 4; k++) {
     const oben = k === 4, h = STUFE * k, y = GRUBE, i = (k - 1) * TIEFE, a = k * TIEFE;
     const ix = GRUND.x + i, ax = oben ? x1 : GRUND.x + a, i0 = GRUND.z0 - i, i1 = GRUND.z1 + i, a0 = oben ? z0 : GRUND.z0 - a, a1 = oben ? z1 : GRUND.z1 + a;
-    const f = oben ? 0xd2b78e : k === 2 ? 0xdcbb8e : F.STUFE, o: BauOpt = { stoff: 'lino' };
+    const f = oben ? 0xd0a873 : k === 2 ? 0xdcb27c : 0xd8ae78, o: BauOpt = { stoff: 'lino' };
     b.box(0, y, (a0 + i0) / 2, 2 * ax, h, i0 - a0, f, o); b.box(0, y, (i1 + a1) / 2, 2 * ax, h, a1 - i1, f, o);
     for (const s of [-1, 1]) b.box((s * (ax + ix)) / 2, y, (i0 + i1) / 2, ax - ix, h, i1 - i0, f, o);
     // Abgeschrägte Ecken wie im Grundriss: ein Dreieck je Ecke, von Stufe zu Stufe größer, damit der Auftritt gleich breit bleibt
@@ -101,20 +94,30 @@ function atrium(b: Bauer, haenge: Haenge) {
     // Stirnseiten und Kantenprofil
     for (const [z, d] of [[i0, 1], [i1, -1]]) { b.box(0, y + h - STUFE, z + d * 0.006, 2 * (ix - c), STUFE - 0.03, 0.012, 0xd9b98c, { ...deko, stoff: 'lino' }); b.box(0, y + h - 0.03, z + d * 0.01, 2 * (ix - c), 0.034, 0.03, 0x9d8a6c, deko); }
     for (const s of [-1, 1]) { b.box(s * (ix - 0.006), y + h - STUFE, (i0 + i1) / 2, 0.012, STUFE - 0.03, i1 - i0 - 2 * c, 0xd9b98c, { ...deko, stoff: 'lino' }); b.box(s * (ix - 0.01), y + h - 0.03, (i0 + i1) / 2, 0.03, 0.034, i1 - i0 - 2 * c, 0x9d8a6c, deko); }
-    // Unregelmäßige Podeste und blaue Trittpolster
+    // Lüftungsgitter in den Stirnseiten, davor lose blaue Sitzblöcke von halber Stufenhöhe, rautenförmige Einlagen auf den Auftritten
+    const fuss = y + h - STUFE, gitter = (x: number, z: number, d: number) => {
+      const X = d === 0, q = (u: number, yy: number, l: number, hh: number, t: number, f: number) => b.box(X ? x + u : x, fuss + yy, X ? z : z + u, X ? l : t, hh, X ? t : l, f, deko);
+      q(0, 0.09, 0.86, 0.17, 0.05, 0xaab3b8); q(0, 0.107, 0.81, 0.136, 0.058, 0x3a4147); for (let n = 0; n < 5; n++) q(0, 0.116 + n * 0.026, 0.8, 0.011, 0.066, 0x9aa5ab); q(0, 0.107, 0.02, 0.136, 0.07, 0xaab3b8);
+    };
+    const block = (x: number, z: number, bx: number, bz: number) => b.box(x, fuss, z, bx, STUFE / 2, bz, POLSTER, { stoff: 'lino', rund: 0.012 });
+    for (const s of [-1, 1]) {
+      const flach = ix - c; // halbe Länge des geraden Stücks vorne und hinten
+      gitter(s * 1.78, i1, 0); if (k !== 2) block(s * (flach - 0.62 - (k % 2) * 0.12), i1 - 0.21, 1.05, 0.42);
+      if (k !== 2) { gitter(s * (0.6 + k * 0.32), i0, 0); block(s * (flach - 0.6), i0 + 0.21, 1.05, 0.42); }
+      if (k > 2) block(s * (ix - 0.21), 17.55 + (k - 3) * 0.5, 0.42, 1.05);
+    }
     if (oben) continue;
-    for (const s of [-1, 1]) for (let z = i0 + c + 0.5 + r() * 1.2; z < i1 - c - 0.4; z += 2.6 + r() * 2.6) if (r() < 0.8) b.box(s * (ix + 0.42), y + h, z, 0.5, 0.05, 0.5 + r() * 0.5, r() < 0.75 ? 0x3c6590 : F.CREME, { ...deko, stoff: 'gewebe', rund: 0.02 });
-    for (const [z, d] of [[i0, -1], [i1, 1]]) for (let x = -ix + c + 0.4 + r() * 1.2; x < ix - c - 0.4; x += 2.4 + r() * 2.6) if (r() < 0.8) b.box(x, y + h, z + d * 0.42, 0.5 + r() * 0.5, 0.05, 0.5, r() < 0.75 ? 0x3c6590 : F.CREME, { ...deko, stoff: 'gewebe', rund: 0.02 });
+    for (const s of [-1, 1]) for (const [x, z] of [[s * (1.6 + k * 0.55), i1 + 0.45], [s * (2.6 - k * 0.5), i0 - 0.45], [s * (ix + 0.45), 25.5 + k * 0.2]]) if ((k + (x > 0 ? 1 : 0)) % 2) b.box(x, y + h - 0.0025, z, 0.44, 0.004, 0.44, 0x3f6288, { ...deko, drehung: Math.PI / 4, stoff: 'lino' });
   }
-  // Kleine Bühne für das Blitzquiz
-  b.zylinder(0, GRUBE, 21, 1.55, 1.6, 0.12, F.ERLE, { seiten: 40, stoff: 'parkett' });
+  // Blaues Band an der vordersten Stufe der Längsseiten
+  for (const s of [-1, 1]) { const l = GRUND.z1 - GRUND.z0 - 4.8; b.box(s * (GRUND.x - 0.012), GRUBE, mz - 2, 0.03, STUFE + 0.001, l, POLSTER, { ...deko, stoff: 'lino' }); b.box(s * (GRUND.x + 0.13), GRUBE + STUFE - 0.02, mz - 2, 0.29, 0.026, l, POLSTER, { ...deko, stoff: 'lino' }); }
 
   // Außenwände mit Durchgängen
   const EGH = RH + 0.38;
   wand(b, 'z', x1 + 0.15, z0, z1 + 0.3, BODEN, EGH, 0.3, F.WEISS, [[16, 2, 2.4], [30, 2, 2.4]], F.SOCKEL); wand(b, 'z', x0 - 0.15, z0, z1 + 0.3, BODEN, EGH, 0.3, F.WEISS, tuerLoecher('atrium', 'z', x0 - 0.15), F.SOCKEL);
   // Zum Südgang hin offen: nur ein Unterzug auf schlanken Säulen
   b.box(0, 0, z1 + 0.15, x1 - x0, BODEN, 0.3, F.STUFE, { stoff: 'lino' }); b.box(0, BODEN + RH - 0.28, z1 + 0.15, x1 - x0, 0.66, 0.34, F.WEISS, { stoff: 'putz' });
-  for (const x of [-9.3, -4.4, 4.4, 9.3]) b.box(x, BODEN, z1 + 0.15, 0.4, RH - 0.27, 0.4, F.BETON, { stoff: 'beton', rund: 0.02 });
+  for (const x of [-9.3, -4.4, 4.4, 9.3]) b.box(x, BODEN, z1 + 0.15, 0.4, RH - 0.27, 0.4, WEISSBETON, { stoff: 'putz', rund: 0.02 });
   for (const z of [16, 30]) { b.box(x1 + 0.15, 0, z, 0.3, BODEN, 2, 0x6d7277, { stoff: 'lino' }); b.box(x0 - 0.15, 0, z, 0.3, BODEN, 1.3, 0x6d7277, { stoff: 'lino' }); }
   // Offene gelbe Türblätter und Raumschilder
   for (const z of [16, 30]) for (const k of [-1, 1]) tuerblatt(b, x1 + 0.3, BODEN, z + k * 0.94, k > 0 ? -1.25 : 1.25, 0.92);
@@ -126,19 +129,21 @@ function atrium(b: Bauer, haenge: Haenge) {
   tuerZu(b, haenge, x1, BODEN, 20.6, -Math.PI / 2, 0x9da2a5, 'WC|Mädchen'); tuerZu(b, haenge, x1, BODEN, 23.6, -Math.PI / 2, 0x9da2a5, 'WC|Burschen'); tuerZu(b, haenge, x0, BODEN, 23.25, Math.PI / 2, 0x9da2a5, 'WC');
 
   // Mächtige weiße Betonsäulen, durch beide Geschoße
-  for (const s of [-1, 1]) for (const z of [12.3, 23.45, 31.75]) {
-    b.box(s * 9.3, BODEN, z, 0.62, 7.6, 0.62, F.BETON, { stoff: 'beton', rund: 0.02 });
+  for (const s of [-1, 1]) for (const z of [12.3, 18.3, 25.74, 31.75]) {
+    b.box(s * 9.3, BODEN, z, 0.6, 7.6, 0.6, WEISSBETON, { stoff: 'putz', rund: 0.02 });
     if (z < 30) strahler(b, s * 8.85, 3.1, z, s > 0 ? Math.PI / 2 : -Math.PI / 2);
   }
-  for (const s of [-1, 1]) for (const z of [12.3, 31.75]) b.box(s * 4.4, BODEN, z, 0.62, RH, 0.62, z < 20 ? F.ROTBRAUN : F.BETON, { stoff: z < 20 ? 'glatt' : 'beton', rund: 0.02 });
+  for (const s of [-1, 1]) for (const z of [12.3, 31.75]) b.box(s * 4.4, BODEN, z, 0.62, RH, 0.62, z < 20 ? F.ROTBRAUN : WEISSBETON, { stoff: z < 20 ? 'glatt' : 'putz', rund: 0.02 });
   notausgang(b, haenge, -4.4, BODEN + 2.75, 12.64, 0); notausgang(b, haenge, 4.4, BODEN + 2.75, 31.42, Math.PI);
+  // Neben den weißen Säulen am Lift stehen rostrote, dazwischen hängen die schwarzen Vorhänge, die das Atrium bei Veranstaltungen schließen
+  for (const s of [-1, 1]) { b.box(s * 3.86, BODEN, 31.75, 0.34, RH, 0.5, ROST, { stoff: 'glatt', rund: 0.012 }); for (const [a, e] of [[s * 4.8, s * 6.1], [s * 8.9, s * 7.7]]) vorhangLos(b, haenge, 31.75, a, e, BODEN + 0.04, RH - 0.1, 0x25282b); b.box(s * 6.85, BODEN + RH - 0.1, 31.75, 4.1, 0.05, 0.08, 0x2a2c30, deko); }
   // Schwarze Bühnenvorhänge zwischen den Säulen am Eingang
   for (const s of [-1, 1]) { vorhangLos(b, haenge, 12.25, s * 4.75, s * 6.4, BODEN + 0.04, RH - 0.1, 0x2d3037); b.box(s * 5.6, BODEN + RH - 0.1, 12.25, 1.9, 0.05, 0.08, 0x2a2c30, deko); }
   uhr(b, 0, 3.42, 14.52, 0, 0.36); uhr(b, 0, 3.42, 14.45, Math.PI, 0.36);
 
   merke('stapel', -13.3, BODEN, 19.2, 0.9); merke('pinnwand', x0, BODEN, 21.6, 1.7); merke('buehne', 0, GRUBE, 21, 0.4);
   for (const z of [25.2, 27.1]) merke('stehtisch', 12.2, BODEN, z, 0.8);
-  for (const [x, z] of [[-6.42, 21.5], [6.42, 22.6], [-3, 28.92], [-1.2, 28.92], [-6.42, 24]]) merke('stufe', x, GRUBE, z, 0.8, Math.abs(x) > 6 ? (x > 0 ? Math.PI / 2 : -Math.PI / 2) : 0, 0.36);
+  for (const [x, z] of [[-6.42, 16.55], [6.42, 17.3], [-0.9, 13.08], [6.42, 18.05]]) merke('stufe', x, GRUBE, z, 0.8, Math.abs(x) > 6 ? (x > 0 ? Math.PI / 2 : -Math.PI / 2) : Math.PI, 0.36);
   if (jahreszeit() === 'winter') merke('christbaum', 12.45, BODEN, 10.3, 1.2);
   // Jausentische mit hellblauen Sesseln wie auf dem Foto vor dem Buffet
   for (const z of [13, 19.6, 22.4]) essplatz(b, 12.1, z, 1.5, Math.PI / 2, [[-0.4, 1], [0.4, 1], [-0.4, -1], [0.4, -1]]);
@@ -162,7 +167,34 @@ function atrium(b: Bauer, haenge: Haenge) {
   stiegenUnten(b);
 
   lift(b);
+  mobile(b);
+
+  // An den Balkonen: links ein Spruchband, rechts bemalte Kartonformen. Scheinwerfer an den Säulen, grüne Fluchtschilder
+  const yb = BODEN + (11 * 4) / 23 + 0.2, px = STIEGE_O.xp - 0.192;
+  haenge(spruchband(6.3, 1.06), -px, yb, STIEGE_O.zm - 0.3, Math.PI / 2);
+  for (const [z, hb, h, d, f, g] of [[24.2, 0.42, 0.72, 0.3, 0x3553a4, 0xc23a34], [23.2, 0.24, 0.86, 0.1, 0x1f1d22, 0xd86a2a], [22.75, 0.17, 0.52, -0.25, 0x5b3f8f, 0x7a5cb0], [22.3, 0.28, 0.44, -0.12, 0xb82f36, 0xe8e4dc]] as number[][]) {
+    const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), d), teil = (x: number, u: number, bh: number, bt: number, t: number, c: number) => b.form(new THREE.BoxGeometry(t, bh, bt), new THREE.Matrix4().compose(new THREE.Vector3(0, u, 0).applyQuaternion(q).add(new THREE.Vector3(px - x, yb, z)), q, new THREE.Vector3(1, 1, 1)), c, deko);
+    teil(0.05, 0, h, hb, 0.09, f); teil(0.1, h * 0.12, h * 0.34, hb * 0.98, 0.012, g);
+  }
+  for (const s of [-1, 1]) for (const k of [-1, 1]) {
+    const x = s * 5.62, z = STIEGE_O.zm + k * 3.28; b.box(s * 5.6, 4.35, z, 0.05, 1.25, 0.05, 0x1c1d20, deko);
+    for (const [y, an] of [[5.25, false], [4.85, k > 0], [4.45, false]] as [number, boolean][]) scheinwerfer(b, x - s * 0.2, y, z, s > 0 ? Math.PI / 2 : -Math.PI / 2, an);
+    if (k > 0) notausgang(b, haenge, s * 5.8, 4.75, z - 0.21, Math.PI);
+  }
 }
+/** Bühnenscheinwerfer mit Torblenden, schaut waagrecht zur Grube und leicht nach unten; n = Seite, auf der die Säule steht */
+function scheinwerfer(b: Bauer, x: number, y: number, z: number, n: number, an: boolean) {
+  const r = -Math.sign(Math.sin(n)), S = 0x1d1e21;
+  b.box(x, y - 0.11, z, 0.26, 0.22, 0.2, S, { ...deko, rund: 0.02 }); b.zylinder(x + r * 0.15, y - 0.03, z, 0.085, 0.085, 0.06, an ? 0xffd9a0 : 0x3a3c40, { ...(an ? licht : deko), kippZ: Math.PI / 2, seiten: 18 });
+  for (const s of [-1, 1]) { b.stab([x + r * 0.13, y + s * 0.1, z], [x + r * 0.29, y + s * 0.17, z], 0.012, S, { ...deko, breite: 0.2 }); b.box(x + r * 0.2, y - 0.09, z + s * 0.12, 0.15, 0.18, 0.012, S, deko); }
+  b.stab([x, y, z], [x - r * 0.2, y + 0.06, z], 0.035, S, { ...deko, seiten: 6 });
+}
+/** Spruchband wie auf den Fotos. Dort stehen echte Namen, hier stehen die Unterrichtsfächer. */
+const spruchband = (br: number, h: number) => bildSpaeter(br, h, (g, w, hh) => {
+  g.fillStyle = '#f4f3f0'; g.fillRect(0, 0, w, hh); const F = ['DEUTSCH', 'ENGLISCH', 'FRANZÖSISCH', 'LATEIN', 'SPANISCH', 'MATHEMATIK', 'PHYSIK', 'CHEMIE', 'BIOLOGIE', 'INFORMATIK', 'GEOGRAPHIE', 'GESCHICHTE', 'MUSIK', 'KUNST', 'WERKEN', 'BEWEGUNG', 'SPORT', 'ETHIK', 'RELIGION', 'PHILOSOPHIE', 'PSYCHOLOGIE'];
+  const gr = hh * 0.088; g.fillStyle = '#4a4e63'; g.textBaseline = 'middle'; let i = 0;
+  for (let z = 0; z < 7; z++) { let x = w * (0.03 + (z % 3) * 0.012); while (x < w * 0.9) { const t = F[(i * 8 + z * 5) % F.length]; g.font = `${i % 2 ? 400 : 800} ${gr}px ${SCHRIFT}`; g.fillText(t, x, hh * (0.13 + z * 0.123)); x += g.measureText(t).width + gr * 0.6; g.font = `800 ${gr}px ${SCHRIFT}`; g.fillText('•', x, hh * (0.13 + z * 0.123)); x += gr * 1.1; i++; } }
+}, 160, 0xf4f3f0);
 
 /** Dreieckige Stufenecke: Punkt (x, z) im Winkel, Schenkel dx und dz */
 function ecke(b: Bauer, x: number, z: number, dx: number, dz: number, y: number, h: number, farbe: number) {
@@ -190,7 +222,8 @@ function galerie(b: Bauer, haenge: Haenge) {
   for (const s of [-1, 1]) b.box(s * (x1 + 0.105), y - 0.02, (z0 + z1) / 2, 0.21, 0.02, z1 - z0, F.OCKER, { ...deko, stoff: 'lino' });
   bruestung(b, 'x', LOCH.z0, -LOCH.x, -3.3, y); bruestung(b, 'x', LOCH.z0, 3.3, LOCH.x, y); for (const s of [-1, 1]) bruestung(b, 'x', LOCH.z1, s > 0 ? STIEGE_U.xo : -LOCH.x, s > 0 ? LOCH.x : -STIEGE_U.xo, y);
   for (const s of [-1, 1]) {
-    bruestung(b, 'z', s * LOCH.x, LOCH.z0, STIEGE_O.z2, y); bruestung(b, 'z', s * LOCH.x, STIEGE_O.z3, LOCH.z1, y);
+    const rand = STIEGE_O.zs + STIEGE_O.bs / 2 + 0.16; bruestung(b, 'z', s * LOCH.x, LOCH.z0, STIEGE_O.zm - rand, y); bruestung(b, 'z', s * LOCH.x, STIEGE_O.zm + rand, LOCH.z1, y);
+    b.box(s * 4.4, y, 31.75, 0.5, 3.58, 0.5, WEISSBETON, { stoff: 'putz', rund: 0.012 }); b.box(s * 3.97, y, 31.75, 0.34, 3.58, 0.44, ROST, { stoff: 'glatt', rund: 0.012 });
   }
   // Wände zu den Räumen; an den vier Ecken bleibt der Gang zu den Verteilern offen
   const seiteZ = (s: 1 | -1) => wand(b, 'z', s * (x1 + 0.15), 9.8, 36.75, y, H, 0.3, F.WEISS, tuerLoecher('galerie', 'z', s * (x1 + 0.15)), F.SOCKEL);
@@ -198,12 +231,12 @@ function galerie(b: Bauer, haenge: Haenge) {
   for (const z of [z0 - 0.15, z1 + 0.15]) wand(b, 'x', z, -12.1, 12.1, y, H, 0.3, F.WEISS, tuerLoecher('galerie', 'x', z), F.SOCKEL);
 
   plakate(haenge);
-  merke('aussicht', -6.2, y, LOCH.z1, 1.1); merke('aussicht', 6.2, y, LOCH.z1, 1.1); merke('aussicht', LOCH.x, y, 19, 1.1);
+  merke('aussicht', -6.2, y, LOCH.z1, 1.1); merke('aussicht', 6.2, y, LOCH.z1, 1.1); merke('aussicht', LOCH.x, y, 15.6, 1.1);
   haenge(schild(['Galerie: Geschichte der Schmelz'], 3.6, 0.42, '#17324a'), 0, y + 2.75, z0 + 0.02);
   // Verglaste Regiekabine über dem Eingang
   const kx = 3.2, ka = LOCH.z0, ke = 14.4, km = (ka + ke) / 2, G = 0x8b9398;
-  b.box(0, y - 0.42, km, 2 * kx + 0.2, 0.4, ke - ka + 0.1, F.BETON, { stoff: 'beton' }); b.box(0, y, ke, 2 * kx, 0.85, 0.12, F.BETON, { stoff: 'beton' });
-  for (const s of [-1, 1]) b.box(s * kx, y, km, 0.12, 0.85, ke - ka, F.BETON, { stoff: 'beton' });
+  b.box(0, y - 0.42, km, 2 * kx + 0.2, 0.4, ke - ka + 0.1, WEISSBETON, { stoff: 'putz' }); b.box(0, y, ke, 2 * kx, 0.85, 0.12, WEISSBETON, { stoff: 'putz' });
+  for (const s of [-1, 1]) b.box(s * kx, y, km, 0.12, 0.85, ke - ka, WEISSBETON, { stoff: 'putz' });
   b.box(0, y + 2.6, km, 2 * kx + 0.2, 0.14, ke - ka + 0.2, G, deko); b.box(0, y, ka, 2 * kx, 2.6, 0.08, 0xe9e6de, { stoff: 'putz' });
   tuerZu(b, haenge, -1.8, y, ka - 0.04, Math.PI, F.GELB, 'REGIE');
   b.box(0, y + 0.85, ke, 2 * kx, 1.75, 0.02, 0xcfe8ee, { ...deko, art: 'glas' }); for (const s of [-1, 1]) b.box(s * kx, y + 0.85, km, 0.02, 1.75, ke - ka, 0xcfe8ee, { ...deko, art: 'glas' });
@@ -215,7 +248,7 @@ function galerie(b: Bauer, haenge: Haenge) {
   sofa(b, -4.6, y, 36.35, 0, 2.1, 0x3b6f9f); sofa(b, 4.6, y, 36.35, 0, 2.1, 0x7d858c); pflanze(b, 7, y, 36.3, 1.3); pflanze(b, -7, y, 36.3, 1.2); pflanze(b, 11.4, y, 9.5, 1.2);
 
   // Decke des Atriums mit großem Oberlicht, offen über den Stiegen und um den Lift
-  const ox = 3.7, a0 = 17.9, a1 = 28.35, dy = OG2 - 0.4, o: BauOpt = { ...deko, stoff: 'akustik' }, D = (ax: number, bx: number, az: number, bz: number) => b.box((ax + bx) / 2, dy, (az + bz) / 2, bx - ax, 0.3, bz - az, F.DECKE, o);
+  const ox = 2.75, a0 = 17.9, a1 = 28.35, dy = OG2 - 0.4, o: BauOpt = { ...deko, stoff: 'akustik' }, D = (ax: number, bx: number, az: number, bz: number) => b.box((ax + bx) / 2, dy, (az + bz) / 2, bx - ax, 0.3, bz - az, F.DECKE, o);
   D(-LOCH.x, LOCH.x, LOCH.z0, a0); D(-LOCH.x, LOCH.x, a1, LIFT.z0);
   for (const s of [-1, 1]) {
     const S = (a: number, e: number, za: number, ze: number) => D(Math.min(s * a, s * e), Math.max(s * a, s * e), za, ze);
@@ -224,8 +257,8 @@ function galerie(b: Bauer, haenge: Haenge) {
   }
   for (const z of [a0 - 0.05, a1 + 0.05]) b.box(0, dy + 0.3, z, 2 * ox, 1.2, 0.1, F.WEISS, { ...deko, stoff: 'putz' });
   b.box(0, dy + 1.5, (a0 + a1) / 2, 2 * ox, 0.04, a1 - a0, 0xffffff, { ...deko, art: 'fenster' });
-  for (let i = 0; i <= 6; i++) b.box(0, dy + 1.34, 18 + i * 1.708, 2 * ox, 0.16, 0.07, 0xdfe4e5, deko); for (const x of [-1.85, 0, 1.85]) b.box(x, dy + 1.38, (a0 + a1) / 2, 0.07, 0.12, a1 - a0, 0xdfe4e5, deko);
-  for (const s of [-1, 1]) { for (let z = 14; z < 31; z += 3.4) b.zylinder(s * 6.3, dy - 0.02, z, 0.13, 0.13, 0.03, LAMPE, { ...licht, seiten: 20 }); for (const z of [13.5, 27.5, 32.5]) rasterleuchte(b, s * 12.2, dy, z, 1.5, 'z'); rasterleuchte(b, s * 12.4, dy, 20, 1.5, 'z'); }
+  for (let i = 0; i <= 6; i++) b.box(0, dy + 1.34, 18 + i * 1.708, 2 * ox, 0.16, 0.07, 0xdfe4e5, deko); for (const x of [-ox / 2, 0, ox / 2]) b.box(x, dy + 1.38, (a0 + a1) / 2, 0.07, 0.12, a1 - a0, 0xdfe4e5, deko);
+  for (const s of [-1, 1]) { for (let z = 14; z < 31; z += 3.4) if (z < HAUS_O.z0 || z > HAUS_O.z1) b.zylinder(s * 6.3, dy - 0.02, z, 0.13, 0.13, 0.03, LAMPE, { ...licht, seiten: 20 }); for (const z of [13.5, 27.5, 32.5]) rasterleuchte(b, s * 12.2, dy, z, 1.5, 'z'); rasterleuchte(b, s * 12.4, dy, 20, 1.5, 'z'); }
   for (const z of [10.8, 34.2]) for (const x of [-6.5, 0, 6.5]) if (x || z < 20) rasterleuchte(b, x, dy, z, 1.5, 'x');
 }
 
@@ -246,8 +279,8 @@ function stock2(b: Bauer, haenge: Haenge) {
   platte(x0, -LOCH.x, LOCH.z0, LOCH.z1);
   // Streifen unter den Seitenwänden: An den vier Ecken geht man darüber in den Verteiler
   platte(x1, x1 + 0.2, z0, z1); platte(x0 - 0.2, x0, z0, z1);
-  // Brüstung am Stiegenloch: offen ist nur der Austritt im Norden
-  const gelaender = () => { for (const s of [-1, 1]) bruestung(b, 'z', s * (LOCH.x + 0.09), STIEGE_O.z1 + 0.1, HAUS_O.z1 + 0.02, y, 0); };
+  // Brüstung am Stiegenloch: offen ist nur der breite Lauf in der Mitte
+  const gelaender = () => { const m = STIEGE_O.bm / 2 + 0.06; for (const s of [-1, 1]) { bruestung(b, 'z', s * (LOCH.x + 0.09), HAUS_O.z0 - 0.02, STIEGE_O.zm - m, y, 0); bruestung(b, 'z', s * (LOCH.x + 0.09), STIEGE_O.zm + m, HAUS_O.z1 + 0.02, y, 0); } };
   gelaender();
   // Von unten sieht man durch die Treppenöffnung. Dafür steht ein schlichter Kopf bereit, solange der 2. Stock selbst nicht gezeichnet wird.
   b.in('innen-kopf', 'innen', () => {

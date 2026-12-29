@@ -21,7 +21,7 @@ Zum Kennenlernen: „Beispiel ansehen“ öffnet eine fertige Quest zu Wetter un
 | **Excel (.xlsx), CSV** | das erste Tabellenblatt mit Inhalt | alte Dateien (.xls) |
 | **Text** | alles | |
 
-Die Dateien bleiben in deinem Browser, nichts wird hochgeladen. Bilder aus der Datei kommen nicht mit. Bei Scans und Fotos hilft „Mit KI umwandeln“.
+Die Dateien bleiben in deinem Browser, nichts wird hochgeladen. Hochzahlen, Brüche, Datum, Uhrzeit und Prozent bleiben erhalten. Bilder aus der Datei kommen nicht mit; die Werkstatt sagt dir, wie viele fehlen, und markiert Aufgaben, die nach einem Bild fragen. Bei Scans und Fotos hilft „Mit KI umwandeln“.
 
 ## Was die Werkstatt auf einem gewöhnlichen Arbeitsblatt erkennt
 
@@ -31,7 +31,7 @@ Du musst nichts umschreiben. Die Werkstatt kommt mit vielem zurecht, was auf Arb
 - **Lösungsschlüssel am Ende**, zum Beispiel `Lösungen: 1b, 2c, 3a` oder `1. a) 6,25  b) 4,55`. Die Lösungen kommen zu den richtigen Aufgaben.
 - **Tabellen** aus Word mit einer Überschrift über jeder Spalte: Jede Spalte wird mit der ersten zu einer Aufgabe zum Zuordnen.
 - **Vokabeln** in der Form `house – Haus`.
-- **Richtig oder falsch** mit Kästchen oder mit `R / F` hinter der Aussage.
+- **Richtig oder falsch** mit Kästchen, mit `R / F` hinter der Aussage oder als Tabelle zum Ankreuzen (Aussage, richtig, falsch). Gesetzte Kreuze gelten als Lösung.
 - **Zahlen** darfst du mit Tausenderzeichen schreiben: 1.000, 1 000 oder 1.000,5. Die Werkstatt zeigt, wie sie eine Zahl wie 1.125 versteht, und du kannst das ändern.
 - Namensfelder, Seitenzahlen, Punkteangaben und Zeilenumbrüche aus PDF-Dateien stören nicht.
 

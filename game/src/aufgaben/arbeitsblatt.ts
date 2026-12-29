@@ -41,6 +41,29 @@ export function istWfKopf(s: string): boolean {
   return s.length < 100 && /^(?:sind|stimmen|are|is|decide|entscheide?|kreuze?|tick|which|welche|say|say if|sag|richtige? oder)\b.*\b(?:(?:richtig|wahr) oder falsch|true or false|right or wrong)\b.{0,20}$/i.test(s) && !LUECKE_STELLE.test(s);
 }
 
+const KREUZ = /^\[?\s?[xX✓✔☒☑■●]\s?\]?$/, LEER = /^(?:\[\s*\]|[☐□❑○◯⬜–-])?$/;
+/** Kopf einer Tabelle zum Ankreuzen: „Aussage | richtig | falsch“. Gibt die Spalten zurück. */
+function kreuzKopf(s: string): { wahr: number; falsch: number; aussage: number } | null {
+  if (!s.includes('\t')) return null;
+  const k = s.split('\t').map((x) => x.replace(/["*?:]/g, '').trim()), wahr = k.findIndex((x) => new RegExp(`^(?:${WR}|ja|yes|j|y)$`, 'i').test(x)), falsch = k.findIndex((x) => new RegExp(`^(?:${FA}|nein|no|n)$`, 'i').test(x));
+  if (wahr < 0 || falsch < 0 || k.length > 5) return null;
+  // Über der Spalte mit den Aussagen steht oft nichts, und ein leeres Feld am Rand fehlt schon
+  const aussage = k.findIndex((x, i) => i !== wahr && i !== falsch && !/^(?:nr\.?|no\.?|#|)$/i.test(x)), rand = Math.min(wahr, falsch);
+  return aussage >= 0 ? { wahr, falsch, aussage } : rand > 0 ? { wahr, falsch, aussage: rand - 1 } : { wahr: wahr + 1, falsch: falsch + 1, aussage: 0 };
+}
+/** „Aussage | x | “ wird zu „Aussage (wahr)“. null: Diese Zeile gehört nicht zur Tabelle. */
+function kreuzZeile(s: string, k: { wahr: number; falsch: number; aussage: number }): { s: string; nr: string } | null {
+  const r = s.split('\t').map((x) => x.replace(/^"(.*)"$/, '$1').trim()), nr = /^\(?(\d{1,2}|[a-h])\s?[.)]?$/i.exec(r[0] ?? '')?.[1] ?? '';
+  if (nr && k.aussage === 0 && r.length > 1) r.shift();
+  const satz = r[k.aussage] ?? '', w = r[k.wahr] ?? '', f = r[k.falsch] ?? '';
+  if (satz.length < 4 || ![w, f].every((x) => KREUZ.test(x) || LEER.test(x))) return null;
+  const u = /^\(?(\d{1,2}|[a-h])\s?[.)]\s+(\S.*)$/i.exec(satz), an = KREUZ.test(w) === KREUZ.test(f) ? '' : KREUZ.test(w) ? ' (wahr)' : ' (falsch)';
+  return { s: (u?.[2] ?? satz) + an, nr: (u?.[1] ?? nr).toLowerCase() };
+}
+
+/** Steht irgendwo im Text eine Tabelle zum Ankreuzen? */
+export const hatKreuztabelle = (z: string[]) => z.some((x, i) => { const k = kreuzKopf(x.trim()); return !!k && !!z[i + 1] && !!kreuzZeile(z[i + 1].trim(), k); });
+
 const struktur = (s: string) => /^(?:[-–•*·▪◦‣●+☐☑☒□]|\(?\d{1,3}\s?[.)]|\(?[a-h]\s?[).]\s|\[|#|`|\|)/i.test(s) || /^[^:]{1,24}:(?:\s|$)/.test(s) || FELD.test(s) || /\S\s*(?:=|→|->)\s*\S/.test(s) || s.includes('\t');
 
 /** Kopfzeilen, Seitenzahlen, Namensfelder: gehören zu keinem Arbeitsauftrag. */
@@ -61,11 +84,11 @@ function kopfzeile(s: string): string | null {
   return /_{3,}|[.!?]$/.test(vor) ? null : vor;
 }
 
-/** Schreibweisen, die nur anders aussehen: „1.)“, „( ) Inn“, „A Nominativ“, „Q: … A: …“, „Frage? Lösung: …“ in einer Zeile */
+/** Schreibweisen, die nur anders aussehen: „Die Erde ist rund. W“, „1.)“, „( ) Inn“, „A Nominativ“, „Q: … A: …“, „Frage? Lösung: …“ in einer Zeile */
 function vereinheitliche(z: Zeilen): Zeilen {
   const abc = (i: number, b: string) => new RegExp(`^${b}\\s+(?![.)])\\S`).test(z[i]?.s ?? '');
   z.forEach((x, i) => {
-    x.s = x.s.replace(/^\(?(\d{1,2}|[a-hA-H])\s?\.\)\s*/, '$1) ').replace(/^\(\s?([xX✓✔]?)\s?\)\s+(?=\S)/, (_, k) => (k ? '[x] ' : '[ ] ')).replace(/^lsg\.?\s*:/i, 'Lösung:').replace(/^Q\s?:\s*/, 'Frage: ').replace(/^A\s?:\s*(?=\S)/, (m) => (/^Frage: /.test(z[i - 1]?.s ?? '') ? 'Lösung: ' : m));
+    x.s = x.s.replace(/^\(?(\d{1,2}|[a-hA-H])\s?\.\)\s*/, '$1) ').replace(/^\(\s?([xX✓✔]?)\s?\)\s+(?=\S)/, (_, k) => (k ? '[x] ' : '[ ] ')).replace(/^lsg\.?\s*:/i, 'Lösung:').replace(/^(?!l(?:ö|oe)sung|answer|key)(.{10,}[a-zäöüß"“)]{2}[.!])\s+\(?([WRFT])\)?$/, (_, p, b) => `${p} (${b === 'F' ? 'falsch' : 'wahr'})`).replace(/^Q\s?:\s*/, 'Frage: ').replace(/^A\s?:\s*(?=\S)/, (m) => (/^Frage: /.test(z[i - 1]?.s ?? '') ? 'Lösung: ' : m));
     // Antworten ohne Punkt: A, B, C direkt untereinander
     if (abc(i, 'A') && abc(i + 1, 'B') && !TEIL_WORT.test(x.s.slice(2)) && i && z[i - 1].s) for (let j = 0; j < 8 && abc(i + j, 'ABCDEFGH'[j]); j++) z[i + j].s = z[i + j].s.replace(/^([A-H])\s+/, '$1) ');
   });
@@ -100,11 +123,14 @@ function setzePunkte(z: { s: string }[]) {
  *  nummern: Aufgaben auf dem Blatt. Fehlt im Schlüssel eine, geht es mit der nächsten weiter, wenn sie dasteht. */
 function zerlege(text: string, zahl: boolean, nummern: number[] = []): [string, string][] {
   const aus: [string, string][] = [], name = (n: number) => (zahl ? String(n) : 'abcdefgh'[n - 1]);
+  const zeichen = /^\(?(?:\d{1,2}|[a-h])\s?([.):])/i.exec(text)?.[1] ?? '';
   const suche = (n: number, ab: number) => {
     const t = text.slice(ab), r = zahl
       ? new RegExp(`(?:^|[\\s,;|])\\(?${n}\\s?(?:[.](?!\\d)|[):=–-]|(?=[a-hrtw](?:$|[\\s,;+&/]))|(?=\\s+\\S))\\s*`, 'i')
       : new RegExp(`(?:^|[\\s,;|])\\(?${name(n)}\\s?[.):=]\\s*`, 'i');
-    const m = r.exec(t); return m ? { von: ab + m.index, bis: ab + m.index + m[0].length } : null;
+    // Heißt es „1.“, ist auch die nächste Nummer „2.“. Sonst wird aus „2. 3  3. 25“ die Lösung 3 zur Nummer 3
+    const streng = zeichen ? new RegExp(`(?:^|[\\s,;|])\\(?${name(n)}\\s?\\${zeichen}${zeichen === '.' ? '(?!\\d)' : ''}\\s*`, 'i').exec(t) : null;
+    const m = streng ?? r.exec(t); return m ? { von: ab + m.index, bis: ab + m.index + m[0].length } : null;
   };
   let n = zahl ? +(/^\(?(\d{1,2})/.exec(text)?.[1] ?? 0) : 1, hier = n ? suche(n, 0) : null;
   if (!hier || hier.von > 0) return [];
@@ -178,6 +204,11 @@ export function vorbereite(roh: string, putze: (s: string) => string, ohneSchlue
   });
 
   z = vereinheitliche(z);
+  // „Ordne zu: Fuchs - Bau, Vogel - Nest“: Paare in derselben Zeile wie die Anweisung
+  z = z.flatMap((x) => {
+    const m = /^((?:\(?\d{1,2}\s?[.)]\s+)?(?:ordne|verbinde|match|connect)\b[^:]*:)\s+(\S.*)$/i.exec(x.s), t = m?.[2].replace(/[.]$/, '').split(/\s*[,;]\s+/) ?? [];
+    return m && t.length > 1 && t.every((s) => /^[^–—=→]{1,40}?\s*(?:\s[-–—]\s|=|→|->)\s*\S.{0,40}$/.test(s)) ? [{ ...x, s: m[1] }, ...t.map((s) => ({ s: s.replace(/\s+[-–—]\s+/, ' = '), nr: x.nr }))] : [x];
+  });
   // Name und Datum neben dem Titel
   for (const x of z.filter((y) => y.s).slice(0, 4)) {
     const t = kopfzeile(x.s); if (t === null) continue;
@@ -239,7 +270,7 @@ export function vorbereite(roh: string, putze: (s: string) => string, ohneSchlue
   // Titel: erste Zeile, wenn sie keine Aufgabe ist
   const k = z.findIndex((x) => x.s), kopf = z[k], danach = kopf && naechste(k);
   if (kopf && danach && kopf.s.length <= 90 && !ANWEISUNG.test(kopf.s) && !WF_FRAGE.test(kopf.s) && !/^(?:ordne|verbinde|match|connect|finde|find)\b/i.test(kopf.s) && !struktur(kopf.s.replace(/^(?:arbeitsblatt|(?:ü|ue)bungsblatt|worksheet|test|thema|topic|[^:]{0,14}-?test)\s*:\s*/i, '')) && !/[?.!:…]$|_{3,}|[{}]|\([^)]*\)$|\*$/.test(kopf.s)
-    && !kopf.abschnitt && (!z[k + 1].s || z[k + 1].abschnitt || NUMMER.test(z[k + 1].s) || /^(?:aufgabe|task|exercise)\s*\d/i.test(z[k + 1].s)) && !(z[k + 1].s === '' && (BUCHSTABE.test(danach.s) || /^[-•*[☐]/.test(danach.s) || FELD.test(danach.s)))) {
+    && !kopf.abschnitt && (!z[k + 1].s || z[k + 1].abschnitt || NUMMER.test(z[k + 1].s) || /^(?:aufgabe|task|exercise)\s*\d/i.test(z[k + 1].s) || (/[?？]$/.test(z[k + 1].s) && kopf.s.split(/\s+/).length < 8 && !/[,;]|^(?:aufgabe|frage|übung|uebung|nr|task|question|exercise|teil|part)\b/i.test(kopf.s))) && !(z[k + 1].s === '' && (BUCHSTABE.test(danach.s) || /^[-•*[☐]/.test(danach.s) || FELD.test(danach.s)))) {
     kopf.s = `# ${kopf.s.replace(/^(?:arbeitsblatt|(?:ü|ue)bungsblatt|worksheet)\s*:\s*/i, '').replace(/\s{2,}|\t/g, ', ')}`;
   }
 
@@ -253,6 +284,14 @@ export function vorbereite(roh: string, putze: (s: string) => string, ohneSchlue
     if (/^[_\s]{8,}$|^[.…\s]{8,}$/.test(s)) {
       let n = 1; while (/^[_\s]{8,}$|^[.…\s]{8,}$/.test(z[i + 1]?.s ?? '')) { n++; i++; }
       aus.push({ s: '', nr, schreib: n }); continue;
+    }
+    // Tabelle mit einer Spalte für richtig und einer für falsch
+    const kreuz = kreuzKopf(s), erste = kreuz && z[i + 1]?.s ? kreuzZeile(z[i + 1].s, kreuz) : null;
+    if (kreuz && erste) {
+      if (/^(?:kreuze?\b|entscheide|tick|richtig oder falsch|wahr oder falsch|true or false|stimmt)/i.test(vorher()?.s ?? '')) weg.push(nimmVorher()!.nr); // die Anweisung steckt schon in der Aufgabenart
+      const da = aus.length;
+      for (let x: ReturnType<typeof kreuzZeile>; z[i + 1]?.s && !z[i + 1].abschnitt && (x = kreuzZeile(z[i + 1].s, kreuz)); i++) aus.push({ s: x.s, nr: z[i + 1].nr, frisch: { marke: x.nr, anweisung: '', wf: true, ...(aus.length === da ? { ab: nr } : {}) } });
+      aus.push({ s: '', nr: z[i].nr }); continue;
     }
     // Kopf „richtig   falsch“ über Kästchen
     const kopfWf = WF_KOPF.exec(s.replace(/\t+/g, '  ').trim());

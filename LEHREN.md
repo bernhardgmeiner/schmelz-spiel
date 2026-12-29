@@ -271,6 +271,11 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Das Startbild (`public/start/<jahreszeit>-breit|hoch.webp`) ist ein Bild aus dem Spiel. Es steht sofort da und blendet aus, sobald die Welt geladen ist. Ändert sich der Vorplatz, müssen die 8 Bilder neu gemacht werden, sonst springt das Bild. Dasselbe gilt für `aufgabe.webp` auf der Werkstattseite.
 - Dateien der Lehrkräfte liest `werkstatt/dateien.ts` im Browser. Bei Word hängt die Nummerierung oft an der Formatvorlage (`styles.xml`) und nicht am Absatz. Ohne diesen Umweg fehlen alle Aufzählungszeichen, und aus fünf Aufgaben wird eine.
 - Excel speichert CSV im Deutschen mit Strichpunkt und oft ohne UTF-8. Beides fängt der Leser ab.
+- Excel speichert Datum, Uhrzeit und Prozent als nackte Zahl (15.05.1955 ist 20224). Erst das Zellformat in `styles.xml` sagt, was gemeint ist.
+- Hochzahlen und Formeln gehen beim Lesen still verloren: Word (`vertAlign`, `oMath`), PDF (Höhe über der Zeile) und Zwischenablage (`<sup>` im HTML) brauchen je einen eigenen Weg. Aus 10² wird sonst 102.
+- Beschriftungen auf der Karte richten sich nach dem Platz im Raum (`passeEin` in `ui/seiten.ts`). Nach jeder Änderung bei 360, 390 und 844 px Breite und mit Schrift 160 % ansehen.
+- Reiter dürfen umbrechen, aber nie seitlich aus dem Bild laufen. Niemand wischt dort.
+- „Prüfen“ wird zu „Weiter“ am selben Platz: auch hier zählt ein zweiter Klick erst nach einer halben Sekunde.
 - pdf.js wiegt mit Helfer rund 1,5 MB und lädt nur, wenn jemand ein PDF öffnet.
 - Der große Knopf in Schritt 1 übernimmt zuerst und bleibt stehen. Danach liegt am selben Platz „Weiter“, deshalb zählt ein zweiter Klick erst nach einer halben Sekunde.
 - `vite` im Entwicklungsmodus lädt die Seite bei jeder Änderung neu. Lange Browsertests daher gegen eine gebaute Fassung laufen lassen (`vite preview`).

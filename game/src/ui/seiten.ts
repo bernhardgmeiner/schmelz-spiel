@@ -125,10 +125,21 @@ export function zeigeKarte(sp: Spielsicht) {
     if (sicht !== 'umgebung') svg.append(s('path', { d: haus(sicht === 'eg'), fill: '#fbf3e2', stroke: '#17324a', 'stroke-width': 1.6 / massstab }));
     // Name im Raum: weicht dem eigenen Standort und dem Ziel aus und fällt weg, wenn er breiter ist als der Raum. In der Liste daneben stehen alle.
     const ziel = sp.geschichte.ziel(ort).ort, zeichen: number[][] = [[ort.x, ort.y, ort.z], ...(ziel ? [ziel] : [])].filter((p) => stockwerk(p[1]) === (sicht === 'og2' ? 2 : sicht === 'og1' ? 1 : 0)).map((p) => [kx(p[0], p[2]), ky(p[0], p[2])]);
+    /** Name in einen engen Raum setzen: zwei Zeilen, etwas kleiner oder senkrecht. false: Es passt nicht. */
+    const passeEin = (text: SVGTextElement, breite: number, hoehe: number): boolean => {
+      const ganz = text.textContent ?? '', gr = Number(text.getAttribute('font-size')), x = Number(text.getAttribute('x')), y = Number(text.getAttribute('y')), miss = (s_: string) => { text.textContent = s_; return text.getComputedTextLength(); }, lang = miss(ganz);
+      if (lang <= breite * 1.02) return true;
+      const w = ganz.split(' '), zeile = Math.max(...w.map(miss)); text.textContent = ganz;
+      if (w.length === 2 && w[0].length > 1 && zeile <= breite && hoehe > gr * 2.3) { text.replaceChildren(...w.map((s_, i) => s('tspan', { x, dy: i ? gr * 1.02 : -gr * 0.5 }, s_))); return true; }
+      if (breite / lang > 0.74) { text.setAttribute('font-size', String((gr * breite) / lang)); return true; }
+      const k = Math.min(1, (hoehe * 0.94) / lang); if (k < 0.8 || breite < gr * k) return false;
+      text.setAttribute('font-size', String(gr * k)); text.setAttribute('transform', `rotate(-90 ${x} ${y})`); text.setAttribute('dy', String(gr * k * 0.35)); return true;
+    };
     const beschrifte = (text: SVGTextElement, breite: number, hoehe: number, daneben?: () => [number, number, 'start' | 'end']) => {
+      if (sicht !== 'umgebung' && !daneben) { if (!passeEin(text, breite, hoehe)) { text.remove(); return; } if (text.hasAttribute('transform')) return; }
       const lang = text.getComputedTextLength(), x = Number(text.getAttribute('x')), y = Number(text.getAttribute('y'));
       if (sicht !== 'umgebung' && lang > breite * 1.04) {
-        if (!daneben) { text.remove(); return; }
+        if (!daneben) return;
         const [nx, ny, anker] = daneben(); text.setAttribute('x', String(nx)); text.setAttribute('y', String(ny)); text.setAttribute('text-anchor', anker); svg.append(text); return;
       }
       const stoert = (cy: number) => zeichen.some(([a, b]) => Math.abs(a - x) < lang / 2 + e * 2 && Math.abs(b - cy + e) < e * 3.4);
@@ -140,21 +151,21 @@ export function zeigeKarte(sp: Spielsicht) {
       if (r.stock !== (sicht === 'og2' ? 2 : sicht === 'og1' ? 1 : 0) || MIT_ORT.has(r.id)) continue;
       const [ax, az, bx, bz] = r.box, f = rechteck(ax, az, bx, bz), text = s('text', { x: f.x + f.width / 2, y: f.y + f.height / 2 + e * 0.9, class: 'plan-text', 'font-size': schrift * 0.86, 'text-anchor': 'middle' }, l(KURZ[r.id] ?? { de: r.schild.split('|')[0], en: r.schild.split('|')[0] }));
       svg.append(s('rect', { ...f, rx: e * 0.6, fill: '#3f77b5', 'fill-opacity': 0.12, stroke: '#8a9db3', 'stroke-width': e * 0.3 }), text);
-      if (text.getComputedTextLength() > f.width * 1.02) text.remove();
+      text.setAttribute('y', String(f.y + f.height / 2)); if (!passeEin(text, f.width, f.height)) text.remove(); else if (!text.hasAttribute('transform')) text.setAttribute('dy', String(e * 0.9));
     }
     for (const b of BEREICHE.filter(inSicht).sort((p, q) => groesse(q) - groesse(p))) {
       if (sicht === 'umgebung' && Math.abs(b.reise[0]) < 35 && b.id !== 'garten' && b.id !== 'stadion') continue;
       const [ax, az, bx, bz] = b.flaeche, g = s('g', { class: war(b) ? 'plan-ort' : 'plan-ort fremd', tabindex: -1 });
       g.append(s('rect', { ...rechteck(ax, az, bx, bz), rx: e * 1.2, fill: b.farbe, 'fill-opacity': b.id === 'dach' ? 0.75 : 0.26, stroke: b.farbe, 'stroke-width': e * 0.5 }));
-      const mx = (ax + bx) / 2, mz = b.id === 'galerie' || b.id === 'stock2' ? 34 : b.id === 'gang' ? 38.7 : b.id === 'trakt' ? 66 : (az + bz) / 2;
+      const mx = b.id === 'gang' ? (10.4 + bx) / 2 : (ax + bx) / 2, mz = b.id === 'galerie' || b.id === 'stock2' ? 34 : b.id === 'gang' ? (az + bz) / 2 : b.id === 'trakt' ? 66 : (az + bz) / 2;
       const name = s('text', { x: kx(mx, mz), y: ky(mx, mz), class: 'plan-text', 'font-size': schrift, 'text-anchor': 'middle' }, l(b.kurz));
       g.append(name);
       g.addEventListener('click', () => reise(b));
       svg.append(g);
-      const f = rechteck(ax, az, bx, bz), rand = vx + vb - e;
+      const f = rechteck(ax, az, bx, bz), rand = vx + vb / 2 + px / massstab / 2 - e;
       // Neben den Räumen oben und der Bibliothek ist Platz für den Namen
-      const neben = (): [number, number, 'start' | 'end'] => (quer ? [f.x + f.width + e, f.y + f.height / 2 + e, 'start'] : b.stock ? (f.x + f.width + e + name.getComputedTextLength() < rand ? [f.x + f.width + e, f.y + f.height / 2 + e, 'start'] : [rand, f.y + f.height / 2 + e, 'end']) : [rand, f.y + f.height + schrift, 'end']);
-      beschrifte(name, f.width, f.height, b.stock === 1 || b.id === 'bibliothek' ? neben : undefined);
+      const neben = (): [number, number, 'start' | 'end'] => (quer ? (b.id === 'bibliothek' ? [f.x - e, f.y + f.height / 2 + e, 'end'] : [f.x + f.width + e, f.y + f.height / 2 + e, 'start']) : b.stock ? (f.x + f.width + e + name.getComputedTextLength() < rand ? [f.x + f.width + e, f.y + f.height / 2 + e, 'start'] : [rand, f.y + f.height / 2 + e, 'end']) : f.x + f.width + e + name.getComputedTextLength() < rand + e ? [f.x + f.width + e * 0.7, f.y + f.height / 2 + e, 'start'] : [rand, f.y - e, 'end']);
+      beschrifte(name, b.id === 'gang' ? (quer ? f.width : bx - 10.4) : f.width, b.id === 'gang' && quer ? bx - 10.4 : b.id === 'trakt' && !quer ? f.height * 0.6 : f.height, b.stock === 1 || b.id === 'bibliothek' ? neben : undefined);
     }
     const stockPasst = (y: number) => stockwerk(y) === (sicht === 'og2' ? 2 : sicht === 'og1' ? 1 : 0);
     for (const st of sp.stationen) {
@@ -173,9 +184,9 @@ export function zeigeKarte(sp: Spielsicht) {
       const grad = (quer ? -90 : 0) - (ort.blick * 180) / Math.PI;
       svg.append(s('path', { d: `M0 ${-e * 2.4}L${e * 1.7} ${e * 1.8}L0 ${e * 0.9}L${-e * 1.7} ${e * 1.8}Z`, fill: '#17324a', stroke: '#fdf8ee', 'stroke-width': e * 0.45, transform: `translate(${kx(ort.x, ort.z)} ${ky(ort.x, ort.z)}) rotate(${grad})`, 'pointer-events': 'none' }));
     }
-    svg.append(s('text', { x: vx + vb - e * 2, y: vy + e * 4.5, class: 'plan-text', 'font-size': schrift, 'text-anchor': 'end' }, l(quer ? { de: '← Norden', en: '← North' } : { de: '↑ Norden', en: '↑ North' })));
+    svg.append(s('text', { x: vx + vb - e * 2, y: vy + e * 4.5, class: 'plan-text', 'font-size': schrift, 'text-anchor': 'end' }, l(quer ? { de: '← Norden', en: '← North' } : px < 420 ? { de: '↑ N', en: '↑ N' } : { de: '↑ Norden', en: '↑ North' })));
     liste.replaceChildren(el('p', 'hilfe', t().karteHilfe), ...BEREICHE.filter((b) => (sicht === 'umgebung' ? !inSichtEg(b) && b.stock === 0 : inSicht(b))).map((b) => {
-      const k = knopf(l(b.name), 'ort-knopf', () => reise(b));
+      const k = knopf(l(b.name).replace('innenzimmer', 'innen\u00adzimmer'), 'ort-knopf', () => reise(b));
       k.style.setProperty('--farbe', b.farbe); k.disabled = !war(b);
       if (!war(b)) k.title = t().nochNichtDort;
       return k;

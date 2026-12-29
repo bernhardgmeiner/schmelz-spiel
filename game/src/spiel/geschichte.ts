@@ -244,7 +244,7 @@ const SAETZE: Record<string, Zweisprachig> = {
   satz2: z('Fragt die Leute im Haus. Sie wissen mehr, als auf den Tafeln steht.', 'Ask the people in the building. They know more than the signs do.'),
   satz3: z('Ich war dabei, als sie aufgegangen ist.', 'I was there when it opened.'),
 };
-const ERFUNDEN_QUEST = z('Diese Geschichte, die Zeitkapsel und alle Personen sind erfunden. Was auf den Wissenstafeln und Plakaten im Haus steht, ist belegt. Die Aufgaben stammen von einer Lehrperson.', 'This story, the time capsule and all characters are made up. What the information signs and posters in the building say is documented. The tasks were written by a teacher.');
+const ERFUNDEN_QUEST = z('Diese Geschichte, die Zeitkapsel und alle Personen sind erfunden. Was auf den Wissenstafeln und Plakaten im Haus steht, ist belegt. Die Aufgaben stammen von einer Lehrkraft.', 'This story, the time capsule and all characters are made up. What the information signs and posters in the building say is documented. The tasks were written by a teacher.');
 const ERFUNDEN = z('Diese Geschichte, die Zeitkapsel und alle Personen sind erfunden. Was auf den Tafeln und Plakaten steht, ist belegt.', 'This story, the time capsule and all characters are made up. What the signs and posters say is documented.');
 
 export const figur = (id: string) => CHARAKTERE.find((c) => c.id === id)!;
@@ -278,7 +278,7 @@ export interface Regie {
   abschlusscode: () => void;
 }
 
-/** Mit eigenem Material einer Lehrperson: Die Zahl der Stationen je Raum ist offen, auch null. */
+/** Mit eigenem Material einer Lehrkraft: Die Zahl der Stationen je Raum ist offen, auch null. */
 export interface Eigenes { titel: string; schluss: string }
 
 type Brandlort = 'vorplatz' | 'atrium' | 'dach';

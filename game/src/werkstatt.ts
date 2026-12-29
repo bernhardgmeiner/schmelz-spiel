@@ -16,7 +16,7 @@ import { alle, entferne, hole, lege } from './aufgaben/speicher';
 import { beiSprachwechsel, l, sprache, t } from './i18n';
 import { el, frage, knopf, meldung, oeffneFenster } from './ui/dom';
 import { maleLeiste } from './ui/leiste';
-import { ablage, abwurf, aufgabenZahl, bereiteVor, gemerkterText, liesMitMeldung, meldeDatei, PLATZHALTER, type Weg, meldeUebernommen, schrittMaterial, restUnveraendert, textUngesichert, uebernimmOffenes, vergissText, ziehTextUm } from './werkstatt/material';
+import { ablage, abwurf, aufgabenZahl, bereiteVor, eingefuegt, gemerkterText, liesMitMeldung, meldeDatei, PLATZHALTER, type Weg, meldeUebernommen, schrittMaterial, restUnveraendert, textUngesichert, uebernimmOffenes, vergissText, ziehTextUm } from './werkstatt/material';
 import { formularGeaendert } from './werkstatt/formular';
 import { schrittQuest, schrittWeitergeben } from './werkstatt/weitergeben';
 
@@ -155,11 +155,11 @@ function zeigeSchritte(q: Quest) {
 // ---------- Startansicht ----------
 const questDatei = (f: File) => void hole_(() => leseDatei(f, (n) => meldung(n === 1 ? T('Eine Aufgabe fehlt', 'One task is missing') : T(`${n} Aufgaben fehlen`, `${n} tasks are missing`), T(`Eine Quest hat höchstens ${GRENZEN.aufgaben} Aufgaben, und unbekannte Aufgabenarten kommen nicht mit. Heb die Datei auf.`, `A quest has at most ${GRENZEN.aufgaben} tasks, and unknown task types are left out. Keep the file.`))));
 /** Neue Quest, deren Material schon im Feld steht */
-function beginne(text: string, weg: Weg = 'text') { const q = leereQuest(); bereiteVor(q.id, text, weg); oeffne(q); if (text) merke(); }
+function beginne(text: string, weg: Weg = 'text', hinweis = '') { const q = leereQuest(); bereiteVor(q.id, text, weg, hinweis); oeffne(q); if (text) merke(); }
 async function beginneMitDatei(f: File) {
   if (/\.(?:json|schmelz)$/i.test(f.name)) { questDatei(f); return; }
   const g = await liesMitMeldung(f, () => beginne('', 'ki')); if (!g || quest) return;
-  beginne(g.text); meldeDatei(f, g.hinweis);
+  beginne(g.text, 'text', g.hinweis); meldeDatei(f, g.hinweis);
 }
 function beispiel() {
   const g = liesText(BEISPIEL());
@@ -176,7 +176,7 @@ async function zeigeStart(fokus: string | number = '') {
   const feld = el('textarea', 'material'); feld.placeholder = PLATZHALTER(); feld.setAttribute('aria-label', T('Dein Material', 'Your material')); feld.spellcheck = false;
   const los = knopf(T('Aufgaben erkennen', 'Find the tasks'), 'haupt gross', () => beginne(feld.value)); los.hidden = true;
   feld.oninput = () => { los.hidden = !feld.value.trim(); };
-  feld.onpaste = (e) => { const text = e.clipboardData?.getData('text/plain') ?? ''; if (!text.trim() || feld.value.trim()) return; e.preventDefault(); beginne(text.replace(/\r\n?/g, '\n')); };
+  feld.onpaste = (e) => { const text = eingefuegt(e); if (!text.trim() || feld.value.trim()) return; e.preventDefault(); beginne(text); };
   const bild = el('img', 'held-bild'); bild.src = './start/aufgabe.webp'; bild.alt = T('So sieht es im Spiel aus: Eine Aufgabe steht im Schulhaus und wird direkt dort gelöst.', 'This is how it looks in the game: a task stands in the school and is solved right there.'); bild.width = 1200; bild.height = 750;
   seite.replaceChildren(
     el('section', 'held', el('div', '', h1, el('p', 'einleitung', T('Deine Aufgaben stehen an Stationen im 3D-Schulhaus. Deine Klasse spielt über einen Link, ohne Konto und ohne Installation.', 'Your tasks stand at stations in the 3D school. Your class plays through a link, without an account or installation.'))), bild),

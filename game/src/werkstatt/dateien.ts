@@ -8,7 +8,7 @@ const T = (de: string, en: string) => l({ de, en });
 export const DATEIARTEN = '.docx,.pdf,.xlsx,.csv,.tsv,.txt,.md,.json,application/json,application/pdf,text/csv,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 /** Eine Datei, aus der sich nichts lesen lässt. ki: Ein KI-Werkzeug könnte helfen (Scan, Foto) */
 export class DateiFehler extends Error { constructor(public titel: string, public hilfe: string, public ki = false) { super(titel); } }
-export interface Gelesenes { text: string; /** was die Lehrperson wissen soll */ hinweis: string }
+export interface Gelesenes { text: string; /** was die Lehrkraft wissen soll */ hinweis: string }
 
 const GROESSE = 40_000_000, AUSGEPACKT = 30_000_000, TEXT = 1_500_000;
 const kaputt = () => new DateiFehler(T('Diese Datei lässt sich nicht lesen', 'This file cannot be read'), T('Öffne sie, markier alles, kopier es und füg es hier ein.', 'Open it, select everything, copy it and paste it here.'));
@@ -45,8 +45,34 @@ const kinder = (e: Element | Document, name: string) => [...e.children].filter((
 const alleVon = (e: Element | Document, name: string) => [...e.getElementsByTagNameNS('*', name)];
 const wert = (e: Element | undefined, name = 'val') => e ? [...e.attributes].find((a) => a.localName === name)?.value ?? '' : '';
 
+// ---------- Hochzahlen und Brüche ----------
+const HOCH: Record<string, string> = Object.fromEntries([...'0123456789+-−=()n'].map((c, i) => [c, [...'⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁻⁼⁽⁾ⁿ'][i]])), TIEF: Record<string, string> = Object.fromEntries([...'0123456789+-−=()'].map((c, i) => [c, [...'₀₁₂₃₄₅₆₇₈₉₊₋₋₌₍₎'][i]]));
+/** 2 hoch 5 wird 2⁵ und nicht 25. „1st“ bleibt, was kein eigenes Zeichen hat, bekommt ein ^ */
+const hoch = (s: string) => { const x = s.trim(); return !x || /^(?:st|nd|rd|th|er|re|e|o|a|®|™|©|\*)$/i.test(x) ? s : [...x].every((c) => HOCH[c]) ? [...x].map((c) => HOCH[c]).join('') : /^[a-z0-9]$/i.test(x) ? `^${x}` : `^(${x})`; };
+const tief = (s: string) => { const x = s.trim(); return x && [...x].every((c) => TIEF[c]) ? [...x].map((c) => TIEF[c]).join('') : s; };
+const klammer = (s: string) => (/^[\wäöüß.,⁰-⁹²³¹₀-₉√π]*$/i.test(s) ? s : `(${s})`);
+/** Beim Kopieren verliert der reine Text Hoch- und Tiefstellung. Im HTML daneben steht sie noch: Dort wird sie geholt und an derselben Stelle eingesetzt. */
+export function mitHochzahlen(text: string, html: string): string {
+  if (!/<su[pb]\b|vertical-align:\s*(?:super|sub)/i.test(html)) return text;
+  const d = new DOMParser().parseFromString(html, 'text/html'); let aus = text, ab = 0, vor = '';
+  const eng = (s: string) => s.replace(/\s+/g, '');
+  const lauf = (n: Node) => {
+    if (n.nodeType === 3) { vor = (vor + eng(n.textContent ?? '')).slice(-12); return; }
+    if (n.nodeType !== 1 || /^(?:style|script|head)$/i.test(n.nodeName)) { if (n.nodeName === 'HTML') n.childNodes.forEach(lauf); return; }
+    const e = n as HTMLElement, lage = e.nodeName === 'SUP' || e.style.verticalAlign === 'super' ? 'hoch' : e.nodeName === 'SUB' || e.style.verticalAlign === 'sub' ? 'tief' : '';
+    const roh = eng(e.textContent ?? '');
+    if (!lage || !roh || roh.length > 12) { e.childNodes.forEach(lauf); return; }
+    const neu = lage === 'hoch' ? hoch(roh) : tief(roh);
+    // Dieselbe Stelle im reinen Text: die Zeichen davor, dann die Hochzahl
+    const muster = [...vor.slice(-8), ...roh].map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s*'), m = new RegExp(muster).exec(aus.slice(ab));
+    if (m && neu !== roh) { const ende = ab + m.index + m[0].length, anfang = ende - (new RegExp(`${[...roh].map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s*')}$`).exec(m[0])?.[0].length ?? roh.length); aus = aus.slice(0, anfang) + neu + aus.slice(ende); ab = anfang + neu.length; }
+    vor = (vor + (m ? eng(neu) : roh)).slice(-12);
+  };
+  lauf(d.body); return aus;
+}
+
 // ---------- Word ----------
-interface Absatz { text: string; liste: string; hervor: boolean }
+interface Absatz { titel?: boolean; text: string; liste: string; hervor: boolean }
 async function liesWord(b: Uint8Array, zip: Map<string, Eintrag>): Promise<Gelesenes> {
   const haupt = zip.get('word/document.xml'); if (!haupt) throw kaputt();
   const xml = alsXml(await packeAus(b, haupt)), nummern = zip.get('word/numbering.xml'), art = new Map<string, string>(), start = new Map<string, number>();
@@ -60,10 +86,17 @@ async function liesWord(b: Uint8Array, zip: Map<string, Eintrag>): Promise<Geles
   const vorlagen = zip.get('word/styles.xml'), stile = new Map(vorlagen ? alleVon(alsXml(await packeAus(b, vorlagen)), 'style').map((s) => [wert(s, 'styleId'), s]) : []);
   const ausVorlage = (id: string): Element | undefined => { for (let n = 0; id && n < 12; n++) { const s = stile.get(id); if (!s) return; const pr = kinder(s, 'pPr')[0], num = pr && kinder(pr, 'numPr')[0]; if (num) return num; id = wert(kinder(s, 'basedOn')[0]); } return undefined; };
   const zaehler = new Map<string, number>();
+  let bilder = 0;
   const text = (e: Element): string => { let s = ''; for (const k of e.children) switch (k.localName) {
+    case 'r': { const lage = wert(kinder(kinder(k, 'rPr')[0] ?? k, 'vertAlign')[0]), t = text(k); s += lage === 'superscript' ? hoch(t) : lage === 'subscript' ? tief(t) : t; break; }
+    case 'f': { const [o, u] = ['num', 'den'].map((n) => text(kinder(k, n)[0] ?? k).trim()); s += `${/\d$/.test(s) ? ' ' : ''}${klammer(o)}/${klammer(u)}`; break; }
+    case 'sSup': case 'sSub': case 'sSubSup': { const t = (n: string) => { const x = kinder(k, n)[0]; return x ? text(x).trim() : ''; }; s += t('e') + tief(t('sub')) + hoch(t('sup')); break; }
+    case 'rad': { const t = (n: string) => { const x = kinder(k, n)[0]; return x ? text(x).trim() : ''; }; s += `${hoch(t('deg'))}√${klammer(t('e'))}`; break; }
+    case 'd': { const pr = kinder(k, 'dPr')[0], z = (n: string, sonst: string) => { const x = pr && kinder(pr, n)[0]; return x ? wert(x) : sonst; }; s += z('begChr', '(') + kinder(k, 'e').map(text).join('; ') + z('endChr', ')'); break; }
     case 't': s += k.textContent; break; case 'tab': s += '\t'; break; case 'br': case 'cr': s += '\n'; break; case 'noBreakHyphen': s += '-'; break;
     case 'sym': s += /^F0(?:A8|6F|71|2A)$/i.test(wert(k, 'char')) ? '☐' : /^F0(?:FE|FC|52|54)$/i.test(wert(k, 'char')) ? '☑' : ''; break;
     case 'del': case 'pPr': case 'rPr': case 'instrText': case 'Fallback': case 'moveFrom': break; case 'txbxContent': s += `\n${bloecke(k).map((a) => a.text).join('\n')}\n`; break; default: s += text(k); } return s; };
+  bilder = Math.max(alleVon(xml, 'blip').length, alleVon(xml, 'imagedata').length); // neuere Dateien enthalten jedes Bild zusätzlich im alten Format
   const absatz = (p: Element): Absatz => {
     const pr = kinder(p, 'pPr')[0], num = pr && (kinder(pr, 'numPr')[0] ?? ausVorlage(wert(kinder(pr, 'pStyle')[0]))), id = num ? wert(kinder(num, 'numId')[0]) : '', stufe = num ? wert(kinder(num, 'ilvl')[0]) || '0' : '0', k = `${id}/${stufe}`;
     let liste = '';
@@ -75,19 +108,25 @@ async function liesWord(b: Uint8Array, zip: Map<string, Eintrag>): Promise<Geles
     // Fett oder farbig hinterlegt über den ganzen Absatz: So markieren viele Lehrkräfte die richtige Antwort
     const laeufe = alleVon(p, 'r').filter((r) => text(r).trim());
     const an = (r: Element) => { const q = kinder(r, 'rPr')[0]; if (!q) return false; const fett = kinder(q, 'b')[0], hell = kinder(q, 'highlight')[0], fuell = kinder(q, 'shd')[0]; return (!!fett && !/^(?:0|false)$/.test(wert(fett))) || (!!hell && wert(hell) !== 'none') || (!!fuell && !/^(?:auto|ffffff)?$/i.test(wert(fuell, 'fill'))); };
-    return { text: text(p).trimEnd(), liste, hervor: laeufe.length > 0 && laeufe.every(an) };
+    const stil = pr ? wert(kinder(pr, 'pStyle')[0]) : '', titel = /^(?:title|titel|heading ?1|überschrift ?1)$/i.test(wert(kinder(stile.get(stil) ?? p, 'name')[0]) || stil);
+    return { titel, text: text(p).trimEnd(), liste, hervor: laeufe.length > 0 && laeufe.every(an) };
   };
   function tabelle(tbl: Element): Absatz[] {
+    const leer = { text: '', liste: '', hervor: false }, zellen = kinder(tbl, 'tr').flatMap((tr) => kinder(tr, 'tc').map((tc) => bloecke(tc))), voll = (z: Absatz[]) => z.filter((a) => (a.liste + a.text).trim());
+    // Eine Tabelle mit einer Spalte ist nur ein Rahmen, eine mit ganzen Aufgaben in den Zellen nur eine Anordnung am Blatt: Zelle für Zelle lesen
+    const einspaltig = kinder(tbl, 'tr').every((tr) => kinder(tr, 'tc').length < 2), blatt = zellen.some((z) => voll(z).length > 1 && voll(z).filter((a) => OPTION.test(a.liste + a.text)).length > 1);
+    if (einspaltig || blatt) return [leer, ...zellen.flatMap((z) => (blatt ? [...z, leer] : z)), leer].map((a) => ({ ...a }));
     const zeilen = kinder(tbl, 'tr').map((tr) => kinder(tr, 'tc').map((tc) => bloecke(tc).map((a) => a.liste + a.text).join('\n').trim()));
-    // Eine Tabelle mit einer Spalte ist meist nur ein Rahmen
-    if (zeilen.every((z) => z.length < 2)) return zeilen.flat().flatMap((s) => s.split('\n')).map((s) => ({ text: s, liste: '', hervor: false }));
-    return [{ text: '', liste: '', hervor: false }, ...zeilen.map((z) => ({ text: z.map((s) => s.replace(/\s+/g, ' ')).join('\t'), liste: '', hervor: false })), { text: '', liste: '', hervor: false }];
+    return [leer, ...zeilen.map((z) => ({ text: z.map((s) => s.replace(/\s+/g, ' ')).join('\t'), liste: '', hervor: false })), leer].map((a) => ({ ...a }));
   }
   function bloecke(e: Element): Absatz[] { return [...e.children].flatMap((k) => k.localName === 'p' ? [absatz(k)] : k.localName === 'tbl' ? tabelle(k) : ['sdt', 'sdtContent', 'ins', 'customXml', 'smartTag'].includes(k.localName) ? bloecke(k) : []); }
   const koerper = alleVon(xml, 'body')[0]; if (!koerper) throw kaputt();
-  const z = bloecke(koerper), hinweis = setzeSterne(z);
-  return { text: z.map((a) => a.liste + a.text).join('\n'), hinweis };
+  const z = bloecke(koerper), sterne = setzeSterne(z);
+  // Die Titelzeile ist im Dokument als Titel ausgezeichnet, sonst würde sie zur ersten Frage gezählt
+  const erste = z.find((a) => (a.liste + a.text).trim()); if (erste?.titel && !erste.liste && !/[?:]$|\n/.test(erste.text.trim())) erste.text = `# ${erste.text.trim()}\n`;
+  return { text: z.map((a) => a.liste + a.text).join('\n'), hinweis: [bilder ? bilderFehlen(bilder) : '', sterne].filter(Boolean).join(' ') };
 }
+const bilderFehlen = (n: number) => T(`${n === 1 ? 'Das Bild im Blatt kommt' : `${n} Bilder im Blatt kommen`} nicht mit. Füg Bilder später bei der Aufgabe ein.`, `${n === 1 ? 'The picture on the sheet is' : `${n} pictures on the sheet are`} not included. Add pictures to the task later.`);
 const OPTION = /^(?:[-–•*☐□]\s*|\(?[a-hA-H]\s?[).]\s+)\S/;
 /** Steht in einer Reihe von Antworten nicht jede, aber mindestens eine fett oder markiert, bekommt sie einen Stern. */
 function setzeSterne(z: Absatz[]): string {
@@ -107,6 +146,7 @@ async function liesExcel(b: Uint8Array, zip: Map<string, Eintrag>): Promise<Gele
   const lies = async (name: string) => { const e = zip.get(name); return e ? alsXml(await packeAus(b, e)) : null; };
   const buch = await lies('xl/workbook.xml'), bez = await lies('xl/_rels/workbook.xml.rels'), woerter = await lies('xl/sharedStrings.xml'); if (!buch) throw kaputt();
   const reintext = (e: Element) => alleVon(e, 't').filter((t) => !t.closest('rPh')).map((t) => t.textContent).join(''), wort = woerter ? alleVon(woerter, 'si').map(reintext) : [];
+  const format = await zellformate(await lies('xl/styles.xml'), alleVon(buch, 'workbookPr').some((x) => /^(?:1|true)$/.test(wert(x, 'date1904'))));
   const ziel = new Map(bez ? alleVon(bez, 'Relationship').map((r) => [wert(r, 'Id'), wert(r, 'Target')]) : []);
   const blaetter = alleVon(buch, 'sheet').filter((s) => wert(s, 'state') !== 'hidden').map((s) => ({ name: wert(s, 'name'), pfad: (ziel.get(wert(s, 'id')) ?? '').replace(/^\//, '').replace(/^(?!xl\/)/, 'xl/') }));
   const voll: { name: string; text: string }[] = [];
@@ -116,7 +156,7 @@ async function liesExcel(b: Uint8Array, zip: Map<string, Eintrag>): Promise<Gele
       const aus: string[] = [];
       for (const c of kinder(r, 'c')) {
         const spalte = [...(wert(c, 'r').match(/^[A-Z]+/)?.[0] ?? '')].reduce((s, x) => s * 26 + x.charCodeAt(0) - 64, 0) - 1, v = kinder(c, 'v')[0]?.textContent ?? '', art = wert(c, 't');
-        const s = art === 's' ? wort[Number(v)] ?? '' : art === 'inlineStr' ? reintext(c) : art === 'b' ? (v === '1' ? T('wahr', 'true') : T('falsch', 'false')) : art === '' || art === 'n' ? zahl(v) : v;
+        const s = art === 's' ? wort[Number(v)] ?? '' : art === 'inlineStr' ? reintext(c) : art === 'b' ? (v === '1' ? T('wahr', 'true') : T('falsch', 'false')) : art === '' || art === 'n' ? format(v, Number(wert(c, 's') || 0)) : v;
         if (spalte >= 0 && spalte < 200) aus[spalte] = s; else aus.push(s);
       }
       return Array.from(aus, (s) => { const x = (s ?? '').trim(); return /[\t\n"]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x; }).join('\t').trimEnd();
@@ -126,8 +166,58 @@ async function liesExcel(b: Uint8Array, zip: Map<string, Eintrag>): Promise<Gele
   if (!voll.length) throw new DateiFehler(T('In dieser Tabelle steht nichts', 'This table is empty'), T('Prüf, ob es die richtige Datei ist.', 'Check whether it is the right file.'));
   return { text: voll[0].text, hinweis: voll.length > 1 ? T(`Gelesen wurde das Blatt „${voll[0].name}“. Die anderen Blätter kannst du kopieren und hier einfügen.`, `The sheet “${voll[0].name}” was read. You can copy the other sheets and paste them here.`) : '' };
 }
+const komma = (s: string) => s.replace('.', T(',', '.'));
 /** Excel speichert 0,1 als 0.10000000000000001 */
-const zahl = (v: string) => { const n = Number(v); return v && Number.isFinite(n) ? String(Number(n.toPrecision(15))).replace('.', T(',', '.')) : v; };
+const zahl = (v: string) => { const n = Number(v); return v && Number.isFinite(n) ? komma(String(Number(n.toPrecision(15)))) : v; };
+const MONATE = () => T('Jänner Februar März April Mai Juni Juli August September Oktober November Dezember', 'January February March April May June July August September October November December').split(' ');
+const TAGE = () => T('Sonntag Montag Dienstag Mittwoch Donnerstag Freitag Samstag', 'Sunday Monday Tuesday Wednesday Thursday Friday Saturday').split(' ');
+/** Formate, die Excel nur mit einer Nummer speichert */
+const FEST = (): Record<number, string> => ({ 1: '0', 2: '0.00', 3: '#,##0', 4: '#,##0.00', 9: '0%', 10: '0.00%', 12: '# ?/?', 13: '# ??/??', 14: T('dd.mm.yyyy', 'dd/mm/yyyy'), 15: 'd. mmm yy', 16: 'd. mmm', 17: 'mmm yy', 18: 'h:mm AM/PM', 19: 'h:mm:ss AM/PM', 20: 'h:mm', 21: 'h:mm:ss', 22: T('dd.mm.yyyy h:mm', 'dd/mm/yyyy h:mm'), 45: 'mm:ss', 46: '[h]:mm:ss', 47: 'mm:ss' });
+/** Datum, Uhrzeit, Prozent und Brüche speichert Excel als nackte Zahl. Gelesen wird, was in der Zelle zu sehen ist. */
+async function zellformate(stile: Document | null, ab1904: boolean): Promise<(v: string, stil: number) => string> {
+  if (!stile) return zahl;
+  const eigene = new Map(alleVon(stile, 'numFmt').map((f) => [wert(f, 'numFmtId'), wert(f, 'formatCode')])), xfs = alleVon(stile, 'cellXfs')[0], fest = FEST();
+  const codes = xfs ? kinder(xfs, 'xf').map((x) => { const id = wert(x, 'numFmtId') || '0'; return eigene.get(id) ?? fest[+id] ?? ''; }) : [];
+  return (v, stil) => {
+    const n = Number(v), alle = codes[stil] ?? ''; if (!v || !Number.isFinite(n) || !alle || /^(?:General|@)$/i.test(alle)) return zahl(v);
+    const teile = alle.split(';'), code = (n < 0 && teile[1]) || teile[0], ohne = code.replace(/"[^"]*"|\\.|_.|\*./g, '').replace(/\[(?![hms]+\])[^\]]*\]/gi, '');
+    if (/[dy]/i.test(ohne) || /[hs]/i.test(ohne) || /m{1,5}/i.test(ohne)) return alsDatum(n, code, ab1904);
+    if (/\?\/|#\/|\/\s*(?:\?|\d)/.test(ohne)) return alsBruch(n, /\/\s*(\d+)/.exec(ohne)?.[1], (/\/\s*(\?+|#+)/.exec(ohne)?.[1].length ?? 1));
+    if (!/[0#]/.test(ohne) || /E[+-]/i.test(ohne)) return zahl(v);
+    const prozent = ohne.includes('%'), stellen = /\.([0#?]+)/.exec(ohne)?.[1] ?? '', w = prozent ? n * 100 : n;
+    let s = Math.abs(w).toFixed(Math.min(10, stellen.length)); if (/[#?]$/.test(stellen)) s = s.replace(/\.?0+$/, '');
+    const vorne = /(0+)(?:\.|[^0#,.]|$)/.exec(ohne.split('.')[0])?.[1].length ?? 1; if (!ohne.includes(',')) s = s.replace(/^\d+/, (x) => x.padStart(vorne, '0'));
+    // Einheit hinter der Zahl: 0.00 "€" oder 0 "km"
+    const einheit = code.replace(/\[\$([^\]-]*)[^\]]*\]/g, '"$1"').replace(/_.|\*./g, '').match(/[0#?](?:\s|%)*((?:"[^"]*"|\\.|[€$£°])+)[^0#]*$/)?.[1].replace(/["\\]/g, '').trim() ?? '';
+    return `${w < 0 && Number(s) ? '-' : ''}${komma(s)}${prozent ? ' %' : ''}${einheit ? ` ${einheit}` : ''}`;
+  };
+}
+function alsBruch(n: number, nenner: string | undefined, stellen: number): string {
+  const a = Math.abs(n); let ganz = Math.floor(a), best = [0, 1, Infinity];
+  for (const q of nenner ? [Number(nenner)] : Array.from({ length: 10 ** Math.min(stellen, 3) - 1 }, (_, i) => i + 1)) { const p = Math.round((a - ganz) * q), f = Math.abs(a - ganz - p / q); if (f < best[2] - 1e-9) best = [p, q, f]; }
+  if (best[0] === best[1]) { ganz++; best[0] = 0; }
+  return `${n < 0 ? '-' : ''}${best[0] ? `${ganz ? `${ganz} ` : ''}${best[0]}/${best[1]}` : ganz}`;
+}
+function alsDatum(n: number, roh: string, ab1904: boolean): string {
+  const code = roh.replace(/:ss(?:\.0+)?/i, Math.round((n - Math.floor(n)) * 86400) % 60 === 0 && /h/i.test(roh) ? '' : '$&'); // 8:00 statt 8:00:00
+  // Excel kennt einen 29. Februar 1900, den es nie gab
+  const tag = Math.floor(n), d = new Date(Date.UTC(ab1904 ? 1904 : 1899, ab1904 ? 0 : 11, (ab1904 ? 1 : tag < 60 ? 31 : 30) + tag)), sek = Math.round((n - tag) * 86400), h = Math.floor(sek / 3600) % 24, mi = Math.floor(sek / 60) % 60, zwei = (x: number) => String(x).padStart(2, '0');
+  const amPm = /AM\/PM|A\/P/i.test(code), teile = code.replace(/\[\$[^\]]*\]|\[(?![hms]+\])[^\]]*\]/gi, '').match(/"[^"]*"|\\.|\[[hms]+\]|AM\/PM|A\/P|d+|m+|y+|h+|s+(?:\.0+)?|_.|\*.|./gi) ?? [];
+  const art = teile.map((x) => x[0].toLowerCase());
+  const minute = (i: number) => { for (let j = i - 1; j >= 0; j--) { if ('hs['.includes(art[j])) return art[j] !== 's'; if ('dmy'.includes(art[j])) break; } for (let j = i + 1; j < art.length; j++) { if (art[j] === 's') return true; if ('dmyh'.includes(art[j])) break; } return false; };
+  return teile.map((x, i) => {
+    const k = x.length, c = art[i];
+    if (c === '"') return x.slice(1, -1); if (c === '\\') return x.slice(1); if (c === '_' || c === '*') return '';
+    if (/^\[h/i.test(x)) return String(Math.floor(n * 24 + 1e-6)); if (/^\[m/i.test(x)) return String(Math.floor(n * 1440 + 1e-6)); if (/^\[s/i.test(x)) return String(Math.round(n * 86400));
+    if (/^(?:AM\/PM|A\/P)$/i.test(x)) return h < 12 ? 'AM' : 'PM';
+    if (c === 'd') return k > 3 ? TAGE()[d.getUTCDay()] : k === 3 ? TAGE()[d.getUTCDay()].slice(0, T('2', '3') === '2' ? 2 : 3) : k === 2 ? zwei(d.getUTCDate()) : String(d.getUTCDate());
+    if (c === 'y') return k > 2 ? String(d.getUTCFullYear()) : zwei(d.getUTCFullYear() % 100);
+    if (c === 'm') return k < 3 && minute(i) ? (k === 2 ? zwei(mi) : String(mi)) : k > 3 ? MONATE()[d.getUTCMonth()] : k === 3 ? MONATE()[d.getUTCMonth()].slice(0, 3) : k === 2 ? zwei(d.getUTCMonth() + 1) : String(d.getUTCMonth() + 1);
+    if (c === 'h') { const y = amPm ? h % 12 || 12 : h; return k > 1 ? zwei(y) : String(y); }
+    if (c === 's') return zwei(sek % 60);
+    return x;
+  }).join('').trim();
+}
 
 // ---------- PDF ----------
 interface Stueck { x: number; y: number; ende: number; hoehe: number; s: string }
@@ -137,15 +227,16 @@ async function liesPdf(b: ArrayBuffer): Promise<Gelesenes> {
   pdf.GlobalWorkerOptions.workerSrc = helfer.default;
   const auftrag = pdf.getDocument({ data: new Uint8Array(b), isEvalSupported: false, disableFontFace: true, verbosity: 0 });
   try {
-    const d = await auftrag.promise, seiten: string[] = [], bis = Math.min(d.numPages, 40);
+    const d = await auftrag.promise, seiten: string[] = [], bis = Math.min(d.numPages, 40); let bilder = 0;
     for (let i = 1; i <= bis; i++) {
       const s = await d.getPage(i), { items } = await s.getTextContent(), stuecke: Stueck[] = [];
       for (const it of items) if ('str' in it && it.str) { const [, , c, e, x, y] = it.transform as number[], h = Math.hypot(c, e) || it.height || 10; stuecke.push({ x, y, ende: x + it.width, hoehe: h, s: it.str }); }
-      seiten.push(alsZeilen(stuecke, s.getViewport({ scale: 1 }).width)); s.cleanup();
+      seiten.push(alsZeilen(stuecke, s.getViewport({ scale: 1 }).width));
+      const { fnArray } = await s.getOperatorList().catch(() => ({ fnArray: [] as number[] })); bilder += fnArray.filter((f) => f === pdf.OPS.paintImageXObject || f === pdf.OPS.paintInlineImageXObject).length; s.cleanup();
     }
     const text = seiten.join('\n\n').trim();
     if (text.replace(/\s/g, '').length < 20 * Math.min(bis, 3)) throw new DateiFehler(T('In diesem PDF steckt kein Text', 'This PDF contains no text'), T('Es ist vermutlich ein Scan. Ein KI-Werkzeug kann ihn abschreiben.', 'It is probably a scan. An AI tool can transcribe it.'), true);
-    return { text, hinweis: d.numPages > bis ? T(`Gelesen wurden die ersten ${bis} von ${d.numPages} Seiten.`, `The first ${bis} of ${d.numPages} pages were read.`) : '' };
+    return { text, hinweis: [d.numPages > bis ? T(`Gelesen wurden die ersten ${bis} von ${d.numPages} Seiten.`, `The first ${bis} of ${d.numPages} pages were read.`) : '', bilder ? bilderFehlen(bilder) : ''].filter(Boolean).join(' ') };
   } catch (e) {
     if (e instanceof DateiFehler) throw e;
     if ((e as Error)?.name === 'PasswordException') throw new DateiFehler(T('Dieses PDF ist mit einem Passwort geschützt', 'This PDF is protected with a password'), T('Speicher es ohne Passwort oder kopier den Text heraus.', 'Save it without a password or copy the text.'));
@@ -164,7 +255,17 @@ export function alsZeilen(stuecke: Stueck[], breite: number): string {
   }
   return zeilenVon(echte);
 }
-function zeilenVon(stuecke: Stueck[]): string {
+/** Kleine Zeichen, die rechts an einem größeren hängen und höher oder tiefer sitzen: Hochzahl oder Index */
+function hochUndTief(stuecke: Stueck[]): Stueck[] {
+  const gross = stuecke.map((s) => ({ ...s })), aus: Stueck[] = [];
+  for (const s of [...gross].sort((a, b) => a.x - b.x)) {
+    const b = s.s.trim().length < 9 ? aus.find((g) => g.hoehe > s.hoehe * 1.2 && Math.abs(s.x - g.ende) < g.hoehe * 0.3 && s.y - g.y < g.hoehe * 0.75 && s.y - g.y > g.hoehe * -0.6 && Math.abs(s.y - g.y) > g.hoehe * 0.04) : undefined;
+    if (b && s.s.trim()) { b.s = b.s.trimEnd() + (s.y > b.y ? hoch(s.s.trim()) : tief(s.s.trim())); b.ende = Math.max(b.ende, s.ende); } else aus.push(s);
+  }
+  return aus;
+}
+function zeilenVon(lose: Stueck[]): string {
+  const stuecke = hochUndTief(lose);
   const reihen: Stueck[][] = [];
   for (const s of [...stuecke].sort((a, b) => b.y - a.y || a.x - b.x)) { const r = reihen[reihen.length - 1]; if (r && Math.abs(r[0].y - s.y) < Math.max(2.5, Math.min(r[0].hoehe, s.hoehe) * 0.45)) r.push(s); else reihen.push([s]); }
   let aus = '', y = 0, vorherTabelle = false;

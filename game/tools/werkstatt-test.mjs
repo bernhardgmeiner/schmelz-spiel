@@ -695,6 +695,21 @@ await teil('25 Überschriften und Spalten aus echten Dateien', async () => {
   ist('Vorgabe und Lösung in Klammern', liesMaterial('1. I have ___ (be) to London twice. (been)').zeilen.map((z) => z.richtig), ['been']);
   ist('Eine Klammer allein bleibt offen', liesMaterial('1. She ___ home yesterday. (go)').zeilen.map((z) => z.richtig), ['']);
   ist('Richtig, Falsch 1 mit Zahlen', liesMaterial('Frage\tRichtig\tFalsch 1\tFalsch 2\nWie viele?\t2\t1\t3\nWas?\ta\tb\tc').zeilen.map((z) => [z.antworten, z.richtig]), [['2|1|3', '2'], ['a|b|c', 'a']]);
+  const wf = (s) => liesMaterial(s).zeilen.map((z) => [z.typ, z.richtig]);
+  for (const k of ['Aussage\trichtig\tfalsch', 'Aussage\tja\tnein', '\trichtig\tfalsch', 'Aussage\tR\tF']) ist(`Tabelle zum Ankreuzen ${k}`, wf(`${k}\nDer Fuchs lebt im Wald.\tx\t\nFüchse legen Eier.\t\tx\nFüchse fliegen gern.\t\t`), [['wahr_falsch', 'wahr'], ['wahr_falsch', 'falsch'], ['wahr_falsch', '']]);
+  ist('Nummern in eigener Spalte', wf('Nr\tAussage\tR\tF\n1\tDer Fuchs lebt im Wald.\tx\t\n2\tFüchse legen Eier.\t\t☒'), [['wahr_falsch', 'wahr'], ['wahr_falsch', 'falsch']]);
+  const aussagen = 'Richtig oder falsch?\nDer Fuchs ist ein Raubtier. (richtig)\nFüchse legen Eier. (falsch)\n\n';
+  ist('Reihenfolge nach Aussagen', liesMaterial(`${aussagen}Bring die Schritte in die richtige Reihenfolge:\n1. Er sucht einen Bau.\n2. Er bekommt Junge.\n3. Sie verlassen den Bau.`).zeilen.map((z) => [z.typ, z.antworten.split('|').length]), [['wahr_falsch', 1], ['wahr_falsch', 1], ['reihenfolge', 3]]);
+  ist('Zuordnen in einer Zeile', liesMaterial(`${aussagen}Ordne den Tieren die Wohnung zu: Fuchs - Bau, Vogel - Nest, Biber - Burg`).zeilen.at(-1).antworten, 'Fuchs = Bau|Vogel = Nest|Biber = Burg');
+  for (const [a, b, c] of [['1. 12', '2. 3', '3. 25'], ['1) 12', '2) 3', '3) 25']]) ist(`Schlüssel ${a}  ${b}  ${c}`, liesMaterial(`1. 5+7=___\n2. 9:3=___\n3. 5*5=___\n\nLösungen: ${a}  ${b}  ${c}`).zeilen.map((z) => z.richtig), ['12', '3', '25']);
+  ist('Buchstabe hinter dem Satz', wf('Wahr oder falsch? Der Mond ist ein Planet. F\nWelches Tier bellt?\n- Hund *\n- Katze'), [['wahr_falsch', 'falsch'], ['multiple_choice', 'Hund']]);
+  ist('Bild fehlt', liesMaterial('1. Was zeigt das Bild?\na) Berg *\nb) See\n\n2. Wer malte das Bild „Der Kuss“?\na) Klimt *\nb) Schiele').unsicher.size, 1);
+  const { pruefeWort } = m.aufgaben_antwort;
+  ist('Kopf über Datumsspalte', liesTabelle('Ereignis\tDatum\nStaatsvertrag\t15.05.1955\nMauerfall\t1989-11-09\nEU-Beitritt\t01.01.1995').zeilen.map((z) => [z.frage, z.antworten]), [['Was gehört zusammen? Ereignis – Datum', 'Staatsvertrag = 15.05.1955|Mauerfall = 1989-11-09|EU-Beitritt = 01.01.1995']]);
+  ist('Aussage und Lösung als zwei Spalten', wf('Aussage\tLösung\nWien liegt an der Donau.\trichtig\nGraz liegt am Inn.\tfalsch'), [['wahr_falsch', 'wahr'], ['wahr_falsch', 'falsch']]);
+  ist('Leere Kästchen, dann eine Frage', liesMaterial('Richtig oder falsch? Kreuze an.\n\tR\tF\nFichten sind Nadelbäume.\t☐\t☐\nBuchen haben Bucheckern.\t☐\t☐\n\nWie heißt der höchste Baum?\nLösung: Mammutbaum').zeilen.map((z) => z.typ), ['wahr_falsch', 'wahr_falsch', 'lueckentext']);
+  ist('Zehnerpotenz als Lösung', liesMaterial('1. Schreibe 100 als Zehnerpotenz.\nLösung: 10²').zeilen.map((z) => [z.typ, z.richtig]), [['lueckentext', '10²']]);
+  ist('Datum, Uhrzeit, Hochzahl', [['15.5.1955', '15.05.1955'], ['8:00 Uhr', '08:00'], ['10^4', '10⁴'], ['10 hoch 4', '10⁴'], ['H2O', 'H₂O'], ['16.5.1955', '15.05.1955']].map(([e, l]) => pruefeWort(e, l) === 'richtig'), [true, true, true, true, true, false]);
   ist('Frage, A, B, C, Richtig', liesMaterial('Frage\tA\tB\tC\tRichtig\nWas bellt?\tHund\tKatze\tMaus\tA\nWie viele Beine hat eine Spinne?\t6\t8\t10\tB').zeilen.map((z) => [z.antworten, z.richtig]), [['Hund|Katze|Maus', 'Hund'], ['6|8|10', '8']]);
 });
 await teil('24 Bitte ansehen, durchgesehen, schon verteilt', async () => {

@@ -104,7 +104,10 @@ async function pruefe() {
 }
 
 const balken = (n: number, von: number) => { if (!von) return null; const i = el('i'); i.style.setProperty('--w', String(Math.min(1, n / von))); const b = el('span', 'balken', i); b.setAttribute('aria-hidden', 'true'); return b; };
-$('pruefen').onclick = () => void pruefe();
+$('pruefen').onclick = async () => {
+  await pruefe(); const feld = $('code-eingabe') as HTMLTextAreaElement; if (feld.value.trim()) return;
+  $('uebersicht').replaceChildren(el('p', '', T('Füg zuerst die Codes deiner Klasse oben ein.', 'Paste the codes from your class above first.'))); feld.focus();
+};
 // Eingefügt ist geprüft: Der Knopf bleibt für alle, die ihn suchen
 let uhr = 0;
 $('code-eingabe').oninput = () => { clearTimeout(uhr); uhr = window.setTimeout(() => void pruefe(), 300); };

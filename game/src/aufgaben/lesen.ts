@@ -3,7 +3,7 @@
 
 import Papa from 'papaparse';
 import { l, sprache } from '../i18n';
-import { istWfKopf, vorbereite, WF_FRAGE, type Blatt } from './arbeitsblatt';
+import { hatKreuztabelle, istWfKopf, vorbereite, WF_FRAGE, type Blatt } from './arbeitsblatt';
 import { SPALTEN, TYPEN, type AufgabenTyp, type Zeile } from './daten';
 import { brauchtLoesung, maengel } from './pruefen';
 import { bereinigeZeile, erlaubtesMedium, gekuerzt, GRENZEN } from './quest';
@@ -17,7 +17,7 @@ export interface Gelesen {
   hinweise: Hinweis[];
   titel: string;
   art: 'text' | 'tabelle';
-  /** Tabelle mit genau zwei Spalten: Die Lehrperson wählt, was daraus wird */
+  /** Tabelle mit genau zwei Spalten: Die Lehrkraft wählt, was daraus wird */
   zweispaltig: boolean;
   /** Fragen, auf die es keine eindeutig prüfbare Antwort gibt */
   offeneFragen: number;
@@ -114,6 +114,9 @@ function wieAufgabe(s: string, frage = true): boolean {
 /** „1. Italien 2. Frankreich“, „a) … b) …“ oder „1b, 2a“: Da stecken mehrere Lösungen in einer. */
 const mehrereLoesungen = (s: string) => /\S\s+\(?\d{1,2}\)\s*\S/.test(s) || /(?:^|\s)\(?(?:\d{1,2}|[a-h])\s?[.)]\s*[^\s\d].*?[\s,;]\(?(?:\d{1,2}|[a-h])\s?[.)]\s*\S/i.test(s) || /(?:^|\s)\(?\d{1,2}\s?[.)]\s+\S.*?[\s,;]\(?\d{1,2}\s?[.)]\s+\S/.test(s) || /(?:^|[\s,;])\d{1,2}\s?[a-hrfwt](?=$|[\s,;]).*[\s,;]\d{1,2}\s?[a-hrfwt](?=$|[\s,;])/i.test(s);
 
+const KREUZCHEN = /^[xX✓✔☒☑]$/;
+/** „Was zeigt das Bild?“, „Beschrifte die Abbildung.“, „Look at the picture.“ */
+const BILD = /\b(?:(?:zeigt|siehst du auf|auf|in|im|am|unter|neben|zu|betrachte|beschrifte|schau dir)\s+(?:dem|der|das|die|diesem|dieser|dieses)?\s*|(?:in|on|at|under|show(?:s|n in)?|label|does)\s+(?:the|this)\s+)(?:bild(?:es|er|ern)?|foto|abbildung|skizze|grafik|picture|photo|image|drawing)\b/i;
 /** Was an einer gelesenen Aufgabe nicht zusammenpasst. Im Zweifel lieber einmal zu oft nachfragen. */
 function zweifel(z: Zeile): string[] {
   const g: string[] = [], a = z.antworten ? z.antworten.split('|') : [], r = z.richtig ? z.richtig.split('|') : [], zeilen = z.frage.split('\n').map((s) => s.trim()).filter((s) => s && s !== '___');
@@ -126,9 +129,11 @@ function zweifel(z: Zeile): string[] {
     if (wieAufgabe(links, !!rechts && !fragt(rechts) && a.filter((y) => fragt(y.slice(0, y.indexOf('=')).trim())).length === 1)) { fremd(links); break; }
     if (wieAufgabe(rechts, false)) { fremd(rechts); break; }
   }
-  if (zeilen.filter(fragt).length > 1) g.push(T('Im Aufgabentext stehen mehrere Fragen.', 'The task text contains several questions.'));
+  if (zeilen.filter((s) => /[?？](?:\s|$)/.test(s)).length > 1) g.push(T('Im Aufgabentext stehen mehrere Fragen.', 'The task text contains several questions.'));
   else { const x = zeilen.slice(1).find((s) => wieAufgabe(s, false) && !(z.typ === 'lueckentext' && /_{3,}/.test(s) && !/^\(?\d{1,2}\s?[.)]\s/.test(s)) || /^\(?[a-h]\)\s/i.test(s)); if (x) fremd(x); }
   if (z.typ === 'wahr_falsch' && zeilen.length && fragt(zeilen[zeilen.length - 1])) g.push(T('Eine Frage kann nicht stimmen oder nicht stimmen.', 'A question cannot be true or false.'));
+  if (!z.medien && BILD.test(z.frage)) g.push(T('Die Aufgabe spricht von einem Bild, es ist aber keines dabei.', 'The task mentions a picture, but there is none.'));
+  if ((z.typ === 'lueckentext' && r.some((s) => KREUZCHEN.test(s))) || (z.typ === 'zuordnen' && a.some((s) => KREUZCHEN.test(s.slice(s.indexOf('=') + 1).trim())))) g.push(T('Als Lösung steht hier nur ein Kreuz.', 'The solution here is only a tick or a cross.'));
   if (z.typ === 'lueckentext') {
     const x = r.find(mehrereLoesungen);
     if (x) g.push(T(`In der Lösung „${kurz(x)}“ stecken mehrere Lösungen.`, `The solution “${kurz(x)}” contains several solutions.`));
@@ -332,13 +337,16 @@ export function liesText(roh: string, zwei: 'paare' | 'fragen' | '' = '', ohneSc
     }
 
     // Gewöhnlicher Text
-    if (modus === 'wahr_falsch' && /\?$/.test(z)) { modus = ''; if (b) schliesse(); } // hier beginnt etwas Neues
+    const anderes = !wfEnde(z) && z.split(/\s+/).length > 2 && (ZUORDNEN.test(z) || AUFTRAG.test(z) || OFFEN.test(z) || (ORDNEN.test(z) && /:$|^(?:bring|ordne|nummerier|sortier|schreib|setz|put|order|number|arrange)/i.test(z)));
+    if (modus === 'wahr_falsch' && (/\?$/.test(z) || anderes)) { modus = ''; if (b) schliesse(); } // hier beginnt etwas Neues
     if (modus === 'wahr_falsch' && b && (b as Block).typ === modus && /[.!]$/.test((b as Block).text[(b as Block).text.length - 1]?.s ?? '')) schliesse(); // jede Zeile eine Aussage
     if (b && !nachLeer && (b as Block).optionen.length && !(b as Block).loesung.length && /^[a-zäöüß,;(]/.test(z)) {
       const letzte = (b as Block).optionen[(b as Block).optionen.length - 1]; // umgebrochene Antwortzeile aus einem PDF
       letzte.text += ` ${z}`; kennzeichen(letzte); return;
     }
-    if (!b || voll(b) || (nachLeer && (paarLauf(b) || /\?$/.test((b as Block).text[(b as Block).text.length - 1]?.s ?? '') || (b.typ === 'zuordnen' && b.text.length > 1) || (b.typ === 'lueckentext' && b.text.length) || (b.typ === 'reihenfolge' && einfach(b).length > 1 && einfach(b).slice(-2).every((t) => t.s))))) {
+    // Hinter einer offenen Frage oder einer Aussage ohne Lösung beginnt mit der nächsten Frage etwas Neues
+    const davor = b ? (b as Block).text : [], offene = davor.length === 1 && /\?$/.test(z) && /[.!?]$/.test(davor[0].s) && OFFEN.test(davor[0].s), ohneWf = b?.typ === 'wahr_falsch' && nachLeer && davor.length > 0;
+    if (!b || offene || ohneWf || voll(b) || (nachLeer && (paarLauf(b) || /\?$/.test((b as Block).text[(b as Block).text.length - 1]?.s ?? '') || (b.typ === 'zuordnen' && b.text.length > 1) || (b.typ === 'lueckentext' && b.text.length) || (b.typ === 'reihenfolge' && einfach(b).length > 1 && einfach(b).slice(-2).every((t) => t.s))))) {
       const t: AufgabenTyp | '' = nachLeer ? '' : modus; // „Wahr oder falsch:“ gilt für alle Zeilen direkt darunter
       neu(nr, modus === 'wahr_falsch' ? modus : t);
     }
@@ -426,7 +434,7 @@ function inEinerZeile(z: string, nr: number): Option[] | null {
 /** „1.344,5“, „3,14 m“ oder „12 000“ als Zahl. sprache entscheidet, ob 1.125 tausend und etwas ist. */
 export function alsZahl(s: string, sp = sprache() as string): { wert: string; einheit: string; zahl: Zahlloesung } | null {
   const m = /^(?:ca\.?|etwa|rund|≈|~)?\s*([-−–]?\s?[.,]?\d[\d.,'’\s]*?)\s*(?:(?:±|\+\s?\/?\s?-)\s*(\d[\d.,]*))?\s*([^\d\s,;/–-][^\d,;]{0,14})?$/i.exec(s.trim());
-  if (!m) return null;
+  if (!m || /^[⁰¹²³⁴-⁹⁻]/.test(m[3] ?? '')) return null; // 10² ist nicht 10
   const zahl = leseLoesung(m[2] ? `${m[1]}±${m[2]}` : m[1], sp);
   return zahl && { wert: alsLoesung(zahl), einheit: (m[3] ?? '').trim(), zahl };
 }
@@ -514,7 +522,7 @@ function werteAus(b: Block, aus: Gelesen, sagt: Sagt, vorgabe: Record<string, st
     }
   }
 
-  // Auf dem Blatt stehen Paare und Schritte meistens gemischt: Die Lehrperson bestätigt sie in der Liste
+  // Auf dem Blatt stehen Paare und Schritte meistens gemischt: Die Lehrkraft bestätigt sie in der Liste
   let gemischt = false;
   if (b.vermutet && typ === 'zuordnen' && paare.length > 1 && ![...quelle, ...paarText.map((t) => t.s)].some((s) => PAAR.test(s))) gemischt = true;
   if (typ === 'zuordnen') {
@@ -573,7 +581,7 @@ function werteAus(b: Block, aus: Gelesen, sagt: Sagt, vorgabe: Record<string, st
     sagt(b.von, T(`„${kurz(text.split('\n')[0])}“ ist eine offene Frage.`, `“${kurz(text.split('\n')[0])}” is an open question.`));
     return [];
   } else if (!typ && text && (/\?$/.test(text) || b.marke || b.schreib)) {
-    // Frage ohne Lösung: kommt mit, die Lehrperson trägt die Lösung nach
+    // Frage ohne Lösung: kommt mit, die Lehrkraft trägt die Lösung nach
     nimm('lueckentext'); text = `${text}\n___`;
   } else if (!typ && text) {
     sagt(b.von, T(`„${kurz(text.split('\n')[0])}“ ist Text ohne Frage und kommt nicht mit.`, `“${kurz(text.split('\n')[0])}” is text without a question and is left out.`), false);
@@ -627,7 +635,7 @@ const KOPF: [RegExp, string][] = [
 export function istTabelle(roh: string): boolean {
   const z = roh.split(/\r?\n/).filter((x) => x.trim());
   // Kästchen „richtig / falsch“ und Text über der Tabelle liest liesText
-  if (!z.length || z.some((x) => /[☐☑☒□]/.test(x)) || (/\t/.test(roh) && !z[0].includes('\t'))) return false;
+  if (!z.length || z.some((x) => /[☐☑☒□]/.test(x)) || hatKreuztabelle(z) || (/\t/.test(roh) && !z[0].includes('\t'))) return false;
   if (/^\uFEFF?"?id"?[,;\t]/i.test(z[0]) && /typ/i.test(z[0])) return true;
   const k = z[0].split(/[;,\t]/).map((x) => x.replace(/"/g, '').trim());
   if (z.length > 1 && k.length > 1 && k.every((x) => x.length < 30) && k.map((x) => KOPF.find(([r]) => r.test(x))?.[1]).filter(Boolean).length >= 2) return true;
@@ -689,7 +697,7 @@ export function liesTabelle(roh: string, zwei: 'paare' | 'fragen' | '' = ''): Ge
     const loes = hatKopf ? rollen.findIndex((x) => ['richtig', 'rechts', 'option'].includes(x)) : 1, sp = loes < 0 ? (frage ? 0 : 1) : loes;
     aus.zweispaltig = true;
     const reihen = daten.filter((x) => { const ok = x.r[frage] && x.r[sp]; if (!ok) fehlt(x.nr, T('In dieser Zeile fehlt eine Zelle.', 'A cell is missing in this row.')); return ok; });
-    const lang = reihen.filter((x) => /[?？]$|_{3,}/.test(x.r[frage]) || x.r[frage].length > 45).length > reihen.length / 3;
+    const lang = reihen.filter((x) => /[?？]$|_{3,}/.test(x.r[frage]) || x.r[frage].length > 45).length > reihen.length / 3 || reihen.every((x) => WAHR.test(x.r[sp]) || FALSCH.test(x.r[sp])); // Aussage | richtig
     if ((zwei || (lang ? 'fragen' : 'paare')) === 'paare') {
       // Gleich große Gruppen zu höchstens sechs Paaren
       const g = Math.max(1, Math.ceil(reihen.length / 6));
@@ -755,11 +763,11 @@ export function liesTabelle(roh: string, zwei: 'paare' | 'fragen' | '' = ''): Ge
   return aus;
 }
 const paarFrage = (namen: string[] | null, a: number, b: number) => T('Was gehört zusammen?', 'What belongs together?') + (namen?.[a] && namen[b] ? ` ${namen[a]} – ${namen[b]}` : '');
-const SPALTENNAME = /^(?:nr\.?$|(?:bundes)?land$|l(?:ä|ae)nder$|staat$|(?:landes)?hauptstadt$|stadt$|kontinent$|fluss$|m(?:ü|ue)ndung$|berg$|gebirge$|person$|erfindung$|einwohner|fl(?:ä|ae)che|jahr$|ereignis$|name$|tier$|pflanze$|wort$|deutsch$|englisch$|franz(?:ö|oe)sisch$|latein$|italienisch$|spanisch$|german$|english$|french$|infinitive?$|grundform$|(?:simple )?past\b|pr(?:ä|ae)teritum$|perfekt$|partizip|country$|capital$|city$|year$|event$|singular$|plural$|einzahl$|mehrzahl$|element$|symbol$|formel$|gr(?:ö|oe)(?:ß|ss)e$|einheit$|unit$|beispiel$|example$|merkmal|funktion$|function$|organ$|vokabel$|word$|meaning$|begriff$|erkl(?:ä|ae)rung$|bedeutung$|definition$)/i;
+const SPALTENNAME = /^(?:nr\.?$|(?:bundes)?land$|l(?:ä|ae)nder$|staat$|(?:landes)?hauptstadt$|stadt$|kontinent$|fluss$|m(?:ü|ue)ndung$|berg$|gebirge$|person$|erfindung$|einwohner|fl(?:ä|ae)che|jahr$|ereignis$|datum$|date$|event$|name$|tier$|pflanze$|wort$|deutsch$|englisch$|franz(?:ö|oe)sisch$|latein$|italienisch$|spanisch$|german$|english$|french$|infinitive?$|grundform$|(?:simple )?past\b|pr(?:ä|ae)teritum$|perfekt$|partizip|country$|capital$|city$|year$|event$|singular$|plural$|einzahl$|mehrzahl$|element$|symbol$|formel$|gr(?:ö|oe)(?:ß|ss)e$|einheit$|unit$|beispiel$|example$|merkmal|funktion$|function$|organ$|vokabel$|word$|meaning$|begriff$|erkl(?:ä|ae)rung$|bedeutung$|definition$)/i;
 /** Überschriften über den Spalten: bekannte Wörter, oder über lauter Zahlen steht ein Wort. */
 function istKopfzeile(r: string[][]): boolean {
   if (r.length < 3 || r[0].some((c) => c.length > 40 || /\?$/.test(c))) return false;
-  const zahl = (c = '') => /^[\d.,\s%]+$/.test(c) && /\d/.test(c);
+  const zahl = (c = '') => /^[\d.,:/\s%-]+(?:Uhr)?$/.test(c) && /\d/.test(c); // auch Datum und Uhrzeit
   return r[0].filter((c) => SPALTENNAME.test(c)).length >= Math.min(2, r[0].filter(Boolean).length) || r[0].some((c, i) => c && !/\d/.test(c) && r.slice(1).every((x) => zahl(x[i])));
 }
 const platz = (x: string) => { const s = x.trim().toLowerCase(); return /\d/.test(s) ? +s - 1 : s.charCodeAt(0) - 97; };

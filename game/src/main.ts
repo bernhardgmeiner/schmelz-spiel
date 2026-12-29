@@ -164,7 +164,7 @@ let aufgaben: Aufgabe[] = [];
 let alleAufgaben: Aufgabe[] = [];
 let pakete: string[] = [];
 let dialoge = new Map<string, DialogSchritt[]>();
-/** eigenes Material einer Lehrperson, wenn die Seite damit geöffnet wurde */
+/** eigenes Material einer Lehrkraft, wenn die Seite damit geöffnet wurde */
 let quest: GeladeneQuest | null = null;
 let gestartet = false;
 let warten = false; // während einer Überblendung
@@ -378,7 +378,7 @@ function startTexte() {
   document.title = abenteuer ? `Schmelz: ${t().untertitel}` : 'Schmelz';
   $('sprung').setAttribute('aria-label', l({ de: 'Springen', en: 'Jump' }));
   $('welt').setAttribute('aria-label', l({ de: 'Spielwelt', en: 'Game world' }));
-  document.querySelector('.start-marke')!.textContent = l({ de: 'GRG 15 Auf der Schmelz, Wien', en: 'GRG 15 Auf der Schmelz, Vienna' });
+  document.querySelector('.start-marke')!.textContent = l({ de: '3D-Lernspiel · GRG 15 Auf der Schmelz, Wien', en: '3D learning game · GRG 15 Auf der Schmelz, Vienna' });
   $('start-titel').textContent = 'Schmelz';
   $('start-unter').textContent = abenteuer ? t().untertitel : t().untertitelFrei;
   $('start-vorspann').textContent = abenteuer ? t().vorspann : `${t().paket}: ${paketName(paket)}. ${t().vorspannFrei}`;

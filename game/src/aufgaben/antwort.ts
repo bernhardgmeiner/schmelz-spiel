@@ -4,7 +4,8 @@ import { lesarten, leseLoesung } from './zahl';
 
 /** Gleich aussehende Zeichen werden gleich: Umlaute aus PDF und vom Mac bestehen aus zwei Zeichen, dazu ﬁ, Gedankenstrich und tiefgestellte Ziffern. */
 export function norm(s: string): string {
-  return s.normalize('NFC').replace(/[\u00ad\u200b-\u200d\u2060\ufeff]/g, '').replace(/[ﬀ-ﬆ₀-₉]|[a-zA-Z][²³¹⁰⁴-⁹]/g, (c) => c.normalize('NFKC')).replace(/[‐‑‒–−]/g, '-')
+  // 10^4 und „10 hoch 4“ sind 10⁴
+  return s.normalize('NFC').replace(/(?:\s*\^\s*|(?<=\d)\s+hoch\s+)\(?([-−]?\d+)\)?/gi, (_, x: string) => [...x].map((c) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+c] ?? '⁻').join('')).replace(/[\u00ad\u200b-\u200d\u2060\ufeff]/g, '').replace(/[ﬀ-ﬆ₀-₉]|[a-zA-Z][²³¹⁰⁴-⁹]/g, (c) => c.normalize('NFKC')).replace(/[‐‑‒–−]/g, '-')
     .trim().toLowerCase().replace(/\s+/g, ' ').replace(/[’‘`´]/g, "'").replace(/∣/g, '|').replace(/[¼½¾⅓⅔⅛]/g, (c) => c.normalize('NFKC')).replace(/\s*[⁄/]\s*/g, '/');
 }
 /** Satzzeichen und Anführungszeichen am Rand zählen nicht (Handytastaturen setzen Punkte selbst), außer sie sind die ganze Antwort. */
@@ -20,6 +21,12 @@ function gleicheZahl(a: string, b: string, sprache: string): boolean {
   return lesarten(x[1], sprache).some((z) => w.includes(z.wert));
 }
 
+/** 15.05.1955 und 15.5.1955, 08:00 und 8:00 Uhr */
+function gleichesDatum(a: string, b: string): boolean {
+  const lies = (s: string) => { const d = /^(\d{1,2})\s?([./-])\s?(\d{1,2})\s?\2\s?(\d{4})$/.exec(s), u = /^(\d{1,2}):(\d\d)(?:\s?uhr)?$/.exec(s); return d ? [+d[1], +d[3], +d[4]].join('.') : u ? `${+u[1]}:${u[2]}` : ''; };
+  return !!lies(a) && lies(a) === lies(b);
+}
+
 export type Treffer = 'richtig' | 'fast' | 'falsch';
 
 const gueltige = (loesung: string) => [...loesung.split('/'), loesung].map((x) => ohneRand(norm(x))).filter(Boolean);
@@ -32,7 +39,7 @@ export function pruefeWahl(wahl: string, loesung: string, liste: string[], sprac
 /** loesung: eine oder mehrere gültige Lösungen, mit Schrägstrich getrennt. */
 export function pruefeWort(eingabe: string, loesung: string, sprache = ''): Treffer {
   const e = ohneRand(norm(eingabe)), gueltig = gueltige(loesung);
-  if (gueltig.some((x) => x === e || gleicheZahl(x, e, sprache))) return 'richtig';
+  if (gueltig.some((x) => x === e || gleicheZahl(x, e, sprache) || gleichesDatum(x, e))) return 'richtig';
   return gueltig.some((x) => vertippt(e, x)) ? 'fast' : 'falsch';
 }
 

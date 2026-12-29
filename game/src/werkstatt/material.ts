@@ -7,7 +7,7 @@ import { QuestFehler } from '../aufgaben/packen';
 import { brauchtLoesung, luecken, maengel, teile, TYPNAMEN } from '../aufgaben/pruefen';
 import { bereinigeZeile, googleAdresse, GRENZEN, neueKennung, type Quest } from '../aufgaben/quest';
 import { ladeSheet } from '../aufgaben/sheet';
-import { DATEIARTEN, DateiFehler, liesDokument } from './dateien';
+import { DATEIARTEN, DateiFehler, liesDokument, mitHochzahlen } from './dateien';
 import { l, t } from '../i18n';
 import { el, frage, knopf, meldung, oeffneFenster, symbol } from '../ui/dom';
 import { deuteZahl, lesartZeile, zahlSprache } from './zahlfeld';
@@ -30,7 +30,7 @@ let mehr = false;
 /** Nimmt eine Datei entgegen, die irgendwo auf die Seite gezogen wurde. Die gerade sichtbare Ansicht trägt sich hier ein. */
 export const abwurf: { nimm: ((f: File) => void) | null } = { nimm: null };
 /** Vor dem Öffnen: Text und Weg, mit denen Schritt 1 beginnt */
-export function bereiteVor(id: string, text: string, w: Weg = 'text') { offenFuer = id; zwei = ''; zuletzt = rest = ''; weg = w; mehr = w !== 'text'; merkeText(id, text); }
+export function bereiteVor(id: string, text: string, w: Weg = 'text', hinweis = '') { offenFuer = id; zwei = ''; zuletzt = rest = ''; weg = w; mehr = w !== 'text'; merkeText(id, text); dateiHinweis = hinweis; }
 let weg: Weg = 'text';
 /** eingefügter Text, der noch nicht übernommen wurde */
 let offen = '', offenFuer = '', zwei: 'paare' | 'fragen' | '' = '';
@@ -45,7 +45,7 @@ export const textUngesichert = () => nurHier.size > 0;
 
 // Der Text im Feld übersteht Neuladen und die Zurück-Taste, bis er übernommen ist
 const TEXT = 'schmelz:material:';
-function merkeText(id: string, s: string) { offen = s; nurHier.delete(id); try { if (s.trim()) localStorage.setItem(TEXT + id, s); else localStorage.removeItem(TEXT + id); } catch { if (s.trim()) nurHier.set(id, s); } }
+function merkeText(id: string, s: string) { offen = s; if (!s.trim()) dateiHinweis = ''; nurHier.delete(id); try { if (s.trim()) localStorage.setItem(TEXT + id, s); else localStorage.removeItem(TEXT + id); } catch { if (s.trim()) nurHier.set(id, s); } }
 /** Die Quest hat eine neue Kennung bekommen, der offene Text geht mit. */
 export function ziehTextUm(alt: string, neu: string) { if (offenFuer !== alt) return; offenFuer = neu; nurHier.delete(alt); merkeText(neu, offen); }
 export const gemerkterText = (id: string) => { if (nurHier.has(id)) return nurHier.get(id)!; try { return localStorage.getItem(TEXT + id) ?? ''; } catch { return ''; } };
@@ -105,7 +105,7 @@ export function meldeUebernommen(r: Uebernommen) {
 }
 
 export function schrittMaterial(q: Quest, u: Umgebung): HTMLElement {
-  if (offenFuer !== q.id) { offen = gemerkterText(q.id); offenFuer = q.id; zwei = ''; zuletzt = rest = ''; weg = 'text'; mehr = false; }
+  if (offenFuer !== q.id) { offen = gemerkterText(q.id); offenFuer = q.id; zwei = ''; zuletzt = rest = ''; weg = 'text'; mehr = false; if (!offen.trim()) dateiHinweis = ''; }
   const box = el('div', 'schritt');
   const flaeche = el('section', 'kasten eingabe'), liste = el('section', 'aufgaben');
   const stand = (gelesen = 0) => { const n = q.tabelle || restUnveraendert() ? 0 : gelesen; u.weiter(q.zeilen.length > 0 || n > 0, n); };
@@ -113,7 +113,7 @@ export function schrittMaterial(q: Quest, u: Umgebung): HTMLElement {
   const nimmDatei = async (f: File) => {
     if (/\.(?:json|schmelz)$/i.test(f.name)) { u.questDatei(f); return; }
     const g = await liesMitMeldung(f, () => { weg = 'ki'; mehr = true; male(); }); if (!g || offenFuer !== q.id) return;
-    const los = () => { if (offen.trim()) zuletzt = offen; merkeText(q.id, g.text); rest = ''; zwei = ''; weg = 'text'; mehr = true; u.merke(); male(); meldeDatei(f, g.hinweis); flaeche.querySelector<HTMLElement>('.vorschau h2')?.focus({ preventScroll: true }); };
+    const los = () => { if (offen.trim()) zuletzt = offen; merkeText(q.id, g.text); dateiHinweis = g.hinweis; rest = ''; zwei = ''; weg = 'text'; mehr = true; u.merke(); male(); meldeDatei(f, g.hinweis); flaeche.querySelector<HTMLElement>('.vorschau h2')?.focus({ preventScroll: true }); };
     if (offen.trim() && offen.trim() !== g.text) frage(T('Text im Feld ersetzen?', 'Replace the text in the field?'), T('Im Feld steht noch Text, den du nicht übernommen hast. Die Datei tritt an seine Stelle. Geh zurück, wenn du ihn noch brauchst.', 'There is still text in the field that you have not added. The file takes its place. Go back if you still need it.'), T('Ersetzen', 'Replace'), los); else los();
   };
   let male = (_fokus = false) => {};
@@ -168,8 +168,8 @@ function wegText(q: Quest, u: Umgebung, stand: (n?: number) => void, zurKi: () =
   feld.oninput = () => { merkeText(q.id, feld.value); u.merke(); clearTimeout(uhr); uhr = window.setTimeout(lies, 200); };
   // Chrome braucht für sehr lange Texte viele Sekunden zum Einfügen, der direkte Weg nicht
   feld.onpaste = (e) => {
-    const text = e.clipboardData?.getData('text/plain') ?? ''; if (text.length < 15000) return;
-    e.preventDefault(); feld.setRangeText(text.replace(/\r\n?/g, '\n'), feld.selectionStart, feld.selectionEnd, 'end'); feld.dispatchEvent(new Event('input'));
+    const text = eingefuegt(e); if (text.length < 15000 && text === (e.clipboardData?.getData('text/plain') ?? '').replace(/\r\n?/g, '\n')) return;
+    e.preventDefault(); feld.setRangeText(text, feld.selectionStart, feld.selectionEnd, 'end'); feld.dispatchEvent(new Event('input'));
   };
   const wurzel = el('div', 'zweispaltig einfuegen');
   lies();
@@ -198,12 +198,17 @@ export async function liesMitMeldung(f: File, zurKi: () => void): Promise<{ text
     return null;
   } finally { document.body.classList.remove('liest'); }
 }
+/** Was beim Lesen der Datei auf der Strecke blieb, steht über der Vorschau, bis der Text weg ist */
+let dateiHinweis = '';
+/** Eingefügter Text samt Hochzahlen, die im reinen Text fehlen */
+export const eingefuegt = (e: ClipboardEvent) => mitHochzahlen((e.clipboardData?.getData('text/plain') ?? '').replace(/\r\n?/g, '\n'), e.clipboardData?.getData('text/html') ?? '');
 export const meldeDatei = (f: File, hinweis: string) => meldung(T(`„${f.name.slice(0, 60)}“ gelesen`, `“${f.name.slice(0, 60)}” read`), hinweis || T('Alles ist in diesem Browser geblieben.', 'Everything stayed in this browser.'));
 
 function maleVorschau(g: Gelesen, feld: HTMLTextAreaElement, waehle: (w: 'paare' | 'fragen') => void, zurKi: () => void): HTMLElement[] {
   const n = g.zeilen.length, namen = TYPNAMEN(), aus: HTMLElement[] = [], kiZuerst = g.offeneFragen > n || !n;
   const h2 = el('h2', '', n ? T(`${aufgabenZahl(n)} erkannt`, `${aufgabenZahl(n)} recognised`) : T('Noch keine Aufgabe erkannt', 'No task recognised yet')); h2.tabIndex = -1;
   aus.push(el('div', 'vorschau-kopf', h2));
+  if (dateiHinweis && feld.value.trim()) aus.push(el('p', 'warnkasten', dateiHinweis));
   if (g.zweispaltig) {
     const paare = g.zeilen.some((z) => z.typ === 'zuordnen');
     const b = (name: string, an: boolean, w: 'paare' | 'fragen') => { const x = knopf(name, an ? 'klein an' : 'klein', () => waehle(w)); x.setAttribute('aria-pressed', String(an)); return x; };
@@ -267,7 +272,7 @@ function wegKi(weiter: (antwort: string) => void): HTMLElement[] {
   // Die Antwort kommt gleich hier hinein. Danach geht es mit der Vorschau im ersten Reiter weiter.
   const antwort = el('textarea', 'antwort'); antwort.rows = 4; antwort.spellcheck = false; antwort.placeholder = T('Antwort der KI hier einfügen', 'Paste the answer of the AI here'); antwort.setAttribute('aria-label', antwort.placeholder);
   const los = knopf(T('Aufgaben erkennen', 'Find the tasks'), 'haupt', () => weiter(antwort.value)); los.hidden = true; antwort.oninput = () => { los.hidden = !antwort.value.trim(); };
-  antwort.onpaste = (e) => { const s = e.clipboardData?.getData('text/plain') ?? ''; if (!s.trim() || antwort.value.trim()) return; e.preventDefault(); weiter(s.replace(/\r\n?/g, '\n')); };
+  antwort.onpaste = (e) => { const s = eingefuegt(e); if (!s.trim() || antwort.value.trim()) return; e.preventDefault(); weiter(s); };
   return [el('h2', '', T('Arbeitsblatt von einer KI umwandeln lassen', 'Let an AI convert your worksheet')),
     el('ol', 'ki-schritte',
       el('li', '', el('div', '', el('strong', '', T('Auftrag kopieren', 'Copy the instructions')), p, el('div', 'reihe', kopiere))),

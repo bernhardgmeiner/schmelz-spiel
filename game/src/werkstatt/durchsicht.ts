@@ -1,5 +1,5 @@
 // „Alle Aufgaben durchsehen“: jede Aufgabe so, wie die Klasse sie sieht, mit eingetragener Lösung.
-// Hier bestätigt die Lehrperson auch, was die Werkstatt nur mit Zweifel gelesen hat.
+// Hier bestätigt die Lehrkraft auch, was die Werkstatt nur mit Zweifel gelesen hat.
 
 import { mitLoesung } from '../aufgaben/ansicht';
 import { leseAufgaben, type AufgabenTyp } from '../aufgaben/daten';

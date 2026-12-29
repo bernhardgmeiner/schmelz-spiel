@@ -1,4 +1,4 @@
-// Eine Quest ist das eigene Material einer Lehrperson: Titel, Begrüßung, Schlusssatz und bis zu 40 Aufgaben.
+// Eine Quest ist das eigene Material einer Lehrkraft: Titel, Begrüßung, Schlusssatz und bis zu 40 Aufgaben.
 // Sie kommt aus einem Link oder einer Datei und gilt deshalb als unvertrauenswürdig:
 // bereinige() lässt nur bekannte Felder, erlaubte Adressen und begrenzte Mengen durch.
 
@@ -16,7 +16,7 @@ export interface Quest {
   tabelle: string;
   /** Zeitpunkt der letzten Änderung (nur im eigenen Browser) */
   geaendert: number;
-  /** Kennung einer Aufgabe und was daran nach dem Einlesen zu prüfen ist. Bestätigt die Lehrperson sie, fällt der Eintrag weg. */
+  /** Kennung einer Aufgabe und was daran nach dem Einlesen zu prüfen ist. Bestätigt die Lehrkraft sie, fällt der Eintrag weg. */
   ansehen?: Record<string, string>;
   /** Fassung, die zuletzt ganz durchgesehen wurde, und die zuletzt weitergegebene (nur im eigenen Browser) */
   durchgesehen?: string; geteilt?: string;

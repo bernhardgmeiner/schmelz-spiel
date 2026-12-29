@@ -7,7 +7,7 @@ import { PLAETZE } from './orte';
 const QUEST_BEREICHE: [string, string][] = [['vorplatz', 'vorplatz'], ['bibliothek', 'bibliothek'], ['klasse', 'klasse'], ['labor', 'labor'], ['musik', 'musik'], ['galerie', 'galerie'], ['turnsaal', 'turnsaal'], ['garten', 'garten'], ['atrium', 'aula']];
 
 /** Verteilt eigenes Material gleichmäßig auf die Bereiche der Geschichte. Aufgaben, die aufeinander folgen, landen im selben Raum.
- *  Plätze, die die Lehrperson selbst gewählt hat, bleiben. */
+ *  Plätze, die die Lehrkraft selbst gewählt hat, bleiben. */
 export function verteileQuest<A extends Pick<Aufgabe, 'ort'>>(aufgaben: A[]): { zuteilung: [A, string][]; warnungen: string[] } {
   const frei = new Set(Object.keys(PLAETZE)), fest = new Map<A, string>();
   for (const a of aufgaben) { const ort = a.ort.toLowerCase(); if (frei.delete(ort)) fest.set(a, ort); }

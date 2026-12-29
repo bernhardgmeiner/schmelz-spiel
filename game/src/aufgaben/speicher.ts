@@ -1,5 +1,5 @@
 // Quests im eigenen Browser (IndexedDB, wegen der Bilder zu groß für localStorage).
-// „bibliothek“: was die Lehrperson angelegt hat. „gespielt“: was als Datei oder Tabelle geöffnet wurde.
+// „bibliothek“: was die Lehrkraft angelegt hat. „gespielt“: was als Datei oder Tabelle geöffnet wurde.
 
 import { bereinige, type Quest } from './quest';
 

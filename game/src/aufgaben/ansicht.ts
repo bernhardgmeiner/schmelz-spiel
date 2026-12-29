@@ -492,8 +492,9 @@ export function zeigeAufgabe(aufgabe: Aufgabe, dialoge: Map<string, DialogSchrit
       for (const e of ['input', 'change']) p.el.addEventListener(e, () => { geaendert = true; });
       p.el.addEventListener('click', (e) => { if ((e.target as Element).closest('button')) geaendert = true; });
 
+      let seit = 0;
       const abschliessen = (nachricht: string) => {
-        zuEnde = true;
+        zuEnde = true; seit = performance.now();
         if (!uebung) { geloest = true; versuche = n; }
         melde(text, 'gut', nachricht, uebung ? '' : t().punkteErhalten(punkteFuer(a.punkte, n)));
         weiter.textContent = t().weiter;
@@ -505,7 +506,8 @@ export function zeigeAufgabe(aufgabe: Aufgabe, dialoge: Map<string, DialogSchrit
         weiter.focus({ preventScroll: true });
       };
       pruefe = () => {
-        if (zuEnde) { schliessen(); return; }
+        // Ein Doppelklick auf „Prüfen“ soll nicht gleich „Weiter“ treffen und das Ergebnis verschlucken
+        if (zuEnde) { if (performance.now() - seit > 500) schliessen(); return; }
         const leer = p.leere(), hinweis = a.hinweis ? `${t().hinweis}: ${a.hinweis}` : '';
         if (leer.length) {
           melde(text, 'frei', leer[0].matches('.luecke, .paar select') ? t().fehltNoch(leer.length) : t().fehltNochWas);
@@ -550,7 +552,7 @@ export function mitLoesung(a: Aufgabe): HTMLElement {
     const m = a.typ === 'bild_klick' ? null : medium(a.medien); if (m) box.append(m);
     const pr = { multiple_choice: multipleChoice, wahr_falsch: wahrFalsch, lueckentext, zuordnen, reihenfolge, zahl, bild_klick: bildKlick }[a.typ](a);
     pr.loese(); pr.el.classList.add('geloest'); pr.el.querySelectorAll('input, select, button').forEach((x) => { (x as HTMLInputElement).disabled = true; });
-    // Weitere gültige Lösungen sieht die Klasse nicht, die Lehrperson schon
+    // Weitere gültige Lösungen sieht die Klasse nicht, die Lehrkraft schon
     const auch = a.typ === 'lueckentext' ? a.richtig.filter((r) => r.includes('/')) : [];
     box.append(pr.el); if (auch.length) box.append(el('p', 'auch', `${t().giltAuch} ${auch.map((r) => r.replace(/\//g, ' / ')).join('; ')}`));
   }

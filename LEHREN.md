@@ -264,3 +264,13 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Konzertplakate (`welt/konzertplakate.ts`): Text, Farben und Reihenfolge wie an der Wand, aber neu gesetzt und ohne Gesichter. `satz` streckt Text genau in ein Feld wie Holzlettern. Wo am Foto echte Namen von Schüler:innen stehen, stehen im Spiel Unterrichtsfächer.
 - Bilder aus `bildSpaeter` entstehen einzeln nach dem ersten Hinsehen. Testbilder brauchen vorher mehrere gezeichnete Bilder mit kurzen Pausen, sonst fehlen Plakate.
 - Nach jedem Umbau `tools/haus-flaechen.mjs` mit dem alten Stand vergleichen, denn rund 18 Fundstellen sind harmlos und alt.
+
+## Neue Oberfläche und Werkstatt (3.38.0)
+- Farben, Radien, Schatten und Kurven stehen als Variablen oben in `stil.css`. Knöpfe haben keine Umrisse: gefüllt grau, `.haupt` orange, `.betont` dunkel. Pro Ansicht gibt es genau einen orangen Knopf, und zwar für das, was als Nächstes dran ist.
+- `seite.css` gilt für alle Seiten der Lehrkräfte, `werkstatt.css` nur für die Werkstatt. Eigene Knopfregeln dort nicht wieder einführen, sie überschreiben das gemeinsame System.
+- Das Startbild (`public/start/<jahreszeit>-breit|hoch.webp`) ist ein Bild aus dem Spiel. Es steht sofort da und blendet aus, sobald die Welt geladen ist. Ändert sich der Vorplatz, müssen die 8 Bilder neu gemacht werden, sonst springt das Bild. Dasselbe gilt für `aufgabe.webp` auf der Werkstattseite.
+- Dateien der Lehrkräfte liest `werkstatt/dateien.ts` im Browser. Bei Word hängt die Nummerierung oft an der Formatvorlage (`styles.xml`) und nicht am Absatz. Ohne diesen Umweg fehlen alle Aufzählungszeichen, und aus fünf Aufgaben wird eine.
+- Excel speichert CSV im Deutschen mit Strichpunkt und oft ohne UTF-8. Beides fängt der Leser ab.
+- pdf.js wiegt mit Helfer rund 1,5 MB und lädt nur, wenn jemand ein PDF öffnet.
+- Der große Knopf in Schritt 1 übernimmt zuerst und bleibt stehen. Danach liegt am selben Platz „Weiter“, deshalb zählt ein zweiter Klick erst nach einer halben Sekunde.
+- `vite` im Entwicklungsmodus lädt die Seite bei jeder Änderung neu. Lange Browsertests daher gegen eine gebaute Fassung laufen lassen (`vite preview`).

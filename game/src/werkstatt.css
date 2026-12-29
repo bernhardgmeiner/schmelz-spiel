@@ -59,7 +59,11 @@
 .schmale-spalte { max-width: 44rem; }
 .seite main textarea.material { height: 27rem; line-height: 1.5; tab-size: 6; }
 .einfuegen.leer textarea.material { height: 15rem; }
-.seite main textarea.prompt { height: 12rem; font-size: 1rem; background: var(--papier2); border-color: transparent; }
+.seite main textarea.prompt { height: 8rem; font-size: 1rem; background: var(--papier2); border-color: transparent; }
+/* Mit KI: drei Schritte, die Antwort landet gleich hier */
+.ki-schritte { list-style: none; counter-reset: s; margin: 1.1rem 0; padding: 0; display: grid; gap: 1.5rem; max-width: 46rem; }
+.ki-schritte li { counter-increment: s; display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: .9rem; } .ki-schritte li::before { content: counter(s); display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: var(--papier3); font: 700 1rem var(--titel); }
+.ki-schritte strong { display: block; font-size: 1.1rem; line-height: 2rem; } .ki-schritte p { margin: 0; color: var(--leise); } .ki-schritte textarea { margin-top: .4rem; }
 .schreibweise { margin-top: .7rem; }
 .schreibweise dl { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: .5rem 1rem; margin: .6rem 0 0; }
 .schreibweise dt { font: 600 .97rem var(--titel); }

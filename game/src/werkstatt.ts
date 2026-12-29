@@ -89,7 +89,7 @@ async function schliesse(neu = true) {
     if (hatInhalt(q)) { if (uhr) await sichere(); else await reihe; }
     else if (speicherGeht) { clearTimeout(uhr); uhr = 0; await reihe; await entferne('bibliothek', q.id).catch(() => {}); }
   }
-  quest = null; if (neu) adresse(true); zeige(true);
+  raeumeMeldungen(); quest = null; if (neu) adresse(true); zeige(true);
 }
 const ausAdresse = () => { const p = new URLSearchParams(location.search); return { id: p.get('quest'), s: Math.min(3, Math.max(1, Math.floor(Number(p.get('schritt'))) || 1)) }; };
 addEventListener('popstate', async () => {
@@ -116,8 +116,12 @@ function zeige(nachOben = false) {
 
 const SCHRITTE = (): string[] => [T('Aufgaben', 'Tasks'), T('Gestalten', 'Design'), T('Weitergeben', 'Share')];
 /** bleib: der große Knopf unten. Er übernimmt zuerst und zeigt die Liste; weiter geht es mit dem nächsten Klick. */
+const raeumeMeldungen = () => document.querySelectorAll<HTMLElement>('#meldungen .meldung-karte').forEach((x) => x.click());
+let ruheBis = 0;
 function geheZu(n: number, bleib = false) {
-  if (!quest) return;
+  // Ein Doppelklick auf „übernehmen“ soll nicht gleich auch noch weitergehen
+  if (!quest || (bleib && performance.now() < ruheBis)) return;
+  if (bleib) ruheBis = performance.now() + 500;
   if (schritt === 1) {
     const r = quest.zeilen.length && restUnveraendert() ? null : uebernimmOffenes(quest);
     if (r?.erkannt) { merke(); meldeUebernommen(r); }
@@ -126,7 +130,7 @@ function geheZu(n: number, bleib = false) {
     if (r?.erkannt && bleib) { zeige(true); seite.querySelector<HTMLElement>('.nachtrag :is(button, input, select), .ansehen button, .aufgaben h2')?.focus({ preventScroll: true }); return; }
     if (r?.neu && (r.ohneLoesung || r.unsicher)) { zeige(); seite.querySelector('.aufgaben')?.scrollIntoView({ block: 'start' }); seite.querySelector<HTMLElement>('.nachtrag :is(button, input, select), .ansehen button')?.focus({ preventScroll: true }); return; }
   }
-  document.querySelectorAll<HTMLElement>('#meldungen .meldung-karte').forEach((x) => x.click());
+  raeumeMeldungen();
   schritt = n; adresse(true); zeige(true);
 }
 function zeigeSchritte(q: Quest) {

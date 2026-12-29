@@ -133,8 +133,8 @@ export function schrittMaterial(q: Quest, u: Umgebung): HTMLElement {
         return b;
       }));
       if (fokus) reiter.querySelector<HTMLElement>('.an')?.focus();
-      // Aus der KI zurück: Der alte Text ist markiert, Einfügen ersetzt ihn
-      flaeche.replaceChildren(...(weg === 'text' ? wegText(q, u, stand, () => { weg = 'ki'; male(true); }, (f) => void nimmDatei(f)) : weg === 'ki' ? wegKi(() => { weg = 'text'; male(); const f = flaeche.querySelector('textarea'); f?.focus(); f?.select(); }) : weg === 'tabelle' ? wegTabelle(q, u) : wegEinzeln(q, u, zeichneListe)));
+      // Aus der KI zurück: Die Antwort ersetzt den alten Text, denn der steckt schon darin
+      flaeche.replaceChildren(...(weg === 'text' ? wegText(q, u, stand, () => { weg = 'ki'; male(true); }, (f) => void nimmDatei(f)) : weg === 'ki' ? wegKi((antwort) => { offen = antwort; zwei = ''; merkeText(q.id, offen); weg = 'text'; male(); flaeche.querySelector('textarea')?.focus(); }) : weg === 'tabelle' ? wegTabelle(q, u) : wegEinzeln(q, u, zeichneListe)));
       if (weg !== 'text') stand(offen.trim() ? liesMaterial(offen, zwei).zeilen.length : 0);
     };
     male();
@@ -258,15 +258,21 @@ export function kurzLoesung(z: Zeile, sicher = true): HTMLElement {
 }
 
 // ---------- KI ----------
-function wegKi(weiter: () => void): HTMLElement[] {
+function wegKi(weiter: (antwort: string) => void): HTMLElement[] {
   const dabei = offen.trim(), p = el('textarea', 'prompt'); p.value = KI_PROMPT() + (dabei ? `\n${dabei}\n` : ''); p.readOnly = true; p.setAttribute('aria-label', T('Text für das KI-Werkzeug', 'Text for the AI tool'));
-  const kopiere = knopf(T('Text kopieren', 'Copy text'), 'haupt', async () => {
+  const kopiere = knopf(T('Auftrag kopieren', 'Copy instructions'), 'haupt', async () => {
     try { await navigator.clipboard.writeText(p.value); } catch { p.focus(); p.select(); document.execCommand('copy'); }
     kopiere.lastElementChild!.textContent = t().kopiert;
   });
+  // Die Antwort kommt gleich hier hinein. Danach geht es mit der Vorschau im ersten Reiter weiter.
+  const antwort = el('textarea', 'antwort'); antwort.rows = 4; antwort.spellcheck = false; antwort.placeholder = T('Antwort der KI hier einfügen', 'Paste the answer of the AI here'); antwort.setAttribute('aria-label', antwort.placeholder);
+  const los = knopf(T('Aufgaben erkennen', 'Find the tasks'), 'haupt', () => weiter(antwort.value)); los.hidden = true; antwort.oninput = () => { los.hidden = !antwort.value.trim(); };
+  antwort.onpaste = (e) => { const s = e.clipboardData?.getData('text/plain') ?? ''; if (!s.trim() || antwort.value.trim()) return; e.preventDefault(); weiter(s.replace(/\r\n?/g, '\n')); };
   return [el('h2', '', T('Arbeitsblatt von einer KI umwandeln lassen', 'Let an AI convert your worksheet')),
-    el('ol', 'anleitung', el('li', '', T('Kopier den Text unten in ein KI-Werkzeug deiner Wahl.', 'Copy the text below into an AI tool of your choice.')), el('li', '', dabei ? T('Dein eingefügter Text steht schon am Ende. Lies vorher nach, dass keine Namen darin sind.', 'The text you pasted is already at the end. Check first that it contains no names.') : T('Häng dein Arbeitsblatt an oder füg es darunter ein.', 'Attach your worksheet or paste it underneath.')), el('li', '', T('Kopier die Antwort und füg sie hier unter „Text oder Datei“ ein.', 'Copy the answer and paste it here under “Text or file”.'))),
-    p, el('div', 'reihe', kopiere, knopf(T('Antwort einfügen', 'Paste the answer'), '', weiter)),
+    el('ol', 'ki-schritte',
+      el('li', '', el('div', '', el('strong', '', T('Auftrag kopieren', 'Copy the instructions')), p, el('div', 'reihe', kopiere))),
+      el('li', '', el('div', '', el('strong', '', T('In ein KI-Werkzeug deiner Wahl einfügen', 'Paste them into an AI tool of your choice')), el('p', '', dabei ? T('Dein eingefügter Text steht schon am Ende. Lies vorher nach, dass keine Namen darin sind.', 'The text you pasted is already at the end. Check first that it contains no names.') : T('Häng dein Arbeitsblatt an, zum Beispiel als Foto, Scan oder PDF.', 'Attach your worksheet, for example as a photo, scan or PDF.')))),
+      el('li', '', el('div', '', el('strong', '', T('Antwort zurückbringen', 'Bring back the answer')), antwort, el('div', 'reihe', los)))),
     el('ul', 'achtung',
       el('li', '', T('Gib keine Namen, Noten oder andere Daten von Schüler:innen ein.', 'Do not enter names, grades or other data about students.')),
       el('li', '', T('Lies jede Aufgabe und jede Lösung nach. KI macht Fehler.', 'Check every task and every solution. AI makes mistakes.')),

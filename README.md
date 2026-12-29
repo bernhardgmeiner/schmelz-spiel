@@ -9,7 +9,7 @@
 | [AUFGABEN-ANLEITUNG.md](AUFGABEN-ANLEITUNG.md) | wie Lehrkräfte ihr eigenes Material ins Spiel bringen, dahinter die Tabelle |
 | [HANDOFF.md](HANDOFF.md) | Ausgangslage und 3D-Modell |
 
-## Stand: Version 3.35
+## Stand: Version 3.38
 
 **„Sieben Seiten“** (Start ohne Paket): Auf dem Schuldach steht seit 1973 eine Zeitkapsel, die 1998 geöffnet hätte werden sollen. Aus dem Kapselbuch fehlen sieben Seiten. Wer die Stationen löst und mit den Leuten im Haus redet, setzt das Buch wieder zusammen und erfährt, warum.
 
@@ -20,7 +20,7 @@
 - Menschen verschiedenen Alters mit Skelett, aufgenommenen Bewegungen und Mimik: Sie lächeln, lachen miteinander, trinken, schreiben, zeigen auf; Geschlecht und Alter der eigenen Figur wählt man vor dem ersten Start, alles Weitere im Figureneditor
 - Figureneditor in fünf Reitern (Figur, Gesicht, Haare, Kleidung, Extras): 15 Frisuren, 7 Oberteile mit Mustern und Motiven, 5 Hosen und Röcke, Kopfbedeckungen, Brillen, Schmuck, Schals, 8 fertige Outfits, Zufall und Rückgängig; die Figur lässt sich dabei drehen
 - Sportplätze neben der Schule nach echten Aufnahmen gestaltet
-- 38 Aufgaben aus vielen Fächern, dazu eigenes Material der Lehrkräfte als Quest: einfügen, benennen, als Link, QR-Code oder Datei weitergeben (ohne Konto, ohne Server)
+- 38 Aufgaben aus vielen Fächern, dazu eigenes Material der Lehrkräfte als Quest: Word, PDF, Excel oder Text einlesen, gestalten, als Link, QR-Code oder Datei weitergeben (ohne Konto, ohne Server)
 - Die Spielfigur kann springen (auch weit), sich ducken und schleichen, rutschen, rollen, auf Tische, Kästen und Mauern steigen, an Boulderwand und Sprossenwand klettern, turnen, tanzen und gestikulieren; dazu ein Ball zum Prellen, Werfen, Zuspielen und Schießen. Übersicht im Spiel mit Taste G oder dem Männchen-Knopf
 - 3 Minispiele: Freiwürfe, Uni-Runde, Klavier-Echo
 - 12 Fundstücke, 12 Wissenstafeln mit Lexikon
@@ -29,7 +29,7 @@
 - Rückmeldung bis zur einzelnen Lücke, Tippfehler kosten keinen Versuch, gelöste Stationen lassen sich ansehen und nochmal üben
 - Barrierefreiheit: große Schrift, hoher Kontrast, weniger Bewegung, Aufgaben vorlesen (nur mit Stimmen, die am Gerät liegen), Hör-Aufgaben mit Text
 - Spielstand mitnehmen: als Code oder Datei auf einem anderen Gerät weiterspielen
-- [Quest-Werkstatt](https://bernhardgmeiner.github.io/schmelz-spiel/werkstatt.html) und Prüfseite für Lehrkräfte
+- [Quest-Werkstatt](https://bernhardgmeiner.github.io/schmelz-spiel/werkstatt.html) und Ergebnisseite für Lehrkräfte
 
 **Erfunden:** Geschichte und Figuren. **Innenräume:** Der vordere Teil des Erdgeschoßes (Foyer, Buffet, Verteiler, Speisesaal, Bibliothek) folgt dem veröffentlichten Grundriss von GP Architekten, die Lage der vier Tore dem Einlassplan von 2021. Lage und Nummern der übrigen Räume, die Stiegen, der Lift und der Turnsaaltrakt folgen seit Version 3.36 den Korrekturen des Autors am Plan des Spiels; ihre Einrichtung ist nachempfunden. Farben, Möbel und Stimmung folgen Fotos aus dem Haus, die selbst nicht im Spiel sind. Das Gebäude außen folgt dem 3D-Modell, die Umgebung offenen Kartendaten.
 
@@ -45,7 +45,7 @@ Dann <http://localhost:5173> öffnen. Veröffentlichen: `npm run veroeffentliche
 
 Online: <https://bernhardgmeiner.github.io/schmelz-spiel/>
 
-Ein bestimmtes Paket: `?paket=name`, ohne Angabe läuft das Abenteuer (`abenteuer`), die alten Beispielstationen liegen unter `?paket=demo`. Weitere Seiten: `werkstatt.html` (Quest aus eigenem Material bauen), `pruefung.html` (Codes prüfen).
+Ein bestimmtes Paket: `?paket=name`, ohne Angabe läuft das Abenteuer (`abenteuer`), die alten Beispielstationen liegen unter `?paket=demo`. Weitere Seiten: `werkstatt.html` (Quest aus eigenem Material bauen), `pruefung.html` (Ergebnisse aus den Abschlusscodes).
 
 ## Ordner
 

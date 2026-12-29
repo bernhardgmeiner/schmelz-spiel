@@ -2,15 +2,26 @@
 
 Mit der **Quest-Werkstatt** wird aus deinem Arbeitsblatt eine Quest im 3D-Schulhaus. Du brauchst kein Konto und musst nichts installieren.
 
-Zur Werkstatt: im Spiel am Startbildschirm unter „Für Lehrkräfte“ auf „Eigenes Material einbauen“, oder direkt `werkstatt.html`.
+Zur Werkstatt: im Spiel am Startbildschirm unter „Für Lehrkräfte“ auf „Quest bauen“, oder direkt `werkstatt.html`.
 
 ## In drei Schritten
 
-1. **Material:** Kopier dein Arbeitsblatt aus Word, PDF, Teams oder Excel und füg es ein. Rechts siehst du sofort, welche Aufgaben das Spiel erkennt. Fehlt eine Lösung, übernimmst du die Aufgabe trotzdem und trägst die Lösung unten in der Liste ein.
-2. **Quest:** Gib einen Titel und eine kurze Begrüßung ein. Wähl „Mit Geschichte“ oder „Nur Stationen“.
-3. **Weitergeben:** Spiel die Quest zuerst selbst („Im Spiel ausprobieren“). Dann gibst du deiner Klasse den Link, den QR-Code oder die Datei.
+1. **Aufgaben:** Zieh dein Arbeitsblatt auf die Seite oder wähl die Datei aus (Word, PDF, Excel, CSV oder Text). Genauso gut kannst du den Text kopieren und einfügen. Daneben siehst du sofort, welche Aufgaben das Spiel erkennt. Mit dem großen Knopf übernimmst du sie. Fehlt eine Lösung, trägst du sie danach in der Liste ein.
+2. **Gestalten:** Gib einen Titel und eine kurze Begrüßung ein und wähl „Mit Geschichte“ oder „Nur Stationen“. Rechts siehst du den Startbildschirm so, wie ihn deine Klasse sieht.
+3. **Weitergeben:** Sieh alle Aufgaben durch und spiel die Quest einmal selbst („Im Spiel ausprobieren“). Dann kopierst du den Link oder die fertige Nachricht an die Klasse, zeigst den QR-Code am Beamer oder lädst die Datei herunter.
 
 Zum Kennenlernen: „Beispiel ansehen“ öffnet eine fertige Quest zu Wetter und Klima mit fast allen Aufgabenarten.
+
+## Welche Dateien gehen?
+
+| | gelesen wird | geht nicht |
+|---|---|---|
+| **Word (.docx)** | Text, Aufzählungen, Tabellen. Fett gesetzte oder markierte Antworten gelten als richtig. | alte Dateien (.doc): in Word als .docx speichern |
+| **PDF** | Text, auch in zwei Spalten, bis 40 Seiten | Scans und PDFs mit Passwort |
+| **Excel (.xlsx), CSV** | das erste Tabellenblatt mit Inhalt | alte Dateien (.xls) |
+| **Text** | alles | |
+
+Die Dateien bleiben in deinem Browser, nichts wird hochgeladen. Bilder aus der Datei kommen nicht mit. Bei Scans und Fotos hilft „Mit KI umwandeln“.
 
 ## Was die Werkstatt auf einem gewöhnlichen Arbeitsblatt erkennt
 
@@ -78,7 +89,7 @@ Die Werkstatt liest auch vieles andere:
 
 **Tabelle:** Zellen aus Excel oder Google Sheets kannst du genauso einfügen, eine CSV-Datei öffnen geht auch. Zwei Spalten werden zu Zuordnungen oder zu Fragen zum Eintippen, du entscheidest. Bei mehr Spalten gilt: Frage, richtige Antwort, falsche Antworten. Eine Kopfzeile wie „Frage, Antwort 1, Antwort 2, Richtig“ wird erkannt.
 
-**Mit KI umwandeln:** In der Werkstatt steht ein fertiger Text für ein KI-Werkzeug deiner Wahl. Er bringt dein Arbeitsblatt in diese Schreibweise. Hast du dein Material schon eingefügt, hängt es am Ende des Textes. Gib dabei keine Daten von Schüler:innen ein, prüf jede Aufgabe und jede Lösung, und nimm nur Material, das du verwenden darfst.
+**Mit KI umwandeln:** In der Werkstatt steht ein fertiger Auftrag für ein KI-Werkzeug deiner Wahl. Er bringt dein Arbeitsblatt in diese Schreibweise. Hast du dein Material schon eingefügt, hängt es am Ende des Auftrags. Die Antwort fügst du gleich darunter ein. Gib dabei keine Daten von Schüler:innen ein, prüf jede Aufgabe und jede Lösung, und nimm nur Material, das du verwenden darfst.
 
 **Einzeln schreiben:** Für jede Aufgabenart gibt es ein Formular. Dort fügst du auch Bilder ein. Die Werkstatt verkleinert sie und entfernt dabei Zusatzdaten wie den Aufnahmeort.
 
@@ -105,7 +116,7 @@ Deine Quests liegen nur in deinem Browser. Lade wichtige als Datei herunter, auc
 
 ## Abschlusscodes
 
-Am Ende (oder jederzeit im Menü) bekommt jede Person einen Abschlusscode. Darin steht auch, bei welchen Aufgaben die Lösung angesehen wurde und welche nach Fehlversuchen noch offen sind. Lass dir die Codes schicken und füg alle auf einmal unter `pruefung.html` ein. Titel und Aufgaben deiner Quest erscheinen dort, wenn die Quest im selben Browser gespeichert ist. Für Noten eignet sich der Code nicht, er lässt sich fälschen.
+Am Ende (oder jederzeit im Menü) bekommt jede Person einen Abschlusscode. Darin steht auch, bei welchen Aufgaben die Lösung angesehen wurde und welche nach Fehlversuchen noch offen sind. Lass dir die Codes schicken und füg alle auf einmal unter „Ergebnisse“ ein (`pruefung.html`). Du siehst, wer was gelöst hat und woran die Klasse hing. Titel und Aufgaben deiner Quest erscheinen dort, wenn die Quest im selben Browser gespeichert ist. Für Noten eignet sich der Code nicht, er lässt sich fälschen.
 
 ## Datenschutz und Rechte
 
@@ -118,7 +129,7 @@ Am Ende (oder jederzeit im Menü) bekommt jede Person einen Abschlusscode. Darin
 
 # Für Fortgeschrittene: die Tabelle des Spiels
 
-Die eingebauten Aufgaben stehen in `game/public/daten/aufgaben.csv`, eine Zeile pro Station. Bearbeiten geht mit Excel, LibreOffice oder Google Sheets (als CSV speichern, Trennzeichen Komma, Kodierung UTF-8). Aus der Werkstatt bekommst du deine Aufgaben in diesem Format: Schritt 3, „Für Fortgeschrittene“, „Tabelle herunterladen“. Die Zeilen lassen sich an die bestehende Tabelle anhängen.
+Die eingebauten Aufgaben stehen in `game/public/daten/aufgaben.csv`, eine Zeile pro Station. Bearbeiten geht mit Excel, LibreOffice oder Google Sheets (als CSV speichern, Trennzeichen Komma, Kodierung UTF-8). Aus der Werkstatt bekommst du deine Aufgaben in diesem Format: Schritt 3, „Aufgaben als Tabelle (CSV)“. Die Zeilen lassen sich an die bestehende Tabelle anhängen.
 
 Statt der Datei kann auch ein veröffentlichtes Google Sheet dienen, sein CSV-Link kommt in `game/public/daten/einstellungen.json`.
 
@@ -161,7 +172,7 @@ Statt der Datei kann auch ein veröffentlichtes Google Sheet dienen, sein CSV-Li
 
 Lücken im Lückentext schreibt man mit drei Unterstrichen `___`. Groß- und Kleinschreibung und doppelte Leerzeichen sind egal.
 
-Nach drei Fehlversuchen kann man sich die Lösung zeigen lassen. Das bringt gleich viele Punkte wie ein später Versuch, wird aber eigens vermerkt: Unter „Codes prüfen“ steht dann „Lösung angesehen“.
+Nach drei Fehlversuchen kann man sich die Lösung zeigen lassen. Das bringt gleich viele Punkte wie ein später Versuch, wird aber eigens vermerkt: Unter „Ergebnisse“ steht dann „Lösung angesehen“.
 
 ### Dialoge (`dialoge.csv`)
 
@@ -202,7 +213,7 @@ Vor dem ersten Start wählt man „Unterstufe“ oder „Oberstufe“, ohne Ausw
 - Wer mitten im Spiel wechselt, behält alles Gelöste. Nur offene Stationen bekommen die andere Fassung.
 - Spielstände aus der Zeit vor den Stufen nehmen an jedem Platz die Zeile, die in der Tabelle **zuerst** steht. Häng neue Fassungen deshalb hinten an.
 
-In allen anderen Paketen, in Quests und in der Werkstatt gibt es keine Stufen. Der Abschlusscode nennt die Stufe, und „Codes prüfen“ zählt nur die Stationen dieser Stufe.
+In allen anderen Paketen, in Quests und in der Werkstatt gibt es keine Stufen. Der Abschlusscode nennt die Stufe, und „Ergebnisse“ zählt nur die Stationen dieser Stufe.
 
 `node tools/stufen-test.mjs` (im Ordner `game`) prüft, ob die Tabelle zusammenpasst.
 

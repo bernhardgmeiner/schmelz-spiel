@@ -56,7 +56,7 @@ export interface Spielsicht {
 
 // ---------- Karte ----------
 type Sicht = 'eg' | 'og1' | 'og2' | 'umgebung';
-const RAHMEN: Record<Sicht, [x: number, z: number, breite: number, hoehe: number]> = { eg: [-36, -27, 72, 142], og1: [-36, -14, 72, 60], og2: [-36, -14, 72, 60], umgebung: [-118, -226, 330, 400] };
+const RAHMEN: Record<Sicht, [x: number, z: number, breite: number, hoehe: number]> = { eg: [-36, -27, 72, 142], og1: [-36, -14, 72, 73], og2: [-36, -14, 72, 73], umgebung: [-118, -226, 330, 400] };
 
 /** Weltkoordinaten (x = Osten, z = Süden) zu Karte. Sonst ist Norden oben; das lange Erdgeschoß liegt im Querformat, dann ist Norden links. */
 let quer = true;

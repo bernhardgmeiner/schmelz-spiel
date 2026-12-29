@@ -148,7 +148,7 @@ button, select, input, a, summary, [tabindex] { outline-offset: 3px; }
   .quest-hinweis { margin-top: .2rem; font-size: .8rem; }
   #start-neben { grid-area: 1 / 2; padding: .1rem; } #start-neben button.still { padding: .3em .5em; }
   #start-tun { grid-area: 2 / 2 / 7; margin: 0; min-height: 0; align-self: center; width: 100%; } #start-meldung { grid-area: 7 / 2; margin: 0; font-size: .85rem; }
-  #start-knoepfe { gap: .4rem; } #start button.haupt, #ladebalken { min-height: 3.4rem; height: auto; font-size: 1.15rem; } #start .start-zweite button { min-height: 2.75rem; }
+  #start-knoepfe { gap: .4rem; } #start button.haupt, #ladebalken { min-height: 3.4rem; height: auto; font-size: 1.15rem; } #start .start-zweite { grid-auto-columns: auto; } #start .start-zweite button { min-height: 2.75rem; padding-inline: .7em; font-size: .97rem; white-space: nowrap; }
   #start-lehr:not(.nur-links) { grid-area: 6 / 1; align-self: end; justify-self: start; width: auto; padding: 0; background: none; box-shadow: none; color: #fff; }
   #start-lehr:not(.nur-links) { display: flex; align-items: center; gap: .9rem; } #start-lehr h2 { margin: 0; font-size: 1rem; } #start-lehr p { display: none; } .lehr-knoepfe { flex-wrap: nowrap; gap: .8rem; }
   #start-neben button:not(:first-child) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -472,7 +472,8 @@ body:has(.seitlich) :is(#start, #start-bild) { opacity: 0; visibility: hidden; }
   .fenster-fuss { padding: .7rem 1.15rem .9rem; }
   .fenster-titel { font-size: 1.35rem; }
   .karte-reihe { grid-template-columns: 1fr; }
-  .plan { height: 52vh; }
+  .plan { height: auto; max-height: 52vh; }
+  .tasten-liste { grid-template-columns: minmax(0, 9.5rem) minmax(0, 1fr); gap: .8rem 1rem; align-items: start; }
   .karte-liste { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .grosse-schrift .karte-liste { grid-template-columns: minmax(0, 1fr); }
   .seitlich { place-items: end center; }
@@ -484,7 +485,7 @@ body:has(.seitlich) :is(#start, #start-bild) { opacity: 0; visibility: hidden; }
   .einstellungen .reiter { flex-wrap: nowrap; } .fenster .einstellungen .reiter button, .einstellungen .reiter button { padding-inline: .5em; font-size: .92rem; }
   .zeile.breit .segment { width: 100%; } .zeile.breit .segment label { flex: 1 1 auto; } .segment span { padding: 0 .5rem; }
   .regler { flex: 0 1 55%; } .zeile:not(.breit) > span { flex-basis: 0; }
-  .reiter[role="tablist"] { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .fenster .reiter[role="tablist"] button { flex: 1 0 auto; padding-inline: .7em; }
+  .reiter[role="tablist"] { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .fenster .reiter[role="tablist"] button { flex: 1 0 auto; padding-inline: .5em; }
   .paar { grid-template-columns: 1fr; gap: .3rem; }
   .siegelstein { width: 2.1rem; height: 2.1rem; margin: .5rem; }
   .siegel-leiste .siegelstein { width: 1.6rem; height: 1.6rem; margin: .4rem; }
@@ -837,7 +838,7 @@ body:is(.im-gespraech, .an-der-kapsel) #meldungen { visibility: hidden; }
 @media (max-height: 520px) {
   .karte-fenster .fenster-kopf { position: absolute; right: 0; z-index: 1; } .karte-fenster .fenster-titelbox { display: none; }
   .karte-fenster .fenster-inhalt { padding-top: .5rem; }
-  .karte-fenster .reiter { margin-bottom: .5rem; padding-right: 3rem; }
+  .karte-fenster .reiter { margin: 0 3rem .5rem 0; }
   .karte-fenster .reiter button { min-height: 44px; }
   .plan { height: auto; max-height: calc(100dvh - 8rem); }
   .fenster-titel { font-size: 1.15rem; }

@@ -60,5 +60,10 @@ summary { cursor: pointer; font: 600 1rem var(--titel); padding: .4rem 0; }
   .kasten { padding: 1.1rem 1.1rem 1.2rem; border-radius: 16px; }
   .seite #meldungen { left: 1rem; right: 1rem; bottom: 5.6rem; }
   .uebersicht div { flex: 1 1 8rem; min-width: 0; }
+  /* Tabelle am Handy: eine Karte je Person statt sieben Spalten zum Schieben */
+  .tabelle-wrap { padding: .2rem 1.1rem; } .tabelle-wrap thead, .tabelle-wrap tr:first-child:has(th) { display: none; }
+  .tabelle-wrap tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .1rem 1rem; padding: .8rem 0; border-bottom: 1px solid var(--linie); } .tabelle-wrap tr:last-child { border: 0; }
+  .tabelle-wrap td { padding: 0; border: 0; } .tabelle-wrap td:nth-child(1), .tabelle-wrap td:nth-child(4) { order: -1; } .tabelle-wrap td:nth-child(2), .tabelle-wrap td:nth-child(3), .tabelle-wrap td:nth-child(5) { color: var(--leise); font-size: .94rem; } .tabelle-wrap td:nth-child(3) { text-align: right; }
+  .tabelle-wrap td:nth-child(5), .tabelle-wrap td.ok { display: none; } .tabelle-wrap td:nth-child(7) { grid-column: 1 / -1; }
   .schwer-liste li { grid-template-columns: 1fr 5.5rem; } .schwer-liste span:first-child { grid-column: 1 / -1; }
 }

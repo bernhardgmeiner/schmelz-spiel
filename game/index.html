@@ -46,21 +46,33 @@
 
   <div id="foto" hidden></div>
 
+  <!-- Standbild fürs Laden: das Spiel selbst, je Jahreszeit und Format eines. Es blendet weg, sobald die Welt steht. -->
+  <picture id="start-bild" aria-hidden="true"></picture>
+  <script>
+    (function () {
+      var j = 'auto', m = new Date().getMonth();
+      try { j = JSON.parse(localStorage.getItem('schmelz:v2:spiel') || '{}').einst.jahreszeit || 'auto'; } catch (e) { /* noch kein Spielstand */ }
+      if (!/^(winter|fruehling|sommer|herbst)$/.test(j)) j = m === 11 || m < 2 ? 'winter' : m < 5 ? 'fruehling' : m < 8 ? 'sommer' : 'herbst';
+      document.getElementById('start-bild').innerHTML = '<source media="(max-aspect-ratio: 1/1)" srcset="./start/' + j + '-hoch.webp"><img alt="" src="./start/' + j + '-breit.webp">';
+    })();
+  </script>
   <main id="start">
+    <nav id="start-neben"></nav>
     <div class="start-karte">
-      <p class="start-marke">GRG 15 · Wien</p>
-      <h1>Schmelz</h1>
-      <p id="start-unter"></p>
-      <p id="start-vorspann"></p>
+      <p class="start-marke">GRG 15 Auf der Schmelz, Wien</p>
+      <h1 id="start-titel">Schmelz</h1>
+      <p id="start-unter">Sieben Seiten</p>
+      <p id="start-vorspann">Am Schuldach steht eine Zeitkapsel von 1973. Sie hätte 1998 geöffnet werden sollen. Im Kapselbuch fehlen sieben Seiten. Finde heraus, warum.</p>
       <div id="start-quest"></div>
-      <div id="ladebalken" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div></div></div>
-      <p id="start-meldung" aria-live="polite"></p>
       <p id="start-warnung" role="alert" hidden></p>
-      <div id="start-knoepfe"></div>
-      <div id="start-lehr"></div>
-      <div id="start-neben"></div>
-      <div class="credits" id="start-quellen"><p></p><p>© OpenStreetMap, Stadt Wien, basemap.at</p><details><summary></summary><p id="start-credits"></p></details></div>
+      <div id="start-tun">
+        <div id="ladebalken" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-labelledby="lade-text"><div></div><span id="lade-text">Wird geladen …</span><b aria-hidden="true"></b></div>
+        <div id="start-knoepfe"></div>
+        <p id="start-meldung" aria-live="polite"></p>
+      </div>
     </div>
+    <aside id="start-lehr"></aside>
+    <div class="credits" id="start-quellen"><details><summary></summary><div><p></p><p id="start-credits"></p></div></details></div>
   </main>
   <div id="blende"></div>
 

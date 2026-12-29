@@ -7,7 +7,7 @@ import { entpacke, istQuestLink, leseDatei, QuestFehler, type Ladefehler } from 
 import { fremdeServer, questPaket, type Quest } from '../aufgaben/quest';
 import { ladeSheet, spielbar } from '../aufgaben/sheet';
 import { hole, lege } from '../aufgaben/speicher';
-import { t } from '../i18n';
+import { l, t } from '../i18n';
 import { el, knopf, oeffneFenster } from '../ui/dom';
 import { merkeTitel } from '../paketname';
 
@@ -65,43 +65,49 @@ export const serverListe = (s: string[]) => (s.length > SERVER ? t().undWeitere(
 
 export const questStart = {
   texte(g: GeladeneQuest | null) {
-    const kasten = $('start-quest'), x = t();
-    kasten.replaceChildren();
-    document.body.classList.toggle('mit-quest', !!g || !!fehler);
-    if (fehler) { $('start-vorspann').textContent = ''; kasten.append(el('p', 'quest-fehler', fehlerText(fehler))); return; }
+    const kasten = $('start-quest'), x = t(), probe = new URLSearchParams(location.search).get('probe');
+    kasten.replaceChildren(); startKarte(g, probe);
+    document.body.classList.toggle('mit-quest', !!g); document.body.classList.toggle('quest-kaputt', !!fehler);
+    if (fehler) { $('start-unter').textContent = ''; $('start-vorspann').textContent = ''; kasten.append(el('p', 'quest-fehler', fehlerText(fehler))); return; }
     if (!g) return;
-    const { quest: q } = g, server = fremdeServer(q.zeilen);
-    document.title = `${q.titel || x.ohneTitel} · Schmelz`;
-    $('start-unter').textContent = q.titel || x.ohneTitel;
+    const { quest: q } = g, server = fremdeServer(q.zeilen), titel = q.titel || x.ohneTitel;
+    document.title = `${titel} · Schmelz`;
+    document.querySelector('.start-marke')!.textContent = l({ de: 'Schmelz · Quest im Schulhaus', en: 'Schmelz · Quest at school' });
+    $('start-titel').textContent = titel; $('start-titel').dataset.lang = titel.length > 44 ? 'sehr' : titel.length > 22 ? 'ja' : '';
+    $('start-unter').textContent = x.questUmfang(g.aufgaben.length, q.art === 'geschichte');
     $('start-vorspann').textContent = q.gruss || (q.art === 'geschichte' ? x.vorspann : x.vorspannFrei);
-    kasten.append(el('p', 'quest-umfang', x.questUmfang(g.aufgaben.length, q.art === 'geschichte')),
-      el('p', 'quest-hinweis', [x.questVon, q.tabelle && x.questSheet, server.length && x.questBilder(serverListe(server))].filter(Boolean).join(' ')));
+    kasten.append(el('p', 'quest-hinweis', [x.questVon, q.tabelle && x.questSheet, server.length && x.questBilder(serverListe(server))].filter(Boolean).join(' ')));
     // Niemand soll einen Server hinter anderen verstecken können: Alle lassen sich aufklappen
     if (server.length > SERVER) kasten.append(el('details', 'quest-hinweis', el('summary', '', x.alleServer), el('p', '', server.join(', '))));
   },
   /** Gibt true zurück, wenn es nichts zu spielen gibt. */
-  knoepfe(g: GeladeneQuest | null, lehrkraefte: () => void, geloest: number, anzahl: number, vonVorn?: () => void): boolean {
-    const x = t(), box = $('start-lehr'), meldet = (s: string) => { $('start-meldung').textContent = s; };
-    const weg = (text: string, href: string) => { const a = el('a', '', text); a.href = href; return a; };
+  knoepfe(g: GeladeneQuest | null, geloest: number, vonVorn?: () => void): boolean {
+    const x = t();
     if (fehler) {
-      $('start-knoepfe').replaceChildren(dateiKnopf('haupt', meldet), knopf(x.questVerlassen, '', () => { location.href = location.pathname; }));
-      box.replaceChildren(); meldet('');
-      return true;
+      const meldet = (s: string) => { $('start-meldung').textContent = s; };
+      $('start-knoepfe').replaceChildren(dateiKnopf('haupt gross', meldet), el('div', 'start-zweite', knopf(x.questVerlassen, '', () => { location.href = location.pathname; })));
+      meldet(''); return true;
     }
-    const probe = new URLSearchParams(location.search).get('probe');
-    if (g) {
-      if (geloest) meldet(x.questStand(geloest, anzahl));
-      box.className = 'nur-links';
-      box.replaceChildren(probe ? weg(x.zurWerkstatt, `werkstatt.html?quest=${g.quest.id}&schritt=3`) : weg(x.questVerlassen, location.pathname));
-      // Beim Testen bleibt der Stand wie bei der Klasse. Nach einer Korrektur lässt sich hier alles noch einmal lösen.
-      if (probe && geloest && vonVorn) box.append(knopf(x.vonVorn, 'still', vonVorn, 'neu'));
-    } else {
-      box.className = '';
-      box.replaceChildren(el('strong', '', x.lehrkraefte), knopf(x.lehrMaterial, '', lehrkraefte, 'lehr'), dateiKnopf('still', meldet));
-    }
+    // Beim Testen bleibt der Stand wie bei der Klasse. Nach einer Korrektur lässt sich hier alles noch einmal lösen.
+    if (g && geloest && vonVorn && new URLSearchParams(location.search).get('probe')) $('start-lehr').querySelector('.lehr-knoepfe')?.append(knopf(x.vonVorn, '', vonVorn, 'neu'));
     return false;
   },
+  datei: (meldet: (s: string) => void) => dateiKnopf('still', meldet),
 };
+
+const weg = (text: string, href: string, klasse = '') => { const a = el('a', klasse, text); a.href = href; return a; };
+/** Rechts unten: der Eingang für Lehrkräfte. Er besteht nur aus Links und geht deshalb schon, während die Schule noch lädt. */
+function startKarte(g: GeladeneQuest | null, probe: string | null) {
+  const x = t(), box = $('start-lehr'); box.className = '';
+  if (probe && g) {
+    box.className = 'probe';
+    box.replaceChildren(el('h2', '', l({ de: 'Probelauf', en: 'Test run' })), el('p', '', l({ de: 'So sieht deine Klasse die Quest. Spiel sie ruhig einmal durch.', en: 'This is what your class sees. Feel free to play it through.' })),
+      el('div', 'lehr-knoepfe', weg(x.zurWerkstatt, `werkstatt.html?quest=${g.quest.id}&schritt=3`, 'knopf-link')));
+  } else if (g) { box.className = 'nur-links'; box.replaceChildren(weg(x.questVerlassen, location.pathname)); }
+  else if (fehler) box.replaceChildren();
+  else box.replaceChildren(el('h2', '', x.lehrkraefte), el('p', '', l({ de: 'Aus deinem Arbeitsblatt wird eine Quest im Schulhaus. Deine Klasse spielt über einen Link, ohne Konto.', en: 'Turn your worksheet into a quest at school. Your class plays through a link, no account needed.' })),
+    el('div', 'lehr-knoepfe', weg(l({ de: 'Quest bauen', en: 'Build a quest' }), 'werkstatt.html', 'knopf-link'), weg(l({ de: 'Ergebnisse ansehen', en: 'View results' }), 'pruefung.html')));
+}
 
 /** „Nur Stationen“: Schlusssatz und Abschlusscode, wenn alles gelöst ist. */
 export function questFertig(g: GeladeneQuest, code: () => void) {

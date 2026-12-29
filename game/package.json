@@ -16,6 +16,7 @@
     "@fontsource/atkinson-hyperlegible": "^5.3.1",
     "meshoptimizer": "0.18.1",
     "papaparse": "5.4.1",
+    "pdfjs-dist": "5.4.624",
     "three": "0.170.0"
   },
   "devDependencies": {

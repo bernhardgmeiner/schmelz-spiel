@@ -6,16 +6,19 @@
   <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Abschlusscodes aus dem Schmelz-Spiel lesen und als Tabelle speichern.">
-  <title>Codes prüfen · Schmelz</title>
+  <title>Ergebnisse · Schmelz</title>
 </head>
 <body class="seite">
+  <header id="leiste" class="leiste"></header>
   <main>
-    <nav><a href="./index.html" id="n-spiel">Zum Spiel</a><a href="./werkstatt.html" id="n-werkstatt">Quest-Werkstatt</a></nav>
-    <h1 id="titel">Codes prüfen</h1>
-    <p id="text"></p>
-    <textarea id="code-eingabe" placeholder="SCHMELZ-…"></textarea>
-    <div class="reihe"><button class="haupt" id="pruefen">Prüfen</button><button id="speichern" hidden></button></div>
+    <h1 id="titel">Ergebnisse</h1>
+    <p id="text" class="einleitung"></p>
+    <section class="kasten">
+      <textarea id="code-eingabe" placeholder="SCHMELZ-…" spellcheck="false"></textarea>
+      <div class="reihe"><button class="haupt" id="pruefen">Prüfen</button><button id="speichern" hidden></button></div>
+    </section>
     <div class="uebersicht" id="uebersicht" role="status"></div>
+    <section class="kasten" id="schwer" hidden></section>
     <div class="tabelle-wrap" id="tabelle-wrap" hidden><table id="tabelle">
       <thead><tr></tr></thead>
       <tbody></tbody>

@@ -7,8 +7,9 @@ import { QuestFehler } from '../aufgaben/packen';
 import { brauchtLoesung, luecken, maengel, teile, TYPNAMEN } from '../aufgaben/pruefen';
 import { bereinigeZeile, googleAdresse, GRENZEN, neueKennung, type Quest } from '../aufgaben/quest';
 import { ladeSheet } from '../aufgaben/sheet';
+import { DATEIARTEN, DateiFehler, liesDokument } from './dateien';
 import { l, t } from '../i18n';
-import { el, frage, knopf, meldung, oeffneFenster } from '../ui/dom';
+import { el, frage, knopf, meldung, oeffneFenster, symbol } from '../ui/dom';
 import { deuteZahl, lesartZeile, zahlSprache } from './zahlfeld';
 import { bearbeite, leereZeile, vorschau } from './formular';
 import { lesarten, leseLoesung, zeigeZahl } from '../aufgaben/zahl';
@@ -17,11 +18,19 @@ import { alteFassung, alteFassungHinweis, bestaetige, bilder, sieheDurch, zweife
 const T = (de: string, en: string) => l({ de, en });
 export interface Umgebung {
   merke: () => void; neuZeichnen: () => void; titel: () => void;
-  /** Der Knopf unten: orange nur, wenn „Weiter“ wirklich der nächste Schritt ist */
-  weiter: (haupt: boolean, uebernimmt: boolean) => void;
+  /** Der Knopf unten: orange nur, wenn „Weiter“ wirklich der nächste Schritt ist. nimmt: so viele Aufgaben aus dem Textfeld kommen mit */
+  weiter: (haupt: boolean, nimmt: number) => void;
+  /** Jemand hat eine Quest-Datei statt eines Arbeitsblatts gewählt */
+  questDatei: (f: File) => void;
 }
 
-type Weg = 'text' | 'ki' | 'tabelle' | 'einzeln';
+export type Weg = 'text' | 'ki' | 'tabelle' | 'einzeln';
+/** Das Eingabefeld ist aufgeklappt, obwohl schon Aufgaben da sind */
+let mehr = false;
+/** Nimmt eine Datei entgegen, die irgendwo auf die Seite gezogen wurde. Die gerade sichtbare Ansicht trägt sich hier ein. */
+export const abwurf: { nimm: ((f: File) => void) | null } = { nimm: null };
+/** Vor dem Öffnen: Text und Weg, mit denen Schritt 1 beginnt */
+export function bereiteVor(id: string, text: string, w: Weg = 'text') { offenFuer = id; zwei = ''; zuletzt = rest = ''; weg = w; mehr = w !== 'text'; merkeText(id, text); }
 let weg: Weg = 'text';
 /** eingefügter Text, der noch nicht übernommen wurde */
 let offen = '', offenFuer = '', zwei: 'paare' | 'fragen' | '' = '';
@@ -82,7 +91,7 @@ export function uebernimmOffenes(q: Quest): Uebernommen | null {
   const bleibt = g.rest((i) => fertig.has(i)).trim();
   // Aus einer Tabelle mit zwei Spalten soll auch der Rest dasselbe werden
   if (neu || doppelt) { zuletzt = offen; if (!bleibt) zwei = ''; else if (g.zweispaltig) zwei ||= g.zeilen[0].typ === 'zuordnen' ? 'paare' : 'fragen'; merkeText(q.id, bleibt); }
-  rest = neu || doppelt ? bleibt : offen.trim();
+  rest = neu || doppelt ? bleibt : offen.trim(); mehr = !!rest;
   return { neu, erkannt, doppelt, rest: !!bleibt, ohneLoesung: q.zeilen.filter((z) => maengel(z).length).length, unsicher: zweifelhafte(q).length };
 }
 /** Was nach dem Übernehmen zu sagen ist, gleich für beide Knöpfe. */
@@ -92,22 +101,31 @@ export function meldeUebernommen(r: Uebernommen) {
   if (zuviel) meldung(VOLL()[0], T(`${r.neu ? `${aufgabenZahl(r.neu)} übernommen. ` : ''}Der Rest steht noch im Textfeld. Mach daraus eine zweite Quest.`, `${r.neu ? `${aufgabenZahl(r.neu)} added. ` : ''}The rest is still in the text field. Make a second quest from it.`));
   else if (r.rest) meldung(T(`${aufgabenZahl(r.neu)} übernommen`, `${aufgabenZahl(r.neu)} added`), T('Was nicht mitkam, steht noch im Textfeld.', 'What was left out is still in the text field.'));
   if (r.doppelt) meldung(r.doppelt === 1 ? T('Eine Aufgabe war schon da', 'One task was already there') : T(`${r.doppelt} Aufgaben waren schon da`, `${r.doppelt} tasks were already there`), T('Sie stehen nicht doppelt in der Liste.', 'They are not in the list twice.'));
-  if (!zuviel && !r.rest) meldung(T(`${aufgabenZahl(r.neu)} übernommen`, `${aufgabenZahl(r.neu)} added`), r.ohneLoesung ? T('Trag in der Liste die fehlenden Lösungen ein.', 'Fill in the missing solutions in the list.') : r.unsicher ? T('Schau dir die Aufgaben mit „Bitte ansehen“ an.', 'Look at the tasks marked “Please check”.') : T('Du findest sie unten in der Liste.', 'You find them in the list below.'));
+  if (!zuviel && !r.rest) meldung(T(`${aufgabenZahl(r.neu)} übernommen`, `${aufgabenZahl(r.neu)} added`), r.ohneLoesung ? T('Trag in der Liste die fehlenden Lösungen ein.', 'Fill in the missing solutions in the list.') : r.unsicher ? T('Schau dir die Aufgaben mit „Bitte ansehen“ an.', 'Look at the tasks marked “Please check”.') : T('Schau sie in der Liste noch einmal an.', 'Take another look at them in the list.'));
 }
 
 export function schrittMaterial(q: Quest, u: Umgebung): HTMLElement {
-  if (offenFuer !== q.id) { offen = gemerkterText(q.id); offenFuer = q.id; zwei = ''; zuletzt = rest = ''; weg = 'text'; }
+  if (offenFuer !== q.id) { offen = gemerkterText(q.id); offenFuer = q.id; zwei = ''; zuletzt = rest = ''; weg = 'text'; mehr = false; }
   const box = el('div', 'schritt');
   const flaeche = el('section', 'kasten eingabe'), liste = el('section', 'aufgaben');
-  const stand = () => { const neuerText = !!offen.trim() && !restUnveraendert(); u.weiter(q.zeilen.length > 0 && (weg !== 'text' || !neuerText), !q.tabelle && neuerText); };
-  const zeichneListe = () => { maleListe(liste, q, u, zeichneListe); stand(); };
-  /** Der Knopf von eben ist weg: Mit der Tastatur geht es bei der Liste weiter */
-  const zurListe = () => { zeichneListe(); if (!document.activeElement || document.activeElement === document.body) (liste.querySelector<HTMLElement>('.nachtrag :is(button, input, select), .ansehen button') ?? liste.querySelector<HTMLElement>('h2'))?.focus({ preventScroll: true }); };
+  const stand = (gelesen = 0) => { const n = q.tabelle || restUnveraendert() ? 0 : gelesen; u.weiter(q.zeilen.length > 0 || n > 0, n); };
+  /** Dateien laufen in dasselbe Textfeld wie Eingefügtes: So sieht man, was gelesen wurde, und kann es ausbessern */
+  const nimmDatei = async (f: File) => {
+    if (/\.(?:json|schmelz)$/i.test(f.name)) { u.questDatei(f); return; }
+    const g = await liesMitMeldung(f, () => { weg = 'ki'; mehr = true; male(); }); if (!g || offenFuer !== q.id) return;
+    const los = () => { if (offen.trim()) zuletzt = offen; merkeText(q.id, g.text); rest = ''; zwei = ''; weg = 'text'; mehr = true; u.merke(); male(); meldeDatei(f, g.hinweis); flaeche.querySelector<HTMLElement>('.vorschau h2')?.focus({ preventScroll: true }); };
+    if (offen.trim() && offen.trim() !== g.text) frage(T('Text im Feld ersetzen?', 'Replace the text in the field?'), T('Im Feld steht noch Text, den du nicht übernommen hast. Die Datei tritt an seine Stelle. Geh zurück, wenn du ihn noch brauchst.', 'There is still text in the field that you have not added. The file takes its place. Go back if you still need it.'), T('Ersetzen', 'Replace'), los); else los();
+  };
+  let male = (_fokus = false) => {};
+  const zeichneListe = () => { maleListe(liste, q, u, zeichneListe); male(); };
+  abwurf.nimm = q.tabelle ? null : (f) => void nimmDatei(f);
   if (q.tabelle) box.append(sheetVerbunden(q, u), liste);
   else {
-    const reiter = el('div', 'wege'); reiter.setAttribute('role', 'tablist'); reiter.setAttribute('aria-label', T('Wie kommt dein Material herein?', 'How do you want to add your material?'));
-    const wege: [Weg, string][] = [['text', T('Einfügen', 'Paste')], ['ki', T('Mit KI umwandeln', 'Convert with AI')], ['tabelle', T('Datei oder Google Sheet', 'File or Google Sheet')], ['einzeln', T('Einzeln schreiben', 'Write one by one')]];
-    const male = (fokus = false) => {
+    const reiter = el('div', 'reiter wege'), auf = knopf(T('Mehr Material hinzufügen', 'Add more material'), 'mehr-material', () => { mehr = true; male(); flaeche.querySelector<HTMLElement>('textarea')?.focus({ preventScroll: true }); }, 'plus'); reiter.setAttribute('role', 'tablist'); reiter.setAttribute('aria-label', T('Wie kommt dein Material herein?', 'How do you want to add your material?'));
+    const wege: [Weg, string][] = [['text', T('Text oder Datei', 'Text or file')], ['ki', T('Mit KI umwandeln', 'Convert with AI')], ['einzeln', T('Einzeln schreiben', 'Write one by one')], ['tabelle', 'Google Sheet']];
+    male = (fokus = false) => {
+      // Sind Aufgaben da und das Feld ist leer, gehört die Seite der Liste
+      const zu = q.zeilen.length > 0 && !mehr && !offen.trim(); auf.hidden = !zu; reiter.hidden = flaeche.hidden = zu; if (zu) { stand(); return; }
       reiter.replaceChildren(...wege.map(([w, name], i) => {
         const b = knopf(name, w === weg ? 'an' : '', () => { weg = w; male(true); });
         b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(w === weg)); b.tabIndex = w === weg ? 0 : -1;
@@ -116,75 +134,90 @@ export function schrittMaterial(q: Quest, u: Umgebung): HTMLElement {
       }));
       if (fokus) reiter.querySelector<HTMLElement>('.an')?.focus();
       // Aus der KI zurück: Der alte Text ist markiert, Einfügen ersetzt ihn
-      flaeche.replaceChildren(...(weg === 'text' ? wegText(q, u, zurListe, stand, () => { weg = 'ki'; male(true); }) : weg === 'ki' ? wegKi(() => { weg = 'text'; male(); const f = flaeche.querySelector('textarea'); f?.focus(); f?.select(); }) : weg === 'tabelle' ? wegTabelle(q, u, (s) => {
-        const los = () => { if (offen.trim()) zuletzt = offen; merkeText(q.id, s); zwei = ''; weg = 'text'; male(); };
-        if (offen.trim() && offen.trim() !== s.trim()) frage(T('Text im Feld ersetzen?', 'Replace the text in the field?'), T('Unter „Einfügen“ steht noch Text, den du nicht übernommen hast. Die Datei tritt an seine Stelle. Geh zurück, wenn du ihn noch brauchst.', 'There is still text under “Paste” that you have not added. The file takes its place. Go back if you still need it.'), T('Ersetzen', 'Replace'), los); else los();
-      }) : wegEinzeln(q, u, zeichneListe)));
-      stand();
+      flaeche.replaceChildren(...(weg === 'text' ? wegText(q, u, stand, () => { weg = 'ki'; male(true); }, (f) => void nimmDatei(f)) : weg === 'ki' ? wegKi(() => { weg = 'text'; male(); const f = flaeche.querySelector('textarea'); f?.focus(); f?.select(); }) : weg === 'tabelle' ? wegTabelle(q, u) : wegEinzeln(q, u, zeichneListe)));
+      if (weg !== 'text') stand(offen.trim() ? liesMaterial(offen, zwei).zeilen.length : 0);
     };
     male();
     flaeche.setAttribute('role', 'tabpanel');
-    box.append(reiter, flaeche, liste);
+    box.append(auf, reiter, flaeche, liste);
   }
-  zeichneListe();
+  maleListe(liste, q, u, zeichneListe); if (q.tabelle) stand();
   return box;
 }
 
 // ---------- Einfügen mit Vorschau ----------
-function wegText(q: Quest, u: Umgebung, fertig: () => void, stand: () => void, zurKi: () => void): HTMLElement[] {
+function wegText(q: Quest, u: Umgebung, stand: (n?: number) => void, zurKi: () => void, nimmDatei: (f: File) => void): HTMLElement[] {
   const feld = el('textarea', 'material'), rechts = el('div', 'vorschau');
   feld.value = offen; feld.spellcheck = false;
-  feld.placeholder = T('Füg hier dein Arbeitsblatt ein, aus Word, PDF, Teams oder Excel.\n\nWas ist die Hauptstadt von Italien?\n- Mailand\n- Rom *\n- Turin', 'Paste your worksheet here, from Word, PDF, Teams or Excel.\n\nWhat is the capital of Italy?\n- Milan\n- Rome *\n- Turin');
+  feld.placeholder = PLATZHALTER();
   feld.setAttribute('aria-label', T('Dein Material', 'Your material'));
   let uhr = 0;
   const lies = () => {
     if (feld.value !== offen) merkeText(q.id, feld.value);
-    stand();
-    feld.classList.toggle('kurz', !offen.trim() && q.zeilen.length > 0);
-    if (!offen.trim()) {
-      rechts.replaceChildren(el('h2', '', T('Vorschau', 'Preview')), el('p', 'hinweis-klein', T('Hier siehst du beim Tippen, welche Aufgaben das Spiel erkennt.', 'While you type, you see here which tasks the game recognises.')),
-        el('div', 'reihe', knopf(T('Beispiel einsetzen', 'Insert an example'), 'klein', () => { feld.value = BEISPIEL(); zwei = ''; lies(); feld.focus(); }),
-          zuletzt ? knopf(T('Letzten Text zurückholen', 'Bring back the last text'), 'klein', () => { feld.value = zuletzt; lies(); feld.focus(); }) : null));
+    const leer = !offen.trim(); wurzel.classList.toggle('leer', leer);
+    if (leer) {
+      stand();
+      rechts.replaceChildren(ablage(nimmDatei), el('div', 'reihe', knopf(T('Beispiel einsetzen', 'Insert an example'), 'klein', () => { feld.value = BEISPIEL(); zwei = ''; lies(); feld.focus(); }),
+        zuletzt ? knopf(T('Letzten Text zurückholen', 'Bring back the last text'), 'klein', () => { feld.value = zuletzt; lies(); feld.focus(); }) : null));
       return;
     }
     const g = liesMaterial(offen, zwei);
-    rechts.replaceChildren(...maleVorschau(g, feld, (w) => { zwei = w; lies(); rechts.querySelector<HTMLElement>('.wahl-zwei .an')?.focus(); }, () => {
-      clearTimeout(uhr); offen = feld.value;
-      const r = uebernimmOffenes(q); feld.value = offen; lies(); u.titel(); u.merke(); fertig();
-      if (r) meldeUebernommen(r);
-    }, zurKi));
+    stand(g.zeilen.length);
+    rechts.replaceChildren(...maleVorschau(g, feld, (w) => { zwei = w; lies(); rechts.querySelector<HTMLElement>('.wahl-zwei .an')?.focus(); }, zurKi));
   };
-  feld.oninput = () => { merkeText(q.id, feld.value); u.merke(); stand(); clearTimeout(uhr); uhr = window.setTimeout(lies, 200); };
+  feld.oninput = () => { merkeText(q.id, feld.value); u.merke(); clearTimeout(uhr); uhr = window.setTimeout(lies, 200); };
   // Chrome braucht für sehr lange Texte viele Sekunden zum Einfügen, der direkte Weg nicht
   feld.onpaste = (e) => {
     const text = e.clipboardData?.getData('text/plain') ?? ''; if (text.length < 15000) return;
     e.preventDefault(); feld.setRangeText(text.replace(/\r\n?/g, '\n'), feld.selectionStart, feld.selectionEnd, 'end'); feld.dispatchEvent(new Event('input'));
   };
+  const wurzel = el('div', 'zweispaltig einfuegen');
   lies();
   const hilfe = el('details', 'schreibweise', el('summary', '', T('So schreibst du Aufgaben auf', 'How to write tasks')),
     el('p', 'hinweis-klein', T('Zwischen zwei Aufgaben steht eine leere Zeile. Die richtige Antwort bekommt einen Stern.', 'Leave an empty line between two tasks. The correct answer gets an asterisk.')),
     el('dl', '', ...MUSTER().flatMap(([name, text]) => [el('dt', '', name), el('dd', '', el('pre', '', text))])));
-  return [el('div', 'zweispaltig', el('div', '', feld, hilfe), rechts)];
+  wurzel.append(el('div', '', feld, hilfe), rechts);
+  return [wurzel];
 }
+export const PLATZHALTER = () => T('Text hier einfügen, zum Beispiel aus Word, Teams oder einer Mail.\n\nWas ist die Hauptstadt von Italien?\n- Mailand\n- Rom *\n- Turin', 'Paste your text here, for example from Word, Teams or an email.\n\nWhat is the capital of Italy?\n- Milan\n- Rome *\n- Turin');
+/** Feld für eine Datei: anklicken oder hineinziehen */
+export function ablage(nimm_: (f: File) => void): HTMLElement {
+  const wahl = el('input'); wahl.type = 'file'; wahl.accept = DATEIARTEN; wahl.hidden = true;
+  wahl.onchange = () => { const f = wahl.files?.[0]; wahl.value = ''; if (f) nimm_(f); };
+  const b = el('button', 'ablage', symbol('datei'), el('strong', '', T('Datei wählen', 'Choose a file')), el('span', 'nur-maus', T('oder hierher ziehen', 'or drag it here')), el('small', '', 'Word, PDF, Excel, CSV'));
+  b.type = 'button'; b.onclick = () => wahl.click();
+  return el('div', '', b, wahl);
+}
+/** Liest eine Datei und sagt, wenn es nicht geht. zurKi: Scans und Fotos kann ein KI-Werkzeug abschreiben */
+export async function liesMitMeldung(f: File, zurKi: () => void): Promise<{ text: string; hinweis: string } | null> {
+  document.body.classList.add('liest');
+  try { return await liesDokument(f); } catch (e) {
+    const x = e instanceof DateiFehler ? e : new DateiFehler(T('Diese Datei lässt sich nicht lesen', 'This file cannot be read'), T('Öffne sie, markier alles, kopier es und füg es hier ein.', 'Open it, select everything, copy it and paste it here.'));
+    const w = oeffneFenster({ titel: x.titel, klasse: 'schmal' }); w.inhalt.append(el('p', 'datei-name', f.name), el('p', '', x.hilfe));
+    w.fuss.append(...(x.ki ? [knopf(t().fertig, '', w.schliessen), knopf(T('Mit KI umwandeln', 'Convert with AI'), 'haupt', () => { w.schliessen(); zurKi(); })] : [knopf(t().fertig, 'haupt', w.schliessen)]));
+    return null;
+  } finally { document.body.classList.remove('liest'); }
+}
+export const meldeDatei = (f: File, hinweis: string) => meldung(T(`„${f.name.slice(0, 60)}“ gelesen`, `“${f.name.slice(0, 60)}” read`), hinweis || T('Alles ist in diesem Browser geblieben.', 'Everything stayed in this browser.'));
 
-function maleVorschau(g: Gelesen, feld: HTMLTextAreaElement, waehle: (w: 'paare' | 'fragen') => void, nehmen: () => void, zurKi: () => void): HTMLElement[] {
+function maleVorschau(g: Gelesen, feld: HTMLTextAreaElement, waehle: (w: 'paare' | 'fragen') => void, zurKi: () => void): HTMLElement[] {
   const n = g.zeilen.length, namen = TYPNAMEN(), aus: HTMLElement[] = [], kiZuerst = g.offeneFragen > n || !n;
-  aus.push(el('div', 'vorschau-kopf', el('h2', '', n ? T(`${aufgabenZahl(n)} erkannt`, `${aufgabenZahl(n)} recognised`) : T('Noch keine Aufgabe erkannt', 'No task recognised yet')),
-    n ? knopf(T('Übernehmen', 'Add to quest'), kiZuerst ? '' : 'haupt', nehmen) : el('span')));
+  const h2 = el('h2', '', n ? T(`${aufgabenZahl(n)} erkannt`, `${aufgabenZahl(n)} recognised`) : T('Noch keine Aufgabe erkannt', 'No task recognised yet')); h2.tabIndex = -1;
+  aus.push(el('div', 'vorschau-kopf', h2));
   if (g.zweispaltig) {
     const paare = g.zeilen.some((z) => z.typ === 'zuordnen');
     const b = (name: string, an: boolean, w: 'paare' | 'fragen') => { const x = knopf(name, an ? 'klein an' : 'klein', () => waehle(w)); x.setAttribute('aria-pressed', String(an)); return x; };
     aus.push(el('div', 'reihe wahl-zwei', el('span', '', T('Was soll aus der Tabelle werden?', 'What should the table become?')), b(T('Zuordnen', 'Matching'), paare, 'paare'), b(g.breit ? T('Fragen mit Auswahl', 'Multiple choice') : T('Eintippen', 'Type the answer'), !paare, 'fragen')));
   }
   const ohne = g.zeilen.filter(brauchtLoesung).length;
-  if (ohne) aus.push(el('p', 'warnkasten', T(`${ohne === 1 ? 'Bei einer Aufgabe' : `Bei ${ohne} Aufgaben`} fehlt die Lösung. Übernimm sie trotzdem, dann trägst du die Lösung unten in der Liste ein.`, `${ohne === 1 ? 'One task has' : `${ohne} tasks have`} no solution yet. Add ${ohne === 1 ? 'it' : 'them'} anyway, then fill in the solution in the list below.`)));
+  if (ohne) aus.push(el('p', 'warnkasten', T(`${ohne === 1 ? 'Bei einer Aufgabe' : `Bei ${ohne} Aufgaben`} fehlt die Lösung. Übernimm sie trotzdem, danach trägst du die Lösung in der Liste ein.`, `${ohne === 1 ? 'One task has' : `${ohne} tasks have`} no solution yet. Add ${ohne === 1 ? 'it' : 'them'} anyway, then fill in the solution in the list.`)));
   const zweifel_ = g.zeilen.filter((_, i) => g.unsicher.has(i)).length;
   if (zweifel_) aus.push(el('p', 'warnkasten', T(`${zweifel_ === 1 ? 'Eine Aufgabe wurde' : `${zweifel_} Aufgaben wurden`} vielleicht falsch gelesen. Schau dort nach, wo „Bitte ansehen“ steht.`, `${zweifel_ === 1 ? 'One task may' : `${zweifel_} tasks may`} have been read incorrectly. Look where it says “Please check”.`)));
   if (g.offeneFragen || (!n && feld.value.trim().length > 60)) {
     aus.push(el('div', 'warnkasten', el('p', '', g.offeneFragen
       ? T(`${g.offeneFragen === 1 ? 'Eine offene Frage kommt' : `${g.offeneFragen} offene Fragen kommen`} nicht mit, denn freie Antworten kann das Spiel nicht prüfen. Eine KI kann daraus Aufgaben zum Ankreuzen machen.`, `${g.offeneFragen === 1 ? 'One open question is' : `${g.offeneFragen} open questions are`} left out, because the game cannot check free answers. An AI can turn them into multiple choice.`)
       : T('Das Spiel findet hier keine Aufgaben. Eine KI kann den Text umwandeln. Oder schau unten nach, wie man Aufgaben schreibt.', 'The game finds no tasks here. An AI can convert the text. Or see below how to write tasks.')),
-    knopf(T('Mit KI umwandeln', 'Convert with AI'), kiZuerst ? 'haupt' : 'klein', zurKi)));
+    knopf(T('Mit KI umwandeln', 'Convert with AI'), kiZuerst && !n ? 'haupt' : 'klein', zurKi)));
   }
   const springe = (nr: number) => {
     const z = feld.value.split('\n'), ab = z.slice(0, nr - 1).join('\n').length + (nr > 1 ? 1 : 0);
@@ -232,7 +265,7 @@ function wegKi(weiter: () => void): HTMLElement[] {
     kopiere.lastElementChild!.textContent = t().kopiert;
   });
   return [el('h2', '', T('Arbeitsblatt von einer KI umwandeln lassen', 'Let an AI convert your worksheet')),
-    el('ol', 'anleitung', el('li', '', T('Kopier den Text unten in ein KI-Werkzeug deiner Wahl.', 'Copy the text below into an AI tool of your choice.')), el('li', '', dabei ? T('Dein eingefügter Text steht schon am Ende. Lies vorher nach, dass keine Namen darin sind.', 'The text you pasted is already at the end. Check first that it contains no names.') : T('Häng dein Arbeitsblatt an oder füg es darunter ein.', 'Attach your worksheet or paste it underneath.')), el('li', '', T('Kopier die Antwort und füg sie hier unter „Einfügen“ ein.', 'Copy the answer and paste it here under “Paste”.'))),
+    el('ol', 'anleitung', el('li', '', T('Kopier den Text unten in ein KI-Werkzeug deiner Wahl.', 'Copy the text below into an AI tool of your choice.')), el('li', '', dabei ? T('Dein eingefügter Text steht schon am Ende. Lies vorher nach, dass keine Namen darin sind.', 'The text you pasted is already at the end. Check first that it contains no names.') : T('Häng dein Arbeitsblatt an oder füg es darunter ein.', 'Attach your worksheet or paste it underneath.')), el('li', '', T('Kopier die Antwort und füg sie hier unter „Text oder Datei“ ein.', 'Copy the answer and paste it here under “Text or file”.'))),
     p, el('div', 'reihe', kopiere, knopf(T('Antwort einfügen', 'Paste the answer'), '', weiter)),
     el('ul', 'achtung',
       el('li', '', T('Gib keine Namen, Noten oder andere Daten von Schüler:innen ein.', 'Do not enter names, grades or other data about students.')),
@@ -240,17 +273,8 @@ function wegKi(weiter: () => void): HTMLElement[] {
       el('li', '', T('Nimm nur Material, das du verwenden darfst. Scans aus Schulbüchern gehören nicht in ein KI-Werkzeug und nicht in einen Link für alle.', 'Only use material you are allowed to use. Scans of textbooks do not belong in an AI tool or in a link for everyone.')))];
 }
 
-// ---------- Datei und Google Sheet ----------
-function wegTabelle(q: Quest, u: Umgebung, text: (s: string) => void): HTMLElement[] {
-  const wahl = el('input'); wahl.type = 'file'; wahl.accept = '.csv,.tsv,.txt,text/csv,text/plain'; wahl.hidden = true;
-  wahl.onchange = async () => {
-    const f = wahl.files?.[0]; wahl.value = ''; if (!f) return;
-    if (f.size > GRENZEN.tabelle) { meldung(T('Diese Datei ist zu groß', 'This file is too large')); return; }
-    const b = await f.arrayBuffer(); let s = new TextDecoder('utf-8').decode(b);
-    if (s.includes('\ufffd')) s = new TextDecoder('windows-1252').decode(b); // Excel speichert CSV oft ohne UTF-8
-    if (/^PK|^%PDF/.test(s)) { meldung(T('Diese Datei lässt sich nicht direkt lesen', 'This file cannot be read directly'), T('Öffne sie, markier alles, kopier es und füg es unter „Einfügen“ ein.', 'Open it, select everything, copy it and paste it under “Paste”.')); return; }
-    text(s.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n'));
-  };
+// ---------- Google Sheet ----------
+function wegTabelle(q: Quest, u: Umgebung): HTMLElement[] {
   const adresse = el('input'); adresse.type = 'text'; adresse.placeholder = 'https://docs.google.com/spreadsheets/d/e/…'; adresse.setAttribute('aria-label', T('Adresse des Google Sheets', 'Address of the Google Sheet'));
   const status = el('p', 'hinweis-klein'); status.setAttribute('role', 'status');
   const lade = async (verbinden: boolean) => {
@@ -271,15 +295,11 @@ function wegTabelle(q: Quest, u: Umgebung, text: (s: string) => void): HTMLEleme
       }
     } catch (e) { status.textContent = e instanceof QuestFehler && e.art === 'gross' ? T('Diese Tabelle ist zu groß.', 'This table is too large.') : T('Die Tabelle ist nicht erreichbar. Ist sie veröffentlicht?', 'The table cannot be reached. Is it published?'); }
   };
-  return [el('div', 'zweispaltig gleich',
-    el('div', '', el('h2', '', T('Tabelle als Datei', 'Table as a file')),
-      el('p', '', T('Speicher deine Tabelle in Excel als CSV und öffne sie hier. Kopieren und unter „Einfügen“ einsetzen geht auch.', 'Save your table as CSV in Excel and open it here. Copying it and pasting it under “Paste” also works.')),
-      el('p', 'hinweis-klein', T('Spalten: Frage, richtige Antwort, falsche Antworten. Oder zwei Spalten: Begriff und Gegenstück.', 'Columns: question, correct answer, wrong answers. Or two columns: term and counterpart.')),
-      wahl, knopf(T('CSV-Datei wählen', 'Choose CSV file'), 'haupt', () => wahl.click())),
-    el('div', '', el('h2', '', 'Google Sheet'),
+  return [
+    el('div', 'schmale-spalte', el('h2', '', T('Aufgaben aus einem Google Sheet', 'Tasks from a Google Sheet')),
       el('ol', 'anleitung', el('li', '', T('Im Sheet: Datei, Freigeben, Im Web veröffentlichen', 'In the sheet: File, Share, Publish to web')), el('li', '', T('Das Tabellenblatt wählen, Format „Kommagetrennte Werte (.csv)“, veröffentlichen', 'Choose the sheet and “Comma-separated values (.csv)”, then publish')), el('li', '', T('Die Adresse hier einfügen', 'Paste the address here'))),
       adresse, el('div', 'reihe', knopf(T('Verbinden', 'Connect'), 'haupt', () => void lade(true)), knopf(T('Nur einmal übernehmen', 'Import once'), '', () => void lade(false))), status,
-      el('p', 'hinweis-klein', T('Verbunden heißt: Änderungen im Sheet gelten beim nächsten Start des Spiels, der Link bleibt gleich. Dafür lädt das Spiel die Tabelle bei jedem Start von Google. Ein veröffentlichtes Sheet kann jede Person mit der Adresse lesen, auch die Lösungen.', 'Connected means: changes in the sheet apply the next time the game starts, the link stays the same. For this, the game loads the table from Google at every start. Anyone with the address can read a published sheet, including the solutions.'))))];
+      el('p', 'hinweis-klein', T('Verbunden heißt: Änderungen im Sheet gelten beim nächsten Start des Spiels, der Link bleibt gleich. Dafür lädt das Spiel die Tabelle bei jedem Start von Google. Ein veröffentlichtes Sheet kann jede Person mit der Adresse lesen, auch die Lösungen.', 'Connected means: changes in the sheet apply the next time the game starts, the link stays the same. For this, the game loads the table from Google at every start. Anyone with the address can read a published sheet, including the solutions.')))];
 }
 /** Zeilen, die das Spiel im Sheet nicht lesen kann oder die zu viel sind */
 const meldeSheet = (h: Hinweis[]) => { if (h.length) meldung(T('Nicht alles aus dem Sheet kommt mit', 'Not everything from the sheet is included'), h.slice(0, 2).map((x) => T(`Zeile ${x.zeile}: ${x.text}`, `Row ${x.zeile}: ${x.text}`)).join(' ') + (h.length > 2 ? T(` Und ${h.length - 2} weitere Stellen.`, ` And ${h.length - 2} more places.`) : '')); };
@@ -339,7 +359,7 @@ async function ausSpiel(q: Quest, u: Umgebung, fertig: () => void) {
 function maleListe(box: HTMLElement, q: Quest, u: Umgebung, neu: () => void) {
   const namen = TYPNAMEN(), n = q.zeilen.length, fest = !!q.tabelle;
   const geaendert = (fokus = -1) => { u.merke(); neu(); if (fokus >= 0) box.querySelectorAll<HTMLElement>('.aufgabe')[fokus]?.querySelector<HTMLElement>('button')?.focus(); };
-  if (!n) { const h2 = el('h2', '', T('Deine Aufgaben', 'Your tasks')); h2.tabIndex = -1; box.replaceChildren(h2, el('p', 'leer', T('Noch leer. Füg oben dein Material ein.', 'Still empty. Add your material above.'))); return; }
+  if (!n) { box.replaceChildren(); return; }
   const fehlt = el('p', 'warnkasten'), zaehle = () => {
     const k = fest ? 0 : q.zeilen.filter(brauchtLoesung).length; fehlt.hidden = !k;
     fehlt.textContent = T(`${k === 1 ? 'Bei einer Aufgabe' : `Bei ${k} Aufgaben`} fehlt noch die Lösung. Trag sie gleich hier ein. Ohne Lösung fehlt die Aufgabe im Spiel.`, `${k === 1 ? 'One task still needs' : `${k} tasks still need`} a solution. Fill it in right here. Without a solution, the task is missing in the game.`);

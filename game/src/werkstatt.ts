@@ -13,9 +13,10 @@ import { liesText } from './aufgaben/lesen';
 import { alsDatei, entpacke, leseDatei, linkTeil, QuestFehler } from './aufgaben/packen';
 import { bereinige, bereinigeZeilen, GRENZEN, leereQuest, neueKennung, type Quest } from './aufgaben/quest';
 import { alle, entferne, hole, lege } from './aufgaben/speicher';
-import { beiSprachwechsel, l, setzeSprache, sprache, t } from './i18n';
+import { beiSprachwechsel, l, sprache, t } from './i18n';
 import { el, frage, knopf, meldung, oeffneFenster } from './ui/dom';
-import { gemerkterText, meldeUebernommen, schrittMaterial, restUnveraendert, textUngesichert, uebernimmOffenes, vergissText, ziehTextUm } from './werkstatt/material';
+import { maleLeiste } from './ui/leiste';
+import { ablage, abwurf, aufgabenZahl, bereiteVor, gemerkterText, liesMitMeldung, meldeDatei, PLATZHALTER, type Weg, meldeUebernommen, schrittMaterial, restUnveraendert, textUngesichert, uebernimmOffenes, vergissText, ziehTextUm } from './werkstatt/material';
 import { formularGeaendert } from './werkstatt/formular';
 import { schrittQuest, schrittWeitergeben } from './werkstatt/weitergeben';
 
@@ -102,30 +103,30 @@ addEventListener('popstate', async () => {
 });
 
 // ---------- Gerüst ----------
-function kopf(): HTMLElement {
-  const a = (text: string, href: string) => { const x = el('a', '', text); x.href = href; return x; };
-  return el('nav', '', a(T('Zum Spiel', 'To the game'), './index.html'), a(t().pruefseite, './pruefung.html'), knopf(t().sprache, 'nur-text', () => setzeSprache(sprache() === 'de' ? 'en' : 'de')));
-}
 function zeige(nachOben = false) {
   adresse();
   document.title = `${quest?.titel || t().werkstatt} · Schmelz`;
   const imBild = seite.contains(document.activeElement);
+  abwurf.nimm = null; maleLeiste('quests', quest ? () => void schliesse() : undefined);
   if (quest) zeigeSchritte(quest); else void zeigeStart();
   if (nachOben) scrollTo(0, 0);
   // Der angeklickte Knopf ist weg: Tastatur und Vorlesegerät machen bei der Überschrift weiter
   if (nachOben || (imBild && !seite.contains(document.activeElement))) seite.querySelector('h1')?.focus({ preventScroll: true });
 }
 
-const SCHRITTE = (): string[] => [T('Material', 'Material'), T('Quest', 'Quest'), T('Weitergeben', 'Share')];
-function geheZu(n: number) {
+const SCHRITTE = (): string[] => [T('Aufgaben', 'Tasks'), T('Gestalten', 'Design'), T('Weitergeben', 'Share')];
+/** bleib: der große Knopf unten. Er übernimmt zuerst und zeigt die Liste; weiter geht es mit dem nächsten Klick. */
+function geheZu(n: number, bleib = false) {
   if (!quest) return;
   if (schritt === 1) {
     const r = quest.zeilen.length && restUnveraendert() ? null : uebernimmOffenes(quest);
     if (r?.erkannt) { merke(); meldeUebernommen(r); }
     // Hier fehlt noch etwas: stehen bleiben und zeigen, was. Der nächste Klick geht weiter.
-    if (r && !r.erkannt && !quest.zeilen.length) { meldung(T('Noch keine Aufgabe erkannt', 'No task recognised yet'), T('Dein Text steht noch im Feld. Rechts siehst du, was fehlt.', 'Your text is still in the field. The preview shows what is missing.')); return; }
+    if (r && !r.erkannt && !quest.zeilen.length) { meldung(T('Noch keine Aufgabe erkannt', 'No task recognised yet'), T('Dein Text steht noch im Feld. Daneben steht, was fehlt.', 'Your text is still in the field. Next to it you see what is missing.')); return; }
+    if (r?.erkannt && bleib) { zeige(true); seite.querySelector<HTMLElement>('.nachtrag :is(button, input, select), .ansehen button, .aufgaben h2')?.focus({ preventScroll: true }); return; }
     if (r?.neu && (r.ohneLoesung || r.unsicher)) { zeige(); seite.querySelector('.aufgaben')?.scrollIntoView({ block: 'start' }); seite.querySelector<HTMLElement>('.nachtrag :is(button, input, select), .ansehen button')?.focus({ preventScroll: true }); return; }
   }
+  document.querySelectorAll<HTMLElement>('#meldungen .meldung-karte').forEach((x) => x.click());
   schritt = n; adresse(true); zeige(true);
 }
 function zeigeSchritte(q: Quest) {
@@ -137,54 +138,67 @@ function zeigeSchritte(q: Quest) {
   }));
   const h1 = el('h1', '', q.titel || T('Neue Quest', 'New quest')); h1.tabIndex = -1;
   const zurueck = schritt > 1 ? knopf(T('Zurück', 'Back'), '', () => geheZu(schritt - 1)) : null;
-  const name = () => (schritt === 1 ? T('Weiter: Quest benennen', 'Next: name the quest') : T('Weiter: an die Klasse geben', 'Next: share with your class'));
-  const weiter = schritt < 3 ? knopf(name(), 'haupt gross weiter', () => geheZu(schritt + 1)) : null;
+  const name = () => (schritt === 1 ? T('Weiter: Gestalten', 'Next: design') : T('Weiter: Link für die Klasse', 'Next: link for your class'));
+  const weiter = schritt < 3 ? knopf(name(), 'haupt gross weiter', () => geheZu(schritt + 1, true)) : null;
   const umgebung = { merke, neuZeichnen: () => zeige(), titel: () => { h1.textContent = q.titel || T('Neue Quest', 'New quest'); },
-    weiter: (haupt: boolean, uebernimmt: boolean) => { weiter?.classList.toggle('haupt', haupt); if (weiter) weiter.lastElementChild!.textContent = uebernimmt ? T('Übernehmen und weiter', 'Add and continue') : name(); } };
+    questDatei: (f: File) => questDatei(f),
+    weiter: (haupt: boolean, n: number) => { weiter?.classList.toggle('haupt', haupt); if (weiter) weiter.lastElementChild!.textContent = n ? T(`${aufgabenZahl(n)} übernehmen`, `Add ${aufgabenZahl(n)}`) : name(); } };
   const inhalt = schritt === 1 ? schrittMaterial(q, umgebung) : schritt === 2 ? schrittQuest(q, umgebung) : schrittWeitergeben(q, speicherGeht, umgebung);
-  seite.replaceChildren(kopf(), el('div', 'quest-kopf', h1, anzeige, knopf(T('Alle Quests', 'All quests'), 'klein', () => void schliesse())), el('div', 'schritt-leiste', leiste), inhalt,
-    el('div', 'schritt-fuss', zurueck, weiter));
+  seite.classList.remove('laedt'); seite.replaceChildren(el('div', 'quest-kopf', h1, anzeige), el('div', 'schritt-leiste', leiste), inhalt,
+    el('div', weiter ? 'schritt-fuss' : 'schritt-fuss ende', zurueck, weiter));
 }
 
 // ---------- Startansicht ----------
+const questDatei = (f: File) => void hole_(() => leseDatei(f, (n) => meldung(n === 1 ? T('Eine Aufgabe fehlt', 'One task is missing') : T(`${n} Aufgaben fehlen`, `${n} tasks are missing`), T(`Eine Quest hat höchstens ${GRENZEN.aufgaben} Aufgaben, und unbekannte Aufgabenarten kommen nicht mit. Heb die Datei auf.`, `A quest has at most ${GRENZEN.aufgaben} tasks, and unknown task types are left out. Keep the file.`))));
+/** Neue Quest, deren Material schon im Feld steht */
+function beginne(text: string, weg: Weg = 'text') { const q = leereQuest(); bereiteVor(q.id, text, weg); oeffne(q); if (text) merke(); }
+async function beginneMitDatei(f: File) {
+  if (/\.(?:json|schmelz)$/i.test(f.name)) { questDatei(f); return; }
+  const g = await liesMitMeldung(f, () => beginne('', 'ki')); if (!g || quest) return;
+  beginne(g.text); meldeDatei(f, g.hinweis);
+}
+function beispiel() {
+  const g = liesText(BEISPIEL());
+  oeffne({ ...leereQuest(), titel: g.titel, zeilen: g.zeilen, gruss: T('Hallo! In dieser Quest geht es um Wetter und Klima. Viel Spaß beim Suchen!', 'Hello! This quest is about weather and climate. Have fun searching!'), schluss: T('Gut gemacht. Schick mir bitte deinen Abschlusscode.', 'Well done. Please send me your completion code.') }); merke();
+}
 /** fokus: Quest, deren Karte danach den Fokus bekommt. Eine Zahl meint die Stelle in der Liste. */
 async function zeigeStart(fokus: string | number = '') {
-  const liste = el('div', 'quest-karten');
+  const liste = el('section', 'quest-karten');
   const datei = el('input'); datei.type = 'file'; datei.accept = '.json,.schmelz,application/json,text/plain'; datei.hidden = true;
-  datei.onchange = () => { const f = datei.files?.[0]; datei.value = ''; if (f) void hole_(() => leseDatei(f, (n) => meldung(n === 1 ? T('Eine Aufgabe fehlt', 'One task is missing') : T(`${n} Aufgaben fehlen`, `${n} tasks are missing`), T(`Eine Quest hat höchstens ${GRENZEN.aufgaben} Aufgaben, und unbekannte Aufgabenarten kommen nicht mit. Heb die Datei auf.`, `A quest has at most ${GRENZEN.aufgaben} tasks, and unknown task types are left out. Keep the file.`)))); };
-  const h1 = el('h1', '', t().werkstatt); h1.tabIndex = -1;
-  const karte = (nr: string, titel: string, text: string) => el('li', '', el('b', '', nr), el('div', '', el('strong', '', titel), el('span', '', text)));
-  seite.replaceChildren(kopf(), h1,
-    el('p', 'einleitung', T('Mach aus deinem Arbeitsblatt eine Quest im 3D-Schulhaus. Deine Aufgaben stehen an den Stationen, deine Klasse spielt über einen Link. Ohne Konto, ohne Installation.', 'Turn your worksheet into a quest in the 3D school. Your tasks stand at the stations and your class plays through a link. No account, no installation.')),
-    el('ol', 'ablauf',
-      karte('1', T('Material einfügen', 'Add material'), T('Text, Tabelle, Umwandlung mit KI oder einzeln schreiben', 'Text, table, conversion with AI or one by one')),
-      karte('2', T('Quest benennen', 'Name the quest'), T('Titel, Begrüßung, mit oder ohne Geschichte', 'Title, greeting, with or without the story')),
-      karte('3', T('Weitergeben', 'Share'), T('Link, QR-Code oder Datei', 'Link, QR code or file'))),
-    el('div', 'reihe', knopf(T('Neue Quest', 'New quest'), 'haupt gross', () => { oeffne(leereQuest()); }),
-      knopf(T('Beispiel ansehen', 'Look at an example'), 'gross', () => {
-        const g = liesText(BEISPIEL());
-        oeffne({ ...leereQuest(), titel: g.titel, zeilen: g.zeilen, gruss: T('Hallo! In dieser Quest geht es um Wetter und Klima. Viel Spaß beim Suchen!', 'Hello! This quest is about weather and climate. Have fun searching!'), schluss: T('Gut gemacht. Schick mir bitte deinen Abschlusscode.', 'Well done. Please send me your completion code.') }); merke();
-      }),
-      knopf(T('Link oder Datei öffnen', 'Open a link or file'), 'gross', () => fensterOeffnen(datei)), datei),
+  datei.onchange = () => { const f = datei.files?.[0]; datei.value = ''; if (f) questDatei(f); };
+  const h1 = el('h1', '', T('Aus deinem Arbeitsblatt wird ein Spiel im Schulhaus', 'Turn your worksheet into a game at school')); h1.tabIndex = -1;
+  abwurf.nimm = (f) => void beginneMitDatei(f);
+  // Einfügen genügt: Der Text öffnet gleich die neue Quest. Wer tippt, drückt den Knopf.
+  const feld = el('textarea', 'material'); feld.placeholder = PLATZHALTER(); feld.setAttribute('aria-label', T('Dein Material', 'Your material')); feld.spellcheck = false;
+  const los = knopf(T('Aufgaben erkennen', 'Find the tasks'), 'haupt gross', () => beginne(feld.value)); los.hidden = true;
+  feld.oninput = () => { los.hidden = !feld.value.trim(); };
+  feld.onpaste = (e) => { const text = e.clipboardData?.getData('text/plain') ?? ''; if (!text.trim() || feld.value.trim()) return; e.preventDefault(); beginne(text.replace(/\r\n?/g, '\n')); };
+  const bild = el('img', 'held-bild'); bild.src = './start/aufgabe.webp'; bild.alt = T('So sieht es im Spiel aus: Eine Aufgabe steht im Schulhaus und wird direkt dort gelöst.', 'This is how it looks in the game: a task stands in the school and is solved right there.'); bild.width = 1200; bild.height = 750;
+  seite.replaceChildren(
+    el('section', 'held', el('div', '', h1, el('p', 'einleitung', T('Deine Aufgaben stehen an Stationen im 3D-Schulhaus. Deine Klasse spielt über einen Link, ohne Konto und ohne Installation.', 'Your tasks stand at stations in the 3D school. Your class plays through a link, without an account or installation.'))), bild),
+    el('section', 'kasten start-eingabe', el('div', 'einfuegen leer zweispaltig', el('div', '', feld), ablage((f) => void beginneMitDatei(f))),
+      el('div', 'reihe', los, knopf(T('Leer beginnen', 'Start empty'), 'klein', () => beginne('', 'einzeln')), knopf(T('Mit KI umwandeln', 'Convert with AI'), 'klein', () => beginne('', 'ki')), knopf(T('Beispiel ansehen', 'Look at an example'), 'klein', beispiel), knopf(T('Quest öffnen', 'Open a quest'), 'klein', () => fensterOeffnen(datei)), datei)),
     liste,
     el('p', 'hinweis-klein', T('Deine Quests liegen nur in diesem Browser. Lade wichtige Quests als Datei herunter, dann hast du sie auch auf anderen Geräten.', 'Your quests are only stored in this browser. Download important quests as a file, then you also have them on other devices.')));
   let quests: Quest[] = [], warnung: HTMLElement | null = null;
   try { quests = await alle('bibliothek'); } catch { warnung = (el('p', 'warnkasten', T('Dieser Browser lässt das Speichern nicht zu, zum Beispiel in einem privaten Fenster. Du kannst trotzdem arbeiten, sicher deine Quest aber als Datei.', 'This browser does not allow storing data, for example in a private window. You can still work, but save your quest as a file.'))); }
   quests = [...nurHier.values(), ...quests.filter((q) => !nurHier.has(q.id))];
   if (quest) return;
+  // Wer schon Quests hat, braucht keine Einführung mehr, sondern Platz
+  seite.classList.toggle('mit-quests', quests.length > 0); seite.classList.remove('laedt');
+  if (quests.length) h1.textContent = T('Neue Quest', 'New quest');
   if (warnung) liste.replaceChildren(warnung);
   if (!quests.length) { if (fokus !== '') h1.focus({ preventScroll: true }); return; }
-  liste.replaceChildren(...(warnung ? [warnung] : []), el('h2', '', T('Deine Quests', 'Your quests')), ...quests.map((q) => {
+  liste.replaceChildren(...(warnung ? [warnung] : []), el('h2', '', T('Deine Quests', 'Your quests')), el('div', 'karten-gitter', ...quests.map((q) => {
     const titel = knopf(q.titel || t().ohneTitel, 'quest-titel', () => oeffne(q));
-    const spiel = el('a', 'knopf-klein', T('Spielen', 'Play')); spiel.href = `./index.html?probe=${q.id}`; spiel.target = '_blank';
+    const spiel = el('a', 'knopf-klein', T('Ausprobieren', 'Try it')); spiel.href = `./index.html?probe=${q.id}`; spiel.target = '_blank';
     const n = q.zeilen.length;
     const karte = el('div', 'quest-karte', el('div', '', titel, el('small', '', `${n === 1 ? T('1 Aufgabe', '1 task') : T(`${n} Aufgaben`, `${n} tasks`)} · ${new Intl.DateTimeFormat(sprache() === 'de' ? 'de-AT' : 'en-GB', { dateStyle: 'medium' }).format(q.geaendert)}${gemerkterText(q.id).trim() ? ` · ${T('Text noch nicht übernommen', 'text not added yet')}` : ''}${nurHier.has(q.id) ? ` · ${T('nicht gespeichert, nur solange diese Seite offen ist', 'not saved, only while this page is open')}` : ''}`)),
-      el('div', 'reihe', n && !nurHier.has(q.id) ? spiel : null, knopf(T('Bearbeiten', 'Edit'), 'klein', () => oeffne(q)),
-        knopf(T('Weitergeben', 'Share'), 'klein', () => oeffne(q, 3)),
+      el('div', 'reihe', knopf(T('Bearbeiten', 'Edit'), 'klein', () => oeffne(q)), n ? knopf(T('Weitergeben', 'Share'), 'klein betont', () => oeffne(q, 3)) : null, n && !nurHier.has(q.id) ? spiel : null,
         knopf(T('Kopie', 'Copy'), 'klein', async () => { const k: Quest = { ...structuredClone(q), geteilt: '', id: neueKennung(), titel: kopieName(q.titel), geaendert: Date.now() }; await lege('bibliothek', k).catch(() => nurHier.set(k.id, k)); void zeigeStart(k.id); }),
         knopf(T('Löschen', 'Delete'), 'klein warn', () => frage(T('Quest löschen?', 'Delete quest?'), T(`„${q.titel || t().ohneTitel}“ verschwindet aus diesem Browser und lässt sich nicht zurückholen. Links und Dateien, die du schon verteilt hast, funktionieren weiter.`, `“${q.titel || t().ohneTitel}” disappears from this browser and cannot be restored. Links and files you have already shared keep working.`), T('Löschen', 'Delete'), async () => { nurHier.delete(q.id); await entferne('bibliothek', q.id).catch(() => {}); vergissText(q.id); void zeigeStart(quests.indexOf(q)); }))));
     karte.dataset.quest = q.id; return karte;
-  }));
+  })));
   const karten = [...liste.querySelectorAll<HTMLElement>('.quest-karte')];
   (typeof fokus === 'number' ? karten[Math.min(fokus, karten.length - 1)] : karten.find((x) => fokus && x.dataset.quest === fokus))?.querySelector<HTMLElement>('.quest-titel')?.focus();
 }
@@ -233,5 +247,16 @@ async function start() {
   const { id, s } = ausAdresse(), q = id ? await hole('bibliothek', id).catch(() => null) : null;
   if (q) oeffne(q, s, false); else zeige();
 }
-beiSprachwechsel(() => { zeige(); seite.querySelector<HTMLElement>('nav button')?.focus({ preventScroll: true }); });
+beiSprachwechsel(() => { zeige(); document.querySelector<HTMLElement>('#leiste button')?.focus({ preventScroll: true }); });
+
+// Eine Datei darf überall auf der Seite losgelassen werden, nicht nur genau im Feld
+const mitDatei = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files');
+let zieht = 0;
+const ziehen = (an: boolean) => { clearTimeout(zieht); document.body.classList.toggle('zieht', an && !!abwurf.nimm && !document.querySelector('.fenster')); if (an) zieht = window.setTimeout(() => ziehen(false), 400); };
+addEventListener('dragover', (e) => { if (!mitDatei(e)) return; e.preventDefault(); ziehen(true); });
+addEventListener('drop', (e) => {
+  if (!mitDatei(e)) return;
+  e.preventDefault(); ziehen(false); const f = e.dataTransfer!.files[0]; if (!f || document.querySelector('.fenster')) return;
+  if (abwurf.nimm) abwurf.nimm(f); else meldung(T('Dateien kommen in Schritt 1 dazu', 'Add files in step 1'), T('Dort ziehst du dein Arbeitsblatt einfach auf die Seite.', 'There you simply drag your worksheet onto the page.'));
+});
 void start();

@@ -1,41 +1,64 @@
-/* Gemeinsames Aussehen der Seiten für Lehrkräfte (Werkstatt, Codes prüfen). Baut auf stil.css auf. */
+/* Gemeinsames Aussehen der Seiten für Lehrkräfte (Werkstatt, Ergebnisse). Baut auf stil.css auf. */
 /* Nur html scrollt. Mit overflow: auto wäre body ein eigener Scrollbereich, und overscroll-behavior: none aus stil.css schluckt dann am Handy jede Wischgeste. */
-html { height: auto; overflow: auto; background: var(--papier2); }
-body.seite { height: auto; overflow: visible; overscroll-behavior: auto; background: var(--papier2); }
-body.seite { user-select: text; -webkit-user-select: text; min-height: 100vh; }
-.seite main { max-width: 76rem; margin: 0 auto; padding: 2rem 1.2rem 5rem; }
-.seite h1 { font-size: clamp(1.9rem, 5vw, 2.7rem); line-height: 1.05; letter-spacing: -.02em; margin: .2em 0 .4em; }
-.seite h2 { font: 700 1.3rem var(--titel); margin: 0 0 .7rem; }
-.seite main > p { max-width: 44rem; }
-.seite nav { display: flex; flex-wrap: wrap; gap: 1.2rem; font: 600 1rem var(--titel); }
-.seite a { color: #1d5a94; }
-.seite main button { display: inline-flex; align-items: center; gap: .5em; min-height: 2.75rem; padding: .5em 1.05em; background: #fff; border: 2px solid var(--tinte); border-radius: 10px; cursor: pointer; }
-.seite main button:hover { background: var(--papier); }
-.seite main button.haupt { background: var(--orange); }
-.seite main button.haupt:hover { background: #ffb84f; }
-.seite main button.klein { min-height: 2.4rem; padding: .3em .7em; border-color: var(--linie); font-size: .92rem; }
+html { height: auto; overflow: auto; background: #f3f5f8; scrollbar-gutter: stable; }
+body.seite { height: auto; overflow: visible; overscroll-behavior: auto; background: #f3f5f8; user-select: text; -webkit-user-select: text; min-height: 100vh; }
+.seite main { max-width: 74rem; margin: 0 auto; padding: 2rem 1.5rem 5rem; }
+.seite h1 { font-size: clamp(1.9rem, 4.6vw, 2.7rem); line-height: 1.06; font-weight: 750; letter-spacing: -.028em; margin: 0 0 .5em; }
+.seite h2 { font: 700 1.25rem/1.25 var(--titel); letter-spacing: -.01em; margin: 0 0 .6rem; }
+.seite :is(h1, h2):focus { outline: none; }
+.einleitung { max-width: 40rem; font-size: 1.14rem; color: var(--leise); }
+
+/* Kopfleiste */
+.leiste { display: flex; align-items: center; gap: .3rem 1.6rem; max-width: 74rem; margin: 0 auto; padding: .7rem 1.5rem; }
+.leiste a { color: var(--tinte); text-decoration: none; font: 600 1rem var(--titel); }
+.leiste-marke { display: flex; align-items: baseline; gap: .5rem; padding: .5rem 0; } .leiste-marke b { font-size: 1.35rem; font-weight: 800; letter-spacing: -.035em; } .leiste-marke span { color: var(--leise); font-weight: 600; }
+.leiste nav { display: flex; gap: .2rem; } .leiste nav a, .leiste-rechts a { display: flex; align-items: center; min-height: 2.75rem; padding: 0 .85rem; border-radius: var(--r2); }
+.leiste nav a[aria-current] { background: #fff; box-shadow: var(--schatten1); }
+.leiste-rechts { display: flex; align-items: center; margin-left: auto; }
+.leiste button.still { background: none; padding-inline: .85rem; color: var(--tinte); }
+@media (hover: hover) and (pointer: fine) { .leiste nav a:not([aria-current]):hover, .leiste-rechts a:hover { background: var(--papier3); } }
+
+/* Bausteine */
+.kasten { background: #fff; border-radius: var(--r3); padding: 1.5rem 1.6rem; box-shadow: var(--schatten1); }
+.reihe { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin: .9rem 0 0; }
+.hinweis-klein { font-size: .94rem; color: var(--leise); margin: .4rem 0 0; }
+.seite main :is(button.klein, a.knopf-klein) { min-height: 2.5rem; padding: .35em .95em; font-size: .97rem; }
+.seite main :is(button, a).betont { background: var(--tinte); color: #fff; }
 .seite main button.warn { color: var(--schlecht); }
-.seite main button:disabled { opacity: .5; cursor: default; }
-.seite main :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea) { font: 1rem/1.4 var(--text); color: var(--tinte); background: #fff; border: 2px solid var(--feldrand, #8a7d66); border-radius: 8px; padding: .5em .65em; width: 100%; min-height: 2.75rem; }
-.seite main textarea { resize: vertical; }
-.reihe { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin: .8rem 0; }
-.kasten { background: var(--papier); border-radius: 16px; padding: 1.2rem 1.3rem; }
-.hinweis-klein { font-size: .92rem; color: var(--leise); margin: .2rem 0 0; }
+.seite main button.nur-text, .fenster button.nur-text { background: none; padding: 0; min-height: 0; font: inherit; color: var(--blau); text-decoration: underline; }
+.seite main :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea), .fenster :is(input:not([type]), input[type="text"], select, textarea) { width: 100%; min-height: 2.9rem; padding: .55em .8em; font: 1rem/1.45 var(--text); color: var(--tinte); background: #fff; border: 1.5px solid var(--feldrand); border-radius: var(--r2); transition: border-color .14s; }
+.seite :is(input, select, textarea):focus { border-color: var(--blau); }
+.seite textarea { resize: vertical; }
+@media (hover: hover) and (pointer: fine) { .seite main :is(button, a).betont:hover { background-color: #22405e; } }
+summary { cursor: pointer; font: 600 1rem var(--titel); padding: .4rem 0; }
 
-.tabelle-wrap { overflow-x: auto; background: var(--papier); border-radius: 16px; margin-top: 1rem; }
+/* Meldungen liegen unten links und nie auf dem Weiter-Knopf */
+.seite #meldungen { left: max(1.5rem, calc(50vw - 35.5rem)); right: auto; top: auto; bottom: 6.2rem; z-index: 6; align-items: flex-start; }
+.seite .meldung-karte { background: var(--tinte); color: #fff; }
+
+/* Ergebnisse */
+.tabelle-wrap { overflow-x: auto; background: #fff; border-radius: var(--r3); margin-top: 1rem; padding: .4rem .6rem; box-shadow: var(--schatten1); }
 .seite table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
-.seite th, .seite td { text-align: left; padding: .65em .9em; border-bottom: 1px solid var(--linie); vertical-align: top; }
-.seite th { font: 600 .95rem var(--titel); white-space: nowrap; }
-.seite tr:last-child td { border-bottom: 0; }
-.seite td.ok { color: var(--gut); font-weight: 700; }
-.seite td.nein { color: var(--schlecht); font-weight: 700; }
-.seite details summary { cursor: pointer; }
-.seite details ul { margin: .4rem 0 0; padding-left: 1.1rem; }
-.uebersicht { display: flex; flex-wrap: wrap; gap: 1rem 2.4rem; margin: 1.4rem 0 .4rem; }
-.uebersicht div { display: grid; }
-.uebersicht b { font-size: 1.7rem; line-height: 1.1; }
-#code-eingabe { min-height: 9rem; font-family: ui-monospace, Consolas, monospace; font-size: .92rem; }
+.seite th, .seite td { text-align: left; padding: .75em .9em; border-bottom: 1px solid var(--linie); vertical-align: top; }
+.seite th { font: 600 .92rem var(--titel); color: var(--leise); white-space: nowrap; }
+.seite tr:last-child td { border-bottom: 0; } .seite td:first-child { font-weight: 700; }
+.seite td.ok { color: var(--gut); font-weight: 700; } .seite td.nein { color: var(--schlecht); font-weight: 700; }
+.seite td summary { font: inherit; padding: 0; } .seite details ul { margin: .4rem 0 0; padding-left: 1.1rem; }
+.uebersicht { display: flex; flex-wrap: wrap; gap: .8rem; margin: 1.2rem 0; } .uebersicht:empty { display: none; }
+.uebersicht div { display: grid; min-width: 11rem; padding: 1rem 1.3rem; background: #fff; border-radius: var(--r3); box-shadow: var(--schatten1); } .uebersicht p { flex: 1 1 100%; }
+.uebersicht b { font-size: 2.1rem; line-height: 1.1; letter-spacing: -.02em; } .uebersicht span { color: var(--leise); }
+.balken { display: inline-block; width: 5.5rem; height: 8px; margin-right: .7rem; border-radius: 4px; background: var(--papier3); vertical-align: middle; overflow: hidden; } .balken i { display: block; height: 100%; border-radius: 4px; background: var(--blau); transform: scaleX(var(--w)); transform-origin: left; }
+.schwer-liste { list-style: none; margin: .9rem 0 0; padding: 0; display: grid; gap: .7rem; }
+.schwer-liste li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(6rem, 14rem) 5.5rem; align-items: center; gap: .3rem 1rem; } .schwer-liste span:first-child { overflow-wrap: anywhere; } .schwer-liste .balken { width: 100%; } .schwer-liste .balken i { background: var(--orange); } .schwer-liste b { text-align: right; font-variant-numeric: tabular-nums; }
+#code-eingabe { min-height: 9rem; font-family: ui-monospace, Consolas, monospace; font-size: 1rem; }
+#code-eingabe + .reihe { margin-bottom: 0; }
 
-.seite main button.nur-text, .fenster button.nur-text { background: none; border: 0; padding: 0; min-height: 0; font: inherit; color: #1d5a94; text-decoration: underline; cursor: pointer; }
-.seite nav { align-items: center; margin-bottom: 1.3rem; }
-.seite nav button.nur-text { margin-left: auto; font: 600 1rem var(--titel); }
+@media (max-width: 760px) {
+  .seite main { padding: 1.1rem 1rem 4rem; }
+  .leiste { flex-wrap: wrap; padding: .5rem 1rem; } .leiste-marke span { display: none; } .leiste nav { order: 3; flex: 1 1 100%; } .leiste nav a { flex: 1; justify-content: center; }
+  .leiste-rechts a, .leiste button.still { padding-inline: .6rem; }
+  .kasten { padding: 1.1rem 1.1rem 1.2rem; border-radius: 16px; }
+  .seite #meldungen { left: 1rem; right: 1rem; bottom: 5.6rem; }
+  .uebersicht div { flex: 1 1 8rem; min-width: 0; }
+  .schwer-liste li { grid-template-columns: 1fr 5.5rem; } .schwer-liste span:first-child { grid-column: 1 / -1; }
+}

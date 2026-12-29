@@ -10,7 +10,7 @@ import { l, t } from '../i18n';
 import { BEREICHE } from '../spiel/orte';
 import { bereichDesPlatzes, verteileQuest } from '../spiel/verteilen';
 import { speichereDatei } from '../ui/datei';
-import { el, knopf, oeffneFenster } from '../ui/dom';
+import { el, knopf, oeffneFenster, symbol } from '../ui/dom';
 import { alteFassung, alteFassungHinweis, istDurchgesehen, merkeGeteilt, sieheDurch, zweifelhafte } from './durchsicht';
 import { textfeld } from './formular';
 import { aufgabenZahl, gemerkterText, type Umgebung } from './material';
@@ -32,19 +32,29 @@ export function schrittQuest(q: Quest, u: Umgebung): HTMLElement {
       el('p', 'hinweis-klein', T('Aufgaben, die in der Liste nebeneinander stehen, kommen in denselben Raum. Steht in einem Raum keine Aufgabe, geht es dort mit einem Gespräch weiter. Für jedes Siegel reichen höchstens drei gelöste Stationen.', 'Tasks next to each other in the list go into the same room. If there is no task in a room, a conversation moves the story on. At most three solved stations are needed for each seal.')));
   };
   const karte = (art: Quest['art'], titel: string, text: string) => {
-    const r = el('input'); r.type = 'radio'; r.name = 'art'; r.checked = q.art === art; r.onchange = () => { q.art = art; u.merke(); male(); };
+    const r = el('input'); r.type = 'radio'; r.name = 'art'; r.checked = q.art === art; r.onchange = () => { q.art = art; u.merke(); male(); neu(); };
     return el('label', 'art-karte', r, el('span', '', el('strong', '', titel), el('small', '', text)));
   };
   male();
   const wahl = el('fieldset', 'arten', el('legend', '', T('Wie soll deine Klasse spielen?', 'How should your class play?')),
     karte('geschichte', T('Mit Geschichte', 'With the story'), T('„Sieben Seiten“: Eine Zeitkapsel, sieben Personen, sieben Siegel. Deine Aufgaben bringen die Seiten zurück. Braucht mehr Zeit als die Stationen allein.', '“Seven pages”: a time capsule, seven people, seven seals. Your tasks bring back the pages. Takes longer than the stations alone.')),
     karte('stationen', T('Nur Stationen', 'Stations only'), T('Deine Aufgaben stehen im Schulhaus, ohne Handlung. Gut für kurze Übungen.', 'Your tasks stand in the school, without a plot. Good for short practice.')));
-  return el('div', 'schritt', el('section', 'kasten quest-felder',
-    textfeld(T('Titel', 'Title'), q.titel, (v) => { q.titel = v.trim(); u.titel(); u.merke(); }, { max: GRENZEN.titel, platzhalter: T('zum Beispiel: Wetter und Klima, 2B', 'for example: Weather and climate, 2B') }),
-    textfeld(T('Begrüßung am Startbildschirm (freiwillig)', 'Greeting on the start screen (optional)'), q.gruss, (v) => { q.gruss = v.trim(); u.merke(); }, { max: GRENZEN.satz, lang: 3, platzhalter: T('Worum geht es? Was sollen alle bis wann machen?', 'What is it about? What should everyone do, and by when?') }),
-    textfeld(T('Schlusssatz (freiwillig)', 'Closing words (optional)'), q.schluss, (v) => { q.schluss = v.trim(); u.merke(); }, { max: GRENZEN.satz, lang: 2, platzhalter: T('zum Beispiel: Gut gemacht. Gib den Abschlusscode in Teams ab.', 'for example: Well done. Hand in your completion code in Teams.') }),
-    el('p', 'hinweis-klein', T('Diese Texte stehen im Link. Schreib keine Namen von Schüler:innen hinein.', 'These texts are part of the link. Do not include names of students.'))),
-  wahl, el('section', '', el('h2', '', T('Wo die Aufgaben stehen', 'Where the tasks stand')), raeume));
+  const bild = vorschauStart(q), neu = () => { const b = vorschauStart(q); bild.replaceChildren(...b.childNodes); };
+  const felder = el('section', 'kasten quest-felder',
+    textfeld(T('Titel', 'Title'), q.titel, (v) => { q.titel = v.trim(); u.titel(); u.merke(); neu(); }, { max: GRENZEN.titel, platzhalter: T('zum Beispiel: Wetter und Klima, 2B', 'for example: Weather and climate, 2B') }),
+    textfeld(T('Begrüßung am Startbildschirm (freiwillig)', 'Greeting on the start screen (optional)'), q.gruss, (v) => { q.gruss = v.trim(); u.merke(); neu(); }, { max: GRENZEN.satz, lang: 3, platzhalter: T('Worum geht es? Was sollen alle bis wann machen?', 'What is it about? What should everyone do, and by when?') }),
+    textfeld(T('Schlusssatz (freiwillig)', 'Closing words (optional)'), q.schluss, (v) => { q.schluss = v.trim(); u.merke(); neu(); }, { max: GRENZEN.satz, lang: 2, platzhalter: T('zum Beispiel: Gut gemacht. Gib den Abschlusscode in Teams ab.', 'for example: Well done. Hand in your completion code in Teams.') }),
+    el('p', 'hinweis-klein', T('Diese Texte stehen im Link. Schreib keine Namen von Schüler:innen hinein.', 'These texts are part of the link. Do not include names of students.')));
+  return el('div', 'schritt gestalten', el('div', 'stapel', felder, wahl, el('details', 'kasten', el('summary', '', T('Wo die Aufgaben stehen', 'Where the tasks stand')), raeume)),
+    el('aside', 'seitenbild', el('h2', '', T('So sieht es deine Klasse', 'What your class sees')), bild));
+}
+/** Der Startbildschirm der Quest im Kleinen, mit denselben Texten wie im Spiel (spiel/quest.ts) */
+function vorschauStart(q: Quest): HTMLElement {
+  const x = t(), n = gute(q).length, b = el('div', 'mini-bilder');
+  const los = el('span', 'mini-los', symbol('los'), x.start), ende = q.schluss || T('Alle Stationen gelöst.', 'All stations solved.');
+  b.append(el('div', 'mini-start', el('small', '', T('Schmelz · Quest im Schulhaus', 'Schmelz · Quest at school')), el('strong', q.titel.length > 22 ? 'lang' : '', q.titel || x.ohneTitel), el('b', '', n ? x.questUmfang(n, q.art === 'geschichte') : T('Noch keine Aufgaben', 'No tasks yet')), el('p', '', q.gruss || (q.art === 'geschichte' ? x.vorspann : x.vorspannFrei)), los),
+    el('div', 'mini-ende', el('small', '', T('Am Ende', 'At the end')), el('p', '', ende), el('span', '', 'SCHMELZ-…')));
+  return b;
 }
 
 // ---------- Schritt 3 ----------
@@ -65,57 +75,72 @@ export function schrittWeitergeben(q: Quest, gespeichert: boolean, u: Umgebung):
       ...(q.zeilen.length || q.titel || q.gruss || q.schluss ? [el('p', '', T('Was du bisher hast, kannst du schon als Sicherung herunterladen.', 'You can already download what you have so far as a backup.')), el('div', 'reihe', knopf(T('Datei herunterladen', 'Download file'), '', () => ladeHerunter(q, geteilt)))] : []), ...(textDa ? [textDa] : [])));
     return box;
   }
-  const spielen = el('a', 'knopf-link', T('Im Spiel ausprobieren', 'Try it in the game')); spielen.href = `./index.html?probe=${q.id}`; spielen.target = '_blank';
+  const spielen = el('a', 'knopf-klein', T('Im Spiel ausprobieren', 'Try it in the game')); spielen.href = `./index.html?probe=${q.id}`; spielen.target = '_blank';
   const fertig = istDurchgesehen(q), k = zweifelhafte(q).length;
-  const durch = knopf(fertig ? T('Noch einmal durchsehen', 'Review again') : T('Alle Aufgaben durchsehen', 'Review all tasks'), fertig ? '' : 'haupt gross', () => sieheDurch(q, u.merke, () => { u.neuZeichnen(); document.querySelector<HTMLElement>('.probe button')?.focus({ preventScroll: true }); }, k && !fertig ? Math.max(0, q.zeilen.indexOf(zweifelhafte(q)[0])) : 0));
+  const durch = knopf(fertig ? T('Noch einmal durchsehen', 'Review again') : T('Alle Aufgaben durchsehen', 'Review all tasks'), fertig ? 'klein' : 'haupt', () => sieheDurch(q, u.merke, () => { u.neuZeichnen(); document.querySelector<HTMLElement>('.probe button')?.focus({ preventScroll: true }); }, k && !fertig ? Math.max(0, q.zeilen.indexOf(zweifelhafte(q)[0])) : 0));
   if (alteFassung(q)) box.append(el('p', 'warnkasten alt', `${alteFassungHinweis()} ${T('Gib den Link oder die Datei von hier neu weiter.', 'Share the link or file from here again.')}`));
-  box.append(el('section', 'kasten probe', el('div', '', el('h2', '', T('Vor dem Weitergeben', 'Before you share')), el('p', fertig ? 'passt' : '', fertig ? T(`${aufgabenZahl(q.zeilen.length)} durchgesehen.`, `${aufgabenZahl(q.zeilen.length)} reviewed.`)
-    : q.durchgesehen ? T('Seit dem letzten Durchsehen hat sich etwas geändert. Schau die Aufgaben noch einmal durch.', 'Something has changed since your last review. Go through the tasks again.')
-      : T(`${aufgabenZahl(da.length)} ${da.length === 1 ? 'steht' : 'stehen'} bereit. Sieh sie durch, wie deine Klasse sie sieht, mit eingetragener Lösung.`, `${aufgabenZahl(da.length)} ready. Go through them the way your class sees them, with the solution filled in.`)),
-    k ? el('p', 'offen', k === 1 ? T('Eine Aufgabe wurde vielleicht falsch gelesen.', 'One task may have been read incorrectly.') : T(`${k} Aufgaben wurden vielleicht falsch gelesen.`, `${k} tasks may have been read incorrectly.`)) : null,
-    offen ? el('p', 'offen', offen === 1 ? T('Eine Aufgabe ist unvollständig und fehlt im Spiel. Schau in Schritt 1 nach.', 'One task is incomplete and missing in the game. See step 1.') : T(`${offen} Aufgaben sind unvollständig und fehlen im Spiel. Schau in Schritt 1 nach.`, `${offen} tasks are incomplete and missing in the game. See step 1.`)) : null), el('div', 'reihe', durch, spielen)));
-  const link = el('section', 'kasten');
-  const datei = el('section', 'kasten', el('h2', '', T('Datei', 'File')),
-    el('p', '', T('Deine Klasse öffnet das Spiel und wählt am Startbildschirm „Quest-Datei öffnen“. Bilder sind dabei. Heb die Datei auch als Sicherung auf.', 'Your class opens the game and chooses “Open quest file” on the start screen. Pictures are included. Keep the file as a backup, too.')),
-    el('div', 'reihe', knopf(T('Datei herunterladen', 'Download file'), !q.tabelle && da.some((z) => z.medien.startsWith('data:')) ? 'haupt' : '', () => ladeHerunter(q, geteilt))),
-    offen ? el('p', 'hinweis-klein', T('Unfertige Aufgaben sind in der Datei auch dabei, damit nichts verloren geht. Das Spiel lässt sie weg.', 'Unfinished tasks are in the file too, so nothing gets lost. The game leaves them out.')) : null, textDa,
-    el('p', 'adresse-zeile', T('Adresse des Spiels: ', 'Address of the game: ') + spielAdresse()));
+  // Zwei Dinge vorher, dann der Link. Orange ist immer nur, was als Nächstes dran ist.
+  const punkt = (ok: boolean, titel: string, text: (HTMLElement | string | null)[], ...tun: HTMLElement[]) => el('li', ok ? 'ok' : '', el('i', '', symbol('haken')), el('div', '', el('strong', '', titel), ...text.map((x) => (typeof x === 'string' ? el('p', '', x) : x))), el('div', 'reihe', ...tun));
+  box.append(el('section', 'kasten probe', el('h2', '', T('Bevor du sie weitergibst', 'Before you share it')), el('ul', 'vorher',
+    punkt(fertig, fertig ? T(`${aufgabenZahl(q.zeilen.length)} durchgesehen`, `${aufgabenZahl(q.zeilen.length)} reviewed`) : T('Aufgaben durchsehen', 'Review the tasks'),
+      [fertig ? null : q.durchgesehen ? T('Seit dem letzten Durchsehen hat sich etwas geändert.', 'Something has changed since your last review.') : T('Du siehst jede Aufgabe wie deine Klasse, mit eingetragener Lösung.', 'You see every task the way your class does, with the solution filled in.'),
+        k ? el('p', 'offen', k === 1 ? T('Eine Aufgabe wurde vielleicht falsch gelesen.', 'One task may have been read incorrectly.') : T(`${k} Aufgaben wurden vielleicht falsch gelesen.`, `${k} tasks may have been read incorrectly.`)) : null,
+        offen ? el('p', 'offen', offen === 1 ? T('Eine Aufgabe ist unvollständig und fehlt im Spiel. Schau in Schritt 1 nach.', 'One task is incomplete and missing in the game. See step 1.') : T(`${offen} Aufgaben sind unvollständig und fehlen im Spiel. Schau in Schritt 1 nach.`, `${offen} tasks are incomplete and missing in the game. See step 1.`)) : null], durch),
+    punkt(false, T('Einmal selbst spielen', 'Play it once yourself'), [T('Öffnet das Spiel in einem neuen Tab. Deine Klasse merkt davon nichts.', 'Opens the game in a new tab. Your class will not notice.')], spielen))));
+  const link = el('section', 'kasten teilen');
+  const mitBild = !q.tabelle && da.some((z) => z.medien.startsWith('data:'));
+  const datei = el('section', 'kasten', el('h2', '', T('Als Datei', 'As a file')),
+    el('p', '', T('Deine Klasse wählt am Startbildschirm „Quest-Datei öffnen“. Bilder sind dabei. Die Datei ist auch deine Sicherung.', 'Your class chooses “Open quest file” on the start screen. Pictures are included. The file is also your backup.')),
+    el('div', 'reihe', knopf(T('Datei herunterladen', 'Download file'), mitBild && fertig ? 'haupt' : '', () => ladeHerunter(q, geteilt))),
+    offen ? el('p', 'hinweis-klein', T('Unfertige Aufgaben sind in der Datei auch dabei, damit nichts verloren geht. Das Spiel lässt sie weg.', 'Unfinished tasks are in the file too, so nothing gets lost. The game leaves them out.')) : null, textDa);
+  const zuCodes = el('a', 'knopf-klein', T('Ergebnisse ansehen', 'View results')); zuCodes.href = './pruefung.html';
   const danach = el('section', 'kasten', el('h2', '', T('Nach dem Spielen', 'After the game')),
-    el('p', '', T('Am Ende bekommt jede Person einen Abschlusscode. Lass dir die Codes schicken und füg alle auf einmal in die Prüfseite ein.', 'At the end everyone gets a completion code. Collect the codes and paste them all at once on the check page.')),
-    (() => { const a = el('a', '', t().pruefseite); a.href = './pruefung.html'; return a; })(),
-    el('details', '', el('summary', '', T('Für Fortgeschrittene', 'Advanced')), el('p', 'hinweis-klein', T('Die Aufgaben als Tabelle (CSV), zum Beispiel für ein Google Sheet. Eingebettete Bilder sind nicht dabei.', 'The tasks as a table (CSV), for example for a Google Sheet. Embedded pictures are not included.')),
+    el('p', '', T('Am Ende bekommt jede Person einen Abschlusscode. Füg alle Codes auf einmal ein, dann siehst du, wie es gelaufen ist.', 'At the end everyone gets a completion code. Paste all codes at once and you see how it went.')), el('div', 'reihe', zuCodes),
+    el('details', '', el('summary', '', T('Aufgaben als Tabelle (CSV)', 'Tasks as a table (CSV)')), el('p', 'hinweis-klein', T('Zum Beispiel für ein Google Sheet. Eingebettete Bilder sind nicht dabei.', 'For example for a Google Sheet. Embedded pictures are not included.')),
       knopf(T('Tabelle herunterladen', 'Download table'), 'klein', () => speichereDatei(dateiname(q.titel, 'csv'), '\ufeff' + Papa.unparse(mitPaket(q.zeilen, dateiname(q.titel, '').replace(/\.$/, '')).map((z) => ({ ...z, medien: z.medien.startsWith('data:') ? '' : z.medien })), { columns: SPALTEN, escapeFormulae: true }), 'text/csv'))));
-  box.append(el('div', 'zweispaltig gleich', link, el('div', 'stapel', datei, danach)));
+  box.append(link, el('div', 'zweispaltig gleich', datei, danach));
   // Ohne Speicher findet das Spiel die Quest nicht. Dann nimmt auch die Probe den Link.
-  void maleLink(link, { ...q, zeilen: da }, geteilt).then((url) => { if (!gespeichert) { if (url) spielen.href = url; else spielen.hidden = true; } });
+  void maleLink(link, { ...q, zeilen: da }, geteilt, fertig).then((url) => { if (!gespeichert) { if (url) spielen.href = url; else spielen.hidden = true; } });
   return box;
 }
 
-async function maleLink(box: HTMLElement, q: Quest, geteilt: () => void): Promise<string> {
-  const titel = el('h2', '', T('Link und QR-Code', 'Link and QR code'));
+/** Kopiert und sagt es am Knopf selbst */
+function kopierKnopf(text: string, klasse: string, inhalt: () => string, feld: HTMLInputElement | HTMLTextAreaElement, danach: () => void) {
+  const b = knopf(text, klasse, async () => {
+    try { await navigator.clipboard.writeText(inhalt()); } catch { feld.focus(); feld.select(); document.execCommand('copy'); }
+    danach(); b.classList.add('kopiert'); b.lastElementChild!.textContent = t().kopiert; setTimeout(() => { b.classList.remove('kopiert'); b.lastElementChild!.textContent = text; }, 2500);
+  }, 'kopie');
+  return b;
+}
+async function maleLink(box: HTMLElement, q: Quest, geteilt: () => void, fertig: boolean): Promise<string> {
+  const titel = el('h2', '', T('Der Link für deine Klasse', 'The link for your class'));
   if (!q.tabelle && q.zeilen.some((z) => z.medien.startsWith('data:'))) {
     box.replaceChildren(titel, el('p', 'warnkasten', T('Deine Quest enthält eigene Bilder. Die sind für einen Link zu groß. Gib die Datei weiter.', 'Your quest contains your own pictures. They are too large for a link. Share the file instead.')));
     return '';
   }
   const url = spielAdresse() + (await packe(q)), n = url.length;
   const feld = el('input'); feld.type = 'text'; feld.readOnly = true; feld.value = url; feld.setAttribute('aria-label', T('Link zur Quest', 'Link to the quest')); feld.onfocus = () => feld.select(); feld.oncopy = geteilt;
-  const kopiere = knopf(T('Link kopieren', 'Copy link'), 'haupt', async () => {
-    try { await navigator.clipboard.writeText(url); } catch { feld.focus(); feld.select(); document.execCommand('copy'); }
-    geteilt(); kopiere.lastElementChild!.textContent = t().kopiert; setTimeout(() => { kopiere.lastElementChild!.textContent = T('Link kopieren', 'Copy link'); }, 2500);
-  });
-  const teilen = typeof navigator.share === 'function' ? knopf(T('Teilen', 'Share'), '', () => { geteilt(); void navigator.share({ title: q.titel || t().ohneTitel, url }).catch(() => {}); }) : null;
-  const kinder: (HTMLElement | null)[] = [titel, el('p', '', T('Die ganze Quest steckt im Link. Es gibt keinen Server, der sie speichert. Änderst du später etwas, gib den neuen Link weiter.', 'The whole quest is inside the link. There is no server that stores it. If you change something later, share the new link.')), feld, el('div', 'reihe', kopiere, teilen)];
-  if (n > LINK_LANG) kinder.push(el('p', 'warnkasten', T(`Der Link ist sehr lang (${n.toLocaleString('de-AT')} Zeichen). Manche Messenger und Mailprogramme schneiden ihn ab. Nimm besser die Datei.`, `The link is very long (${n.toLocaleString('en-GB')} characters). Some messengers and mail programs cut it off. Better use the file.`)));
-  else if (n > 2000) kinder.push(el('p', 'hinweis-klein', T(`Der Link hat ${n.toLocaleString('de-AT')} Zeichen. In Teams, Classroom oder einer Mail als Link einfügen, nicht abtippen lassen. Probier ihn einmal selbst aus.`, `The link has ${n.toLocaleString('en-GB')} characters. Insert it as a link in Teams, Classroom or an email. Test it once yourself.`)));
-  const bild = n <= QR_GEHT ? qr(url) : null;
+  const kopiere = kopierKnopf(T('Link kopieren', 'Copy link'), fertig ? 'haupt' : 'betont', () => url, feld, geteilt);
+  const teilen = typeof navigator.share === 'function' ? knopf(T('Teilen', 'Share'), '', () => { geteilt(); void navigator.share({ title: q.titel || t().ohneTitel, url }).catch(() => {}); }, 'mitnehmen') : null;
+  // Eine fertige Nachricht für Teams, Classroom oder WebUntis
+  const text = el('textarea', 'nachricht'); text.rows = 7; text.setAttribute('aria-label', T('Nachricht an die Klasse', 'Message to the class'));
+  text.value = [q.titel || t().ohneTitel, '', q.gruss, T('So geht es: Öffne den Link am Handy, Tablet oder PC und tippe auf „Spiel starten“. Am Ende bekommst du einen Abschlusscode. Schick ihn mir.', 'How it works: open the link on your phone, tablet or computer and tap “Start game”. At the end you get a completion code. Send it to me.'), '', url].filter((s, i, a) => s || (i && a[i - 1])).join('\n');
+  const nachricht = el('details', 'nachricht-box', el('summary', '', T('Fertige Nachricht an die Klasse', 'Ready-made message to the class')), text, el('div', 'reihe', kopierKnopf(T('Nachricht kopieren', 'Copy message'), 'klein', () => text.value, text, geteilt))); nachricht.open = innerWidth > 860;
+  const links = el('div', '', titel, el('p', '', T('Die ganze Quest steckt im Link. Änderst du später etwas, gib den neuen Link weiter.', 'The whole quest is inside the link. If you change something later, share the new link.')), el('div', 'link-zeile', feld, kopiere), teilen && el('div', 'reihe', teilen),
+    n > LINK_LANG ? el('p', 'warnkasten', T(`Der Link ist sehr lang (${n.toLocaleString('de-AT')} Zeichen). Manche Messenger und Mailprogramme schneiden ihn ab. Nimm besser die Datei.`, `The link is very long (${n.toLocaleString('en-GB')} characters). Some messengers and mail programs cut it off. Better use the file.`))
+      : n > 2000 ? el('p', 'hinweis-klein', T(`Der Link hat ${n.toLocaleString('de-AT')} Zeichen. In Teams, Classroom oder einer Mail funktioniert er, zum Abtippen ist er nicht gedacht.`, `The link has ${n.toLocaleString('en-GB')} characters. It works in Teams, Classroom or an email, but nobody should type it.`)) : null,
+    nachricht);
+  const bild = n <= QR_GEHT ? qr(url) : null, rechts = el('div', 'qr-spalte');
   if (bild) {
     const c = maleQr(bild, 900); c.className = 'qr'; c.setAttribute('role', 'img'); c.setAttribute('aria-label', T('QR-Code mit dem Link zur Quest', 'QR code with the link to the quest'));
-    kinder.push(c, el('p', 'hinweis-klein', n <= QR_GUT ? T('Der QR-Code passt auf ein Arbeitsblatt oder an den Beamer.', 'The QR code works on a worksheet or a projector.') : T('Dieser QR-Code ist sehr dicht. Zeig ihn groß am Beamer und probier ihn vorher mit einem Handy. Klein gedruckt lässt er sich kaum scannen.', 'This QR code is very dense. Show it large on a projector and test it with a phone first. It is hard to scan when printed small.')),
-      el('div', 'reihe', knopf(T('Groß zeigen', 'Show large'), '', () => {
-        geteilt();
-        const w = oeffneFenster({ titel: q.titel || t().ohneTitel, klasse: 'weit qr-fenster' }), g = maleQr(bild, 1800); g.className = 'qr'; w.inhalt.append(g);
-      }), knopf(T('QR-Code speichern', 'Save QR code'), '', () => { geteilt(); maleQr(bild, 1600).toBlob((b) => { if (b) speichereDatei(dateiname(q.titel, 'png'), b); }); })));
-  } else kinder.push(el('p', 'warnkasten', T('Für einen QR-Code ist der Link zu lang. Gib den Link oder die Datei weiter, zum Beispiel über Teams oder Classroom. Ein verbundenes Google Sheet hält den Link kurz.', 'The link is too long for a QR code. Share the link or the file, for example in Teams or Classroom. A connected Google Sheet keeps the link short.')));
-  box.replaceChildren(...kinder.filter((k): k is HTMLElement => !!k));
+    rechts.append(c, el('div', 'reihe', knopf(T('Am Beamer zeigen', 'Show on the projector'), '', () => { geteilt(); zeigeBeamer(q, bild); }), knopf(T('Bild speichern', 'Save image'), 'klein', () => { geteilt(); maleQr(bild, 1600).toBlob((b) => { if (b) speichereDatei(dateiname(q.titel, 'png'), b); }); })),
+      ...(n <= QR_GUT ? [] : [el('p', 'hinweis-klein', T('Dieser QR-Code ist sehr dicht. Zeig ihn groß am Beamer und probier ihn vorher mit einem Handy.', 'This QR code is very dense. Show it large on a projector and test it with a phone first.'))]));
+  } else rechts.append(el('p', 'warnkasten', T('Für einen QR-Code ist der Link zu lang. Gib ihn über Teams oder Classroom weiter. Ein verbundenes Google Sheet hält den Link kurz.', 'The link is too long for a QR code. Share it in Teams or Classroom. A connected Google Sheet keeps the link short.')));
+  box.replaceChildren(links, rechts);
   return url;
+}
+/** Vollbild für den Beamer: Code, Titel und was zu tun ist */
+function zeigeBeamer(q: Quest, bild: NonNullable<ReturnType<typeof qr>>) {
+  const w = oeffneFenster({ titel: q.titel || t().ohneTitel, klasse: 'qr-fenster' }), g = maleQr(bild, 1800); g.className = 'qr'; g.setAttribute('role', 'img'); g.setAttribute('aria-label', T('QR-Code mit dem Link zur Quest', 'QR code with the link to the quest'));
+  w.inhalt.append(g, el('ol', 'beamer-schritte', ...[T('Code mit der Kamera scannen', 'Scan the code with your camera'), T('„Spiel starten“ antippen und Stationen lösen', 'Tap “Start game” and solve the stations'), T('Am Ende den Abschlusscode abgeben', 'Hand in the completion code at the end')].map((x) => el('li', '', x))));
 }

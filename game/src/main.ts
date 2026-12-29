@@ -34,7 +34,7 @@ import { el, fensterOffen, knopf, meldung, oeffneFenster, setzeFensterWechsel, s
 import { Fotomodus } from './ui/foto';
 import { setzeGespraechKamera } from './ui/gespraech';
 import { plaudere, waehleOrt } from './ui/rundgang';
-import { figurOffen, stufeOffen, zeigeCode, zeigeEinstellungen, zeigeFigur, zeigeHilfe, zeigeJournal, zeigeKarte, zeigeLehrkraefte, zeigeMenue, zeigeMitnehmen, zeigeTafel, type Spielsicht } from './ui/seiten';
+import { figurOffen, stufeOffen, zeigeCode, zeigeEinstellungen, zeigeFigur, zeigeHilfe, zeigeJournal, zeigeKarte, zeigeMenue, zeigeMitnehmen, zeigeTafel, type Spielsicht } from './ui/seiten';
 import { FILTER_KAMERA } from './welt/bauer';
 import { baueWelt, type Welt } from './welt';
 import { DACH_Y, stockwerk } from './welt/masse';
@@ -65,7 +65,7 @@ try {
   // Kanten glättet die Bildkette selbst. Die eingebaute Glättung bekommt nur, wer direkt zeichnet: Start in der niedrigen Stufe oder ein Gerät ohne Gleitkomma-Bilder.
   renderer = new THREE.WebGLRenderer({ canvas: $<HTMLCanvasElement>('welt'), antialias: stand.einst.qualitaet === 'niedrig' || !bildketteMoeglich(), powerPreference: 'high-performance' });
 } catch (e) {
-  $('start-meldung').textContent = t().fehlerGrafik;
+  document.body.classList.add('lade-fehler'); $('start-meldung').textContent = t().fehlerGrafik;
   throw e;
 }
 // Der Browser kann dem Spiel die Grafik entziehen (Treiber startet neu, Tablet im Hintergrund). Danach fehlen alle beim Laden
@@ -181,8 +181,8 @@ setzeFensterWechsel(eingabeRegeln);
 // ---------- Laden ----------
 function balken(a: number) {
   const b = $('ladebalken');
-  (b.firstElementChild as HTMLElement).style.width = `${Math.round(a * 100)}%`;
-  b.setAttribute('aria-valuenow', String(Math.round(a * 100)));
+  (b.firstElementChild as HTMLElement).style.transform = `scaleX(${a})`;
+  b.setAttribute('aria-valuenow', String(Math.round(a * 100))); b.lastElementChild!.textContent = `${Math.round(a * 100)} %`;
 }
 
 /** Entwurf aus der Werkstatt: Unfertige Aufgaben wären unlösbare Stationen und bleiben weg. */
@@ -216,7 +216,7 @@ async function laden() {
   // Programme der Welt schon jetzt anmelden: Die Grafikkarte übersetzt sie, während Figuren und Stationen entstehen
   waehleStufe(); nach.bereite(szene, kamera);
   balken(0.8);
-  let ladetext = t().bereit;
+  let ladetext = '';
   if (quest) aufgaben = quest.aufgaben;
   else if (!daten) ladetext = t().fehlerLaden;
   else {
@@ -274,9 +274,9 @@ async function laden() {
   balken(1); vorab?.clear(); vorab = null;
   // Die ersten Bilder laden alles in den Grafikspeicher und dauern lange: noch hinter dem Ladebalken zeichnen, sonst steht der Startbildschirm still
   for (let i = 0; i < 2; i++) { bild(1 / 60); await grafikDa(); }
-  $('start-meldung').textContent = ladetext;
+  startFehler = ladetext;
   document.body.classList.add('geladen');
-  baueStart();
+  baueStart(true);
   baueHud();
   requestAnimationFrame(schleife);
 }
@@ -372,54 +372,64 @@ setzeSpeicherFehler((art) => {
   b.focus();
 });
 
+/** Ein Quest-Titel ist oft ein halber Satz: je länger, desto kleiner die Schrift */
 function startTexte() {
   const abenteuer = paket === 'abenteuer';
   document.title = abenteuer ? `Schmelz: ${t().untertitel}` : 'Schmelz';
   $('sprung').setAttribute('aria-label', l({ de: 'Springen', en: 'Jump' }));
   $('welt').setAttribute('aria-label', l({ de: 'Spielwelt', en: 'Game world' }));
-  document.querySelector('.start-marke')!.textContent = l({ de: 'GRG 15 · Wien', en: 'GRG 15 · Vienna' });
+  document.querySelector('.start-marke')!.textContent = l({ de: 'GRG 15 Auf der Schmelz, Wien', en: 'GRG 15 Auf der Schmelz, Vienna' });
+  $('start-titel').textContent = 'Schmelz';
   $('start-unter').textContent = abenteuer ? t().untertitel : t().untertitelFrei;
   $('start-vorspann').textContent = abenteuer ? t().vorspann : `${t().paket}: ${paketName(paket)}. ${t().vorspannFrei}`;
-  $('start-quellen').firstElementChild!.textContent = t().erfunden; $('start-quellen').querySelector('summary')!.textContent = t().startQuellen;
+  $('start-quellen').querySelector('summary')!.textContent = t().startQuellen;
+  $('start-quellen').querySelector('details p')!.textContent = `${t().erfunden} © OpenStreetMap, Stadt Wien, basemap.at`;
+  $('lade-text').textContent = t().laden;
   $('start-credits').textContent = l({
     de: 'Karten: © OpenStreetMap-Mitwirkende (ODbL), Stadt Wien, data.wien.gv.at, basemap.at (CC BY 4.0). Gebäudeform nach einem Modell aus dem 3D Warehouse, Erdgeschoß vorne nach einem Grundriss von GP Architekten. Materialien: Poly Haven, ambientCG. Figuren: MakeHuman, Bewegungen: Quaternius (CC0), Bewegungsaufnahmen: 100STYLE von Ian Mason u. a. (CC BY 4.0, bearbeitet) und Carnegie Mellon University (mocap.cs.cmu.edu, gefördert von der NSF, EIA-0196217). Tonaufnahmen: freesound.org (CC0). Der Raumplan, die Geschichte, die Zeitkapsel und alle Personen sind erfunden.',
     en: 'Maps: © OpenStreetMap contributors (ODbL), City of Vienna, data.wien.gv.at, basemap.at (CC BY 4.0). Building shape based on a 3D Warehouse model, front of the ground floor based on a plan by GP Architekten. Materials: Poly Haven, ambientCG. Characters: MakeHuman, animations: Quaternius (CC0), motion capture: 100STYLE by Ian Mason et al. (CC BY 4.0, adapted) and Carnegie Mellon University (mocap.cs.cmu.edu, funded by NSF EIA-0196217). Sound recordings: freesound.org (CC0). The floor plan, the story, the time capsule and all characters are made up.',
   });
   $('mini-ende').textContent = t().abbrechen;
+  startNeben();
   questStart.texte(quest);
 }
+/** Rechts oben: Die Sprache lässt sich schon beim Laden wechseln, der Rest braucht die fertige Welt */
+function startNeben() {
+  const box = $('start-neben'), vorher = [...box.children].indexOf(document.activeElement as Element), k = (name: string, sym: Parameters<typeof symbol>[0], f: () => void) => { const b = knopf(name, 'still', f, sym); b.title = name; return b; };
+  box.setAttribute('aria-label', l({ de: 'Einstellungen und Hilfe', en: 'Settings and help' }));
+  box.replaceChildren(k(t().sprache, 'sprache', () => setzeSprache(sprache() === 'de' ? 'en' : 'de')),
+    ...(spieler ? [k(t().einstellungen, 'regler', () => zeigeEinstellungen(sicht)), k(t().hilfe, 'hilfe', () => zeigeHilfe(sicht))] : []));
+  if (vorher >= 0) (box.children[vorher] as HTMLElement | undefined)?.focus({ preventScroll: true });
+}
+let startFehler = '';
 startTexte();
-$('start-meldung').textContent = t().laden;
-setTimeout(() => { const m = $('start-meldung'); if (m.textContent === t().laden) m.textContent = `${t().laden} ${t().ladenLang}`; }, 8000);
+setTimeout(() => { if (!document.body.classList.contains('geladen') && !startFehler) $('start-meldung').textContent = t().ladenLang; }, 8000);
 
-let startBereit = false;
-function baueStart() {
+/** Der große Knopf: oben, was passiert, darunter, wo es weitergeht */
+function startKnopf(text: string, unter: string, sym: Parameters<typeof symbol>[0], f: () => void): HTMLButtonElement {
+  const b = knopf(text, 'haupt gross', f, sym);
+  if (unter) b.lastElementChild!.replaceChildren(el('strong', '', text), el('small', '', unter));
+  return b;
+}
+function baueStart(fokus = false) {
   startTexte();
   const schon = stand.einfuehrung;
   // Ohne Aufgaben gibt es im Abenteuer nichts zu spielen: neu laden statt starten
   const ohne = !aufgaben.length && !quest && paket === 'abenteuer';
+  // Zum Wiedereinstieg: Stand und letzter Ort
+  const b = stand.ort ? bereichBei(stand.ort[0], stand.ort[1], stand.ort[2]) : null;
+  const wo = !schon ? '' : geschichte.aktiv ? t().zuletzt(stand.siegel.length, b ? l(b.name) : '') : fortschritt.anzahlGeloest ? t().questStand(fortschritt.anzahlGeloest, aufgaben.length) : '';
   // Vor dem ersten Start einmal nach der Figur fragen (überspringbar); danach steht sie im Menü unter „Figur“
-  const los = ohne ? knopf(t().neuLaden, 'haupt gross', () => location.reload(), 'neu') : knopf(schon ? t().weiterspielen : t().start, 'haupt gross', () => (figurOffen() || stufeOffen(sicht) ? zeigeFigur(sicht, starte) : starte()));
-  $('start-knoepfe').replaceChildren(los, knopf(t().figur, '', () => zeigeFigur(sicht), 'figur'), ...(ohne || quest || paket !== 'abenteuer' ? [] : [knopf(t().umschauen, 'ruhig', () => waehleOrt(umschauen), 'karte')]));
-  $('start-neben').replaceChildren(
-    knopf(t().sprache, 'still', () => setzeSprache(sprache() === 'de' ? 'en' : 'de'), 'sprache'),
-    knopf(t().einstellungen, 'still', () => zeigeEinstellungen(sicht), 'regler'),
-    knopf(t().hilfe, 'still', () => zeigeHilfe(sicht), 'hilfe'),
-    knopf(t().mitnehmenKurz, 'still', () => zeigeMitnehmen(sicht), 'mitnehmen'));
+  const los = ohne ? startKnopf(t().neuLaden, '', 'neu', () => location.reload()) : startKnopf(schon ? t().weiterspielen : t().start, wo, 'los', () => (figurOffen() || stufeOffen(sicht) ? zeigeFigur(sicht, starte) : starte()));
+  const zweite = el('div', 'start-zweite', ...(ohne || quest || paket !== 'abenteuer' ? [] : [knopf(t().umschauen, '', () => waehleOrt(umschauen), 'karte')]), knopf(t().figur, '', () => zeigeFigur(sicht), 'figur'));
+  const dritte = el('div', 'start-dritte', ...(quest ? [] : [questStart.datei((s) => { $('start-meldung').textContent = s; })]), knopf(t().mitnehmenKurz, 'still', () => zeigeMitnehmen(sicht), 'mitnehmen'));
+  $('start-knoepfe').replaceChildren(los, zweite, dritte);
   const gesperrt = !speicherGeht(), warnung = $('start-warnung');
   if (warnung.hidden === gesperrt) warnung.hidden = !gesperrt;
   if (gesperrt) warnung.textContent = `${t().speicherVoll}. ${t().speicherVollText}`;
-  // Eine Zeile zum Wiedereinstieg: Stand und letzter Ort
-  // (auch nach einem Sprachwechsel, dann steht hier noch der Satz in der anderen Sprache)
-  startBereit ||= $('start-meldung').textContent === t().bereit;
-  if (ohne) $('start-meldung').textContent = t().fehlerLaden;
-  if (startBereit && !(schon && geschichte.aktiv)) $('start-meldung').textContent = t().bereit;
-  if (startBereit && schon && geschichte.aktiv) {
-    const b = stand.ort ? bereichBei(stand.ort[0], stand.ort[1], stand.ort[2]) : null;
-    $('start-meldung').textContent = t().zuletzt(stand.siegel.length, b ? l(b.name) : '');
-  }
-  if (questStart.knoepfe(quest, () => zeigeLehrkraefte(sicht), fortschritt.anzahlGeloest, aufgaben.length, sicht.neustart)) return;
-  if (!eingabe.touch) los.focus({ preventScroll: true });
+  $('start-meldung').textContent = ohne ? t().fehlerLaden : startFehler;
+  if (questStart.knoepfe(quest, fortschritt.anzahlGeloest, sicht.neustart)) return;
+  if (fokus && !eingabe.touch) los.focus({ preventScroll: true });
 }
 
 function starte() {
@@ -862,7 +872,7 @@ function taste(c: string) {
 eingabe.beiTaste = taste;
 eingabe.beiAktion = () => { if (spielBereit() && !mini.laeuft && nahe) nahe.f(); };
 
-beiSprachwechsel(() => { startTexte(); if (!spieler) return; baueStart(); baueHud(); naheId = ''; zielText = ''; ortId = ''; hud(); });
+beiSprachwechsel(() => { startTexte(); if (!document.body.classList.contains('geladen')) return; baueStart(); baueHud(); naheId = ''; zielText = ''; ortId = ''; hud(); });
 
 // ---------- Gesprächskamera ----------
 let gespraech: Charakter | null = null;
@@ -1068,7 +1078,7 @@ function bild(dt: number) {
 
 laden().catch((e) => {
   console.error(e);
-  $('start-meldung').textContent = `${l({ de: 'Fehler beim Laden', en: 'Loading error' })}: ${e?.message ?? e}`;
+  document.body.classList.add('lade-fehler'); $('start-meldung').textContent = `${l({ de: 'Fehler beim Laden', en: 'Loading error' })}: ${e?.message ?? e}`;
 });
 
 // Zugriff für automatische Tests und die Fehlersuche in der Konsole

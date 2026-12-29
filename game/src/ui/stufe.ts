@@ -28,10 +28,11 @@ export function stufenFrage(): HTMLElement {
 }
 
 export function stufenZeile(geaendert: () => void): HTMLElement[] {
-  const sel = el('select');
-  werte().forEach(([id, name, alter]) => sel.append(new Option(`${name} (${alter})`, id)));
-  sel.value = stand.stufe || 'ober'; // Spielstände von früher haben keine Angabe und die Aufgaben der Oberstufe
-  sel.onchange = () => { stand.stufe = sel.value as Stufe; speichere(); geaendert(); };
-  const hilfe = el('p', 'hilfe', t().stufenHilfe); hilfe.style.marginTop = '.5rem';
-  return [el('h3', '', t().stufenTitel), el('label', 'zeile', el('span', '', t().stufe), sel), hilfe];
+  const g = el('div', 'segment'); g.setAttribute('role', 'radiogroup'); g.setAttribute('aria-label', t().stufe);
+  werte().forEach(([id, name, alter]) => {
+    const i = el('input'); i.type = 'radio'; i.name = 'einst-stufe'; i.checked = (stand.stufe || 'ober') === id; // Spielstände von früher haben keine Angabe und die Aufgaben der Oberstufe
+    i.onchange = () => { stand.stufe = id; speichere(); geaendert(); };
+    g.append(el('label', '', i, el('span', '', name, el('small', '', alter))));
+  });
+  return [el('div', 'zeile breit', el('span', '', t().stufe, el('small', '', t().stufenHilfe)), g)];
 }

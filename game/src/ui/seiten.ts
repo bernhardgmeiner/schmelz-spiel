@@ -13,7 +13,6 @@ import { paketName } from '../paketname';
 import { figurwahl, wuerfle, type Figurblick } from './figurwahl';
 import { stufenFrage, stufenZeile } from './stufe';
 import { istQuestPaket } from '../aufgaben/quest';
-import { alle } from '../aufgaben/speicher';
 import { liesSpielCode, liesSpielDatei, spielCode, spielDatei, type Mitgebracht, type Mitnahmefehler } from '../mitnehmen';
 import { imRundgang, jahreszeit, speichere, stand, type Einstellungen } from '../kern/stand';
 import { lautstaerke, spieleNoten } from '../kern/ton';
@@ -255,54 +254,82 @@ export function zeigeTafel(id: string) {
 }
 
 // ---------- Einstellungen ----------
+let einstSeite = 'spiel';
 export function zeigeEinstellungen(sp: Spielsicht) {
   let stimmenWeg = () => {};
-  const w = oeffneFenster({ titel: t().einstellungen, beiZu: () => stimmenWeg() });
+  const w = oeffneFenster({ titel: t().einstellungen, klasse: 'einstellungen', beiZu: () => stimmenWeg() });
   const e = stand.einst;
   const setze = <K extends keyof Einstellungen>(k: K, v: Einstellungen[K]) => { e[k] = v; speichere(); sp.einstellungGeaendert(k); };
+  /** Links Name und Erklärung, rechts das, was man bedient */
+  const zeile = (name: string, unter: string, ...bedienung: Node[]) => el('label', 'zeile', el('span', '', name, unter && el('small', '', unter)), ...bedienung);
+  const prozent = (v: number) => `${Math.round(v * 100)} %`;
   const regler = (name: string, k: 'musik' | 'effekte' | 'maus' | 'schrift', min: number, max: number, stufe: number) => {
-    const i = el('input');
+    const i = el('input'), wert = el('output');
     i.type = 'range'; i.min = String(min); i.max = String(max); i.step = String(stufe); i.value = String(e[k]);
-    i.oninput = () => { setze(k, parseFloat(i.value)); if (k === 'musik' || k === 'effekte') lautstaerke(); };
+    const male = () => { wert.textContent = prozent(e[k]); i.style.setProperty('--w', String((e[k] - min) / (max - min))); };
+    i.oninput = () => { setze(k, parseFloat(i.value)); male(); if (k === 'musik' || k === 'effekte') lautstaerke(); };
     if (k === 'effekte') i.onchange = () => spieleNoten('E5');
-    return el('label', 'zeile', el('span', '', name), i);
+    male();
+    return zeile(name, '', el('div', 'regler', i, wert));
   };
-  const wahl = <K extends 'qualitaet' | 'bildrate' | 'zeit' | 'jahreszeit' | 'hilfe' | 'stick'>(name: string, k: K, werte: [Einstellungen[K], string][], danach?: () => void) => {
+  const wahl = <K extends 'zeit' | 'jahreszeit'>(name: string, k: K, werte: [Einstellungen[K], string][], danach?: () => void) => {
     const sel = el('select');
     werte.forEach(([v, n]) => sel.append(new Option(n, v)));
     sel.value = e[k];
     sel.onchange = () => { setze(k, sel.value as Einstellungen[K]); danach?.(); };
-    return el('label', 'zeile', el('span', '', name), sel);
+    return zeile(name, '', sel);
   };
-  const schalter = (name: string, k: 'umkehrenY' | 'mausFangen' | 'ruhig' | 'minikarte' | 'kameraFolgt' | 'kontrast' | 'vorlesen' | 'hoertext') => {
+  /** Wenige Möglichkeiten stehen nebeneinander, dann sieht man alle ohne Aufklappen */
+  const segment = <K extends 'qualitaet' | 'bildrate' | 'hilfe' | 'stick'>(name: string, unter: string, k: K, werte: [Einstellungen[K], string][]) => {
+    const g = el('div', 'segment'); g.setAttribute('role', 'radiogroup'); g.setAttribute('aria-label', name);
+    werte.forEach(([v, n]) => { const i = el('input'); i.type = 'radio'; i.name = `einst-${k}`; i.checked = e[k] === v; i.onchange = () => setze(k, v); g.append(el('label', '', i, el('span', '', n))); });
+    return el('div', 'zeile breit', el('span', '', name, unter && el('small', '', unter)), g);
+  };
+  const schalter = (name: string, k: 'umkehrenY' | 'mausFangen' | 'ruhig' | 'minikarte' | 'kameraFolgt' | 'kontrast' | 'vorlesen' | 'hoertext', unter = '') => {
     const i = el('input');
-    i.type = 'checkbox'; i.className = 'schalter'; i.checked = e[k];
+    i.type = 'checkbox'; i.className = 'schalter'; i.checked = e[k]; i.setAttribute('role', 'switch');
     i.onchange = () => setze(k, i.checked);
-    return el('label', 'zeile', el('span', '', name), i);
+    return zeile(name, unter, i);
   };
-  const jzVorher = jahreszeit();
-  const laden = el('div', 'hinweis-neu', el('span', '', t().jzHinweis), knopf(t().neuLaden, '', () => location.reload()));
+  const jzVorher = jahreszeit(), x = t();
+  const laden = el('div', 'hinweis-neu', el('span', '', x.jzHinweis), knopf(x.neuLaden, '', () => location.reload()));
   laden.hidden = true;
-  const x = t();
   // Vorlesen gibt es nur mit Stimmen, die am Gerät liegen; die Liste kommt oft erst nach dem Öffnen
   const vorlesen = el('div');
   const zeigeVorlesen = () => vorlesen.replaceChildren(kannVorlesen('de') || kannVorlesen('en') ? schalter(x.vorlesenEin, 'vorlesen') : el('p', 'hilfe', x.vorlesenKeine));
   stimmenWeg = beiStimmen(zeigeVorlesen); zeigeVorlesen();
-  w.inhalt.append(
-    ...(sp.stufen ? stufenZeile(sp.neueStufe) : []),
-    el('h3', '', x.barrierefrei), regler(x.schriftgroesse, 'schrift', 0.85, 1.6, 0.05), schalter(x.kontrast, 'kontrast'), schalter(x.ruhig, 'ruhig'), vorlesen, schalter(x.hoertextEin, 'hoertext'),
-    el('h3', '', l({ de: 'Ton', en: 'Sound' })), regler(x.musik, 'musik', 0, 1, 0.05), regler(x.effekte, 'effekte', 0, 1, 0.05),
-    el('h3', '', l({ de: 'Bild', en: 'Picture' })),
-    wahl(x.qualitaet, 'qualitaet', [['auto', x.auto], ['niedrig', x.niedrig], ['mittel', x.mittel], ['hoch', x.hoch2]]),
-    wahl(l({ de: 'Bilder je Sekunde', en: 'Frames per second' }), 'bildrate', [['auto', x.auto], ['60', l({ de: '60, flüssiger', en: '60, smoother' })], ['30', l({ de: '30, schöner und sparsamer', en: '30, prettier and saves battery' })]]),
-    wahl(x.zeit, 'zeit', [['tag', x.tag], ['morgen', x.morgen], ['abend', x.abend], ['nacht', x.nacht], ['echt', x.echt]]),
-    wahl(x.jahreszeit, 'jahreszeit', [['auto', x.jzAuto], ['fruehling', x.fruehling], ['sommer', x.sommer], ['herbst', x.herbst], ['winter', x.winter]], () => { laden.hidden = jahreszeit() === jzVorher; }),
-    laden,
-    el('h3', '', x.steuerungTitel), regler(x.maus, 'maus', 0.3, 2.5, 0.1), schalter(l({ de: 'Kamera folgt mir', en: 'Camera follows me' }), 'kameraFolgt'), schalter(x.umkehren, 'umkehrenY'),
-    sp.touch() ? wahl('Joystick', 'stick', [['rechts', l({ de: 'Rechts unten', en: 'Bottom right' })], ['links', l({ de: 'Links unten', en: 'Bottom left' })]]) : schalter(x.mausFangen, 'mausFangen'),
-    el('h3', '', l({ de: 'Orientierung', en: 'Finding your way' })), wahl(x.wegweiser, 'hilfe', [['bedarf', sp.touch() ? x.wegBedarf : l({ de: 'Bei Bedarf (Taste H)', en: 'On demand (key H)' })], ['immer', l({ de: 'Immer', en: 'Always' })], ['aus', l({ de: 'Aus', en: 'Off' })]]),
-    ...(sp.touch() ? [] : [schalter(l({ de: 'Minikarte', en: 'Minimap' }), 'minikarte')]),
-  );
+  const seiten: Record<string, [name: string, () => (Node | string)[]]> = {
+    spiel: [l({ de: 'Spiel', en: 'Game' }), () => [
+      ...(sp.stufen ? stufenZeile(sp.neueStufe) : []),
+      segment(x.wegweiser, sp.touch() ? l({ de: 'Bei Bedarf: Tipp oben auf dein Ziel.', en: 'On demand: tap your goal at the top.' }) : l({ de: 'Bei Bedarf: Taste H.', en: 'On demand: press H.' }), 'hilfe', [['bedarf', l({ de: 'Bei Bedarf', en: 'On demand' })], ['immer', l({ de: 'Immer', en: 'Always' })], ['aus', l({ de: 'Aus', en: 'Off' })]]),
+      ...(sp.touch() ? [] : [schalter(l({ de: 'Minikarte', en: 'Minimap' }), 'minikarte')]),
+      regler(x.musik, 'musik', 0, 1, 0.05), regler(x.effekte, 'effekte', 0, 1, 0.05)]],
+    bild: [l({ de: 'Bild', en: 'Picture' }), () => [
+      segment(x.qualitaet, l({ de: 'Niedriger läuft auf älteren Geräten flüssiger.', en: 'Lower runs more smoothly on older devices.' }), 'qualitaet', [['auto', x.auto], ['niedrig', x.niedrig], ['mittel', x.mittel], ['hoch', x.hoch2]]),
+      segment(l({ de: 'Bilder je Sekunde', en: 'Frames per second' }), l({ de: '60 ist flüssiger, 30 schöner und sparsamer.', en: '60 is smoother, 30 is prettier and saves battery.' }), 'bildrate', [['auto', x.auto], ['60', '60'], ['30', '30']]),
+      wahl(x.zeit, 'zeit', [['tag', x.tag], ['morgen', x.morgen], ['abend', x.abend], ['nacht', x.nacht], ['echt', x.echt]]),
+      wahl(x.jahreszeit, 'jahreszeit', [['auto', x.jzAuto], ['fruehling', x.fruehling], ['sommer', x.sommer], ['herbst', x.herbst], ['winter', x.winter]], () => { laden.hidden = jahreszeit() === jzVorher; }),
+      laden]],
+    steuerung: [x.steuerungTitel, () => [
+      regler(x.maus, 'maus', 0.3, 2.5, 0.1), schalter(l({ de: 'Kamera folgt mir', en: 'Camera follows me' }), 'kameraFolgt'), schalter(x.umkehren, 'umkehrenY'),
+      sp.touch() ? segment('Joystick', '', 'stick', [['links', l({ de: 'Links', en: 'Left' })], ['rechts', l({ de: 'Rechts', en: 'Right' })]]) : schalter(x.mausFangen, 'mausFangen')]],
+    lesen: [l({ de: 'Lesen und Hören', en: 'Reading and sound' }), () => [
+      regler(x.schriftgroesse, 'schrift', 0.85, 1.6, 0.05), schalter(x.kontrast, 'kontrast'), schalter(x.ruhig, 'ruhig'), vorlesen, schalter(x.hoertextEin, 'hoertext')]],
+  };
+  const leiste = el('div', 'reiter'), seite = el('div', 'einst-seite');
+  leiste.setAttribute('role', 'tablist'); seite.setAttribute('role', 'tabpanel');
+  const zeige = (id: string, fokus = false) => {
+    einstSeite = id; const ids = Object.keys(seiten);
+    leiste.replaceChildren(...ids.map((k, i) => {
+      const b = knopf(seiten[k][0], k === id ? 'an' : '', () => zeige(k, true)); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(k === id)); b.tabIndex = k === id ? 0 : -1;
+      b.onkeydown = (ev) => { const d = ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowLeft' ? -1 : 0; if (d) { ev.preventDefault(); zeige(ids[(i + d + ids.length) % ids.length], true); } };
+      return b;
+    }));
+    seite.setAttribute('aria-label', seiten[id][0]); seite.replaceChildren(...seiten[id][1]()); w.inhalt.scrollTo(0, 0);
+    if (fokus) (leiste.querySelector('.an') as HTMLElement).focus({ preventScroll: true });
+  };
+  zeige(einstSeite);
+  w.inhalt.append(leiste, seite);
   w.fuss.append(knopf(x.fertig, 'haupt', w.schliessen));
 }
 
@@ -393,6 +420,8 @@ export function zeigeFigur(sp: Spielsicht, erst?: () => void) {
 }
 
 // ---------- Hilfe ----------
+/** „W A S D“ als vier Tasten, „Maus ziehen“ bleibt ein Wort */
+const tasten = (a: string) => (/^([A-Z0-9] )+[A-Z0-9]$/.test(a) ? a.split(' ') : [a]).map((k) => (/^(.|Esc|Umschalt|Shift|Leertaste|Space)$/.test(k) ? el('kbd', '', k) : el('span', '', k)));
 export function zeigeHilfe(sp: Spielsicht) {
   const w = oeffneFenster({ titel: t().hilfe });
   const pc: [string, string][] = sprache() === 'de'
@@ -402,7 +431,7 @@ export function zeigeHilfe(sp: Spielsicht) {
     ? [['Joystick', 'Gehen, über den Rand hinaus laufen'], ['Sonst am Bildschirm ziehen', 'Umsehen'], ['Knopf gegenüber vom Joystick', 'Untersuchen, ansprechen, lesen'], ['Pfeil nach oben', 'Springen, vor Hindernissen klettern'], ['Pfeil nach unten', 'Ducken, im Laufen rutschen'], ['Figur', 'Alle Bewegungen und Gesten'], ['Ball', 'Aufheben, werfen, schießen'], ['Tipp aufs Ziel', 'Weg zeigen']]
     : [['Joystick', 'Walk, pull past the edge to run'], ['Drag anywhere else', 'Look around'], ['Button opposite the joystick', 'Examine, talk, read'], ['Up arrow', 'Jump, climb obstacles'], ['Down arrow', 'Crouch, slide while running'], ['Figure', 'All moves and gestures'], ['Ball', 'Pick up, throw, kick'], ['Tap the goal', 'Show the way']];
   w.inhalt.append(
-    el('dl', 'tasten-liste', ...(sp.touch() ? touch : pc).flatMap(([a, b]) => [el('dt', '', a), el('dd', '', b)])),
+    el('dl', 'tasten-liste', ...(sp.touch() ? touch : pc).flatMap(([a, b]) => [el('dt', '', ...(sp.touch() ? [a] : tasten(a))), el('dd', '', b)])),
     el('h3', '', l({ de: 'So funktioniert es', en: 'How it works' })),
     el('p', '', imRundgang() ? t().hilfeUmschauen : !sp.geschichte.aktiv ? t().hilfeFrei : sp.geschichte.eigenes ? t().hilfeQuest : t().hilfeGeschichte),
     ...(imRundgang() ? [] : [el('p', '', t().hilfePunkte)]),
@@ -473,41 +502,20 @@ export function zeigeMitnehmen(sp: Spielsicht) {
 
 // ---------- Menü ----------
 export function zeigeMenue(sp: Spielsicht) {
-  const w = oeffneFenster({ titel: t().menue, klasse: 'schmal' });
-  const punkt = (name: string, sym: Symbolname, f: () => void) => knopf(name, 'menuepunkt', () => { w.schliessen(); f(); }, sym);
-  const x = t(), frei = imRundgang();
+  const x = t(), frei = imRundgang(), f = sp.fortschritt, w = oeffneFenster({ titel: x.menue, klasse: 'menue' });
+  const punkt = (name: string, sym: Symbolname, tu: () => void, klasse = '') => knopf(name, `menuepunkt ${klasse}`, () => { w.schliessen(); tu(); }, sym);
   requestAnimationFrame(() => (w.inhalt.querySelector('.menuepunkt') as HTMLElement | null)?.focus({ preventScroll: true }));
+  // Wo stehe ich? Sieben Siegel oder, bei einer Quest, der Anteil gelöster Stationen
+  const siegel = sp.geschichte.aktiv, von = siegel ? 7 : sp.aufgaben.length, da = siegel ? stand.siegel.length : f.anzahlGeloest;
+  const balken = el('div', 'menue-balken'); balken.setAttribute('aria-hidden', 'true');
+  if (von <= 20) balken.append(...Array.from({ length: von }, (_, i) => el('i', i < da ? 'da' : ''))); else { const i = el('i', 'da'); i.style.flex = '0 0 auto'; i.style.width = `${(100 * da) / von}%`; balken.append(i); }
+  const neustart = () => frage(x.neustart, sp.paket === 'abenteuer' || istQuestPaket(sp.paket) ? x.neustartFrage : x.neustartPaket(paketName(sp.paket)), x.neustart, sp.neustart);
   w.inhalt.append(
+    ...(frei || !von ? [] : [el('div', 'menue-stand', el('p', '', el('strong', '', siegel ? l({ de: `${da} von 7 Siegeln`, en: `${da} of 7 seals` }) : x.questStand(da, von)), el('span', '', siegel ? `${f.anzahlGeloest}/${sp.aufgaben.length} ${x.stationen} · ${f.punkte} ${x.punkte}` : `${f.punkte} ${x.punkte}`)), balken)]),
     el('div', 'menue-liste',
-      punkt(frei ? x.umschauenWeiter : x.weiterspielen, 'raute', () => {}), ...(frei ? [punkt(x.mitAufgaben, 'haken', sp.mitAufgaben)] : []), punkt(buchName(sp), 'journal', () => zeigeJournal(sp)), punkt(x.karte, 'karte', () => zeigeKarte(sp)),
-      punkt(x.figur, 'figur', () => zeigeFigur(sp)), punkt(x.foto, 'foto', sp.foto), punkt(x.einstellungen, 'regler', () => zeigeEinstellungen(sp)),
-      ...(frei ? [] : [punkt(x.abschluss, 'code', () => zeigeCode(sp)), punkt(x.mitnehmen, 'mitnehmen', () => zeigeMitnehmen(sp))]), punkt(x.hilfe, 'hilfe', () => zeigeHilfe(sp)),
-      punkt(x.sprache, 'sprache', () => setzeSprache(sprache() === 'de' ? 'en' : 'de')),
-      ...(frei ? [] : [punkt(x.neustart, 'neu', () => frage(x.neustart, sp.paket === 'abenteuer' || istQuestPaket(sp.paket) ? x.neustartFrage : x.neustartPaket(paketName(sp.paket)), x.neustart, sp.neustart))])),
+      punkt(frei ? x.umschauenWeiter : x.weiterspielen, 'los', () => {}, 'haupt gross'), ...(frei ? [punkt(x.mitAufgaben, 'haken', sp.mitAufgaben)] : []),
+      el('div', 'menue-kacheln', punkt(x.karte, 'karte', () => zeigeKarte(sp), 'kachel'), punkt(buchName(sp), 'journal', () => zeigeJournal(sp), 'kachel'), punkt(x.figur, 'figur', () => zeigeFigur(sp), 'kachel'), punkt(x.foto, 'foto', sp.foto, 'kachel')),
+      el('div', 'menue-gruppe', punkt(x.einstellungen, 'regler', () => zeigeEinstellungen(sp)), punkt(x.hilfe, 'hilfe', () => zeigeHilfe(sp)), punkt(x.sprache, 'sprache', () => setzeSprache(sprache() === 'de' ? 'en' : 'de'))),
+      ...(frei ? [] : [el('div', 'menue-gruppe', punkt(x.abschluss, 'code', () => zeigeCode(sp)), punkt(x.mitnehmen, 'mitnehmen', () => zeigeMitnehmen(sp)), punkt(x.neustart, 'neu', neustart, 'gefahr'))])),
   );
-}
-
-// ---------- Für Lehrkräfte (am Startbildschirm) ----------
-export function zeigeLehrkraefte(sp: Spielsicht) {
-  const x = t(), w = oeffneFenster({ titel: x.lehrkraefte });
-  const link = (text: string, href: string, klasse = '') => { const a = el('a', klasse, text); a.href = href; return a; };
-  const eigene = el('div', 'quest-liste');
-  const paket = el('select');
-  if (sp.geschichte.eigenes) paket.append(new Option('–', ''));
-  sp.pakete.forEach((p) => paket.append(new Option(paketName(p), p)));
-  paket.value = sp.geschichte.eigenes ? '' : sp.paket;
-  paket.onchange = () => { if (paket.value) location.href = `${location.pathname}?paket=${encodeURIComponent(paket.value)}`; };
-  w.inhalt.append(
-    el('p', '', x.lehrText),
-    el('ol', 'lehr-schritte', ...x.lehrSchritte.map((s) => el('li', '', s))),
-    link(x.lehrEigene, 'werkstatt.html', 'knopf-link'),
-    eigene,
-    el('h3', '', x.lehrFertig), el('label', 'zeile', el('span', '', x.paket), paket),
-    el('p', 'verweise', link(x.pruefseite, 'pruefung.html')));
-  w.fuss.append(knopf(x.fertig, '', w.schliessen));
-  void alle('bibliothek').then((l) => {
-    if (!l.length) return;
-    eigene.append(el('h3', '', x.lehrMeine), ...l.slice(0, 8).map((q) => el('div', 'quest-zeile', el('strong', '', q.titel || x.ohneTitel),
-      link(x.lehrSpielen, `index.html?probe=${q.id}`), link(x.lehrBearbeiten, `werkstatt.html?quest=${q.id}`))));
-  }).catch(() => { /* ohne Speicher gibt es keine Liste */ });
 }

@@ -262,5 +262,5 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Wer von der Grube nach Süden schaut, hat links Osten. Was man vom Foto abliest, hängt sonst spiegelverkehrt.
 - Stufen als einzelne Kästen zeigen seitlich Zacken. Ein schmales weißes Randprofil verdeckt sie.
 - Konzertplakate (`welt/konzertplakate.ts`): Text, Farben und Reihenfolge wie an der Wand, aber neu gesetzt und ohne Gesichter. `satz` streckt Text genau in ein Feld wie Holzlettern. Wo am Foto echte Namen von Schüler:innen stehen, stehen im Spiel Unterrichtsfächer.
-- Bilder aus `bildSpaeter` entstehen einzeln nach dem ersten Hinsehen. Testbilder brauchen vorher rund 1,5 s Wartezeit.
+- Bilder aus `bildSpaeter` entstehen einzeln nach dem ersten Hinsehen. Testbilder brauchen vorher mehrere gezeichnete Bilder mit kurzen Pausen, sonst fehlen Plakate.
 - Nach jedem Umbau `tools/haus-flaechen.mjs` mit dem alten Stand vergleichen, denn rund 18 Fundstellen sind harmlos und alt.

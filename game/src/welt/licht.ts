@@ -11,7 +11,7 @@ const N = GITTER.nx * GITTER.ny * GITTER.nz;
 export const BODENKARTE = [KARTE.b, KARTE.t] as const;
 
 /** Größe der Datei, falls der Server sie nicht nennt */
-const GROESSE = 3_245_662;
+const GROESSE = 3_236_226;
 async function liesMit(a: Response, melde: (a: number) => void): Promise<Uint8Array> {
   if (!a.body) return new Uint8Array(await a.arrayBuffer());
   // Gepackt übertragen nennt der Server die gepackte Größe, gelesen wird die entpackte

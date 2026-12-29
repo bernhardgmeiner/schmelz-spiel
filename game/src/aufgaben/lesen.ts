@@ -3,7 +3,7 @@
 
 import Papa from 'papaparse';
 import { l, sprache } from '../i18n';
-import { hatKreuztabelle, istWfKopf, vorbereite, WF_FRAGE, type Blatt } from './arbeitsblatt';
+import { hatKreuztabelle, istWfKopf, MONATSNAME, vorbereite, WF_FRAGE, type Blatt } from './arbeitsblatt';
 import { SPALTEN, TYPEN, type AufgabenTyp, type Zeile } from './daten';
 import { brauchtLoesung, maengel } from './pruefen';
 import { bereinigeZeile, erlaubtesMedium, gekuerzt, GRENZEN } from './quest';
@@ -38,7 +38,8 @@ const T = (de: string, en: string) => l({ de, en });
 export const ohneStrich = (s: string) => s.replace(/\|/g, '∣');
 const verbinde = (x: string[]) => x.map((s) => ohneStrich(s.trim())).join('|');
 /** 3/4 und km/h sind eine Lösung, colour/color sind zwei: Der Bruchstrich bekommt ein eigenes Zeichen. */
-export const mitBruch = (s: string) => s.replace(/(\d)\s*\/\s*(?=\d)/g, '$1⁄').replace(/\b(und|and)\s*\/\s*(?=(?:oder|or)\b)/gi, '$1⁄')
+export const mitBruch = (s: string) => s.replace(/(\d)\s*\/\s*(?=\d)/g, (m, d: string, i: number, g: string) => (/\d:\d\d$/.test(g.slice(0, i + 1)) ? m : `${d}⁄`)) // 3:00 / 15:00 sind zwei Lösungen
+  .replace(/\b(und|and)\s*\/\s*(?=(?:oder|or)\b)/gi, '$1⁄')
   .replace(/(^|[^a-zäöüß])(km|m|dm|cm|mm|kg|g|mg|t|l|ml|€|N|J|kJ|W|kW|kWh|mol|MB|GB)\s*\/\s*(?=(?:h|s|min|mm|m|cm|dm|l|ml|kg|g|km|mol|K|Tag|Jahr|100\s?km)[²³23]?(?:$|[^a-zäöüß\d]))/gi, '$1$2⁄');
 const kurz = (s: string) => (s.length > 46 ? `${s.slice(0, 45)}…` : s);
 
@@ -200,14 +201,16 @@ export function liesText(roh: string, zwei: 'paare' | 'fragen' | '' = '', ohneSc
     if (stueck.schreib) { if (b) (b as Block).schreib += stueck.schreib; return; }
     if (!z) { leer = true; return; }
     if (stueck.tabelle) {
-      const x = b as Block | null;
-      if (x?.typ === 'zuordnen') {
-        const reihen = z.split('\n'), ab = istKopfzeile(reihen.map((s) => s.split('\t'))) ? 1 : 0; // „Fluss  Mündung“ über den Spalten
+      const x = b as Block | null, reihen = z.split('\n'), zellen = reihen.map((s) => s.split('\t').filter((c) => c.trim())), ab = istKopfzeile(zellen) ? 1 : 0;
+      // „Match the verbs“ über drei benannten Spalten: Jede Spalte wird eine Aufgabe
+      const breit = x?.typ === 'zuordnen' && ab === 1 && zellen.length > 2 && zellen.every((r) => r.length > 2 && !/^\(?\d{1,2}[.)]?$/.test(r[0]));
+      if (x?.typ === 'zuordnen' && !breit) {
+        // „Fluss  Mündung“ über den Spalten
         reihen.slice(ab).forEach((s, j) => x.text.push({ s, nr: nr + ab + j })); return;
       }
       if (x && !voll(x) && x.text.every((y) => y.s.length < 160)) b = null; // „Ergänze die Tabelle.“ braucht es nicht mehr
       else schliesse();
-      const g = liesTabelle(stueck.tabelle, zwei), n = aus.zeilen.length;
+      const g = liesTabelle(stueck.tabelle, breit ? 'paare' : zwei), n = aus.zeilen.length;
       g.zeilen.forEach((y, j) => uebernimm(aus, y, g.von[j] + nr - 1, sagt));
       g.gekuerzt.forEach((j) => aus.gekuerzt.add(n + j));
       teile.push({ nr, kopf: false, immer: false, marke: '', aufgaben: g.zeilen.map((_, j) => n + j), tabelle: (fertig) => g.rest((j) => fertig(n + j)) });
@@ -431,12 +434,26 @@ function inEinerZeile(z: string, nr: number): Option[] | null {
   return o.every(Boolean) ? (o as Option[]) : null;
 }
 
+const EINHEITEN = /^(?:[µnmcdhk]?[mglLsV]|dm|dag|dkg|min|h|d|t|ha|[hdcm]l|[kMGT]?W|[kMGT]?Wh|[kMG]?Hz|[kM]?J|[kM]?N|[km]?A|[kMh]?Pa|[kMGT]B|mol|bar|px|ct|cal|kcal|ft|in|yd|mi|mph|lb|oz|am|pm|[kKm]?m\/h|m\/s)$/;
+/** Ist das hinter der Zahl eine Einheit? „3a“, „5x“ und „4x²“ sind Terme, „4B“ ist eine Klasse. */
+function istEinheit(e: string, abstand: boolean, frage: string): boolean {
+  if (!e || /^[%€$£°‰]/.test(e)) return true;
+  if (/^[A-Za-zµ]{1,3}(?:[²³⁰-⁹\d^+*·-].*)?$/.test(e) && /vereinfach|zusammenfass|fass\b|term|ausmultipl|klammer|faktori|ausklamm|simplif|expand|\b\d*[a-z][²³]?\s*[+−*·-]\s*\d*[a-z]\b/i.test(frage)) return false;
+  const k = e.replace(/[²³]/g, '').replace(/\.$/, '');
+  if (EINHEITEN.test(k)) return abstand || !/^[A-Z]$/.test(k) || /[VW]/.test(k);
+  return abstand ? k.length > 1 || new RegExp(`\\b${k.replace(/[^\wäöü]/g, '.')}\\b`).test(frage) : k.length > 3;
+}
 /** „1.344,5“, „3,14 m“ oder „12 000“ als Zahl. sprache entscheidet, ob 1.125 tausend und etwas ist. */
-export function alsZahl(s: string, sp = sprache() as string): { wert: string; einheit: string; zahl: Zahlloesung } | null {
+export function alsZahl(s: string, sp = sprache() as string, frage = ''): { wert: string; einheit: string; zahl: Zahlloesung } | null {
   const m = /^(?:ca\.?|etwa|rund|≈|~)?\s*([-−–]?\s?[.,]?\d[\d.,'’\s]*?)\s*(?:(?:±|\+\s?\/?\s?-)\s*(\d[\d.,]*))?\s*([^\d\s,;/–-][^\d,;]{0,14})?$/i.exec(s.trim());
-  if (!m || /^[⁰¹²³⁴-⁹⁻]/.test(m[3] ?? '')) return null; // 10² ist nicht 10
+  if (!m || /^[⁰¹²³⁴-⁹⁻]/.test(m[3] ?? '') || !istEinheit((m[3] ?? '').trim(), /\d\s+[^\d\s]*$/.test(s.trim()), frage)) return null; // 10² ist nicht 10
   const zahl = leseLoesung(m[2] ? `${m[1]}±${m[2]}` : m[1], sp);
   return zahl && { wert: alsLoesung(zahl), einheit: (m[3] ?? '').trim(), zahl };
+}
+/** „1. am 2. is“ ohne die Nummern. „3.798“, „8.00“ und „15. Mai“ sind keine: Nummern zählen von 1 an. */
+function ohneNummern(s: string): string {
+  const nr = /(^|\s)\(?(\d{1,2})[.)](?!\d)\s*/g, da = [...s.matchAll(nr)];
+  return da.length && da.every((m, i) => +m[2] === i + 1 && !MONATSNAME.test(s.slice(m.index! + m[0].length))) ? s.replace(nr, '; ').replace(/[\s,;]*;\s*/g, '; ').replace(/^[;\s]+/, '') : s;
 }
 type Sagt = (zeile: number, text: string, ernst?: boolean) => void;
 /** „1.125“ kann zweierlei heißen: sagen, wie es gelesen wurde. */
@@ -455,7 +472,7 @@ function werteAus(b: Block, aus: Gelesen, sagt: Sagt, vorgabe: Record<string, st
   let text = b.text.map((t) => t.s).join('\n').replace(/\n{3,}/g, '\n\n').trim();
   let opt = b.optionen, typ: AufgabenTyp | '' = b.typ;
   const ausSchluessel = !b.loesung.join('').trim() && !!b.marke && schluessel.has(b.marke), schonOk = [...b.optionen, ...b.punkte].filter((o) => o.ok);
-  const loes = (b.loesung.join('; ').trim() || (b.marke && schluessel.get(b.marke)) || '').replace(/^[„“"»‚](.*)[“”"«‘]$/, '$1').trim();
+  let loes = (b.loesung.join('; ').trim() || (b.marke && schluessel.get(b.marke)) || '').replace(/^[„“"»‚](.*)[“”"«‘]$/, '$1').trim();
   const nimm = (t: AufgabenTyp) => { typ = t; };
   // Eine Frage unter „Wahr oder falsch“ ist keine Aussage mehr, dort beginnt schon das Nächste
   if (typ === 'wahr_falsch' && !b.wf && (loes ? !WAHR.test(loes) && !FALSCH.test(loes) : /\?$/.test(text) || OFFEN.test(text))) typ = '';
@@ -540,7 +557,7 @@ function werteAus(b: Block, aus: Gelesen, sagt: Sagt, vorgabe: Record<string, st
     nimm('lueckentext');
     let r = inKlammer;
     if (!r.length && loes) {
-      const loes_ = mitBruch(loes), teile = [/\s*[;|]\s*|\s*\n\s*/, /\s*,\s*/, /\s+/].map((t) => loes_.replace(/(?:^|\s)\(?\d+[.)]\s*/g, '; ').replace(/^[;\s]+/, '').split(t).filter(Boolean));
+      const loes_ = mitBruch(loes), teile = [/\s*[;|]\s*|\s*\n\s*/, /\s*(?:\.{2,}|…)\s*/, /\s*,\s+/, /\s*,\s*/, /[\s,]+/].map((t) => ohneNummern(loes_).split(t).filter(Boolean));
       r = anzahl === 1 ? [loes_.replace(/\s*[;|]\s*/g, '/')] : teile.find((t) => t.length === anzahl) ?? teile[0];
     }
     // „2500 m“ in „2,5 km = ___ m“: Die Einheit steht schon da
@@ -553,7 +570,7 @@ function werteAus(b: Block, aus: Gelesen, sagt: Sagt, vorgabe: Record<string, st
     if (loes) for (const teil of loes.split(/\s*[;,]\s*|\s+(?:und|and|&)\s+/).concat(loes)) {
       const s = teil.replace(/^\(|[).]+$/g, '').trim(), mitText = /^\(?([a-h])\s?(?:[.):]\s*|\s*(?=\())\(?(.*?)\)?$/i.exec(teil.trim()), buchstabe = /^[a-hA-H]$/.test(s) ? s.toLowerCase() : mitText?.[2] ? mitText[1].toLowerCase() : '';
       const i = buchstabe ? (opt.some((o) => o.zeichen === buchstabe) ? opt.findIndex((o) => o.zeichen === buchstabe) : buchstabe.charCodeAt(0) - 97)
-        : opt.findIndex((o) => o.text.toLowerCase() === s.toLowerCase() || o.zeichen === s || `${o.zeichen}) ${o.text}`.toLowerCase() === teil.trim().toLowerCase());
+        : opt.findIndex((o) => gleich(o.text, s) || o.zeichen === s || `${o.zeichen}) ${o.text}`.toLowerCase() === teil.trim().toLowerCase());
       if (opt[i]) opt[i].ok = true; else if (teil !== loes) fehlt.push(teil);
       // „B (went)“: Buchstabe und Wort müssen dieselbe Antwort meinen
       if (opt[i] && buchstabe && mitText?.[2] && !gleich(opt[i].text, mitText[2])) zweifelhaft.push(T(`Die Lösung „${kurz(teil)}“ passt nicht zu Antwort ${buchstabe}.`, `The solution “${kurz(teil)}” does not match answer ${buchstabe}.`));
@@ -570,12 +587,14 @@ function werteAus(b: Block, aus: Gelesen, sagt: Sagt, vorgabe: Record<string, st
     nimm('wahr_falsch');
     z.richtig = b.wf || (WAHR.test(loes) ? 'wahr' : FALSCH.test(loes) ? 'falsch' : '');
   } else if (loes) {
-    const stelle = /^\d+([.,]\d+)?\s*[,;]\s*\d+([.,]\d+)?\s*[,;]\s*\d+([.,]\d+)?$/.test(loes) && z.medien, sp = z.sprache || sprache(), n = alsZahl(loes, sp);
+    // „x = 5“: Getippt wird nur, was hinter dem Gleichheitszeichen steht
+    const gleich = /^([A-Za-zα-ω][₀-₉]?)\s*=\s*([^=]+)$/.exec(loes); if (gleich) loes = gleich[2].trim();
+    const stelle = /^\d+([.,]\d+)?\s*[,;]\s*\d+([.,]\d+)?\s*[,;]\s*\d+([.,]\d+)?$/.test(loes) && z.medien, sp = z.sprache || sprache(), n = alsZahl(loes, sp, text);
     if (stelle) { nimm('bild_klick'); z.richtig = loes.replace(/;/g, ',').replace(/\s/g, ''); }
     else if (n) {
       nimm('zahl'); z.richtig = n.wert; sagtLesart(n.zahl, loes, b.von, sp, sagt);
       if (n.einheit && !text.toLowerCase().includes(n.einheit.toLowerCase())) sagt(b.von, T(`„${n.einheit}“ steht nur in der Lösung. Schreib die Einheit auch in die Frage, zum Beispiel „in ${n.einheit}“.`, `“${n.einheit}” only appears in the solution. Add the unit to the question too, for example “in ${n.einheit}”.`), false);
-    } else { nimm('lueckentext'); text = `${text}\n___`; z.richtig = verbinde([mitBruch(loes).replace(/\s*[;|]\s*/g, '/')]); }
+    } else { nimm('lueckentext'); text = `${text}\n${gleich ? `${gleich[1]} = ` : ''}___`; z.richtig = verbinde([mitBruch(loes).replace(/\s*[;|]\s*/g, '/')]); }
   } else if (!typ && text && (OFFEN.test(text) || b.schreib > 1 || ((b.schreib || b.marke || /\?$/.test(text)) && text.split(/[.!?:]\s+|\n/).some((s) => OFFEN.test(s.trim()))))) {
     aus.offeneFragen++;
     sagt(b.von, T(`„${kurz(text.split('\n')[0])}“ ist eine offene Frage.`, `“${kurz(text.split('\n')[0])}” is an open question.`));
@@ -626,7 +645,7 @@ function begrenze(aus: Gelesen) {
 
 // ---------- Tabellen ----------
 const KOPF: [RegExp, string][] = [
-  [/^(?:frage|question|aufgabe|aufgabentext|aussage|text)\b/i, 'frage'], [/^(?:richtig|correct|l(?:ö|oe)sung|solution|right|richtige antwort)/i, 'richtig'],
+  [/^(?:frage|question|aufgabe|aufgabentext|aussage|text)\b/i, 'frage'], [/^(?:richtig|korrekt|correct|l(?:ö|oe)sung|musterl|solution|right|key\b|stimmt\b|wahr\b|true\b)/i, 'richtig'],
   [/^(?:falsch|wrong|distra[ck]tor)/i, 'falsch'], [/^(?:antwort|answer|option|auswahl)/i, 'option'], [/^(?:tipp?|hinweis|hint)/i, 'hinweis'], [/^(?:wissen|erkl|info|expl)/i, 'wissen'],
   [/^(?:bild|medien|image|picture)/i, 'medien'], [/^(?:fach|subject)/i, 'fach'], [/^(?:titel|title)/i, 'titel'], [/^(?:punkte|points)/i, 'punkte'], [/^(?:begriff|wort|term|word|links|vokabel)/i, 'links'], [/^(?:gegenst|(?:ü|ue)bersetzung|translation|definition|bedeutung|rechts|meaning)/i, 'rechts'],
 ];
@@ -684,13 +703,25 @@ export function liesTabelle(roh: string, zwei: 'paare' | 'fragen' | '' = ''): Ge
 
   const benannt = kopf.map((k) => KOPF.find(([r]) => r.test(k))?.[1] ?? '');
   // „Frage, A, B, C, Richtig“: Einzelne Buchstaben sind neben einer Fragespalte die Antworten
-  const rollen = benannt.includes('frage') ? benannt.map((x, i) => x || (/^\(?[a-h][.)]?$/i.test(kopf[i]) ? 'option' : '')) : benannt, hatKopf = rollen.filter(Boolean).length >= 2 && kopf.every((k) => k.length < 50 && !k.endsWith('?'));
+  const rollen = benannt.includes('frage') ? benannt.map((x, i) => x || (/^\(?[a-h][.)]?$/i.test(kopf[i]) ? 'option' : '')) : benannt, hatKopf = rollen.filter(Boolean).length >= 2 && (rollen.filter(Boolean).length > 3 || kopf.every((k) => k.length < 50 && !k.endsWith('?')));
+  // „Frage | Antwort | Falsch 1 | Falsch 2“: Neben falschen Antworten ist die eine übrige die richtige
+  if (rollen.includes('falsch') && !rollen.includes('richtig') && rollen.filter((x) => x === 'option').length === 1) rollen[rollen.indexOf('option')] = 'richtig';
+  if (hatKopf && !rollen.includes('richtig') && !rollen.includes('falsch') && !rollen.includes('links')) {
+    // „A | B | C | Antwort“: Neben mehreren Antworten ist die eine „Antwort“ die Lösung. Sonst verrät es der Inhalt.
+    const da = rollen.flatMap((x, i) => (x === 'option' ? [i] : [])), genau = da.filter((i) => /^(?:antwort|answer)$/.test(kopf[i]));
+    const passt = (i: number, opt: number[]) => alle.slice(1).every((x) => !x.r[i] || /^[a-h1-8](?:\s*[,;]\s*[a-h1-8])*$/i.test(x.r[i]) || opt.some((j) => x.r[j] === x.r[i])) && alle.slice(1).some((x) => x.r[i]);
+    const fremd = rollen.flatMap((x, i) => (!x && kopf[i] && !/^(?:nr|no|#|zeit|time|id)\b/.test(kopf[i]) && passt(i, da) ? [i] : []));
+    if (genau.length === 1 && da.length > 2) rollen[genau[0]] = 'richtig'; else if (da.length > 1 && fremd.length === 1) rollen[fremd[0]] = 'richtig';
+  }
   const namen = !hatKopf && istKopfzeile(alle.map((x) => x.r)) ? alle[0].r : null;
   mitKopf = hatKopf || !!namen;
   const daten = mitKopf ? alle.slice(1) : alle, breite = Math.max(...daten.map((x) => x.r.length));
   if (!daten.length) return aus;
   if (breite < 2) { sagt(1, T('Die Tabelle hat nur eine Spalte. Es braucht mindestens Frage und Lösung.', 'The table has only one column. It needs at least a question and a solution.')); return aus; }
 
+  // Was keine Aufgabe braucht, fällt weg, aber nicht still
+  const ueber = hatKopf ? kopf.flatMap((k, i) => (!rollen[i] && k && !/^(?:nr\.?|no\.?|#|id)$/.test(k) && daten.some((x) => x.r[i]) ? [`„${kurz(alle[0].r[i])}“`] : [])) : [];
+  if (ueber.length) sagt(alle[0].nr, T(`${ueber.length === 1 ? `Die Spalte ${ueber[0]} kommt` : `Die Spalten ${ueber.join(', ')} kommen`} nicht mit.`, `${ueber.length === 1 ? `The column ${ueber[0]} is` : `The columns ${ueber.join(', ')} are`} left out.`), false);
   const frage = Math.max(0, hatKopf ? rollen.findIndex((x) => x === 'frage' || x === 'links') : 0);
   const optSpalten = hatKopf ? rollen.flatMap((x, i) => (x === 'option' ? [i] : [])) : [];
   if (breite === 2 || (hatKopf && rollen.includes('links')) || (hatKopf && !rollen.includes('falsch') && optSpalten.length < 2 && rollen.filter((x) => ['frage', 'richtig', 'option', 'links', 'rechts'].includes(x)).length === 2)) {
@@ -763,7 +794,7 @@ export function liesTabelle(roh: string, zwei: 'paare' | 'fragen' | '' = ''): Ge
   return aus;
 }
 const paarFrage = (namen: string[] | null, a: number, b: number) => T('Was gehört zusammen?', 'What belongs together?') + (namen?.[a] && namen[b] ? ` ${namen[a]} – ${namen[b]}` : '');
-const SPALTENNAME = /^(?:nr\.?$|(?:bundes)?land$|l(?:ä|ae)nder$|staat$|(?:landes)?hauptstadt$|stadt$|kontinent$|fluss$|m(?:ü|ue)ndung$|berg$|gebirge$|person$|erfindung$|einwohner|fl(?:ä|ae)che|jahr$|ereignis$|datum$|date$|event$|name$|tier$|pflanze$|wort$|deutsch$|englisch$|franz(?:ö|oe)sisch$|latein$|italienisch$|spanisch$|german$|english$|french$|infinitive?$|grundform$|(?:simple )?past\b|pr(?:ä|ae)teritum$|perfekt$|partizip|country$|capital$|city$|year$|event$|singular$|plural$|einzahl$|mehrzahl$|element$|symbol$|formel$|gr(?:ö|oe)(?:ß|ss)e$|einheit$|unit$|beispiel$|example$|merkmal|funktion$|function$|organ$|vokabel$|word$|meaning$|begriff$|erkl(?:ä|ae)rung$|bedeutung$|definition$)/i;
+const SPALTENNAME = /^(?:nr\.?$|(?:bundes)?land$|l(?:ä|ae)nder$|staat$|(?:landes)?hauptstadt$|stadt$|kontinent$|fluss$|m(?:ü|ue)ndung$|berg$|gebirge$|person$|erfindung$|einwohner|fl(?:ä|ae)che|jahr$|ereignis$|datum$|date$|event$|komponist(?::?in)?$|autor(?::?in)?$|k(?:ü|ue)nstler(?::?in)?$|erfinder(?::?in)?$|werk$|buch$|titel$|symbol$|element$|begriff$|bedeutung$|definition$|beispiel$|epoche$|organ$|funktion$|partei$|sprache$|w(?:ä|ae)hrung$|formel$|einheit$|gr(?:ö|oe)(?:ß|ss)e$|hauptwerk$|composer$|author$|inventor$|country$|capital$|word$|meaning$|name$|tier$|pflanze$|wort$|deutsch$|englisch$|franz(?:ö|oe)sisch$|latein$|italienisch$|spanisch$|german$|english$|french$|infinitive?$|grundform$|(?:simple )?past\b|pr(?:ä|ae)teritum$|perfekt$|partizip|country$|capital$|city$|year$|event$|singular$|plural$|einzahl$|mehrzahl$|element$|symbol$|formel$|gr(?:ö|oe)(?:ß|ss)e$|einheit$|unit$|beispiel$|example$|merkmal|funktion$|function$|organ$|vokabel$|word$|meaning$|begriff$|erkl(?:ä|ae)rung$|bedeutung$|definition$)/i;
 /** Überschriften über den Spalten: bekannte Wörter, oder über lauter Zahlen steht ein Wort. */
 function istKopfzeile(r: string[][]): boolean {
   if (r.length < 3 || r[0].some((c) => c.length > 40 || /\?$/.test(c))) return false;
@@ -773,7 +804,7 @@ function istKopfzeile(r: string[][]): boolean {
 const platz = (x: string) => { const s = x.trim().toLowerCase(); return /\d/.test(s) ? +s - 1 : s.charCodeAt(0) - 97; };
 /** Frage und Lösung ohne Auswahl: Zahl, stimmt / stimmt nicht oder ein Wort zum Eintippen. */
 function ausFrage(frage: string, loesung: string, nr: number, sagt: Sagt): Zeile {
-  const n = alsZahl(loesung);
+  const n = alsZahl(loesung, undefined, frage);
   if (WAHR.test(loesung) || FALSCH.test(loesung)) return { typ: 'wahr_falsch', frage, richtig: WAHR.test(loesung) ? 'wahr' : 'falsch' };
   if (n && !n.einheit && !/_{3,}/.test(frage)) { sagtLesart(n.zahl, loesung, nr, sprache(), sagt); return { typ: 'zahl', frage, richtig: n.wert }; }
   return { typ: 'lueckentext', frage: /_{3,}/.test(frage) ? frage : `${frage}\n___`, richtig: verbinde([mitBruch(loesung).replace(/\s*;\s*/g, '/')]) };

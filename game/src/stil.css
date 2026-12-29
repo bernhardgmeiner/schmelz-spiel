@@ -896,3 +896,4 @@ body:is(.im-gespraech, .an-der-kapsel) #meldungen { visibility: hidden; }
 @media (max-height: 520px) { .grosse-schrift #start #start-tun { align-self: start; margin-top: 3.6rem; } }
 @media (max-width: 760px) { .grosse-schrift #start button.haupt { padding-inline: .8rem; gap: .7rem; font-size: 1.12rem; } }
 .geladen #start-meldung:not(:empty) { margin-top: .8rem; padding: .7rem 1rem; background: #fff; color: var(--tinte); border-radius: var(--r2); }
+.touch .credits summary { min-height: 2.75rem; padding-block: 0; align-content: center; }

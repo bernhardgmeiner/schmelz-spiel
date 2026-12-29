@@ -16,7 +16,7 @@ import { alle, entferne, hole, lege } from './aufgaben/speicher';
 import { beiSprachwechsel, l, sprache, t } from './i18n';
 import { el, frage, knopf, meldung, oeffneFenster } from './ui/dom';
 import { maleLeiste } from './ui/leiste';
-import { ablage, abwurf, aufgabenZahl, bereiteVor, eingefuegt, gemerkterText, liesMitMeldung, meldeDatei, PLATZHALTER, type Weg, meldeUebernommen, schrittMaterial, restUnveraendert, textUngesichert, uebernimmOffenes, vergissText, ziehTextUm } from './werkstatt/material';
+import { ablage, abwurf, aufgabenZahl, bereiteVor, eingefuegt, gemerkterText, liesMitMeldung, meldeDatei, PLATZHALTER, type Weg, meldeUebernommen, merkeStart, START, schrittMaterial, restUnveraendert, textUngesichert, uebernimmOffenes, vergissText, ziehTextUm } from './werkstatt/material';
 import { formularGeaendert } from './werkstatt/formular';
 import { schrittQuest, schrittWeitergeben } from './werkstatt/weitergeben';
 
@@ -174,9 +174,11 @@ async function zeigeStart(fokus: string | number = '') {
   abwurf.nimm = (f) => void beginneMitDatei(f);
   // Einfügen genügt: Der Text öffnet gleich die neue Quest. Wer tippt, drückt den Knopf.
   const feld = el('textarea', 'material'); feld.placeholder = PLATZHALTER(); feld.setAttribute('aria-label', T('Dein Material', 'Your material')); feld.spellcheck = false;
-  const los = knopf(T('Aufgaben erkennen', 'Find the tasks'), 'haupt gross', () => beginne(feld.value)); los.hidden = true;
-  feld.oninput = () => { los.hidden = !feld.value.trim(); };
-  feld.onpaste = (e) => { const text = eingefuegt(e); if (!text.trim() || feld.value.trim()) return; e.preventDefault(); beginne(text); };
+  const los = knopf(T('Aufgaben erkennen', 'Find the tasks'), 'haupt gross', () => { const s = feld.value; merkeStart(''); beginne(s); });
+  // Getipptes bleibt bei Neuladen, Sprachwechsel und Zurück stehen
+  feld.value = gemerkterText(START); los.hidden = !feld.value.trim();
+  feld.oninput = () => { merkeStart(feld.value); los.hidden = !feld.value.trim(); };
+  feld.onpaste = (e) => { const text = eingefuegt(e), teil = linkTeil(text); if (teil && !feld.value.trim()) { e.preventDefault(); void hole_(() => entpacke(teil)); return; } if (!text.trim() || feld.value.trim()) return; e.preventDefault(); beginne(text); };
   const bild = el('img', 'held-bild'); bild.src = './start/aufgabe.webp'; bild.alt = T('So sieht es im Spiel aus: Eine Aufgabe steht im Schulhaus und wird direkt dort gelöst.', 'This is how it looks in the game: a task stands in the school and is solved right there.'); bild.width = 1200; bild.height = 750;
   seite.replaceChildren(
     el('section', 'held', el('div', '', h1, el('p', 'einleitung', T('Deine Aufgaben stehen an Stationen im 3D-Schulhaus. Deine Klasse spielt über einen Link, ohne Konto und ohne Installation.', 'Your tasks stand at stations in the 3D school. Your class plays through a link, without an account or installation.'))), bild),

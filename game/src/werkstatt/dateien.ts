@@ -72,7 +72,7 @@ export function mitHochzahlen(text: string, html: string): string {
 }
 
 // ---------- Word ----------
-interface Absatz { titel?: boolean; text: string; liste: string; hervor: boolean }
+interface Absatz { titel?: boolean; text: string; liste: string; hervor: boolean; halb?: boolean }
 async function liesWord(b: Uint8Array, zip: Map<string, Eintrag>): Promise<Gelesenes> {
   const haupt = zip.get('word/document.xml'); if (!haupt) throw kaputt();
   const xml = alsXml(await packeAus(b, haupt)), nummern = zip.get('word/numbering.xml'), art = new Map<string, string>(), start = new Map<string, number>();
@@ -106,10 +106,12 @@ async function liesWord(b: Uint8Array, zip: Map<string, Eintrag>): Promise<Geles
       liste = /letter/i.test(f) && n <= 26 ? `${String.fromCharCode((/upper/i.test(f) ? 64 : 96) + n)}) ` : /decimal/i.test(f) ? `${n}. ` : '- ';
     }
     // Fett oder farbig hinterlegt über den ganzen Absatz: So markieren viele Lehrkräfte die richtige Antwort
-    const laeufe = alleVon(p, 'r').filter((r) => text(r).trim());
-    const an = (r: Element) => { const q = kinder(r, 'rPr')[0]; if (!q) return false; const fett = kinder(q, 'b')[0], hell = kinder(q, 'highlight')[0], fuell = kinder(q, 'shd')[0]; return (!!fett && !/^(?:0|false)$/.test(wert(fett))) || (!!hell && wert(hell) !== 'none') || (!!fuell && !/^(?:auto|ffffff)?$/i.test(wert(fuell, 'fill'))); };
+    // „b) “ steht oft unformatiert davor, und das Satzzeichen dahinter auch: Es zählt der Inhalt der Antwort
+    const alleLaeufe = alleVon(p, 'r').filter((r) => text(r).trim()); let davor = '';
+    const inhalt = alleLaeufe.filter((r) => { davor += text(r); return !/^\s*(?:\(?[a-hA-H]?\s?[.)]?|[-–•*☐□])\s*$/.test(davor) && /[\p{L}\p{N}]/u.test(text(r)); }), laeufe = inhalt.length ? inhalt : alleLaeufe;
+    const an = (r: Element) => { const q = kinder(r, 'rPr')[0]; if (!q) return false; const fett = kinder(q, 'b')[0], unter = kinder(q, 'u')[0], rot = /^(?!(..)\1\1$)[0-9a-f]{6}$/i.test(wert(kinder(q, 'color')[0])), hell = kinder(q, 'highlight')[0], fuell = kinder(q, 'shd')[0]; return rot || (!!unter && wert(unter) !== 'none') || (!!fett && !/^(?:0|false)$/.test(wert(fett))) || (!!hell && wert(hell) !== 'none') || (!!fuell && !/^(?:auto|ffffff)?$/i.test(wert(fuell, 'fill'))); };
     const stil = pr ? wert(kinder(pr, 'pStyle')[0]) : '', titel = /^(?:title|titel|heading ?1|überschrift ?1)$/i.test(wert(kinder(stile.get(stil) ?? p, 'name')[0]) || stil);
-    return { titel, text: text(p).trimEnd(), liste, hervor: laeufe.length > 0 && laeufe.every(an) };
+    return { titel, text: text(p).trimEnd(), liste, hervor: laeufe.length > 0 && laeufe.every(an), halb: laeufe.some(an) && !laeufe.every(an) };
   };
   function tabelle(tbl: Element): Absatz[] {
     const leer = { text: '', liste: '', hervor: false }, zellen = kinder(tbl, 'tr').flatMap((tr) => kinder(tr, 'tc').map((tc) => bloecke(tc))), voll = (z: Absatz[]) => z.filter((a) => (a.liste + a.text).trim());
@@ -130,15 +132,16 @@ const bilderFehlen = (n: number) => T(`${n === 1 ? 'Das Bild im Blatt kommt' : `
 const OPTION = /^(?:[-–•*☐□]\s*|\(?[a-hA-H]\s?[).]\s+)\S/;
 /** Steht in einer Reihe von Antworten nicht jede, aber mindestens eine fett oder markiert, bekommt sie einen Stern. */
 function setzeSterne(z: Absatz[]): string {
-  let n = 0;
+  let n = 0, halb = 0;
   for (let i = 0; i < z.length; i++) {
     const ist = (a?: Absatz) => !!a && OPTION.test(a.liste + a.text); if (!ist(z[i])) continue;
     let j = i; while (ist(z[j])) j++;
     const reihe = z.slice(i, j), an = reihe.filter((a) => a.hervor);
     if (reihe.length > 1 && an.length && an.length < reihe.length && !reihe.some((a) => /\*\s*$/.test(a.text))) for (const a of an) { a.text += ' *'; n++; }
+    if (reihe.some((a) => a.halb) && !reihe.every((a) => a.hervor || a.halb)) halb++;
     i = j;
   }
-  return n ? T(`${n === 1 ? 'Eine fett gesetzte oder markierte Antwort gilt' : `${n} fett gesetzte oder markierte Antworten gelten`} als richtig.`, `${n === 1 ? 'One bold or highlighted answer counts' : `${n} bold or highlighted answers count`} as correct.`) : '';
+  return [n ? T(`${n === 1 ? 'Eine fett gesetzte oder markierte Antwort gilt' : `${n} fett gesetzte oder markierte Antworten gelten`} als richtig.`, `${n === 1 ? 'One bold or highlighted answer counts' : `${n} bold or highlighted answers count`} as correct.`) : '', halb ? T('Bei manchen Antworten ist nur ein Teil hervorgehoben. Sie gelten nicht als richtig, schau dort nach.', 'In some answers only a part is highlighted. They do not count as correct, please check them.') : ''].filter(Boolean).join(' ');
 }
 
 // ---------- Excel ----------
@@ -227,14 +230,14 @@ async function liesPdf(b: ArrayBuffer): Promise<Gelesenes> {
   pdf.GlobalWorkerOptions.workerSrc = helfer.default;
   const auftrag = pdf.getDocument({ data: new Uint8Array(b), isEvalSupported: false, disableFontFace: true, verbosity: 0 });
   try {
-    const d = await auftrag.promise, seiten: string[] = [], bis = Math.min(d.numPages, 40); let bilder = 0;
+    offenerKopf = null; const d = await auftrag.promise, seiten: string[] = [], bis = Math.min(d.numPages, 40); let bilder = 0;
     for (let i = 1; i <= bis; i++) {
       const s = await d.getPage(i), { items } = await s.getTextContent(), stuecke: Stueck[] = [];
       for (const it of items) if ('str' in it && it.str) { const [, , c, e, x, y] = it.transform as number[], h = Math.hypot(c, e) || it.height || 10; stuecke.push({ x, y, ende: x + it.width, hoehe: h, s: it.str }); }
       seiten.push(alsZeilen(stuecke, s.getViewport({ scale: 1 }).width));
       const { fnArray } = await s.getOperatorList().catch(() => ({ fnArray: [] as number[] })); bilder += fnArray.filter((f) => f === pdf.OPS.paintImageXObject || f === pdf.OPS.paintInlineImageXObject).length; s.cleanup();
     }
-    const text = seiten.join('\n\n').trim();
+    const text = ohneWiederholtes(seiten).join('\n\n').trim();
     if (text.replace(/\s/g, '').length < 20 * Math.min(bis, 3)) throw new DateiFehler(T('In diesem PDF steckt kein Text', 'This PDF contains no text'), T('Es ist vermutlich ein Scan. Ein KI-Werkzeug kann ihn abschreiben.', 'It is probably a scan. An AI tool can transcribe it.'), true);
     return { text, hinweis: [d.numPages > bis ? T(`Gelesen wurden die ersten ${bis} von ${d.numPages} Seiten.`, `The first ${bis} of ${d.numPages} pages were read.`) : '', bilder ? bilderFehlen(bilder) : ''].filter(Boolean).join(' ') };
   } catch (e) {
@@ -243,11 +246,54 @@ async function liesPdf(b: ArrayBuffer): Promise<Gelesenes> {
     throw kaputt();
   } finally { void auftrag.destroy(); }
 }
+// Tabelle „Aussage | richtig | falsch“: Ohne Linien sagt nur die Lage, unter welcher Überschrift ein Kreuz steht
+const WAHR_KOPF = /^(?:richtig|wahr|stimmt|ja|true|right|correct|yes|r|w|t|j|y)$/i, FALSCH_KOPF = /^(?:falsch|unwahr|nein|false|wrong|incorrect|no|f|n)$/i, ANKREUZ = /^(?:\[?\s?[xX✓✔✗☒☑■●]\s?\]?|\[\s*\]|[☐□❑○◯⬜])$/;
+interface Wort { x: number; ende: number; s: string }
+const woerter = (r: Stueck[]): Wort[] => r.flatMap((s) => { const je = (s.ende - s.x) / (s.s.length || 1); return [...s.s.matchAll(/\[\s*\]|\S+/g)].map((m) => ({ x: s.x + m.index! * je, ende: s.x + (m.index! + m[0].length) * je, s: m[0] })); });
+let offenerKopf: Stueck[] | null = null;
+const mittig = (w: Wort) => (w.x + w.ende) / 2;
+/** Liest ab dem Kopf r[ab] eine Ankreuztabelle. null: keine da */
+function kreuztabelle(reihen: Stueck[][], ab: number): { zeilen: string[]; bis: number } | null {
+  const k = woerter(reihen[ab]), b = k.pop(), a = k.pop(); if (!a || !b || k.length > 4 || reihen[ab].length < 2) return null;
+  const um = FALSCH_KOPF.test(a.s) && WAHR_KOPF.test(b.s); if (!um && !(WAHR_KOPF.test(a.s) && FALSCH_KOPF.test(b.s))) return null;
+  const [l, r] = [mittig(a), mittig(b)], breite = r - l, rand = l - breite * 0.5 - 2, hoehe = reihen[ab][0].hoehe, nr = /^(?:nr\.?|no\.?|#)$/i.test(k[0]?.s ?? '');
+  const zeilen: { text: string; ende: number; marken: [string, string] }[] = [], spaltenEnde = Math.max(0, ...reihen.slice(ab + 1).flatMap((x) => woerter(x).filter((w) => w.x < rand && !ANKREUZ.test(w.s)).map((w) => w.ende)).filter((e) => e < l));
+  let i = ab + 1;
+  for (; i < reihen.length; i++) {
+    const w = woerter(reihen[i]), marken = w.filter((x) => ANKREUZ.test(x.s) && x.x > rand), rest = w.filter((x) => !marken.includes(x)), da = zeilen[zeilen.length - 1];
+    if (marken.length > 2 || marken.some((x) => mittig(x) > r + breite) || rest.some((x) => x.ende > l) || reihen[i - 1][0].y - reihen[i][0].y > hoehe * (marken.length ? 6 : 3.2)) break;
+    const voll = !!da && (!!da.marken[0] || !!da.marken[1]), text = rest.map((x) => x.s).join(' ');
+    // Umbrochene Zelle: Der Satz ist noch offen, und das nächste Wort hätte in die Zeile nicht mehr gepasst
+    const weiter = !!da && !(marken.length && voll) && (!rest.length || (!/[.!?]["“”»]?$/.test(da.text) && !/^\(?\d{1,2}[.)]/.test(text) && da.ende + (rest[0].ende - rest[0].x) + hoehe * 0.25 > spaltenEnde - 1));
+    const z = weiter ? da : { text: '', ende: 0, marken: ['', ''] as [string, string] }; if (!weiter) { if (!rest.length) break; zeilen.push(z); }
+    if (text) { z.text = z.text ? `${z.text} ${text}`.replace(/([a-zäöüß])- (?=[a-zäöü])(?!(?:und|oder|als|sowie|bis|bzw|and|or)(?:\s|$))/, '$1') : text; z.ende = rest[rest.length - 1].ende; }
+    for (const m of marken) z.marken[Math.abs(mittig(m) - l) <= Math.abs(mittig(m) - r) ? 0 : 1] = m.s;
+  }
+  if (!zeilen.some((z) => z.marken[0] || z.marken[1])) return null;
+  return { bis: i, zeilen: [`Aussage\t${a.s}\t${b.s}`, ...zeilen.map((z) => `${nr ? z.text.replace(/^(\d{1,2})[.)]?\s+/, '$1. ') : z.text}\t${z.marken.join('\t')}`)] };
+}
+/** Fehlt einer Tabellenzeile eine Zelle, sagt die Lage, welche. Vorbild ist die vollste Zeile davor. */
+function mitLeeren(zellen: Wort[], kopf: Wort[]): string {
+  if (zellen.length < 2 || zellen.length >= kopf.length) return zellen.map((z) => z.s).join('\t');
+  const wo = zellen.map((z) => { const d = kopf.map((k) => Math.min(Math.abs(k.x - z.x), Math.abs(mittig(k) - mittig(z)))); return d.indexOf(Math.min(...d)); });
+  if (wo[0] !== 0 || wo.some((n, i) => i && n <= wo[i - 1])) return zellen.map((z) => z.s).join('\t');
+  return kopf.map((_, i) => zellen[wo.indexOf(i)]?.s ?? '').join('\t').trimEnd();
+}
+/** Kopf- und Fußzeilen stehen auf jeder Seite. Sie bleiben nur beim ersten Mal, sonst landen sie mitten in einer Aufgabe. */
+export function ohneWiederholtes(seiten: string[]): string[] {
+  const da = new Set<string>(), kern = (s: string) => s.replace(/\b(seite|page|blatt|sheet)\s*\d+/gi, '$1').replace(/\b\d+\s*(?:\/|von|of)\s*\d+$/, '').replace(/ +/g, ' ').trim();
+  return seiten.map((s) => {
+    const z = s.split('\n'), voll = z.flatMap((x, i) => (x.trim() ? [i] : [])), rand = new Set([...voll.slice(0, 2), ...voll.slice(-2)]), neu: string[] = [];
+    // Aufgaben und Antworten dürfen sich wiederholen
+    const aus = z.filter((x, i) => { const k = kern(x); if (!rand.has(i) || k.length < 6 || /\t.{0,8}$|^(?:\(?\w{1,2}[.)]|[☐☒☑□•*-])|\?$|_{3,}/.test(k)) return true; if (da.has(k)) return false; neu.push(k); return true; });
+    neu.forEach((k) => da.add(k)); return aus.join('\n').trim();
+  });
+}
 /** Aus einzelnen Textstücken mit Lage werden Zeilen von oben nach unten. Zwei Spalten liest es nacheinander, breite Lücken werden Tabulatoren. */
 export function alsZeilen(stuecke: Stueck[], breite: number): string {
   const echte = stuecke.filter((s) => s.s.trim()); if (!echte.length) return '';
   // Zwei Spalten: In der Mitte bleibt über die ganze Seite ein Streifen frei, links und rechts davon beginnen viele Zeilen
-  const mitte = breite / 2, quer = echte.filter((s) => s.x < mitte - 6 && s.ende > mitte + 6), rechtsStart = echte.filter((s) => s.x >= mitte - 6);
+  const mitte = breite / 2, quer = echte.filter((s) => s.x < mitte - 6 && s.ende > mitte + 6), rechtsStart = echte.filter((s) => s.x >= mitte - 6 && !ANKREUZ.test(s.s.trim()));
   const spalten = rechtsStart.length > 12 && echte.length - rechtsStart.length > 12 && quer.length <= 2 && new Set(rechtsStart.map((s) => Math.round(s.x / 4))).size < rechtsStart.length / 3;
   if (spalten) {
     const kopf = quer.length ? Math.min(...quer.map((s) => s.y)) - 1 : Infinity, oben = echte.filter((s) => s.y >= kopf), rest = echte.filter((s) => s.y < kopf);
@@ -268,15 +314,30 @@ function zeilenVon(lose: Stueck[]): string {
   const stuecke = hochUndTief(lose);
   const reihen: Stueck[][] = [];
   for (const s of [...stuecke].sort((a, b) => b.y - a.y || a.x - b.x)) { const r = reihen[reihen.length - 1]; if (r && Math.abs(r[0].y - s.y) < Math.max(2.5, Math.min(r[0].hoehe, s.hoehe) * 0.45)) r.push(s); else reihen.push([s]); }
-  let aus = '', y = 0, vorherTabelle = false;
+  for (const r of reihen) r.sort((a, b) => a.x - b.x);
+  // Ankreuztabelle von der vorigen Seite: Der Kopf steht hier nicht noch einmal
+  if (offenerKopf && reihen[0]?.length > 1 && reihen[0].slice(1).some((s) => ANKREUZ.test(s.s.trim()))) reihen.unshift(offenerKopf.map((s) => ({ ...s, y: reihen[0][0].y + s.hoehe * 1.5 })));
+  offenerKopf = null;
+  let aus = '', y = 0, vorherTabelle = false, kopf: Wort[] = [], fertigBis = 0;
   const abstaende = reihen.slice(1).map((r, i) => reihen[i][0].y - r[0].y).sort((a, b) => a - b), ueblich = abstaende[Math.floor(abstaende.length * 0.35)] || 14;
   reihen.forEach((r, i) => {
-    r.sort((a, b) => a.x - b.x);
-    let z = '', ende = r[0].x;
-    for (const s of r) { const luecke = s.x - ende; if (z) z += luecke > s.hoehe * 2.2 ? '\t' : luecke > s.hoehe * 0.16 && !/\s$/.test(z) && !/^\s/.test(s.s) ? ' ' : ''; z += s.s; ende = Math.max(ende, s.ende); }
+    if (i < fertigBis) return;
+    const kreuze = kreuztabelle(reihen, i);
+    if (kreuze) {
+      aus += `${i ? '\n\n' : ''}${kreuze.zeilen.join('\n')}\n`; fertigBis = kreuze.bis; y = reihen[kreuze.bis - 1][0].y; vorherTabelle = false; kopf = [];
+      if (reihen.length - kreuze.bis < 3) offenerKopf = r; // dahinter kommt höchstens eine Fußzeile
+      return;
+    }
+    const zellen: Wort[] = [];
+    for (const s of r) {
+      const z = zellen[zellen.length - 1], luecke = z ? s.x - z.ende : 0;
+      if (!z || luecke > s.hoehe * 2.2) { if (s.s.trim()) zellen.push({ x: s.x, ende: s.ende, s: s.s }); continue; }
+      z.s += (luecke > s.hoehe * 0.16 && !/\s$/.test(z.s) && !/^\s/.test(s.s) ? ' ' : '') + s.s; z.ende = Math.max(z.ende, s.ende);
+    }
     // Tabellenzeilen stehen oft weit auseinander und gehören trotzdem zusammen
-    const tabelle = z.includes('\t'); if (i) aus += y - r[0].y > ueblich * (tabelle && vorherTabelle ? 3 : 1.45) ? '\n\n' : '\n';
-    aus += z.trim(); y = r[0].y; vorherTabelle = tabelle;
+    const tabelle = zellen.length > 1; if (i) aus += y - r[0].y > ueblich * (tabelle && vorherTabelle ? 3 : 1.45) ? '\n\n' : '\n';
+    if (!tabelle) kopf = []; else if (!vorherTabelle || zellen.length > kopf.length) kopf = zellen;
+    aus += mitLeeren(zellen, kopf).trim(); y = r[0].y; vorherTabelle = tabelle;
   });
   return aus;
 }
@@ -295,7 +356,7 @@ export async function liesDokument(f: File): Promise<Gelesenes> {
       else if (zip.has('xl/workbook.xml')) g = await liesExcel(u, zip);
       else throw new DateiFehler(T('Dieses Format kennt die Werkstatt nicht', 'The workshop does not know this format'), T('Word, Excel, PDF, CSV und Text gehen. Oder kopier den Inhalt und füg ihn hier ein.', 'Word, Excel, PDF, CSV and text work. Or copy the content and paste it here.'));
     } catch (e) { throw e instanceof DateiFehler ? e : kaputt(); }
-  } else if (u[0] === 0xd0 && u[1] === 0xcf) throw new DateiFehler(T('Das ist ein altes Office-Format', 'This is an old Office format'), T('Speicher die Datei in Word als .docx oder in Excel als .xlsx.', 'Save the file as .docx in Word or .xlsx in Excel.'));
+  } else if (u[0] === 0xd0 && u[1] === 0xcf) throw new DateiFehler(T('Diese Datei ist im alten Office-Format oder hat ein Passwort', 'This file is in an old Office format or has a password'), T('Öffne sie in Word oder Excel und speicher sie ohne Passwort als .docx oder .xlsx.', 'Open it in Word or Excel and save it without a password as .docx or .xlsx.'));
   else if (/^image\//.test(f.type) || /\.(?:jpe?g|png|heic|webp|gif)$/i.test(f.name)) throw new DateiFehler(T('Aus einem Bild liest die Werkstatt keinen Text', 'The workshop cannot read text from a picture'), T('Ein KI-Werkzeug kann das Blatt abschreiben und umwandeln.', 'An AI tool can transcribe and convert the worksheet.'), true);
   else {
     let s = new TextDecoder(u[0] === 0xff && u[1] === 0xfe ? 'utf-16le' : 'utf-8').decode(b);

@@ -279,3 +279,9 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - pdf.js wiegt mit Helfer rund 1,5 MB und lädt nur, wenn jemand ein PDF öffnet.
 - Der große Knopf in Schritt 1 übernimmt zuerst und bleibt stehen. Danach liegt am selben Platz „Weiter“, deshalb zählt ein zweiter Klick erst nach einer halben Sekunde.
 - `vite` im Entwicklungsmodus lädt die Seite bei jeder Änderung neu. Lange Browsertests daher gegen eine gebaute Fassung laufen lassen (`vite preview`).
+- `aufgaben/gewohnheiten.ts` bringt übliche Schreibweisen in die normale Form, bevor `arbeitsblatt.ts` liest. Neue Muster dort ergänzen, mit Prüfung in `tools/werkstatt-test.mjs`. Suchmuster nur auf kurze Zeilen loslassen (`KURZ`), sonst rechnet eine lange Zeile minutenlang.
+- Im Zweifel keine Lösung statt einer falschen: Passt ein Schlüssel nicht eindeutig, bleibt er im Feld und die Werkstatt sagt es.
+- „b) “ steht in Word oft unformatiert vor der fetten Antwort. Deshalb zählt nur der Inhalt der Antwort, nicht der Buchstabe davor.
+- „3a“, „5x“ und „4B“ sind keine Zahlen mit Einheit. `istEinheit` in `lesen.ts` kennt die erlaubten Einheiten.
+- Ankreuztabellen im PDF haben keine Zellen, nur Text an Koordinaten. `kreuztabelle` in `dateien.ts` ordnet die Kreuze nach ihrer Lage unter „richtig“ und „falsch“.
+- Wiederholte Kopfzeilen nur weglassen, wenn sie wörtlich gleich sind. Mit gleichgesetzten Ziffern verschwanden Aussagen.

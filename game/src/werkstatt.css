@@ -44,7 +44,7 @@
 .schritte { list-style: none; margin: 0; padding: .3rem; display: grid; grid-template-columns: repeat(3, 1fr); gap: .3rem; border-radius: 16px; background: var(--papier3); }
 .seite main .schritte button { width: 100%; min-height: 3rem; background: none; color: var(--leise); font: 600 1.05rem var(--titel); }
 .seite main .schritte button.an { background: #fff; color: var(--tinte); box-shadow: var(--schatten1); }
-.schritte b { flex: none; display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 50%; background: rgba(81, 99, 122, .2); font-size: .95rem; } .schritte .an b { background: var(--tinte); color: #fff; }
+.schritte b { flex: none; display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 50%; background: rgba(81, 99, 122, .2); color: var(--tinte); font-size: .95rem; } .schritte .an b { background: var(--tinte); color: #fff; }
 .schritt { display: grid; gap: 1.2rem; margin-top: .9rem; }
 .schritt > * { min-width: 0; }
 .schritt-fuss { position: sticky; bottom: 0; z-index: 4; display: flex; flex-wrap: wrap; gap: .7rem; margin: 1.6rem -1.5rem 0; padding: .8rem 1.5rem calc(.8rem + var(--unten)); background: linear-gradient(rgba(243, 245, 248, 0), #f3f5f8 .8rem); }
@@ -220,3 +220,4 @@ canvas.qr { display: block; width: 100%; height: auto; image-rendering: pixelate
   .aufgabe { padding: .9rem .8rem; } .seite main .aufgabe .reihe { flex-wrap: wrap; } .seite main .aufgabe .reihe button { padding-inline: .8rem; }
   .seite main .schritte button { gap: .3rem; padding-inline: .1rem; font-size: .84rem; } .schritte b { width: 1.25rem; height: 1.25rem; font-size: .76rem; }
 }
+@media (max-width: 760px) { summary { min-height: 2.75rem; align-content: center; } }

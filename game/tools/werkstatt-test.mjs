@@ -15,10 +15,10 @@ speicher.set('schmelz:sprache', 'de');
 Object.assign(globalThis, { document: alles, addEventListener: () => {}, location: { search: '', hash: '', href: 'http://x/' }, matchMedia: () => ({ matches: false }) });
 
 const aus = join(tmpdir(), `schmelz-werkstatt-test-${process.pid}.mjs`), da = (f) => { try { readFileSync(`${src}/${f}.ts`); return true; } catch { return false; } };
-const module = ['aufgaben/antwort', 'aufgaben/pruefen', 'aufgaben/quest', 'aufgaben/packen', 'aufgaben/lesen', 'aufgaben/beispiel', 'aufgaben/daten', 'aufgaben/sheet', 'werkstatt/material', 'werkstatt/durchsicht', 'mitnehmen', 'i18n', ...['aufgaben/zahl', 'aufgaben/adresse', 'werkstatt/zahlfeld'].filter(da)];
+const module = ['aufgaben/antwort', 'aufgaben/pruefen', 'aufgaben/quest', 'aufgaben/packen', 'aufgaben/lesen', 'aufgaben/beispiel', 'aufgaben/daten', 'aufgaben/sheet', 'werkstatt/material', 'werkstatt/durchsicht', 'werkstatt/dateien', 'mitnehmen', 'i18n', ...['aufgaben/zahl', 'aufgaben/adresse', 'werkstatt/zahlfeld'].filter(da)];
 await build({
   stdin: { contents: module.map((m) => `export * as ${m.replace('/', '_')} from '${src}/${m}.ts';`).join('\n'), resolveDir: spiel, loader: 'ts' },
-  bundle: true, platform: 'node', format: 'esm', outfile: aus, logLevel: 'error', nodePaths: [join(spiel, 'node_modules')], define: { 'import.meta.env': '{"BASE_URL":"./"}' },
+  external: ['pdfjs-dist/*'], bundle: true, platform: 'node', format: 'esm', outfile: aus, logLevel: 'error', nodePaths: [join(spiel, 'node_modules')], define: { 'import.meta.env': '{"BASE_URL":"./"}' },
   // Zugang zum Textfeld, das sonst nur die Oberfläche kennt
   plugins: [{ name: 'feld', setup(b) { b.onLoad({ filter: /werkstatt[\\/]material\.ts$/ }, (a) => { const s = readFileSync(a.path, 'utf8'); return { loader: 'ts', contents: `${s}\nexport const imFeld = (id: string, s: string) => { offenFuer = id; merkeText(id, s); };${/export (const|function) nimm\b/.test(s) ? '' : '\nexport { nimm };'}` }; }); } }],
 });
@@ -705,6 +705,42 @@ await teil('25 Überschriften und Spalten aus echten Dateien', async () => {
   ist('Buchstabe hinter dem Satz', wf('Wahr oder falsch? Der Mond ist ein Planet. F\nWelches Tier bellt?\n- Hund *\n- Katze'), [['wahr_falsch', 'falsch'], ['multiple_choice', 'Hund']]);
   ist('Bild fehlt', liesMaterial('1. Was zeigt das Bild?\na) Berg *\nb) See\n\n2. Wer malte das Bild „Der Kuss“?\na) Klimt *\nb) Schiele').unsicher.size, 1);
   const { pruefeWort } = m.aufgaben_antwort;
+  const loesungen = (s) => liesMaterial(s).zeilen.map((z) => z.richtig);
+  ist('Punkte in der Lösungszeile', loesungen('Der ___ ist der höchste Berg Österreichs, er ist ___ m hoch.\nLösung: Großglockner, 3.798\n\nDie Schule beginnt um ___ und endet um ___.\nLösung: 8.00, 13.30\n\nDer Staatsvertrag wurde im Schloss ___ am ___ unterzeichnet.\nLösung: Belvedere, 15. Mai 1955'), ['Großglockner|3.798', '8.00|13.30', 'Belvedere|15. Mai 1955']);
+  ist('Punkte im Schlüssel am Ende', loesungen('1. Der ___ ist ___ m hoch.\n2. Der Staatsvertrag wurde im ___ am ___ unterzeichnet.\n3. Der Krieg endete am ___ in ___.\n\nLösungen:\n1. Großglockner, 3.798\n2. Belvedere, 15. Mai 1955\n3. 8. Mai 1945, Europa'), ['Großglockner|3.798', 'Belvedere|15. Mai 1955', '8. Mai 1945|Europa']);
+  ist('Nummern in der Lösungszeile', loesungen('I ___ tired and he ___ too.\nLösung: 1. am 2. is\n\nI ___ tired and he ___ too, but they ___ not.\nLösung: 1) am, 2) is, 3) are\n\n3 + 4,5 = ___ und 2 · 4,2 = ___\nLösung: 7,5, 8,4'), ['am|is', 'am|is|are', '7,5|8,4']);
+  const gemischt = (k) => loesungen(`1. Setze ein.\na) Ich ____ (sein) müde.\nb) Du ____ (haben) Hunger.\n2. Wie viele Tage hat eine Woche?\na) 5\nb) 7\nc) 8\n3. Welches Tier bellt?\na) Katze\nb) Maus\nc) Hund\n\nLösungen${k}`);
+  for (const k of ['\n1a bin\n1b hast\n2b\n3c', ': 1a) bin 1b) hast 2b 3c', ': 1a bin, 1b hast, 2b, 3c', ': 1a: bin; 1b: hast; 2b; 3c']) ist(`Gemischter Schlüssel ${JSON.stringify(k)}`, gemischt(k), ['bin', 'hast', '7', 'Hund']);
+  ist('Englisch-Blatt mit allem', liesMaterial(readFileSync(join(spiel, 'tools/werkstatt-blatt.txt'), 'utf8')).zeilen.map((z) => [z.typ, z.richtig || z.antworten]), [['lueckentext', 'visited'], ['lueckentext', 'have|eaten'], ['lueckentext', 'Did|see'], ['multiple_choice', 'since'], ['multiple_choice', 'went'], ['zuordnen', 'go = went|take = took|write = wrote'], ['zuordnen', 'go = gone|take = taken|write = written'], ['reihenfolge', '?']]);
+  const eins = (frage, loes) => { const z = liesMaterial(`${frage}\nLösung: ${loes}`).zeilen[0]; return [z.typ, z.richtig]; };
+  for (const [f, l] of [['Vereinfache: 5a - 2a', '3a'], ['Vereinfache: 7x - 2x', '5x'], ['Vereinfache: 5m - 2m', '3m'], ['Fasse zusammen: 2ab + 4ab', '6ab'], ['Berechne x² + 3x²', '4x²'], ['In welche Klasse geht Mia?', '4B']]) ist(`Term oder Name bleibt ganz: ${l}`, eins(f, l), ['lueckentext', l]);
+  for (const [f, l, w] of [['Wie lang ist das Becken?', '25 m', '25'], ['Wie lang ist das Becken in m?', '25m', '25'], ['Wie warm ist es?', '20 °C', '20'], ['Wie schnell fährt der Zug?', '230 km/h', '230'], ['Welche Spannung hat die Steckdose?', '230 V', '230'], ['Wie viele kommen?', '12 Personen', '12'], ['Wie viel ist das?', '20%', '20'], ['Wie groß ist das Feld?', '12 m²', '12']]) ist(`Zahl mit Einheit: ${l}`, eins(f, l), ['zahl', w]);
+  ist('Zwei Uhrzeiten', ['3:00', '15:00', '3/4'].map((e, i) => pruefeWort(e, eins('Wann beginnt es? ___ Uhr', i < 2 ? '3:00 / 15:00' : '3/4')[1])), ['richtig', 'richtig', 'richtig']);
+  const spalten = (s) => liesTabelle(s.replaceAll('|', '\t')).zeilen.map((z) => z.richtig);
+  const planeten = 'Größter Planet?|Mars|Jupiter|Venus|B\nKleinster Planet?|Merkur|Saturn|Venus|A';
+  for (const k of ['Frage|Antwort A|Antwort B|Antwort C|Korrekt', 'Frage|A|B|C|Antwort', 'Frage|Option 1|Option 2|Option 3|Antwort', 'Frage|A|B|C|Buchstabe', 'Question|Answer A|Answer B|Answer C|Key']) ist(`Lösungsspalte: ${k}`, spalten(`${k}\n${planeten}`), ['Jupiter', 'Merkur']);
+  ist('Lösungsspalte mit Text', spalten('Frage|Option 1|Option 2|Option 3|Antwort\nGrößter Planet?|Mars|Jupiter|Venus|Jupiter'), ['Jupiter']);
+  ist('Kahoot-Vorlage', spalten('Frage - max. 120 Zeichen|Antwort 1 - max. 75 Zeichen|Antwort 2 - max. 75 Zeichen|Antwort 3 - max. 75 Zeichen|Zeitlimit (Sek.) – 5, 10, 20, 30, 60, 90, 120 oder 240 Sek.|Richtige Antwort(en) – mindestens eine auswählen\nGrößter Planet?|Mars|Jupiter|Venus|20|2\nGesteinsplaneten?|Mars|Jupiter|Venus|20|1,3'), ['Jupiter', 'Mars|Venus']);
+  ist('Aussage und Stimmt', spalten('Aussage|Stimmt\nDer Mond ist ein Planet.|falsch\nWien liegt an der Donau.|wahr'), ['falsch', 'wahr']);
+  ist('Spalte fällt nicht still weg', liesTabelle('Frage|A|B|Richtig|Kapitel\nWer?|er|sie|A|Buch 3'.replaceAll('|', '\t')).hinweise.some((h) => h.text.includes('„Kapitel“')), true);
+  // Schreibweisen von Arbeitsblättern und KI-Antworten (gewohnheiten.ts)
+  const loes = (s) => liesMaterial(s).zeilen.map((z) => (z.typ === 'zuordnen' || z.typ === 'reihenfolge' ? z.antworten : z.richtig));
+  ist('Schlüssel zählt je Übung neu', loes('Exercise 1: Fill in the preposition.\n1. We arrived ___ London.\n2. She is good ___ maths.\n\nExercise 2: True or false?\n1. London is in Scotland.\n2. The Thames flows through London.\n\nExercise 3: Match.\n1 airport     a) trains stop here\n2 station     b) planes land here\n\nAnswer key\nEx 1: 1 in, 2 at\nEx 2: 1 F, 2 T\nEx 3: 1b, 2a'), ['in', 'at', 'falsch', 'wahr', 'airport = planes land here|station = trains stop here']);
+  ist('Schlüssel ohne Überschrift', loes('1. Womit misst man Spannung?\n(a) Lineal\n(b) Voltmeter\n2. Einheit der Kraft?\n(a) Joule\n(b) Newton\n\n1(b) 2(b)'), ['Voltmeter', 'Newton']);
+  ist('Antwort endet auf Punkt', loes('1) Nenne ein Tier.\n\n2) Was stimmt?\nO Das Herz ist ein Muskel.\nO Das Herz ist ein Knochen.\n\nLösungen: 1) Hund 2) Das Herz ist ein Muskel.'), ['Hund', 'Das Herz ist ein Muskel.']);
+  ist('Nummern sind die Antworten', loes('### Frage 1\nWer schrieb „Faust“?\n1. Schiller\n2. Goethe\n3. Lessing\n\n**Richtige Antwort:** 2'), ['Goethe']);
+  ist('Reihenfolge in Klammern', loes('Ordne die Schritte:\n( 3 ) Testen\n( 1 ) Verstehen\n( 2 ) Schreiben'), ['Verstehen|Schreiben|Testen']);
+  ist('Antwort hinter der Frage', loes('1. Wer war der erste Staatskanzler? Karl Renner\n2. Wie hieß der Vertrag? Saint-Germain'), ['Karl Renner', 'Saint-Germain']);
+  ist('Anweisung hinter der Frage ist keine Antwort', loes('1. Wer war das? Begründe deine Antwort.\n2. Was stimmt? Kreuze an.'), loes('1. Wer war das? Begründe deine Antwort.\n2. Was stimmt? Kreuze an.').map(() => ''));
+  ist('Rechnungen mit Ergebnis', loes('Rechne im Kopf!\n\na) 7 · 8 = 56\nb) 9 · 6 = 54\nc) 12 · 12 = ____'), ['56', '54', '']);
+  ist('Rechnungen zum Beurteilen bleiben', liesMaterial('Welche Rechnung ist richtig?\na) 7 · 8 = 56\nb) 9 · 6 = 55\nLösung: a').zeilen.map((z) => [z.antworten, z.richtig]), [['7 · 8 = 56|9 · 6 = 55', '7 · 8 = 56']]);
+  ist('Ergebnis in Klammern', loes('Wandle um:\n2,5 km = ____ m (2500)\n3 h = ____ min (180)'), ['2500', '180']);
+  ist('x = 5', liesMaterial('1. Löse: 3x + 5 = 20\nLösung: x = 5').zeilen.map((z) => [z.typ, z.richtig]), [['zahl', '5']]);
+  ist('Lösungen ohne Nummer, durch Strichpunkt getrennt', loes('Das BIP steht für\n[ ] Bruttoinlandsprodukt\n[ ] Bankpapier\n\nInflation bedeutet\n[ ] steigende Preise\n[ ] sinkende Preise\n\nLösung: Bruttoinlandsprodukt; steigende Preise'), ['Bruttoinlandsprodukt', 'steigende Preise']);
+  ist('Zahl unter der Frage', loes('Wie viel Prozent der Erde sind Wasser?\nca. 71 %'), ['71']);
+  const { ohneWiederholtes } = m.werkstatt_dateien;
+  ist('Kopf- und Fußzeilen im PDF', ohneWiederholtes(['GWB 2. Klasse, Landwirtschaft\n1. Was ist Milch?\nSeite 1 von 2', 'GWB 2. Klasse, Landwirtschaft\nAufgabe Nummer 34 stimmt.\nSeite 2 von 2', 'Aufgabe Nummer 35 stimmt.\nAussage\trichtig\tfalsch', 'x\nAussage\trichtig\tfalsch']), ['GWB 2. Klasse, Landwirtschaft\n1. Was ist Milch?\nSeite 1 von 2', 'Aufgabe Nummer 34 stimmt.', 'Aufgabe Nummer 35 stimmt.\nAussage\trichtig\tfalsch', 'x\nAussage\trichtig\tfalsch']);
+  ist('Frage, Antwort, Falsch 1, Falsch 2', liesTabelle('Frage;Antwort;Falsch1;Falsch2\nHauptstadt von Italien?;Rom;Mailand;Turin').zeilen.map((z) => z.richtig), ['Rom']);
   ist('Kopf über Datumsspalte', liesTabelle('Ereignis\tDatum\nStaatsvertrag\t15.05.1955\nMauerfall\t1989-11-09\nEU-Beitritt\t01.01.1995').zeilen.map((z) => [z.frage, z.antworten]), [['Was gehört zusammen? Ereignis – Datum', 'Staatsvertrag = 15.05.1955|Mauerfall = 1989-11-09|EU-Beitritt = 01.01.1995']]);
   ist('Aussage und Lösung als zwei Spalten', wf('Aussage\tLösung\nWien liegt an der Donau.\trichtig\nGraz liegt am Inn.\tfalsch'), [['wahr_falsch', 'wahr'], ['wahr_falsch', 'falsch']]);
   ist('Leere Kästchen, dann eine Frage', liesMaterial('Richtig oder falsch? Kreuze an.\n\tR\tF\nFichten sind Nadelbäume.\t☐\t☐\nBuchen haben Bucheckern.\t☐\t☐\n\nWie heißt der höchste Baum?\nLösung: Mammutbaum').zeilen.map((z) => z.typ), ['wahr_falsch', 'wahr_falsch', 'lueckentext']);

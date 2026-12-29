@@ -15,6 +15,8 @@ import { alteFassung, alteFassungHinweis, istDurchgesehen, merkeGeteilt, sieheDu
 import { textfeld } from './formular';
 import { aufgabenZahl, gemerkterText, type Umgebung } from './material';
 
+/** Quests, die in dieser Sitzung schon ausprobiert wurden */
+const gespielt = new Set<string>();
 const T = (de: string, en: string) => l({ de, en });
 const gute = (q: Quest) => q.zeilen.filter((z) => !maengel(z).length);
 
@@ -75,7 +77,7 @@ export function schrittWeitergeben(q: Quest, gespeichert: boolean, u: Umgebung):
       ...(q.zeilen.length || q.titel || q.gruss || q.schluss ? [el('p', '', T('Was du bisher hast, kannst du schon als Sicherung herunterladen.', 'You can already download what you have so far as a backup.')), el('div', 'reihe', knopf(T('Datei herunterladen', 'Download file'), '', () => ladeHerunter(q, geteilt)))] : []), ...(textDa ? [textDa] : [])));
     return box;
   }
-  const spielen = el('a', 'knopf-klein', T('Im Spiel ausprobieren', 'Try it in the game')); spielen.href = `./index.html?probe=${q.id}`; spielen.target = '_blank';
+  const spielen = el('a', 'knopf-klein', T('Im Spiel ausprobieren', 'Try it in the game')); spielen.href = `./index.html?probe=${q.id}`; spielen.target = '_blank'; spielen.onclick = () => { gespielt.add(q.id); setTimeout(u.neuZeichnen, 300); };
   const fertig = istDurchgesehen(q), k = zweifelhafte(q).length;
   const durch = knopf(fertig ? T('Noch einmal durchsehen', 'Review again') : T('Alle Aufgaben durchsehen', 'Review all tasks'), fertig ? 'klein' : 'haupt', () => sieheDurch(q, u.merke, () => { u.neuZeichnen(); document.querySelector<HTMLElement>('.probe button')?.focus({ preventScroll: true }); }, k && !fertig ? Math.max(0, q.zeilen.indexOf(zweifelhafte(q)[0])) : 0));
   if (alteFassung(q)) box.append(el('p', 'warnkasten alt', `${alteFassungHinweis()} ${T('Gib den Link oder die Datei von hier neu weiter.', 'Share the link or file from here again.')}`));
@@ -86,7 +88,7 @@ export function schrittWeitergeben(q: Quest, gespeichert: boolean, u: Umgebung):
       [fertig ? null : q.durchgesehen ? T('Seit dem letzten Durchsehen hat sich etwas geändert.', 'Something has changed since your last review.') : T('Du siehst jede Aufgabe wie deine Klasse, mit eingetragener Lösung.', 'You see every task the way your class does, with the solution filled in.'),
         k ? el('p', 'offen', k === 1 ? T('Eine Aufgabe wurde vielleicht falsch gelesen.', 'One task may have been read incorrectly.') : T(`${k} Aufgaben wurden vielleicht falsch gelesen.`, `${k} tasks may have been read incorrectly.`)) : null,
         offen ? el('p', 'offen', offen === 1 ? T('Eine Aufgabe ist unvollständig und fehlt im Spiel. Schau in Schritt 1 nach.', 'One task is incomplete and missing in the game. See step 1.') : T(`${offen} Aufgaben sind unvollständig und fehlen im Spiel. Schau in Schritt 1 nach.`, `${offen} tasks are incomplete and missing in the game. See step 1.`)) : null], durch),
-    punkt(false, T('Einmal selbst spielen', 'Play it once yourself'), [T('Öffnet das Spiel in einem neuen Tab. Deine Klasse merkt davon nichts.', 'Opens the game in a new tab. Your class will not notice.')], spielen))));
+    punkt(gespielt.has(q.id), T('Einmal selbst spielen', 'Play it once yourself'), [T('Öffnet das Spiel in einem neuen Tab. Deine Klasse merkt davon nichts.', 'Opens the game in a new tab. Your class will not notice.')], spielen))));
   const link = el('section', 'kasten teilen');
   const mitBild = !q.tabelle && da.some((z) => z.medien.startsWith('data:'));
   const datei = el('section', 'kasten', el('h2', '', T('Als Datei', 'As a file')),

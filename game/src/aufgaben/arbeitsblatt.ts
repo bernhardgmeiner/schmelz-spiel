@@ -2,6 +2,7 @@
 // umgebrochene Zeilen zusammen, Lösungsschlüssel und Wortkästen erkannt, Teilaufgaben a) b) c) einzeln.
 // Jedes Stück behält die Zeilennummer aus dem Original, damit die Hinweise stimmen.
 
+import { gewohnheiten, zaehleDurch } from './gewohnheiten';
 export interface Stueck {
   s: string; nr: number;
   /** Hier beginnt sicher eine Aufgabe: Nummer für den Lösungsschlüssel („2“, „2a“) und Anweisung darüber */
@@ -22,7 +23,7 @@ export const LUECKE_STELLE = /_{3,}|(?:_ ){2,}_|\.{5,}|…{2,}/;
 const KASTEN = '[☐☑☒□■❑✓✔✗✘○◯⬜]|\\[\\s?[xX]?\\s?\\]';
 const NUMMER = /^\(?(\d{1,2})\s?[.)]\s+(\S.*)$/, BUCHSTABE = /^\(?([a-h])\s?[.)]\s+(\S.*)$/i;
 const FELD = /^(?:tipp?|hinweis|hint|wissen|info|fach|subject|titel|title|quelle|source|bild|l(?:ö|oe)sung(?:en)?|(?:richtige )?antwort(?:en)?|answers?|(?:correct )?(?:solutions?|answers?)|w(?:ö|oe)rter|words|pr(?:ü|ue)fen|check|punkte|sprache)\s*:/i;
-const SCHLUESSEL = /^(?:#{1,6}\s*)?(?:l(?:ö|oe)sung(?:en|sschl(?:ü|ue)ssel|sblatt|steil)?|lsg\.?|answer key|answers|solutions?|key)\s*(?::|$)\s*(.*)$/i;
+const SCHLUESSEL = /^(?:#{1,6}\s*)?(?:l(?:ö|oe)sung(?:en|sschl(?:ü|ue)ssel|sblatt|steil)?|lsg\.?|answer key|answers|solutions?|key|l(?=:))\s*(?::|$)\s*(.*)$/i;
 /** Steht in der Mehrzahl oder heißt Schlüssel: gilt für das ganze Blatt, auch ohne Leerzeile davor */
 const FUERS_BLATT = /^(?:#{1,6}\s*)?(?:l(?:ö|oe)sung(?:en|sschl(?:ü|ue)ssel|sblatt|steil)|lsg\.?|answer key|answers|solutions|key)(?![a-zäöüß])/i;
 const AUFTRAG = /^(?:aufgabe|frage|(?:ü|ue)bung|nr\.?|task|question|exercise|ex\.?)\s*(\d{1,2})\b/i;
@@ -41,6 +42,8 @@ export function istWfKopf(s: string): boolean {
   return s.length < 100 && /^(?:sind|stimmen|are|is|decide|entscheide?|kreuze?|tick|which|welche|say|say if|sag|richtige? oder)\b.*\b(?:(?:richtig|wahr) oder falsch|true or false|right or wrong)\b.{0,20}$/i.test(s) && !LUECKE_STELLE.test(s);
 }
 
+/** Steht das hinter „15.“, ist es ein Datum und keine Nummer */
+export const MONATSNAME = /^\s*(?:j(?:ä|ae)nner|januar|feber|februar|m(?:ä|ae)rz|april|mai|juni|juli|august|september|oktober|november|dezember|jahrhundert|jh\b|january|february|march|may|june|july|october|december)/i;
 const KREUZ = /^\[?\s?[xX✓✔☒☑■●]\s?\]?$/, LEER = /^(?:\[\s*\]|[☐□❑○◯⬜–-])?$/;
 /** Kopf einer Tabelle zum Ankreuzen: „Aussage | richtig | falsch“. Gibt die Spalten zurück. */
 function kreuzKopf(s: string): { wahr: number; falsch: number; aussage: number } | null {
@@ -69,7 +72,7 @@ const struktur = (s: string) => /^(?:[-–•*·▪◦‣●+☐☑☒□]|\(?\d
 /** Kopfzeilen, Seitenzahlen, Namensfelder: gehören zu keinem Arbeitsauftrag. */
 function istBeiwerk(s: string): boolean {
   return /^(?:[-–]\s*)?(?:seite|page)\s*\d+(?:\s*(?:von|of|\/)\s*\d+)?(?:\s*[-–])?$/i.test(s) || /^[-–]\s*\d{1,3}\s*[-–]$/.test(s) || /^\d{1,3}$/.test(s)
-    || /(?:\s{2,}|\t)(?:seite|page)\s*\d+(?:\s*(?:von|of|\/)\s*\d+)?$/i.test(s) || /^(?:©|\(c\)\s)/i.test(s)
+    || /(?:\s{2,}|\t)(?:seite|page)\s*\d+(?:\s*(?:von|of|\/)\s*\d+)?$/i.test(s) || /^(?:©|\(c\)\s.*(?:\d{4}|verlag|publish))/i.test(s)
     || (/^(?:vor|nach|full )?(?:name|klasse|class|datum|date)\b/i.test(s) && !s.replace(/(?:(?:vor|nach|full )?name|klasse|class|datum|date|nr|gruppe|group|punkte|points|note|grade)\b|[_.…:\s/]/gi, ''));
 }
 /** Was KI-Werkzeuge vor und nach den Aufgaben schreiben. */
@@ -101,7 +104,7 @@ function vereinheitliche(z: Zeilen): Zeilen {
 /** „1 Yesterday I ____“, „2 We ____“: Aus der lückenlosen Folge wird „1.“, „2.“. „2 Liter Milch“ bleibt, wie es ist. */
 function setzePunkte(z: { s: string }[]) {
   const roh = (s: string) => (/\t|\s{3,}\(?[a-h][.)]\s/i.test(s) ? null : /^(\d{1,2})\s+(\S.*)$/.exec(s));
-  const geht = (s: string) => /[a-zäöü]{2}/i.test(s) && (/^["„“‚'»(]?[A-ZÄÖÜ]/.test(s) || LUECKE_STELLE.test(s) || /\?$/.test(s)) || (/^[\d(]/.test(s) && (LUECKE_STELLE.test(s) || /=\s*$/.test(s)));
+  const geht = (s: string) => /[a-zäöü]{2}/i.test(s) && (/^["„“‚'»(]?[A-ZÄÖÜ]/.test(s) || LUECKE_STELLE.test(s) || /\?$/.test(s) || /^[^/]+(?:\s\/\s[^/]+){2,}$/.test(s)) || (/^[\d(]/.test(s) && (LUECKE_STELLE.test(s) || /=\s*$/.test(s)));
   const wort = (s: string) => (/^[a-zäöüß]+/i.exec(s)?.[0] ?? '').toLowerCase(), stamm = (s: string) => wort(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').slice(0, 3);
   const HAEUFIG = /^(?:the|a|an|he|she|it|we|they|i|you|my|our|his|her|this|that|these|in|on|at|if|there|der|die|das|den|dem|ein|eine|einen|er|sie|es|wir|ich|du|ihr|im|am|wie|was|wo|wer|wann|womit|wof(?:ü|ue)r|warum|welche[rsnm]?|what|how|where|when|who|why|which|do|does|did|is|are|nenne|berechne|ordne|erkl(?:ä|ae)re|bringe?|setze|put|write)$/;
   const MASS = /^(?:(?:milli|zenti|dezi|kilo|hekto)?(?:meter|gramm|liter)|euro|cent|prozent|tonnen?|sekunden?|minuten?|stunden?|tage?|wochen?|jahre?|grad|st(?:ü|ue)ck|kinder|personen|(?:kilo)?met(?:re|er)s?|lit(?:re|er)s?|pounds?|hours?|minutes?|days?|years?|people)$/;
@@ -130,7 +133,7 @@ function zerlege(text: string, zahl: boolean, nummern: number[] = []): [string, 
       : new RegExp(`(?:^|[\\s,;|])\\(?${name(n)}\\s?[.):=]\\s*`, 'i');
     // Heißt es „1.“, ist auch die nächste Nummer „2.“. Sonst wird aus „2. 3  3. 25“ die Lösung 3 zur Nummer 3
     const streng = zeichen ? new RegExp(`(?:^|[\\s,;|])\\(?${name(n)}\\s?\\${zeichen}${zeichen === '.' ? '(?!\\d)' : ''}\\s*`, 'i').exec(t) : null;
-    const m = streng ?? r.exec(t); return m ? { von: ab + m.index, bis: ab + m.index + m[0].length } : null;
+    const m = streng ?? r.exec(t); return m && !(zahl && m[0].includes('.') && MONATSNAME.test(t.slice(m.index + m[0].length))) ? { von: ab + m.index, bis: ab + m.index + m[0].length } : null;
   };
   let n = zahl ? +(/^\(?(\d{1,2})/.exec(text)?.[1] ?? 0) : 1, hier = n ? suche(n, 0) : null;
   if (!hier || hier.von > 0) return [];
@@ -145,15 +148,20 @@ function zerlege(text: string, zahl: boolean, nummern: number[] = []): [string, 
 /** Nummern in beliebiger Reihenfolge: „2. Norwegen, 1. Italien“. Leer, wenn eine doppelt vorkommt. */
 function verstreut(text: string, nummern: number[]): [string, string][] {
   const t = /^\(?\d{1,2}\s?([.):])/.exec(text)?.[1]; if (!t) return [];
-  const orte = [...text.matchAll(new RegExp(`(?:^|[\\s,;|])\\(?(\\d{1,2})\\s?\\${t}(?!\\d)\\s*`, 'g'))].filter((m) => nummern.includes(+m[1]));
+  const orte = [...text.matchAll(new RegExp(`(?:^|[\\s,;|])\\(?(\\d{1,2})\\s?\\${t}(?!\\d)\\s*`, 'g'))].filter((m) => nummern.includes(+m[1]) && !MONATSNAME.test(text.slice(m.index! + m[0].length)));
   if (new Set(orte.map((m) => m[1])).size < orte.length || orte[0]?.index !== 0) return [];
   return orte.map((m, i) => [m[1], text.slice(m.index! + m[0].length, orte[i + 1]?.index).replace(/[\s,;|]+$/, '').trim()]);
 }
 /** „3a) 21 3b) 56 4) 7“: Nummer und Buchstabe zusammen. Nur, wenn eine Nummer mehrere Buchstaben hat, sonst ist b die Antwort. */
 function mitBuchstaben(text: string, nummern: number[]): [string, string][] {
-  const orte = [...text.matchAll(/(?:^|[\s,;|])\(?(\d{1,2})(?:\s?([a-h])\s?(?:[.):=]\s*|\s(?=\S))|\s?[.)](?!\d)\s*)/gi)].filter((m) => m[2] || nummern.includes(+m[1])).map((m) => Object.assign(m, { 2: m[2] ?? '' }));
+  const orte = [...text.matchAll(/(?:^|[\s,;|])\(?(\d{1,2})(?:\s?([a-h])(?:\s?[.):=]\s*|(?=\s+\S))|([a-h])(?=\s*(?:$|[,;|]))|\s?[.)](?!\d)\s*)/gi)].filter((m) => m[2] || nummern.includes(+m[1])).map((m) => Object.assign(m, { 2: m[2] ?? m[3] ?? '' }));
   if (orte.length < 2 || orte[0].index !== 0 || !orte.some((m, i) => i && m[2] && orte[i - 1][2] && m[1] === orte[i - 1][1]) || new Set(orte.map((m) => m[1] + m[2].toLowerCase())).size < orte.length) return [];
-  return orte.map((m, i) => [m[1] + m[2].toLowerCase(), text.slice(m.index! + m[0].length, orte[i + 1]?.index).replace(/[\s,;|]+$/, '').trim()]);
+  const paare = orte.map((m, i): [string, string, string] => [m[1], m[2].toLowerCase(), text.slice(m.index! + m[0].length, orte[i + 1]?.index).replace(/[\s,;|]+$/, '').trim()]);
+  // „1a bin 1b hast 2b“: Steht hinter der Nummer nur ein Buchstabe, ist er die Antwort zu dieser Nummer
+  return paare.flatMap(([n, b, wert], i) => {
+    const gleiche = paare.filter((x) => x[0] === n), nur = b && gleiche.every((x) => x[1] && !x[2]);
+    return nur ? (paare.findIndex((x) => x[0] === n) === i ? [[n, gleiche.map((x) => x[1]).join(', ')] as [string, string]] : []) : [[n + b, wert] as [string, string]];
+  });
 }
 function liesSchluessel(roh: string[], nummern: number[]): Map<string, string> {
   const m = new Map<string, string>(), zeilen = roh.map((z) => z.replace(/(^|\s)(?:aufgabe|frage|(?:ü|ue)bung|nr\.?|task|question|exercise|ex\.?)\s*(?=\d)/gi, '$1'));
@@ -203,7 +211,7 @@ export function vorbereite(roh: string, putze: (s: string) => string, ohneSchlue
     if (/^\|.*\|$/.test(x.s)) x.s = /^[|\s:-]+$/.test(x.s) ? '' : x.s.slice(1, -1).split('|').map((c) => c.trim()).join('\t');
   });
 
-  z = vereinheitliche(z);
+  z = zaehleDurch(gewohnheiten(vereinheitliche(z)), SCHLUESSEL);
   // „Ordne zu: Fuchs - Bau, Vogel - Nest“: Paare in derselben Zeile wie die Anweisung
   z = z.flatMap((x) => {
     const m = /^((?:\(?\d{1,2}\s?[.)]\s+)?(?:ordne|verbinde|match|connect)\b[^:]*:)\s+(\S.*)$/i.exec(x.s), t = m?.[2].replace(/[.]$/, '').split(/\s*[,;]\s+/) ?? [];
@@ -217,6 +225,7 @@ export function vorbereite(roh: string, putze: (s: string) => string, ohneSchlue
   // Teil A, B, C eines Blattes
   z.forEach((x, i) => {
     const m = ABSCHNITT.exec(x.s), t = m ? null : TEIL.exec(x.s);
+    if (x.abschnitt && !m && !t) return;
     if (t && (!TEIL_WORT.test(t[2]) || new RegExp(`^\\(?${String.fromCharCode(t[1].charCodeAt(0) + 1)}\\b`).test(naechste(i)?.s ?? ''))) return;
     if (m || t) { x.abschnitt = true; x.s = (m ?? t)![2]; }
   });

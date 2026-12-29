@@ -46,6 +46,9 @@ export const textUngesichert = () => nurHier.size > 0;
 // Der Text im Feld übersteht Neuladen und die Zurück-Taste, bis er übernommen ist
 const TEXT = 'schmelz:material:';
 function merkeText(id: string, s: string) { offen = s; if (!s.trim()) dateiHinweis = ''; nurHier.delete(id); try { if (s.trim()) localStorage.setItem(TEXT + id, s); else localStorage.removeItem(TEXT + id); } catch { if (s.trim()) nurHier.set(id, s); } }
+/** Text im Feld der Startansicht, noch ohne Quest */
+export const START = 'start';
+export function merkeStart(s: string) { offenFuer = START; merkeText(START, s); }
 /** Die Quest hat eine neue Kennung bekommen, der offene Text geht mit. */
 export function ziehTextUm(alt: string, neu: string) { if (offenFuer !== alt) return; offenFuer = neu; nurHier.delete(alt); merkeText(neu, offen); }
 export const gemerkterText = (id: string) => { if (nurHier.has(id)) return nurHier.get(id)!; try { return localStorage.getItem(TEXT + id) ?? ''; } catch { return ''; } };

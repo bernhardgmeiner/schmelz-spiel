@@ -16,8 +16,8 @@ Zum Kennenlernen: „Beispiel ansehen“ öffnet eine fertige Quest zu Wetter un
 
 | | gelesen wird | geht nicht |
 |---|---|---|
-| **Word (.docx)** | Text, Aufzählungen, Tabellen. Fett gesetzte oder markierte Antworten gelten als richtig. | alte Dateien (.doc): in Word als .docx speichern |
-| **PDF** | Text, auch in zwei Spalten, bis 40 Seiten | Scans und PDFs mit Passwort |
+| **Word (.docx)** | Text, Aufzählungen, Tabellen. Antworten, die fett, farbig, unterstrichen oder markiert sind, gelten als richtig. | alte Dateien (.doc): in Word als .docx speichern |
+| **PDF** | Text, auch in zwei Spalten, und Tabellen zum Ankreuzen, bis 40 Seiten | Scans und PDFs mit Passwort |
 | **Excel (.xlsx), CSV** | das erste Tabellenblatt mit Inhalt | alte Dateien (.xls) |
 | **Text** | alles | |
 
@@ -28,7 +28,8 @@ Die Dateien bleiben in deinem Browser, nichts wird hochgeladen. Hochzahlen, Brü
 Du musst nichts umschreiben. Die Werkstatt kommt mit vielem zurecht, was auf Arbeitsblättern steht:
 
 - **Lücken** aus Unterstrichen oder Punkten, auch mit einem Wortkasten darüber. Teilaufgaben a), b), c) werden einzelne Aufgaben.
-- **Lösungsschlüssel am Ende**, zum Beispiel `Lösungen: 1b, 2c, 3a` oder `1. a) 6,25  b) 4,55`. Die Lösungen kommen zu den richtigen Aufgaben.
+- **Lösungsschlüssel am Ende**, zum Beispiel `Lösungen: 1b, 2c, 3a` oder `1. a) 6,25  b) 4,55`. Beginnt jede Übung wieder bei 1, schreib `Ex 1: 1 in, 2 at` und `Ex 2: 1 F, 2 T`. Die Lösungen kommen zu den richtigen Aufgaben.
+- **Lösungen gleich dabei:** `1. Wer war …? Karl Renner`, `7 · 8 = 56` oder `2,5 km = ____ m (2500)`. Die Lösung verschwindet aus der Frage.
 - **Tabellen** aus Word mit einer Überschrift über jeder Spalte: Jede Spalte wird mit der ersten zu einer Aufgabe zum Zuordnen.
 - **Vokabeln** in der Form `house – Haus`.
 - **Richtig oder falsch** mit Kästchen, mit `R / F` hinter der Aussage oder als Tabelle zum Ankreuzen (Aussage, richtig, falsch). Gesetzte Kreuze gelten als Lösung.
@@ -87,7 +88,7 @@ Die Werkstatt liest auch vieles andere:
 | Trennung erzwingen | eine Zeile `---` |
 | Englisch | `Match:`, `Order:`, `(true)`, `Solution:`, `Hint:`, `Info:` |
 
-**Tabelle:** Zellen aus Excel oder Google Sheets kannst du genauso einfügen, eine CSV-Datei öffnen geht auch. Zwei Spalten werden zu Zuordnungen oder zu Fragen zum Eintippen, du entscheidest. Bei mehr Spalten gilt: Frage, richtige Antwort, falsche Antworten. Eine Kopfzeile wie „Frage, Antwort 1, Antwort 2, Richtig“ wird erkannt.
+**Tabelle:** Zellen aus Excel oder Google Sheets kannst du genauso einfügen, eine CSV-Datei öffnen geht auch. Zwei Spalten werden zu Zuordnungen oder zu Fragen zum Eintippen, du entscheidest. Bei mehr Spalten gilt: Frage, richtige Antwort, falsche Antworten. Eine Kopfzeile wie „Frage, Antwort 1, Antwort 2, Richtig“ wird erkannt, die Vorlage von Kahoot auch. Spalten ohne passende Überschrift kommen nicht mit, die Werkstatt nennt sie.
 
 **Mit KI umwandeln:** In der Werkstatt steht ein fertiger Auftrag für ein KI-Werkzeug deiner Wahl. Er bringt dein Arbeitsblatt in diese Schreibweise. Hast du dein Material schon eingefügt, hängt es am Ende des Auftrags. Die Antwort fügst du gleich darunter ein. Gib dabei keine Daten von Schüler:innen ein, prüf jede Aufgabe und jede Lösung, und nimm nur Material, das du verwenden darfst.
 

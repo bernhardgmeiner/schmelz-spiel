@@ -267,6 +267,14 @@ export function liesText(roh: string, zwei: 'paare' | 'fragen' | '' = '', ohneSc
 
     // Aufgabenart am Zeilenanfang: Zuordnen: …
     const h = trenneKopf(nackt);
+    // „Multiple Choice: Kreuze an.“ oder „Quiz: Die EU“ über nummerierten Fragen ist eine Überschrift. Als Aufgabe gelesen, würden alle Antworten darunter zu einer einzigen Frage.
+    if (h?.rest && !['wahr_falsch', 'zuordnen', 'reihenfolge', 'dialog'].includes(h.typ)) {
+      const [erste, zweite] = stuecke.slice(i + 1).map((x) => x.s.trim()).filter(Boolean), frage = /^\(?\d{1,3}\s?[.)]\s*(\S.*)$/.exec((erste ?? '').replace(/\*\*/g, ''));
+      if (frage && (/^(?:\(?[a-hA-H]\s?[.)]|[-•*☐□○]|\[)\s*\S/.test(zweite ?? '') || inEinerZeile(frage[1], nr) || (!/\?$/.test(h.rest) && /\?\s*$|_{3,}|\{[^{}]+\}/.test(frage[1])))) {
+        if (/^quiz\b/i.test(nackt) && !aus.titel && !aus.zeilen.length && !b) { aus.titel = h.rest; return; }
+        schliesse(); kopfAb(nr); modus = ''; leer = true; return;
+      }
+    }
     if (h) { neu(nr, h.typ); modus = h.typ === 'wahr_falsch' ? h.typ : ''; if (h.rest) { b!.text.push({ s: h.rest, nr }); pruefeWf(b!); } return; }
 
     // Gespräch: „Name: Satz“, * richtige und - falsche Antwort
@@ -472,6 +480,11 @@ function werteAus(b: Block, aus: Gelesen, sagt: Sagt, vorgabe: Record<string, st
     if (!inKlammer.length && (typ === 'lueckentext' || !loes)) ersetze(/\[((?!\s*(?:x|\d+|…|\.{3})\s*\])[^[\]\n]{1,60})\]/gi);
   }
   if (typ !== 'multiple_choice' || !opt.length) text = text.replace(LUECKE, '___');
+  // „I have ___ (be) to London. (been)“: vorne die Vorgabe, hinter dem Satz die Lösung. Steht nur eine Klammer da, kann sie beides sein.
+  if (!opt.length && !loes && !inKlammer.length && (text.match(/_{3,}/g) ?? []).length === 1) {
+    const m = /^([\s\S]*___\s*\([^()\n]{1,40}\)[^()\n]*[.!?])\s*\(([^()\n]{1,60})\)$/.exec(text.trim());
+    if (m) { text = m[1]; inKlammer.push(mitBruch(m[2].trim()).replace(/\s*[|/]\s*/g, '/')); }
+  }
   const anzahl = (text.match(/_{3,}/g) ?? []).length;
 
   // Paare
@@ -661,7 +674,9 @@ export function liesTabelle(roh: string, zwei: 'paare' | 'fragen' | '' = ''): Ge
     return aus;
   }
 
-  const rollen = kopf.map((k) => KOPF.find(([r]) => r.test(k))?.[1] ?? ''), hatKopf = rollen.filter(Boolean).length >= 2 && kopf.every((k) => k.length < 50 && !k.endsWith('?'));
+  const benannt = kopf.map((k) => KOPF.find(([r]) => r.test(k))?.[1] ?? '');
+  // „Frage, A, B, C, Richtig“: Einzelne Buchstaben sind neben einer Fragespalte die Antworten
+  const rollen = benannt.includes('frage') ? benannt.map((x, i) => x || (/^\(?[a-h][.)]?$/i.test(kopf[i]) ? 'option' : '')) : benannt, hatKopf = rollen.filter(Boolean).length >= 2 && kopf.every((k) => k.length < 50 && !k.endsWith('?'));
   const namen = !hatKopf && istKopfzeile(alle.map((x) => x.r)) ? alle[0].r : null;
   mitKopf = hatKopf || !!namen;
   const daten = mitKopf ? alle.slice(1) : alle, breite = Math.max(...daten.map((x) => x.r.length));
@@ -724,10 +739,13 @@ export function liesTabelle(roh: string, zwei: 'paare' | 'fragen' | '' = ''): Ge
       const auswahl = optSpalten.map((i) => r[i] ?? ''), l0 = je('richtig');
       if (!je('option').length && !je('falsch').length) { nimm({ ...z, ...ausFrage(f, l0[0] ?? '', nr, sagt) }, [nr]); continue; }
       opt = auswahl.filter(Boolean);
-      const kurzform = l0.length > 0 && l0.every((x) => /^[a-h1-8](\s*[,;]\s*[a-h1-8])*$/i.test(x)) && !l0.every((x) => opt.includes(x));
+      // Ohne eigene Spalten für A, B, C steht unter „Richtig“ die Antwort selbst, auch wenn sie „2“ oder „a“ heißt
+      const kurzform = auswahl.some(Boolean) && l0.length > 0 && l0.every((x) => /^[a-h1-8](\s*[,;]\s*[a-h1-8])*$/i.test(x)) && !l0.every((x) => opt.includes(x));
       ok = kurzform ? l0.flatMap((x) => x.split(/[,;]/)).map((x) => auswahl[platz(x)] ?? '').filter(Boolean) : l0;
       opt = [...new Set([...opt, ...ok, ...je('falsch')])];
       if (!l0.length && !je('falsch').length) ok = [];
+      // Unter „Richtig“ steht 1, und 1 ist auch eine Antwort: gemeint sein kann die Antwort oder ihre Spalte
+      if (l0.length === 1 && /^[1-8]$/.test(l0[0]) && auswahl.includes(l0[0]) && (auswahl[platz(l0[0])] ?? l0[0]) !== l0[0]) zweifle(aus, aus.zeilen.length, T(`Als Lösung wurde die Antwort „${l0[0]}“ gelesen, nicht die ${l0[0]}. Spalte.`, `The answer “${l0[0]}” was read as the solution, not column ${l0[0]}.`));
     } else if (buchstaben) { const a = r.slice(1, breite - 1); opt = a.filter(Boolean); ok = [a[platz(r[breite - 1])] ?? ''].filter(Boolean); }
     else { opt = r.slice(1).filter(Boolean); ok = opt.slice(0, 1); }
     nimm(opt.length < 2 ? { ...z, ...ausFrage(f, ok[0] ?? opt[0] ?? '', nr, sagt) } : { ...z, antworten: verbinde(opt), richtig: verbinde(ok) }, [nr]);

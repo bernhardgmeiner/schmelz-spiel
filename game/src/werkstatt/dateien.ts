@@ -167,14 +167,15 @@ export function alsZeilen(stuecke: Stueck[], breite: number): string {
 function zeilenVon(stuecke: Stueck[]): string {
   const reihen: Stueck[][] = [];
   for (const s of [...stuecke].sort((a, b) => b.y - a.y || a.x - b.x)) { const r = reihen[reihen.length - 1]; if (r && Math.abs(r[0].y - s.y) < Math.max(2.5, Math.min(r[0].hoehe, s.hoehe) * 0.45)) r.push(s); else reihen.push([s]); }
-  let aus = '', y = 0;
+  let aus = '', y = 0, vorherTabelle = false;
   const abstaende = reihen.slice(1).map((r, i) => reihen[i][0].y - r[0].y).sort((a, b) => a - b), ueblich = abstaende[Math.floor(abstaende.length * 0.35)] || 14;
   reihen.forEach((r, i) => {
     r.sort((a, b) => a.x - b.x);
     let z = '', ende = r[0].x;
     for (const s of r) { const luecke = s.x - ende; if (z) z += luecke > s.hoehe * 2.2 ? '\t' : luecke > s.hoehe * 0.16 && !/\s$/.test(z) && !/^\s/.test(s.s) ? ' ' : ''; z += s.s; ende = Math.max(ende, s.ende); }
-    if (i) aus += y - r[0].y > ueblich * 1.45 ? '\n\n' : '\n';
-    aus += z.trim(); y = r[0].y;
+    // Tabellenzeilen stehen oft weit auseinander und gehören trotzdem zusammen
+    const tabelle = z.includes('\t'); if (i) aus += y - r[0].y > ueblich * (tabelle && vorherTabelle ? 3 : 1.45) ? '\n\n' : '\n';
+    aus += z.trim(); y = r[0].y; vorherTabelle = tabelle;
   });
   return aus;
 }

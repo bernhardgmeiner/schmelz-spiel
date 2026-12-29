@@ -686,6 +686,17 @@ await teil('22 Kreuz und quer', () => {
   ist('still verschwunden', weg.length, 0); weg.slice(0, +process.env.ZEIG || 5).forEach((x) => console.log(`   ${x}`));
   console.log(`      ${blaetter} Blätter, ${aufgaben} Aufgaben, ${haken} mit Haken`);
 });
+await teil('25 Überschriften und Spalten aus echten Dateien', async () => {
+  const fragen = '1. Wo tagt das Parlament?\na) Wien\nb) Straßburg\nLösung: b\n\n2. Seit wann ist Österreich dabei?\na) 1995\nb) 2004\nLösung: a\n';
+  for (const k of ['Quiz: Die EU', 'Multiple Choice: Kreuze die richtige Antwort an.', 'Auswahl: Teil A', 'Multiple Choice:', 'Quiz Die EU']) ist(k, liesMaterial(`${k}\n\n${fragen}`).zeilen.map((z) => [z.antworten, z.richtig]), [['Wien|Straßburg', 'Straßburg'], ['1995|2004', '1995']]);
+  ist('Quiz wird Titel', liesMaterial(`Quiz: Die EU\n\n${fragen}`).titel, 'Die EU');
+  ist('Quiz mit einer Frage', liesMaterial('Quiz: Wie heißt die Hauptstadt von Italien?\n- Rom *\n- Oslo').zeilen.map((z) => z.richtig), ['Rom']);
+  ist('Rechnen: Berechne.', liesMaterial('Rechnen: Berechne.\n1. 3+4=?\nLösung: 7\n2. 8-3=?\nLösung: 5').zeilen.map((z) => z.richtig), ['7', '5']);
+  ist('Vorgabe und Lösung in Klammern', liesMaterial('1. I have ___ (be) to London twice. (been)').zeilen.map((z) => z.richtig), ['been']);
+  ist('Eine Klammer allein bleibt offen', liesMaterial('1. She ___ home yesterday. (go)').zeilen.map((z) => z.richtig), ['']);
+  ist('Richtig, Falsch 1 mit Zahlen', liesMaterial('Frage\tRichtig\tFalsch 1\tFalsch 2\nWie viele?\t2\t1\t3\nWas?\ta\tb\tc').zeilen.map((z) => [z.antworten, z.richtig]), [['2|1|3', '2'], ['a|b|c', 'a']]);
+  ist('Frage, A, B, C, Richtig', liesMaterial('Frage\tA\tB\tC\tRichtig\nWas bellt?\tHund\tKatze\tMaus\tA\nWie viele Beine hat eine Spinne?\t6\t8\t10\tB').zeilen.map((z) => [z.antworten, z.richtig]), [['Hund|Katze|Maus', 'Hund'], ['6|8|10', '8']]);
+});
 await teil('24 Bitte ansehen, durchgesehen, schon verteilt', async () => {
   const D = m.werkstatt_durchsicht, { bereinige } = m.aufgaben_quest;
   const { q, r } = mitText('1. Welche Stadt liegt an der Donau?\n- Linz *\n- Graz\n- Wie lang ist die Donau?\n2. Wie heißt die Hauptstadt?\n- Wien *\n- Graz');

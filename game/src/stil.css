@@ -484,6 +484,7 @@ body:has(.seitlich) :is(#start, #start-bild) { opacity: 0; visibility: hidden; }
   .fenster button.menuepunkt.kachel { align-items: center; justify-content: center; gap: .35rem; min-height: 4.8rem; padding: .5rem .2rem; font-size: .88rem; text-align: center; hyphens: auto; }
   .einstellungen .reiter { flex-wrap: nowrap; } .fenster .einstellungen .reiter button, .einstellungen .reiter button { padding-inline: .5em; font-size: .92rem; }
   .zeile.breit .segment { width: 100%; } .zeile.breit .segment label { flex: 1 1 auto; } .segment span { padding: 0 .5rem; }
+  .grosse-schrift .menue-kacheln { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grosse-schrift .segment { flex-wrap: wrap; } .grosse-schrift .zeile:has(.regler) { flex-wrap: wrap; } .grosse-schrift .zeile:has(.regler) > * { flex: 1 1 100%; }
   .regler { flex: 0 1 55%; } .zeile:not(.breit) > span { flex-basis: 0; }
   .reiter[role="tablist"] { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .fenster .reiter[role="tablist"] button { flex: 1 0 auto; padding-inline: .5em; }
   .paar { grid-template-columns: 1fr; gap: .3rem; }

@@ -186,7 +186,7 @@ export function liesText(roh: string, zwei: 'paare' | 'fragen' | '' = '', ohneSc
     else if (ZUORDNEN.test(s)) { x.typ = 'zuordnen'; x.vermutet = true; }
     else if (ORDNEN.test(s) && !/\?$/.test(s)) { x.typ = 'reihenfolge'; x.vermutet = true; }
   };
-  const voll = (x: Block) => !!(x.optionen.length || x.loesung.length || x.wf || x.gespraech.length || x.punkte.length || /\{[^{}]+\}/.test(x.text.map((t) => t.s).join(' ')));
+  const voll = (x: Block) => !!(x.optionen.length || x.loesung.length || x.wf || x.gespraech.length || x.punkte.length || /\{[^{}]+\}/.test(x.text.map((t) => t.s).join(' ')) || (!x.typ && x.text.length === 1 && x.text[0].s.length < 300 && ECKIG.test(x.text[0].s)));
   /** Einträge einer Liste, die nicht selbst nummeriert sind, ohne die Anweisung darüber */
   const einfach = (x: Block) => x.text.slice(x.vermutet || x.text[0]?.nr === x.von ? 1 : 0);
   const listenart = (x: Block | null) => !!x && (x.typ === 'reihenfolge' || x.typ === 'zuordnen');
@@ -465,6 +465,8 @@ export function alsZahl(s: string, sp = sprache() as string, frage = ''): { wert
   return zahl && { wert: alsLoesung(zahl), einheit: (m[3] ?? '').trim(), zahl };
 }
 /** „1. am 2. is“ ohne die Nummern. „3.798“, „8.00“ und „15. Mai“ sind keine: Nummern zählen von 1 an. */
+/** „Der Fluss heißt [Donau].“: eine Lücke mit Lösung, kein Kästchen und kein Verweis wie [1] */
+const ECKIG = /(?:^|[\s„“"(])\[(?!\s*(?:x|\d+|…|\.{3}|sic)?\s*\])[^[\]\n]{1,60}\]/i;
 function ohneNummern(s: string): string {
   const nr = /(^|\s)\(?(\d{1,2})[.)](?!\d)\s*/g, da = [...s.matchAll(nr)];
   return da.length && da.every((m, i) => +m[2] === i + 1 && !MONATSNAME.test(s.slice(m.index! + m[0].length))) ? s.replace(nr, '; ').replace(/[\s,;]*;\s*/g, '; ').replace(/^[;\s]+/, '') : s;
@@ -573,6 +575,14 @@ function werteAus(b: Block, aus: Gelesen, sagt: Sagt, vorgabe: Record<string, st
     if (!r.length && loes) {
       const loes_ = mitBruch(loes), teile = [/\s*[;|]\s*|\s*\n\s*/, /\s*(?:\.{2,}|…)\s*/, /\s*,\s+/, /\s*,\s*/, /[\s,]+/].map((t) => ohneNummern(loes_).split(t).filter(Boolean));
       r = anzahl === 1 ? [loes_.replace(/\s*[;|]\s*/g, '/')] : teile.find((t) => t.length === anzahl) ?? teile[0];
+    }
+    // „Lösung: 1 gets, 2 has“: Die Nummern zählen die Lücken und gehören nicht zur Antwort
+    const NR = /^\(?(\d{1,2})\s?(?:[.):=–—-]\s*|\s)(?=\S)/, ohneNr = r.map((x) => x.replace(NR, ''));
+    if (!inKlammer.length && r.length > 1 && r.every((x, i) => NR.exec(x)?.[1] === String(i + 1))) {
+      if (new Set(ohneNr.map((x) => x.slice(0, 3).toLowerCase())).size < r.length && r.length === 2) zweifelhaft.push(T('Die Zahlen vor den Lösungen wurden als Nummern der Lücken gelesen. Schau nach, ob das stimmt.', 'The numbers in front of the solutions were read as gap numbers. Check that this is right.'));
+      r = ohneNr;
+    } else if (!inKlammer.length && r.length === 1 && anzahl === 1 && /^1\s?[):=]?\s+\p{L}/u.test(r[0])) {
+      if (/\(1\)/.test(text)) r = ohneNr; else zweifelhaft.push(T(`Gehört die 1 zur Lösung „${kurz(r[0])}“, oder ist sie die Nummer der Lücke?`, `Is the 1 part of the solution “${kurz(r[0])}”, or is it the number of the gap?`));
     }
     // „2500 m“ in „2,5 km = ___ m“: Die Einheit steht schon da
     const danach = text.split(/_{3,}/).slice(1).map((s) => s.trim().split(/\s/)[0]);
@@ -752,12 +762,16 @@ export function liesTabelle(roh: string, zwei: 'paare' | 'fragen' | '' = ''): Ge
     const loes = hatKopf ? rollen.findIndex((x) => ['richtig', 'rechts', 'option'].includes(x)) : 1, sp = loes < 0 ? (frage ? 0 : 1) : loes;
     aus.zweispaltig = true;
     const reihen = daten.filter((x) => { const ok = x.r[frage] && x.r[sp]; if (!ok) fehlt(x.nr, T('In dieser Zeile fehlt eine Zelle.', 'A cell is missing in this row.')); return ok; });
+    // Könnte die erste Zeile eine Überschrift sein, die niemand kennt? Dann sagt es ein Satz dazu
+    const [e1, e2] = [reihen[0]?.r[frage] ?? '', reihen[0]?.r[sp] ?? ''];
+    const ersteSagen = !mitKopf && reihen.length > 2 && [e1, e2].every((c) => /^\p{Lu}[^\d]*$/u.test(c) && c.length < 30);
     const lang = reihen.filter((x) => /[?？]$|_{3,}/.test(x.r[frage]) || x.r[frage].length > 45).length > reihen.length / 3 || reihen.every((x) => WAHR.test(x.r[sp]) || FALSCH.test(x.r[sp])); // Aussage | richtig
     if ((zwei || (lang ? 'fragen' : 'paare')) === 'paare') {
       // Gleich große Gruppen zu höchstens sechs Paaren
       const g = Math.max(1, Math.ceil(reihen.length / 6));
       if (reihen.length < 2) fehlt(reihen[0]?.nr ?? 1, T('Zum Zuordnen braucht es mindestens zwei Zeilen.', 'Matching needs at least two rows.'));
-      else for (let i = 0; i < g; i++) {
+      if (reihen.length > 1 && ersteSagen) sagt(reihen[0].nr, T(`Die erste Zeile zählt als Paar: „${e1} = ${e2}“. Ist sie die Überschrift, entfern das Paar nach dem Übernehmen.`, `The first row counts as a pair: “${e1} = ${e2}”. If it is the heading, remove the pair after adding.`), false);
+      if (reihen.length > 1) for (let i = 0; i < g; i++) {
         const t = reihen.slice(Math.round((i * reihen.length) / g), Math.round(((i + 1) * reihen.length) / g));
         nimm({ typ: 'zuordnen', frage: paarFrage(namen, frage, sp), antworten: verbinde(t.map((x) => `${x.r[frage].replace(/=/g, ':')} = ${x.r[sp]}`)) }, t.map((x) => x.nr));
       }
@@ -822,9 +836,18 @@ const SPALTENNAME = /^(?:nr\.?$|(?:bundes)?land$|l(?:ä|ae)nder$|staat$|(?:lande
 /** Überschriften über den Spalten: bekannte Wörter, oder über lauter Zahlen steht ein Wort. */
 function istKopfzeile(r: string[][]): boolean {
   if (r.length < 3 || r[0].some((c) => c.length > 40 || /\?$/.test(c))) return false;
-  const zahl = (c = '') => /^[\d.,:/\s%-]+(?:Uhr)?$/.test(c) && /\d/.test(c); // auch Datum und Uhrzeit
-  return r[0].filter((c) => SPALTENNAME.test(c)).length >= Math.min(2, r[0].filter(Boolean).length) || r[0].some((c, i) => c && !/\d/.test(c) && r.slice(1).every((x) => zahl(x[i])));
+  const zahl = (c = '') => /^[\d.,:/\s%-]+(?:Uhr)?$/.test(c) && /\d/.test(c), da = r[0].filter(Boolean), rest = r.slice(1); // auch Datum und Uhrzeit
+  // „Land | country“ über „Stadt | city“ ist die erste Vokabel und keine Überschrift
+  if (da.length === 2 && WORTPAARE.some((w) => da.every((c) => w.includes(c.toLowerCase())))) return false;
+  if (da.filter((c) => SPALTENNAME.test(c)).length >= Math.min(2, da.length)) return true;
+  if (r[0].some((c, i) => c && !/\d/.test(c) && rest.every((x) => zahl(x[i])))) return true;
+  if (da.length < 2 || !da.every((c) => /^\p{Lu}[^\d=]*$/u.test(c))) return false;
+  // Ein Oberbegriff über lauter Einträgen, die selbst keine sind; oder oben alles groß und darunter alles klein
+  const name = (c = '') => SPALTENNAME.test(c) || OBERBEGRIFF.test(c);
+  return r[0].some((c, i) => name(c) && !rest.some((x) => name(x[i]))) || r[0].every((c, i) => !c || rest.every((x) => /^\p{Ll}/u.test(x[i] ?? '')));
 }
+const WORTPAARE = [['land', 'country'], ['stadt', 'city', 'town'], ['fluss', 'river'], ['berg', 'mountain'], ['tier', 'animal'], ['pflanze', 'plant'], ['wort', 'word'], ['jahr', 'year'], ['beruf', 'job'], ['sprache', 'language'], ['buch', 'book'], ['farbe', 'colour', 'color'], ['obst', 'fruit'], ['essen', 'food'], ['hauptstadt', 'capital'], ['meer', 'sea'], ['kontinent', 'continent'], ['beispiel', 'example'], ['titel', 'title'], ['person', 'people'], ['ort', 'place'], ['werkzeug', 'tool'], ['produkt', 'product'], ['monat', 'month'], ['bedeutung', 'meaning']];
+const OBERBEGRIFF = /^(?:tiere?|animals?|lebensraum|habitat|nahrung|food|futter|verb(?:en|s)?|nomen|noun|adje[ck]tive?|adverb|(?:ir)?regular verbs?|(?:base|basic) form|(?:simple )?past(?: simple| participle)?|present(?: simple| perfect)?|comparative|superlative|komparativ|superlativ|positiv|gegenteil|opposite|antonym|synonym|language|nationality|nationalit(?:ä|ae)t|sehensw(?:ü|ue)rdigkeit(?:en)?|sights?|landmark|monument|klimazone|climate(?: zone)?|klima|vegetation(?:szone)?|landschaft|beruf|job|profession|(?:wirtschafts)?sektor|sector|industry|branche|betrieb|unternehmen|firma|company|produkt|product|rohstoff|raw material|material|verwendung|use|meer|sea|ocean|ozean|gew(?:ä|ae)sser|lake|river|mountain|gipfel|peak|h(?:ö|oe)he|height|region|place|ort|lage|location|continent|planet|entdecker|explorer|entdeckung|discovery|invention|figur|character|rolle|eigenschaft|merkmal|feature|farbe|colou?r|form|shape|sportart|sport|ger(?:ä|ae)t|equipment|tool|werkzeug|instrument|stil|jahrhundert|century|monat|month|feiertag|holiday|festival|brauch|currency|flagge|flag|gericht|dish|speise|zutat|ingredient|obst|gem(?:ü|ue)se|k(?:ö|oe)rperteil|body part|krankheit|disease|ursache|cause|folge|wirkung|effect|vorteil|nachteil|advantage|disadvantage|fachbegriff|fachwort|erkl(?:ä|ae)rung|explanation|(?:ü|ue)bersetzung|translation|phrase|ausdruck|expression|idiom|satzglied|wortart|zeitform|tense|signalwort|signal word|preposition|pr(?:ä|ae)position|gott|g(?:ö|oe)ttin|herrscher(?::?in)?|abk(?:ü|ue)rzung|abbreviation|stoff|aggregatzustand|energietr(?:ä|ae)ger|energiequelle|verkehrsmittel|zeitzone|bundesland|nachbarland)$/i;
 const platz = (x: string) => { const s = x.trim().toLowerCase(); return /\d/.test(s) ? +s - 1 : s.charCodeAt(0) - 97; };
 /** Frage und Lösung ohne Auswahl: Zahl, stimmt / stimmt nicht oder ein Wort zum Eintippen. */
 function ausFrage(frage: string, loesung: string, nr: number, sagt: Sagt): Zeile {

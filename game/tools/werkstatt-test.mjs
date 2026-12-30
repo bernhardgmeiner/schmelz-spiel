@@ -769,6 +769,16 @@ await teil('25 Überschriften und Spalten aus echten Dateien', async () => {
   ist('Paare, dann Auswahl', alle('Ordne zu:\nHund = dog\nKatze = cat\nWie heißt Maus?\na) mouse *\nb) house').map((x) => x[0]), ['zuordnen', 'multiple_choice']);
   // Schreibweisen von Arbeitsblättern und KI-Antworten (gewohnheiten.ts)
   const loes = (s) => liesMaterial(s).zeilen.map((z) => (z.typ === 'zuordnen' || z.typ === 'reihenfolge' ? z.antworten : z.richtig));
+  // Abnahme, dritte Runde
+  ist('Nummern der Lücken im Schlüssel', loes('Tom ____ up at seven. Then he ____ breakfast.\nSolution: 1 gets, 2 has'), ['gets|has']);
+  ist('… mit Leerzeile und Key', loes('Tom ____ up at seven. Then he ____ breakfast.\n\nKey: 1 gets, 2 has'), ['gets|has']);
+  ist('… mit Doppelpunkt', loes('Das Gebirge ist ____ km lang, ____ km breit.\nLösung: 1: 1200, 2: 250'), ['1200|250']);
+  ist('… Zahlen ohne Nummern bleiben', loes('Wien hat ____ Bezirke und Graz ____.\nLösung: 23, 17'), ['23|17']);
+  ist('Überschrift der Tabelle', loes('Animal\tHabitat\nlion\tsavanna\nfish\twater\npolar bear\tArctic'), ['lion = savanna|fish = water|polar bear = Arctic']);
+  ist('… Country/Language', loes('Country\tLanguage\nAustria\tGerman\nItaly\tItalian\nFrance\tFrench'), ['Austria = German|Italy = Italian|France = French']);
+  ist('… Vokabel „Land = country“ bleibt', loes('Land\tcountry\nStadt\tcity\nFluss\triver'), ['Land = country|Stadt = city|Fluss = river']);
+  ist('Thema vor „true or false?“', loes('Exercise 1: Countries – true or false?\n1. Rome is in Italy.\n2. Oslo is in Sweden.\nKey: 1 T, 2 F'), ['wahr', 'falsch']);
+  ist('[Lösung], Leerzeile, nächste Frage', loes('Der längste Fluss Österreichs heißt [Donau].\n\nWie viele Bundesländer hat Österreich?\nLösung: 9'), ['Donau', '9']);
   ist('Schlüssel zählt je Übung neu', loes('Exercise 1: Fill in the preposition.\n1. We arrived ___ London.\n2. She is good ___ maths.\n\nExercise 2: True or false?\n1. London is in Scotland.\n2. The Thames flows through London.\n\nExercise 3: Match.\n1 airport     a) trains stop here\n2 station     b) planes land here\n\nAnswer key\nEx 1: 1 in, 2 at\nEx 2: 1 F, 2 T\nEx 3: 1b, 2a'), ['in', 'at', 'falsch', 'wahr', 'airport = planes land here|station = trains stop here']);
   // Aus der zweiten Runde der Abnahme
   const kurz2 = (s) => { const g = liesMaterial(s); return g.zeilen.map((z, i) => `${z.typ}|${z.frage}|${z.richtig || z.antworten}${g.unsicher.has(i) ? '|?' : ''}`); };

@@ -74,6 +74,10 @@ export function schreibweisen<T extends Zeilen1>(alt: T[], istSchluessel: RegExp
   { const t = s(), da = t.flatMap((x, i) => (x ? [i] : [])), P = /^(\S[^–—]{0,40}?)\s[–—-]\s\S/;
     if (da.length > 3 && /^[A-ZÄÖÜ]\S*\s\S/.test(P.exec(t[da[0]])?.[1] ?? '') && da.slice(1).every((i) => P.test(t[i]) && /^[a-zäöü]/.test(t[i]))) z = z.map((x, i) => (i === da[0] ? dazu(x, `# ${t[i]}`) : x)); }
 
+  // „Exercise 1: Countries – true or false?“ über nummerierten Sätzen: Das Thema ist keine Aussage
+  { const t = s(), T1 = /^((?:(?:exercise|task|activity|aufgabe|(?:ü|ue)bung|ex\.?|nr\.?)\s*\d{1,2}\s?[:.)]?\s+)?)(?!\d|(?:exercise|task|activity|aufgabe|(?:ü|ue)bung|ex\.?|nr\.?)\s*\d|teil\b|part\b|(?:kreuze|entscheide|decide|tick|circle|write|schreib)\b)[^?_:]{1,60}?(?:\s[–—-]\s|:\s)((?:true|right|richtig|wahr)\s*(?:or|oder|\/)\s*(?:false|wrong|falsch))\s*\??$/i;
+    z = z.map((x, i) => { const m = x.s.length < 120 ? T1.exec(t[i]) : null; if (!m) return x; let j = i + 1; while (j < t.length && !t[j]) j++; return /^\(?(?:1|a)\s?[.)]\s+\S/i.test(t[j] ?? '') ? dazu(x, `${m[1]}${m[2][0].toUpperCase()}${m[2].slice(1)}?`) : x; }); }
+
   // „I. Fill in …“, „II. True or false?“ mit „I. 1. works 2. …“ im Schlüssel: römische Nummern sind Übungen
   { const t = s(), ROEM = /^(I|II|III|IV|V|VI|VII|VIII)\s?[.):]\s*(\S.*)$/, folge = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'], k = t.findIndex((x) => istSchluessel.test(x)), da = t.flatMap((x, i) => (ROEM.test(x) ? [i] : [])), oben = da.filter((i) => k < 0 || i < k), unten = da.filter((i) => k >= 0 && i > k);
     if (oben.length > 1 && oben.every((i, j) => ROEM.exec(t[i])![1] === folge[j]) && unten.every((i) => folge.indexOf(ROEM.exec(t[i])![1]) < oben.length)) z = z.map((x, i) => { const m = da.includes(i) ? ROEM.exec(t[i])! : null; return m ? dazu(x, `Exercise ${folge.indexOf(m[1]) + 1}: ${m[2]}`) : x; }); }
@@ -86,7 +90,7 @@ export function schreibweisen<T extends Zeilen1>(alt: T[], istSchluessel: RegExp
       const zeile = t.flatMap((x, i) => { const m = i < k ? /^(\S.*?)(?:\t+|\s{3,})(\S.*)$/.exec(z[i].s) : null; return m ? [{ i, a: m[1], b: m[2] }] : []; });
       if (vorne.length > 2 && vorne.length === teile.length && [...stelle].sort((a, b) => a - b).every((x, i) => x === i + 1)) { const satz = vorne.map((i) => t[i].replace(/^_{2,}\s+/, '')); z = z.flatMap((x, i) => (i === k ? [] : vorne.includes(i) ? [dazu(x, `- ${satz[stelle.indexOf(vorne.indexOf(i) + 1)]}`)] : [x])).map((x) => (/reihenfolge|\border\b/i.test(x.s) && !/^reihenfolge\s*:/i.test(x.s) ? dazu(x, `Reihenfolge: ${blank(x.s).replace(/:$/, '')}`) : x)); }
       else if (paare.length > 1 && paare.every(Boolean) && zeile.length === paare.length && zeile.every((q) => paare.some((m) => m![1].toLowerCase() === q.a.toLowerCase()) && paare.some((m) => m![2].toLowerCase() === q.b.toLowerCase()))) z = z.flatMap((x, i) => { const q = zeile.find((y) => y.i === i); return i === k ? [] : q ? [dazu(x, `${q.a} = ${paare.find((m) => m![1].toLowerCase() === q.a.toLowerCase())![2]}`)] : [x]; });
-      else if (luecken > 0 && luecken === teile.length && !/\d/.test(text)) z = z.map((x, i) => (i === k ? dazu(x, `Lösung: ${teile.join('; ')}`) : x));
+      else if (luecken > 0 && luecken === teile.length && (!/\d/.test(text) || (luecken > 1 && teile.every((x, i) => new RegExp(`^\\(?${i + 1}(?:\\s?[.):=]\\s*|\\s+)\\S`).test(x))))) { const z1 = z.map((x, i) => (i === k ? dazu(x, `Lösung: ${teile.join('; ')}`) : x)); let v = k; while (v > 0 && !t[v - 1]) v--; z = t.slice(0, v).filter((x) => /_{3,}|\.{5,}|…{2,}/.test(x)).length === 1 && /_{3,}|\.{5,}|…{2,}/.test(t[v - 1]) ? z1.filter((_, i) => i < v || i >= k) : z1; }
     }
   }
 

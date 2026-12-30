@@ -497,15 +497,18 @@ export function zeigeAufgabe(aufgabe: Aufgabe, dialoge: Map<string, DialogSchrit
       const weiter = el('button', 'haupt', t().pruefen);
       weiter.type = 'button';
       fuss.replaceChildren(text, loesung, weiter);
-      for (const e of ['input', 'change']) p.el.addEventListener(e, () => { geaendert = true; });
-      p.el.addEventListener('click', (e) => { if ((e.target as Element).closest('button')) geaendert = true; });
+      // Solange noch nichts gewählt ist, bleibt der Knopf ruhig. Er geht trotzdem und sagt dann, was fehlt.
+      const reif = () => weiter.classList.toggle('wartet', !zuEnde && p.leere().length > 0);
+      for (const e of ['input', 'change']) p.el.addEventListener(e, () => { geaendert = true; reif(); });
+      p.el.addEventListener('click', (e) => { if ((e.target as Element).closest('button')) { geaendert = true; reif(); } });
+      reif();
 
       let seit = 0;
       const abschliessen = (nachricht: string) => {
         zuEnde = true; seit = performance.now();
         if (!uebung) { geloest = true; versuche = n; lage.beiLoesung?.(n, gezeigt); }
         melde(text, 'gut', nachricht, uebung ? '' : t().punkteErhalten(punkteFuer(a.punkte, n)));
-        weiter.textContent = t().weiter;
+        weiter.textContent = t().weiter; weiter.classList.remove('wartet');
         loesung.hidden = true;
         sperre();
         if (a.wissen) rechts.append(wissenKasten(a.wissen));

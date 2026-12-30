@@ -15,7 +15,7 @@ interface Feld { k: Wahlfeld | Farbfeld; name: T2; blick: Figurblick; dreh?: num
 const mitKopf = (f: Wahl) => f.frisur !== 'tuch', mitHaar = (f: Wahl) => !['tuch', 'glatze', 'stoppeln'].includes(f.frisur);
 
 const REITER: [Reiter, T2, Figurblick, Feld[]][] = [
-  ['figur', T('Figur', 'Body'), 'ganz', [
+  ['figur', T('Körper', 'Body'), 'ganz', [
     { k: 'haut', name: T('Hautfarbe', 'Skin colour'), blick: 'ganz' }, { k: 'groesse', name: T('Größe', 'Height'), blick: 'ganz' }, { k: 'gang', name: T('Gangart', 'Way of walking'), blick: 'ganz' }]],
   ['gesicht', T('Gesicht', 'Face'), 'kopf', [
     { k: 'gesicht', name: T('Gesichtsform', 'Face shape'), blick: 'kopf' }, { k: 'auge', name: T('Augenfarbe', 'Eye colour'), blick: 'kopf' }, { k: 'sprossen', name: T('Sommersprossen', 'Freckles'), blick: 'kopf' }, { k: 'brille', name: T('Brille', 'Glasses'), blick: 'kopf' }]],
@@ -64,9 +64,11 @@ export function figurwahl(f: Wahl, geaendert: () => void, zeig: (blick: Figurbli
     const name = l(x.name);
     if (Object.hasOwn(FARBEN, x.k)) {
       const jetzt = ist(x.k) ?? 0;
-      return reihe(name, 'farben', FARBEN[x.k as Farbfeld].map((v, i) => {
+      // Haut von hell nach dunkel. Die Nummern im Spielstand bleiben, nur die Anzeige ist sortiert.
+      const hell = (v: number) => 0.3 * (v >> 16) + 0.59 * ((v >> 8) & 255) + 0.11 * (v & 255), alle = FARBEN[x.k as Farbfeld].map((v, i) => ({ v, i })); if (x.k === 'haut') alle.sort((p, q) => hell(q.v) - hell(p.v));
+      return reihe(name, x.k === 'haut' ? 'farben zehn' : 'farben', alle.map(({ v, i }, nr) => {
         const b = el('button', jetzt === i ? 'farbe an' : 'farbe'); b.type = 'button'; b.dataset.id = `${x.k}:${i}`; b.style.background = `#${v.toString(16).padStart(6, '0')}`;
-        b.setAttribute('aria-label', `${name} ${i + 1}`); b.setAttribute('aria-pressed', String(jetzt === i)); b.onclick = () => setze(x.k, i, x); return b;
+        b.setAttribute('aria-label', `${name} ${nr + 1}`); b.setAttribute('aria-pressed', String(jetzt === i)); b.onclick = () => setze(x.k, i, x); return b;
       }));
     }
     const jetzt = ist(x.k) ?? (x.k === 'schnitt' ? eigenerSchnitt(f.koerper) : VORGABE[x.k as Wahlfeld]);

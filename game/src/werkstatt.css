@@ -168,7 +168,7 @@ div.ansehen > span { flex: 1 1 14rem; min-width: 0; }
 .seite main button.kopiert { background: var(--gut); color: #fff; box-shadow: none; }
 .nachricht-box { margin-top: .4rem; } .teilen .nachricht-los { margin-top: 1rem; }
 .qr-spalte { text-align: center; } .qr-spalte .reihe { justify-content: center; }
-canvas.qr { display: block; width: 100%; height: auto; image-rendering: pixelated; border-radius: var(--r1); }
+canvas.qr { display: block; width: 100%; height: auto; border-radius: var(--r1); }
 .fenster-hintergrund.qr-fenster { padding: 0; } .qr-fenster .fenster { width: 100%; height: 100%; max-height: none; border-radius: 0; } .qr-fenster .fenster-titel { font-size: clamp(1.6rem, 4vw, 3.2rem); }
 .qr-fenster .fenster-inhalt { flex: 1; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2rem 5vw; align-items: center; justify-content: center; } .qr-fenster canvas.qr { width: min(76vh, 50vw); }
 .beamer-schritte { margin: 0; padding-left: 1.4em; font: 600 clamp(1.3rem, 2.6vw, 2.3rem)/1.3 var(--titel); } .beamer-schritte li { padding: .5em 0 .5em .3em; } .beamer-schritte li::marker { color: var(--orange-dunkel); }
@@ -235,3 +235,12 @@ canvas.qr { display: block; width: 100%; height: auto; image-rendering: pixelate
 .uebrig { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem 1rem; padding: .7rem .8rem .7rem 1.2rem; border-radius: 14px; background: #e9eef4; }
 .uebrig[hidden] { display: none; }
 .uebrig p { margin: 0; flex: 1 1 16rem; min-width: 0; overflow-wrap: anywhere; } .uebrig .reihe { margin: 0; gap: .4rem; } .uebrig button { background: #fff; }
+
+/* ---------- Liste: „Ändern“ und „Vorschau“ stehen vorne, verschieben und entfernen treten zurück ---------- */
+.seite main .aufgabe button.nur-symbol { background: none; color: var(--leise); }
+.seite main .aufgabe button.nur-symbol:last-child { margin-left: .5rem; }
+@media (hover: hover) and (pointer: fine) {
+  .seite main .aufgabe button.nur-symbol:hover:not(:disabled) { background: var(--papier2); color: var(--tinte); }
+  .seite main .aufgabe button.nur-symbol:last-child:hover:not(:disabled) { color: var(--schlecht); }
+}
+.liste-ende { display: flex; justify-content: flex-end; margin-top: .8rem; } .liste-ende:empty { display: none; }

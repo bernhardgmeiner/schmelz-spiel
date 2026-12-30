@@ -311,3 +311,11 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - „had“, „be“ und „bad“ bestehen aus Buchstaben von a bis h. Im Schlüssel sind sie Wörter, solange das Blatt keine passenden Antworten a) bis h) hat.
 - „Lösung: 1 gets, 2 has“ unter einem Lückentext: Die Zahlen sind Nummern der Lücken. Sie standen früher in der Lösung, die Aufgabe war damit im Spiel unlösbar (dritte Abnahme, beide Prüfungen).
 - Tabellen aus Word: Ob die erste Zeile eine Überschrift ist, entscheidet `istKopfzeile` in `lesen.ts` (`SPALTENNAME`, `OBERBEGRIFF`). Kennt der Leser das Wort nicht, sagt ein Satz, dass die erste Zeile als Paar zählt.
+
+## Dritter Feinschliff der Oberfläche (nach 3.38.0)
+- Klassen an `html` oder `body` nie so nennen wie ein Bauteil. `.tasten` ist die Klaviertastatur im Minispiel; als Merkmal „bedient mit Tastatur“ an `html` machte sie die ganze Seite zum Raster, Klicks gingen daneben. Das Merkmal heißt `mit-tastatur`. Vorher mit `grep "\.name\b" src/*.css` nachsehen.
+- „Prüfen“ ist erst orange, wenn eine Antwort dasteht (`wartet` in `ansicht.ts`). Der Knopf bleibt trotzdem bedienbar und sagt, was fehlt.
+- Der Hinweis „E …“ rückt über den Kopf der eigenen Figur, wenn sie davorsteht (`anker` in `main.ts`).
+- Die Karte zeigt eine rote Raute am Reiter des Stockwerks, in dem das Ziel liegt, und „Weg zeigen“ über der Ortsliste.
+- Hautfarben sind nur in der Anzeige von hell nach dunkel sortiert. Gespeichert wird weiter die Nummer aus `FARBEN`.
+- „I saw / have seen him“: Wie lang die Auswahl ist, sagt der Schlüssel oder das Hilfsverb davor (`schreibweisen.ts`).

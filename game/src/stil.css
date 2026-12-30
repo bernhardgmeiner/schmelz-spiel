@@ -907,3 +907,40 @@ body:is(.im-gespraech, .an-der-kapsel) #meldungen { visibility: hidden; }
 @media (max-width: 760px) { .grosse-schrift #start button.haupt { padding-inline: .8rem; gap: .7rem; font-size: 1.12rem; } }
 .geladen #start-meldung:not(:empty) { margin-top: .8rem; padding: .7rem 1rem; background: #fff; color: var(--tinte); border-radius: var(--r2); }
 .touch .credits summary { min-height: 2.75rem; padding-block: 0; align-content: center; }
+
+/* ---------- Ziffern in der Oberfläche: dieselbe Schrift wie die Überschriften, damit die Null überall gleich aussieht ---------- */
+.menue-stand span, .zahlen, .fenster output, .bestliste b { font-family: var(--titel); }
+
+/* ---------- Karte: Ziel ---------- */
+.fenster .reiter button.mit-ziel::before, .karte-ziel::before { content: ""; flex: none; width: 10px; height: 10px; background: #e0483b; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(15, 32, 48, .25); transform: rotate(45deg); }
+.karte-ziel { position: relative; display: grid; gap: .1rem; padding: .7rem .85rem .8rem 2.3rem; margin-bottom: .35rem; background: var(--papier2); border-radius: var(--r2); }
+.karte-ziel::before { position: absolute; left: .95rem; top: 1rem; }
+.karte-ziel small, .karte-ziel > span { color: var(--leise); font-size: .93rem; } .karte-ziel button { margin-top: .5rem; justify-self: start; }
+.fenster button.ort-knopf:not(:disabled) { background: var(--blau-zart); }
+.fenster button.ort-knopf:disabled { box-shadow: none; padding-block: .3em; min-height: 2.4rem; }
+.fenster button.ort-knopf:disabled::before { opacity: .55; }
+
+/* ---------- Aufgabe: Der Knopf wird erst orange, wenn es etwas zu prüfen gibt ---------- */
+.fenster .fenster-fuss button.haupt.wartet { background: var(--papier2); color: var(--leise); box-shadow: none; }
+@media (hover: hover) and (pointer: fine) { .fenster .fenster-fuss button.haupt.wartet:hover:not(:disabled) { background: var(--papier3); } }
+.fenster .feld small { color: var(--leise); font-size: .93rem; }
+
+/* ---------- Figur: zehn Hautfarben in zwei vollen Reihen ---------- */
+.farben.zehn { display: grid; grid-template-columns: repeat(5, 2.75rem); gap: .45rem .7rem; }
+
+/* ---------- Leeres Kapselbuch: Papier mit den sieben Seitenzahlen ---------- */
+.leere-seiten i { background: #f6eedd; box-shadow: inset 0 0 0 1.5px #d9c9a6, 0 0 0 3px #fff; display: grid; place-items: center; font: 600 1rem var(--titel); color: #7a6540; font-style: normal; }
+.karte-ziel { grid-column: 1 / -1; } .karte-ziel button { hyphens: none; }
+.code-feld + .zahlen { margin-top: 1rem; }
+:root:not(.mit-tastatur) body:not(.kontrast) :is(#start, .menue) button.haupt:focus-visible { outline: none; }
+#start .haupt small { font: .92rem/1.25 var(--titel) !important; }
+.fenster .karte-ziel button { background: #fff; box-shadow: var(--schatten1); }
+.option { border-width: 1.5px; }
+/* Am breiten Schirm links und rechts neben der Figur statt auf ihren Schuhen */
+@media (min-width: 761px) and (min-height: 521px) { .figur-drehen { gap: 13rem; bottom: 4.5rem; pointer-events: none; } .figur-drehen button { pointer-events: auto; } }
+@media (max-width: 760px) and (min-height: 521px) {
+  /* Die Raute sitzt am Handy in der Ecke des Reiters, damit alle vier in einer Zeile bleiben */
+  .fenster .reiter button.mit-ziel { position: relative; } .fenster .reiter button.mit-ziel::before { position: absolute; right: 2px; top: 2px; width: 8px; height: 8px; }
+  /* Das Ziel steht neben den Knöpfen, nicht mitten im Bild */
+  html:not(.grosse-schrift) body:not(.grosse-schrift) #hud-ziel { top: calc(10px + var(--oben)); max-width: calc(100vw - 134px); }
+}

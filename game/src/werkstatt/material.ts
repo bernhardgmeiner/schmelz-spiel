@@ -387,8 +387,7 @@ function maleListe(box: HTMLElement, q: Quest, u: Umgebung, neu: () => void) {
   };
   zaehle();
   const h2 = el('h2', '', T(`Deine Aufgaben (${n})`, `Your tasks (${n})`)), k = zweifelhafte(q).length; h2.tabIndex = -1;
-  box.replaceChildren(el('div', 'vorschau-kopf', h2, el('div', 'reihe', knopf(T('Alle durchsehen', 'Review all'), 'klein', () => sieheDurch(q, u.merke, () => { neu(); box.querySelector<HTMLElement>('.vorschau-kopf button')?.focus({ preventScroll: true }); })),
-    fest ? el('span') : knopf(T('Alle entfernen', 'Remove all'), 'klein warn', () => frage(T('Alle Aufgaben entfernen?', 'Remove all tasks?'), T('Die Liste ist danach leer. Titel und Begrüßung bleiben.', 'The list will be empty. Title and greeting stay.'), T('Entfernen', 'Remove'), () => { q.zeilen = []; delete q.ansehen; geaendert(); box.querySelector<HTMLElement>('h2')?.focus(); })))), fehlt,
+  box.replaceChildren(el('div', 'vorschau-kopf', h2, el('div', 'reihe', knopf(T('Alle durchsehen', 'Review all'), 'klein', () => sieheDurch(q, u.merke, () => { neu(); box.querySelector<HTMLElement>('.vorschau-kopf button')?.focus({ preventScroll: true }); })))), fehlt,
     ...(k ? [el('p', 'warnkasten', T(`${k === 1 ? 'Eine Aufgabe wurde' : `${k} Aufgaben wurden`} vielleicht falsch gelesen. Prüf sie und drück „Passt so“ oder „Ändern“.`, `${k === 1 ? 'One task may' : `${k} tasks may`} have been read incorrectly. Check and press “Correct as it is” or “Edit”.`))] : []),
     ...(alteFassung(q) ? [el('p', 'warnkasten', `${alteFassungHinweis()} ${T('Den neuen Link gibt es in Schritt 3.', 'You get the new link in step 3.')}`)] : []),
     el('ol', 'aufgaben-karten', ...q.zeilen.map((z, i) => {
@@ -409,7 +408,8 @@ function maleListe(box: HTMLElement, q: Quest, u: Umgebung, neu: () => void) {
         el('div', 'reihe', fest ? null : knopf(T('Ändern', 'Edit'), 'klein', () => bearbeite(z, false, GRENZEN.bilder - bilder(q, z), (x) => { q.zeilen[i] = x; bestaetige(q, x.id); geaendert(i); })), zeig,
           ...(fest ? [] : [sym('hoch', T('nach oben', 'move up'), () => tausche(i - 1), i === 0), sym('runter', T('nach unten', 'move down'), () => tausche(i + 1), i === n - 1), sym('zu', T('entfernen', 'remove'), () => { const [weg_] = q.zeilen.splice(i, 1); geaendert(Math.min(i, q.zeilen.length - 1)); rueckgaengig(box, q, weg_, i, geaendert); })])));
       return karte;
-    })));
+    })),
+    fest || n < 2 ? '' : el('div', 'liste-ende', knopf(T('Alle entfernen', 'Remove all'), 'klein warn', () => frage(T('Alle Aufgaben entfernen?', 'Remove all tasks?'), T('Die Liste ist danach leer. Titel und Begrüßung bleiben.', 'The list will be empty. Title and greeting stay.'), T('Entfernen', 'Remove'), () => { q.zeilen = []; delete q.ansehen; geaendert(); box.querySelector<HTMLElement>('h2')?.focus(); }))));
 }
 /** Fehlende Lösung gleich in der Liste: anklicken oder eintippen. Die Karte bleibt stehen, damit der Fokus nicht springt. */
 function nachtragen(z: Zeile, wort: string, fertig: () => void): HTMLElement {

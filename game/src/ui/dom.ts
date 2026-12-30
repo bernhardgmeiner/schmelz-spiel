@@ -97,6 +97,9 @@ addEventListener('popstate', (e) => {
 });
 if (wachen) raeumeWachen(); // nach dem Neuladen mit offenem Fenster
 
+// Der Hauptknopf hat beim Öffnen schon den Fokus. Den Ring sieht nur, wer mit der Tastatur bedient.
+document.addEventListener('keydown', () => document.documentElement.classList.add('mit-tastatur'), true);
+document.addEventListener('pointerdown', () => document.documentElement.classList.remove('mit-tastatur'), true);
 document.addEventListener('keydown', (e) => {
   const f = stapel[stapel.length - 1];
   if (!f) return;

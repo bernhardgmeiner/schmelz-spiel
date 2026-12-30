@@ -94,9 +94,10 @@ export function zeigeKarte(sp: Spielsicht) {
   const inSicht = (b: Bereich) => (sicht === 'umgebung' ? b.stock === 0 : sicht === 'og1' ? b.stock === 1 : sicht === 'og2' ? b.stock === 2 : b.stock === 0 && b.flaeche[0] > -35 && b.flaeche[2] < 35 && b.flaeche[3] - b.flaeche[1] < 60);
   const zeichne = () => {
     quer = breit && sicht === 'eg';
+    const was = sp.geschichte.ziel(ort), wo: Sicht | '' = !was.ort ? '' : stockwerk(was.ort[1]) === 2 ? 'og2' : stockwerk(was.ort[1]) === 1 ? 'og1' : Math.abs(was.ort[0]) > 35 || was.ort[2] < 0 || was.ort[2] > 84 ? 'umgebung' : 'eg';
     reiter.replaceChildren(...(['eg', 'og1', 'og2', 'umgebung'] as Sicht[]).map((x) => {
       const b = knopf(x === 'eg' ? t().erdgeschoss : x === 'og1' ? t().stock1 : x === 'og2' ? t().stock2 : l({ de: 'Umgebung', en: 'Surroundings' }), x === sicht ? 'an' : '', () => { sicht = x; zeichne(); (reiter.querySelector('.an') as HTMLElement).focus(); });
-      b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(x === sicht));
+      b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(x === sicht)); if (x === wo) { b.classList.add('mit-ziel'); b.title = l({ de: 'Hier ist dein Ziel', en: 'Your goal is here' }); b.append(el('span', 'nur-ton', b.title)); }
       return b;
     }));
     const [x0, z0, bw, bh] = RAHMEN[sicht];
@@ -188,7 +189,9 @@ export function zeigeKarte(sp: Spielsicht) {
       svg.append(s('path', { d: `M0 ${-e * 2.4}L${e * 1.7} ${e * 1.8}L0 ${e * 0.9}L${-e * 1.7} ${e * 1.8}Z`, fill: '#17324a', stroke: '#fdf8ee', 'stroke-width': e * 0.45, transform: `translate(${kx(ort.x, ort.z)} ${ky(ort.x, ort.z)}) rotate(${grad})`, 'pointer-events': 'none' }));
     }
     svg.append(s('text', { x: vx + vb - e * 2, y: vy + e * 4.5, class: 'plan-text', 'font-size': schrift, 'text-anchor': 'end' }, l(quer ? { de: '← Norden', en: '← North' } : px < 420 ? { de: '↑ N', en: '↑ N' } : { de: '↑ Norden', en: '↑ North' })));
-    liste.replaceChildren(el('p', 'hilfe', t().karteHilfe), ...BEREICHE.filter((b) => (sicht === 'umgebung' ? !inSichtEg(b) && b.stock === 0 : inSicht(b))).map((b) => {
+    // Wohin es geht, steht über den Orten, auch wenn das Ziel in einem anderen Stock liegt
+    const zumZiel = was.ort && !imRundgang() ? el('div', 'karte-ziel', el('small', '', l({ de: 'Dein Ziel', en: 'Your goal' })), el('strong', '', was.text), el('span', '', was.unter), stand.einst.hilfe === 'aus' ? null : knopf(l({ de: 'Weg zeigen', en: 'Show the way' }), 'betont', () => { w.schliessen(); sp.zeigeWeg(); }, 'karte')) : null;
+    liste.replaceChildren(...(zumZiel ? [zumZiel] : []), el('p', 'hilfe', t().karteHilfe), ...BEREICHE.filter((b) => (sicht === 'umgebung' ? !inSichtEg(b) && b.stock === 0 : inSicht(b))).map((b) => {
       const k = knopf(l(b.name).replace('innenzimmer', 'innen\u00adzimmer'), 'ort-knopf', () => reise(b));
       k.style.setProperty('--farbe', b.farbe); k.disabled = !war(b);
       if (!war(b)) { k.title = t().nochNichtDort; k.append(symbol('schloss')); }
@@ -219,7 +222,7 @@ export function zeigeJournal(sp: Spielsicht, start: Buchseite = sp.geschichte.ak
     seite.replaceChildren();
     if (x === 'buch') {
       seite.append(kapselbuch(sp.geschichte));
-      if (!stand.gesprochen.includes('brandl')) seite.append(el('div', 'buch-leer', el('div', 'leere-seiten', ...Array.from({ length: 7 }, () => el('i'))), el('p', '', t().buchFehlt), stand.einst.hilfe === 'aus' ? null : knopf(l({ de: 'Weg zu Frau Brandl zeigen', en: 'Show me the way' }), 'betont', () => { w.schliessen(); sp.zeigeWeg(); }, 'karte')));
+      if (!stand.gesprochen.includes('brandl')) seite.append(el('div', 'buch-leer', el('div', 'leere-seiten', ...['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'].map((n) => el('i', '', n))), el('p', '', t().buchFehlt), stand.einst.hilfe === 'aus' ? null : knopf(l({ de: 'Weg zu Frau Brandl zeigen', en: 'Show me the way' }), 'haupt', () => { w.schliessen(); sp.zeigeWeg(); }, 'karte')));
     }
     if (x === 'lexikon') {
       seite.append(el('p', 'hilfe', t().tafelnStand(stand.tafeln.length, TAFELN.length)));
@@ -445,8 +448,8 @@ export function zeigeHilfe(sp: Spielsicht) {
     ? [['W A S D', 'Bewegen (oder Pfeiltasten)'], ['Umschalt', 'Laufen'], ['C', 'Langsam gehen'], ['Q R', 'Umsehen ohne Maus (Bild auf, Bild ab: neigen)'], ['Leertaste', 'Springen, vor Hindernissen klettern'], ['X', 'Ducken, im Laufen rutschen'], ['V', 'Rolle'], ['G', 'Alle Bewegungen und Gesten'], ['1 bis 7', 'Winken, Klatschen, Tanzen …'], ['F', 'Ball aufheben, werfen, schießen'], ['B', 'Ball holen oder weglegen'], ['Maus ziehen', 'Umsehen'], ['Mausrad', 'Abstand'], ['E', 'Untersuchen, ansprechen, lesen'], ['H', 'Weg zeigen'], ['M', 'Karte'], ['J', 'Kapselbuch'], ['Esc', 'Menü']]
     : [['W A S D', 'Move (or arrow keys)'], ['Shift', 'Run'], ['C', 'Walk slowly'], ['Q R', 'Look around without a mouse (Page Up, Page Down: tilt)'], ['Space', 'Jump, climb obstacles'], ['X', 'Crouch, slide while running'], ['V', 'Roll'], ['G', 'All moves and gestures'], ['1 to 7', 'Wave, clap, dance …'], ['F', 'Pick up, throw, kick the ball'], ['B', 'Get or put away the ball'], ['Drag mouse', 'Look around'], ['Wheel', 'Distance'], ['E', 'Examine, talk, read'], ['H', 'Show the way'], ['M', 'Map'], ['J', 'Capsule book'], ['Esc', 'Menu']];
   const touch: [string, string][] = sprache() === 'de'
-    ? [['Joystick', 'Gehen, über den Rand hinaus laufen'], ['Sonst am Bildschirm ziehen', 'Umsehen'], ['Knopf gegenüber vom Joystick', 'Untersuchen, ansprechen, lesen'], ['Pfeil nach oben', 'Springen, vor Hindernissen klettern'], ['Pfeil nach unten', 'Ducken, im Laufen rutschen'], ['Figur', 'Alle Bewegungen und Gesten'], ['Ball', 'Aufheben, werfen, schießen'], ['Tipp aufs Ziel', 'Weg zeigen']]
-    : [['Joystick', 'Walk, pull past the edge to run'], ['Drag anywhere else', 'Look around'], ['Button opposite the joystick', 'Examine, talk, read'], ['Up arrow', 'Jump, climb obstacles'], ['Down arrow', 'Crouch, slide while running'], ['Figure', 'All moves and gestures'], ['Ball', 'Pick up, throw, kick'], ['Tap the goal', 'Show the way']];
+    ? [['Joystick', 'Gehen, über den Rand hinaus laufen'], ['Sonst am Bildschirm ziehen', 'Umsehen'], ['Knopf gegenüber vom Joystick', 'Untersuchen, ansprechen, lesen'], ['Pfeil nach oben', 'Springen, vor Hindernissen klettern'], ['Pfeil nach unten', 'Ducken, im Laufen rutschen'], ['Gesten', 'Alle Bewegungen, Winken, Tanzen'], ['Ball', 'Aufheben, werfen, schießen'], ['Tipp aufs Ziel', 'Weg zeigen']]
+    : [['Joystick', 'Walk, pull past the edge to run'], ['Drag anywhere else', 'Look around'], ['Button opposite the joystick', 'Examine, talk, read'], ['Up arrow', 'Jump, climb obstacles'], ['Down arrow', 'Crouch, slide while running'], ['Moves', 'All moves, waving, dancing'], ['Ball', 'Pick up, throw, kick'], ['Tap the goal', 'Show the way']];
   w.inhalt.append(
     el('dl', 'tasten-liste', ...(sp.touch() ? touch : pc).flatMap(([a, b]) => [el('dt', '', ...(sp.touch() ? [a] : tasten(a))), el('dd', '', b)])),
     el('h3', '', l({ de: 'So funktioniert es', en: 'How it works' })),
@@ -475,13 +478,16 @@ export function zeigeCode(sp: Spielsicht) {
   };
   feld.oninput = neu;
   neu();
-  const kopieren = knopf(t().kopieren, 'haupt', async () => {
+  const nochNichts = !f.anzahlGeloest && !sp.aufgaben.some((a) => f.fehlversuche(a.id));
+  const kopieren = knopf(t().kopieren, nochNichts ? '' : 'haupt', async () => {
     try { await navigator.clipboard.writeText(code.textContent ?? ''); kopieren.lastElementChild!.textContent = t().kopiert; }
     catch { const r = document.createRange(); r.selectNodeContents(code); getSelection()?.removeAllRanges(); getSelection()?.addRange(r); }
   });
   w.inhalt.append(
+    ...(nochNichts ? [el('p', 'warnkasten', l({ de: 'Du hast noch keine Station gelöst. Komm mit dem Code wieder, wenn du fertig bist.', en: 'You have not solved a station yet. Come back for the code when you are done.' }))] : []),
+    el('p', '', t().abschlussText), el('label', 'feld', el('span', '', t().kuerzel), feld, el('small', '', l({ de: 'Damit deine Lehrkraft weiß, von wem der Code ist. Du kannst es auch leer lassen.', en: 'So your teacher knows whose code it is. You can also leave it empty.' }))), code,
     el('div', 'zahlen', ...(sp.geschichte.eigenes ? [] : [zahl(paketName(sp.paket), t().paket), ...(sp.stufen ? [zahl(stand.stufe === 'unter' ? t().unterstufe : t().oberstufe, t().stufe)] : [])]), zahl(`${f.anzahlGeloest}/${sp.aufgaben.length}`, t().stationen), zahl(f.punkte, t().punkte)),
-    ...(sp.geschichte.eigenes ? [el('p', 'quest-name', paketName(sp.paket))] : []), el('p', '', t().abschlussText), el('label', 'feld', el('span', '', t().kuerzel), feld), code);
+    ...(sp.geschichte.eigenes ? [el('p', 'quest-name', paketName(sp.paket))] : []));
   w.fuss.append(kopieren);
 }
 

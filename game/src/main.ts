@@ -600,7 +600,7 @@ function zielAnzeige(dt: number, pos: THREE.Vector3) {
   // Vor dem Lift ist „Lift · 76 m“ verwirrend: Die Zahl meint den ganzen Weg
   const stelle = art && d < 14 ? (art === 'lift' ? l({ de: 'Lift', en: 'Lift' }) : l({ de: 'Treppe', en: 'Stairs' })) : '', wegText = stelle && d < 4 ? stelle : `${stelle ? `${stelle} · ` : ''}${Math.round(weg)} m`;
   if (w.lastElementChild!.textContent !== wegText) w.lastElementChild!.textContent = wegText;
-  w.classList.toggle('nah', amZiel && d < 3);
+  w.classList.toggle('nah', (amZiel && d < 3) || (!!stelle && d < 4 && nahe?.id === 'lift'));
   w.classList.toggle('rand', rand);
 }
 
@@ -762,7 +762,8 @@ let inspekt: Station | null = null;
 let iLage: [number, number] | null = null;
 // Kleine Punkte an allem, was man ansprechen kann; der Aktionsknopf sitzt am Ding selbst
 const punktEl: HTMLElement[] = [];
-const vAnker = new THREE.Vector3();
+const vAnker = new THREE.Vector3(), vKopf = new THREE.Vector3();
+let vorDemDing = false;
 function anker(an: boolean, pos: THREE.Vector3) {
   const k = $('aktion');
   let n = 0, amDing = false;
@@ -775,7 +776,14 @@ function anker(an: boolean, pos: THREE.Vector3) {
     vAnker.applyMatrix4(kamera.projectionMatrix);
     if (Math.abs(vAnker.x) > 1 || Math.abs(vAnker.y) > 1) return;
     const x = halb(((vAnker.x + 1) / 2) * schirm.b), y = halb(((1 - vAnker.y) / 2) * schirm.h);
-    if (nahe?.id === id && !eingabe.touch) { amDing = true; klasse(k, 'welt', true); stil(k, 'left', x + 'px'); stil(k, 'top', y + 'px'); return; }
+    if (nahe?.id === id && !eingabe.touch) {
+      // Steht die eigene Figur davor, rückt der Knopf über ihren Kopf. Er springt nicht hin und her, weil er erst bei deutlichem Abstand wieder ans Ding geht.
+      amDing = true; vKopf.set(pos.x, pos.y + 1.95, pos.z).applyMatrix4(kamera.matrixWorldInverse).applyMatrix4(kamera.projectionMatrix);
+      const kx = ((vKopf.x + 1) / 2) * schirm.b, ky = ((1 - vKopf.y) / 2) * schirm.h, breit = schirm.h * 0.12 + k.offsetWidth / 2;
+      vorDemDing = Math.abs(x - kx) < breit * (vorDemDing ? 1.15 : 1) && y > ky - 30;
+      klasse(k, 'welt', true); stil(k, 'left', x + 'px'); stil(k, 'top', (vorDemDing ? Math.max(90, halb(ky - 34)) : y) + 'px'); return;
+    }
+    if (nahe?.id === id && eingabe.touch) return; // unten steht schon der große Knopf
     let e = punktEl[n];
     if (!e) { e = el('i', 'ankerpunkt'); $('hud').append(e); punktEl.push(e); }
     n++;
@@ -986,8 +994,9 @@ function freieKamera(dt: number, zeit: number) {
     schnell = 4;
   } else if (!gestartet) {
     const w = stand.einst.ruhig ? 0 : Math.sin(zeit * 0.06) * 0.35;
-    kZiel.set(4 + Math.sin(w) * 9, 2.6 + Math.cos(w) * 0.6, -19.5);
-    kBlick.set(innerWidth > 900 ? -5 : 0, innerWidth > 900 ? 3.6 : innerWidth < innerHeight ? -6.5 : 1.5, 2);
+    // Hochformat: Eingang und Leute stehen im freien Streifen über dem Titel, die Kamera wandert dort nur wenig
+    if (innerWidth < innerHeight) { kZiel.set(3.5 + Math.sin(w) * 2.5, 2.6, -22); kBlick.set(1, -9.8, 2); }
+    else { kZiel.set(4 + Math.sin(w) * 9, 2.6 + Math.cos(w) * 0.6, -19.5); kBlick.set(innerWidth > 900 ? -5 : 0, innerWidth > 900 ? 3.6 : 1.5, 2); }
     schnell = 1.2;
   } else return;
   const sprung = ersterBlick || kamera.position.distanceTo(kZiel) > 30; ersterBlick = false;

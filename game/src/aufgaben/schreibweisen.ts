@@ -78,6 +78,32 @@ export function schreibweisen<T extends Zeilen1>(alt: T[], istSchluessel: RegExp
   { const t = s(), T1 = /^((?:(?:exercise|task|activity|aufgabe|(?:ü|ue)bung|ex\.?|nr\.?)\s*\d{1,2}\s?[:.)]?\s+)?)(?!\d|(?:exercise|task|activity|aufgabe|(?:ü|ue)bung|ex\.?|nr\.?)\s*\d|teil\b|part\b|(?:kreuze|entscheide|decide|tick|circle|write|schreib)\b)[^?_:]{1,60}?(?:\s[–—-]\s|:\s)((?:true|right|richtig|wahr)\s*(?:or|oder|\/)\s*(?:false|wrong|falsch))\s*\??$/i;
     z = z.map((x, i) => { const m = x.s.length < 120 ? T1.exec(t[i]) : null; if (!m) return x; let j = i + 1; while (j < t.length && !t[j]) j++; return /^\(?(?:1|a)\s?[.)]\s+\S/i.test(t[j] ?? '') ? dazu(x, `${m[1]}${m[2][0].toUpperCase()}${m[2].slice(1)}?`) : x; }); }
 
+  // „I saw / have seen him.“ mit „Key: 1 saw“: Wie lang die zweite Möglichkeit ist, sagt der Schlüssel oder das Hilfsverb
+  { const t = s(), k = t.findIndex((x) => istSchluessel.test(x)), da = t.flatMap((x, i) => (i < k && /^\(?\d{1,2}\s?[.)]\s+\S/.test(x) ? [i] : []));
+    if (k > 0 && da.length > 1 && da.every((i, j) => parseInt(t[i].replace('(', ''), 10) === j + 1) && !t.some((x) => /_{3,}/.test(x))) {
+      const wert = new Map<number, string>(), roh = t.slice(k).join(' ').replace(/^[^:]*:\s*/, ''); if (roh.length < 1000) for (const m of roh.matchAll(/(?:^|[\s,;])\(?(\d{1,2})\s?[.):]?\s+([^\d;]+?)[,;\s]*(?=$|\s\(?\d{1,2}\s?[.):]?\s)/g)) wert.set(+m[1], m[2].replace(/[.\s]+$/, ''));
+      const HILF = /^(?:has|have|had|is|are|was|were|am|do|does|did|will|would|be|been|to|isn't|aren't|wasn't|weren't|don't|doesn't|didn't|hasn't|haven't|hadn't|won't|'ve|'s|'re|used|going)$/i, gleich = (x: string[], y: string[]) => x.join(' ').toLowerCase().replace(/[’`]/g, "'") === y.join(' ').toLowerCase().replace(/[’`]/g, "'");
+      const wahl = new Map<number, [string, string[]]>();
+      da.forEach((i, j) => {
+        const m = /^(\(?\d{1,2}\s?[.)]\s+)([^/]+?)\s+\/\s+([^/]+)$/.exec(t[i]), w = wert.get(j + 1)?.split(/\s+/); if (!m || !w || /[()]/.test(m[2] + m[3])) return;
+        const l = m[2].split(/\s+/), r1 = m[3].split(/\s+/), blankes = (x: string[]) => x.map((y, q) => (q === x.length - 1 ? y.replace(/[.,!?]+$/, '') : y)), links = gleich(l.slice(-w.length), w), rechts = gleich(blankes(r1.slice(0, w.length)), w); if (links === rechts) return;
+        // Vollverb hinter dem Hilfsverb: „have seen“, „was sleeping“, „don't go“. „is good / well“ und „is a / the“ gehören nicht dazu
+        const PART = /(?:ed|en|ing|gone|done|been|had|made|met|got|won|lost|found|bought|brought|thought|taught|caught|left|kept|slept|felt|read|put|cut|run|come|sung|swum|begun|drunk|sent|spent|built|heard|said|told|sold|paid|known|grown|flown|thrown|shown|drawn|worn|torn|born|stood|understood)$/i;
+        const paar = (h = '', v = '') => HILF.test(h) && !/^be$/i.test(h) && (/^(?:to|will|would|do|does|did|don't|doesn't|didn't|won't)$/i.test(h) || PART.test(v)), SEIN = /^(?:is|are|was|were|am|isn't|aren't|wasn't|weren't)$/i;
+        const andere = links ? r1 : l, h = links ? r1[0] : l[l.length - 2], v = blankes(links ? r1.slice(1, 2) : l.slice(-1))[0]; let n = w.length > 1 && HILF.test(w[0]) ? 1 : w.length;
+        const muss = links ? /^(?:(?:don't|doesn't|didn't)\s+)?(?:have|has|had|need|needs|used|ought|(?:is|are|am) going)\s+to\b/i.exec(r1.join(' ')) : /(?:(?:don't|doesn't|didn't)\s+)?(?:have|has|had|need|needs|used|ought)\s+to$/i.exec(l.join(' ')), mussVerb = links ? null : /(?:used|have|has|had|need|needs|ought|going)\s+to\s+\S+$/i.exec(l.join(' '));
+        if (muss) n = muss[0].split(/\s+/).length; else if (mussVerb && w.length === 1) n = 3;
+        else if (paar(h, v)) { if (w.length === 1 && (HILF.test(w[0]) || (SEIN.test(h ?? '') && /(?:ed|ing)$/i.test(w[0])))) return; n = Math.max(2, w.length); }
+        if (n < 2 && w.length < 2) return; // ein Wort gegen ein Wort liest schon der normale Weg
+        if (n >= andere.length && links) n = andere.length; if (n > andere.length) return;
+        const o = links ? [w.join(' '), blankes(r1.slice(0, n)).join(' ')] : [l.slice(-n).join(' '), w.join(' ')];
+        const vor = links ? l.slice(0, -w.length) : l.slice(0, -n), nach = links ? r1.slice(n) : r1.slice(w.length), punkt = (links ? r1[n - 1] : r1[w.length - 1])?.match(/[.,!?]+$/)?.[0] ?? '';
+        wahl.set(i, [`${m[1]}${[...vor, `___${punkt}`, ...nach].join(' ')}`, o]);
+      });
+      if (wahl.size) z = z.flatMap((x, i) => { const q = wahl.get(i); return q ? [dazu(x, q[0]), ...q[1].map((o, j) => dazu(x, `${'ab'[j]}) ${o}`))] : [x]; });
+    }
+  }
+
   // „I. Fill in …“, „II. True or false?“ mit „I. 1. works 2. …“ im Schlüssel: römische Nummern sind Übungen
   { const t = s(), ROEM = /^(I|II|III|IV|V|VI|VII|VIII)\s?[.):]\s*(\S.*)$/, folge = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'], k = t.findIndex((x) => istSchluessel.test(x)), da = t.flatMap((x, i) => (ROEM.test(x) ? [i] : [])), oben = da.filter((i) => k < 0 || i < k), unten = da.filter((i) => k >= 0 && i > k);
     if (oben.length > 1 && oben.every((i, j) => ROEM.exec(t[i])![1] === folge[j]) && unten.every((i) => folge.indexOf(ROEM.exec(t[i])![1]) < oben.length)) z = z.map((x, i) => { const m = da.includes(i) ? ROEM.exec(t[i])! : null; return m ? dazu(x, `Exercise ${folge.indexOf(m[1]) + 1}: ${m[2]}`) : x; }); }
@@ -103,7 +129,7 @@ export function schreibweisen<T extends Zeilen1>(alt: T[], istSchluessel: RegExp
   if (k >= 0) {
     const kopf = istSchluessel.exec(t[k])![1], gleich = [...kopf.matchAll(/(?:^|[;,\s])(\d{1,2})\s?=\s*(?=\S)/g)];
     if (gleich.length > 1 && gleich[0].index === 0 && gleich.every((m, i) => +m[1] === i + 1)) z = z.map((x, i) => (i === k ? dazu(x, `Key: ${kopf.replace(/(^|[;,\s])(\d{1,2})\s?=\s*(?=\S)/g, '$1$2. ')}`) : x));
-    if (/^(?:\(?\d{1,2}\s?(?:[-–—:=→]|->)\s?\(?[A-M]\)?[\s,;]*){2,}$/i.test(kopf)) z = z.map((x, i) => (i === k ? dazu(x, `Key: ${[...kopf.matchAll(/(\d{1,2})[^A-Ma-m\d]*([A-Ma-m])/g)].map((m) => `${m[1]}${m[2]}`).join(', ')}`) : x)); // „1 – c, 2 – a“
+    if (/^(?:\(?\d{1,2}\s?(?:[-–—:=→]|->)\s?\(?[A-M]\)?[\s,;/|]*){2,}$/i.test(kopf)) z = z.map((x, i) => (i === k ? dazu(x, `Key: ${[...kopf.matchAll(/(\d{1,2})[^A-Ma-m\d]*([A-Ma-m])/g)].map((m) => `${m[1]}${m[2]}`).join(', ')}`) : x)); // „1 – c, 2 – a“
     if (/^(?:\(?\d{1,2}\s?[.):]?\s?\(?[A-H]\)?\s*[/|]\s*)+\(?\d{1,2}\s?[.):]?\s?\(?[A-H]\)?$/i.test(kopf)) z = z.map((x, i) => (i === k ? dazu(x, `Key: ${kopf.replace(/\s*[/|]\s*/g, ', ')}`) : x)); // „1 B / 2 C“
     const namen = t.slice(0, k).flatMap((x) => { const m = /^(?:exercise|ex\.?|(?:ü|ue)bung|aufgabe|task)\s*(\d{1,2})\b/i.exec(x); return m ? [m[1]] : []; });
     const zeilen = z.slice(k + 1).filter((x) => x.s).map((x) => /^(\d{1,2})\s?[:.)]\s*(\(?1(?:\s?[.):]|[a-h]\b|\s)\s*\S.*|\(?1[a-h]\b.*)$/.exec(blank(x.s)));

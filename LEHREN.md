@@ -340,7 +340,7 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Steht im Schlüssel eine Einheit („3798 m“), ist der Strich hinter der Frage nur Platz zum Schreiben: Es wird eine Zahlaufgabe. In Lücken mitten im Satz gelten „Meter“ und „m“ als gleich (`einheitVon` in `antwort.ts`); fehlt die Einheit, sagt das Spiel es und zählt keinen Versuch.
 - „Exercise 4: Choose the opposite.“ über Lücken gehört zu jeder Aufgabe darunter (`MIT_LUECKEN` in `arbeitsblatt.ts`). „hot ___“ allein ist nicht lösbar.
 
-## Neuer Name und Probestück „Der offene Abend“
+## Neuer Name und Probestück „Der offene Abend“ (3.41.0)
 - Das Spiel heißt „Gangaufsicht“. Der Name steht nur in `src/name.ts` und in den drei HTML-Dateien. Webadresse, Quest-Links, „SCHMELZ-“ im Abschlusscode, die Speicherschlüssel `schmelz:*` und das Lösungswort der Zeitkapsel bleiben, sonst gehen verteilte Links, Codes und Spielstände verloren.
 - Bei jeder Namensänderung die Kopfzeile der Werkstatt bei 320 und 360 Pixeln ansehen, der Startbildschirm teilt sich die Größe über `--wort` selbst ein.
 - `?paket=abend` startet das Probestück (`kern/stueck.ts`, `spiel/abend.ts`) mit eigenem Spielstand. Alles Dunkle hängt am Schalter `ABEND`: Shader und Lampen des normalen Spiels bleiben unberührt.

@@ -16,12 +16,15 @@ import { liesSpielCode, spielCode, uebernimmStand } from './mitnehmen';
 import { beiSprachwechsel, l, setzeSprache, sprache, t } from './i18n';
 import { imRundgang, neuesAbenteuer, rundgang, setzeSpeicherFehler, speichere, speicherGeht, stand, standFuerQuest, uebernimmTab } from './kern/stand';
 import { klang, setzeInnen, setzeRaum, tonStart } from './kern/ton';
+import { ABEND } from './kern/stueck';
+import { Abend, ABEND_AUFGABEN, ABEND_START, ABEND_TEXTE } from './spiel/abend';
 import { Nachlass } from './spiel/nachlass';
 import { auftragHier, auftragStand, auftragTat } from './spiel/auftraege';
 import { Kleinigkeiten } from './spiel/kleinigkeiten';
 import { Koennen } from './spiel/koennen';
 import { Geschichte, SEITEN, type Kapselsicht } from './spiel/geschichte';
 import type { Ding } from './spiel/kapsel';
+import { NAME } from './name';
 import { paketName } from './paketname';
 import { questFertig, questStart, questLaden, type GeladeneQuest } from './spiel/quest';
 import { Minispiele, SPIELNAMEN } from './spiel/minispiele';
@@ -50,7 +53,9 @@ import { abbruchErkennen, setzeLader } from './kern/speicher';
 import { programmeFertig, schattenFilter } from './welt/stoffe';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-let paket = (new URLSearchParams(location.search).get('paket') || 'abenteuer').trim().toLowerCase();
+/** Wo ein neues Spiel beginnt */
+const ANFANG: { ort: P3; blick: number } = ABEND ? ABEND_START : { ort: BEREICHE[0].reise, blick: BEREICHE[0].blick };
+let paket = ABEND ? 'abend' : (new URLSearchParams(location.search).get('paket') || 'abenteuer').trim().toLowerCase();
 
 // ---------- Grafik ----------
 const TOUCH = matchMedia('(pointer: coarse)').matches;
@@ -205,12 +210,12 @@ async function laden() {
     }),
     (async () => {
       const e = await ladeEinstellungen();
-      const [a, d] = await Promise.all([paket === PROBE ? probe() : ladeAufgaben(e.aufgabenQuelle), ladeDialoge(e.dialogQuelle)]);
+      const [a, d] = await Promise.all([ABEND ? { aufgaben: ABEND_AUFGABEN, warnungen: [] } : paket === PROBE ? probe() : ladeAufgaben(e.aufgabenQuelle), ladeDialoge(e.dialogQuelle)]);
       return { ...a, dialoge: d };
     })().catch((err) => { console.error(err); return null; }),
   ]);
   await questDa;
-  if (quest) standFuerQuest(quest.paket);
+  if (quest) standFuerQuest(quest.paket); else if (ABEND) standFuerQuest('abend');
   uebernimmTab();
   welt = w;
   // Programme der Welt schon jetzt anmelden: Die Grafikkarte übersetzt sie, während Figuren und Stationen entstehen
@@ -251,11 +256,11 @@ async function laden() {
   punkte = bauePunkte();
   funde = new Funde(szene, () => stand.fund);
   kapsel = new Kapsel(szene); nachlass = new Nachlass(szene);
-  spieler = new Spieler(szene, physik, kamera, BEREICHE[0].reise, BEREICHE[0].blick);
+  spieler = new Spieler(szene, physik, kamera, ANFANG.ort, ANFANG.blick);
   winterspur = new Winterspur(); szene.add(winterspur.gruppe); const fussOrt = new THREE.Vector3();
   spieler.beiTritt = (u, tempo) => { if (u !== 'gras' || !winterspur!.an) return; const f = spieler.figur, a = aufsetzer(f, fussOrt); if (a && aufWiese(fussOrt.x, fussOrt.z)) winterspur!.tritt(fussOrt.x, f.gruppe.position.y, fussOrt.z, f.gruppe.rotation.y, a.links, Math.min(1, tempo / 6)); };
   spieler.sichtfeld = kamera.fov;
-  geschichte = new Geschichte(mitGeschichte && stationen.length > 0, () => stationen, fortschritt.istGeloest, () => { buehne(); hud(); }, regie, quest?.quest ?? null);
+  geschichte = ABEND ? new Abend({ szene, stationen: () => stationen, fortschritt, bewohner, nachher: () => hud(), regie, lichtNeu: () => welt!.lichtNeu(), vonVorn: () => sicht.neustart(), stelle: (o, zu, dann) => { warten = true; eingabeRegeln(); regie.blende(() => { spieler.versetze([o[0], spieler.position.y + 0.05, o[1]], Math.atan2(zu[0] - o[0], zu[1] - o[1]) + Math.PI); warten = false; eingabeRegeln(); dann(); }); } }) : new Geschichte(mitGeschichte && stationen.length > 0, () => stationen, fortschritt.istGeloest, () => { buehne(); hud(); }, regie, quest?.quest ?? null);
   mini = new Minispiele({ szene, kamera, spieler, eingabe, gruppe: (v) => { if (welt) welt.leben.takt.vorgabe = v; }, nachher: () => { const neu = neueAbzeichen(); geschichte.pruefeSeiten(); hud(); return neu; } });
   foto = new Fotomodus(renderer, szene, kamera, spieler, eingabe, () => { document.body.classList.remove('foto-an'); eingabeRegeln(); });
   buehne(true);
@@ -313,7 +318,7 @@ const sicht: Spielsicht = {
     if (k === 'schrift' || k === 'ruhig' || k === 'kontrast' || k === 'stick') lesbarkeit();
   },
   // Die Übungspakete teilen sich den Stand mit dem Abenteuer: Dort fallen nur die Aufgaben des Pakets weg
-  neustart: () => { if (quest || paket === 'abenteuer') neuesAbenteuer(); fortschritt.zuruecksetzen(); history.replaceState(history.state, '', mitStand(location.href, '')); location.reload(); },
+  neustart: () => { if (quest || ABEND || paket === 'abenteuer') neuesAbenteuer(); fortschritt.zuruecksetzen(); history.replaceState(history.state, '', mitStand(location.href, '')); location.reload(); },
   uebernimm: (m) => {
     uebernimmStand(m, fortschritt);
     // Hinter dem #: Dieser Teil der Adresse geht nicht an den Server
@@ -376,15 +381,16 @@ setzeSpeicherFehler((art) => {
 /** Ein Quest-Titel ist oft ein halber Satz: je länger, desto kleiner die Schrift */
 function startTexte() {
   const abenteuer = paket === 'abenteuer';
-  document.title = abenteuer ? `Schmelz: ${t().untertitel}` : 'Schmelz';
+  document.title = abenteuer ? `${NAME}: ${t().untertitel}` : NAME;
   $('sprung').setAttribute('aria-label', l({ de: 'Springen', en: 'Jump' }));
   $('welt').setAttribute('aria-label', l({ de: 'Spielwelt', en: 'Game world' }));
-  document.querySelector('.start-marke')!.textContent = l({ de: '3D-Lernspiel · GRG 15 Auf der Schmelz, Wien', en: '3D learning game · GRG 15 Auf der Schmelz, Vienna' });
-  $('start-titel').textContent = 'Schmelz';
+  document.querySelector('.start-marke')!.textContent = l({ de: '3D-Lernspiel · GRG 15 Auf der Schmelz, Wien', en: '“Corridor duty” · 3D learning game · GRG 15, Vienna' });
+  $('start-titel').textContent = NAME; $('start-titel').style.setProperty('--wort', String(NAME.length));
   $('start-unter').textContent = abenteuer ? t().untertitel : t().untertitelFrei;
   $('start-vorspann').textContent = abenteuer ? t().vorspann : `${t().paket}: ${paketName(paket)}. ${t().vorspannFrei}`;
   $('start-quellen').querySelector('summary')!.textContent = t().startQuellen;
   $('start-quellen').querySelector('details p')!.textContent = `${t().erfunden} © OpenStreetMap, Stadt Wien, basemap.at`;
+  if (ABEND) { const x = ABEND_TEXTE; document.title = `${l(x.titel)} · ${NAME}`; document.querySelector('.start-marke')!.textContent = `${NAME} · ${l(x.marke)}`; $('start-titel').textContent = l(x.titel); $('start-titel').style.setProperty('--wort', '7'); $('start-unter').textContent = l(x.unter); $('start-vorspann').textContent = l(x.vorspann); }
   $('lade-text').textContent = t().laden;
   $('start-credits').textContent = l({
     de: 'Karten: © OpenStreetMap-Mitwirkende (ODbL), Stadt Wien, data.wien.gv.at, basemap.at (CC BY 4.0). Gebäudeform nach einem Modell aus dem 3D Warehouse, Erdgeschoß vorne nach einem Grundriss von GP Architekten. Materialien: Poly Haven, ambientCG. Figuren: MakeHuman, Bewegungen: Quaternius (CC0), Bewegungsaufnahmen: 100STYLE von Ian Mason u. a. (CC BY 4.0, bearbeitet) und Carnegie Mellon University (mocap.cs.cmu.edu, gefördert von der NSF, EIA-0196217). Tonaufnahmen: freesound.org (CC0). Lage und Nummern der Räume stimmen mit dem Haus überein, die Einrichtung ist nachempfunden. Die Geschichte, die Zeitkapsel und alle Personen sind erfunden.',
@@ -445,7 +451,7 @@ function starte() {
     const wo: [number, number, number] = [stand.ort[0], stand.ort[1], stand.ort[2]], b = spieler.passt(wo) ? null : bereichBei(...wo) ?? BEREICHE[0];
     if (b) spieler.versetze(b.reise, b.blick); else spieler.versetze(wo, stand.ort[3]);
   }
-  else spieler.versetze(BEREICHE[0].reise, BEREICHE[0].blick);
+  else spieler.versetze(ANFANG.ort, ANFANG.blick);
   eingabeRegeln();
   hud();
   if (!stand.einfuehrung) { stand.einfuehrung = true; speichere(); tippNr = 0; }
@@ -566,7 +572,7 @@ function zielAnzeige(dt: number, pos: THREE.Vector3) {
     zielStation = o ? stationen.find((s) => Math.abs(s.pos.x - o[0]) + Math.abs(s.pos.z - o[2]) < 0.1 && Math.abs(s.pos.y - o[1]) < 1) ?? null : null;
     stueck = o ? wegsuche.suche(pos, o) : null;
     // Pausenauftrag nur dort nennen, wo es etwas dafür zu tun gibt, und erst, wenn man das Lösen schon kennt
-    const neben = fortschritt.anzahlGeloest ? auftragHier(ortId) : undefined, nebenText = neben ? `${t().pausenauftrag}: ${l(neben.text)}${neben.anzahl > 1 ? ` (${auftragStand(neben)})` : ''}` : '';
+    const neben = fortschritt.anzahlGeloest && !ABEND ? auftragHier(ortId) : undefined, nebenText = neben ? `${t().pausenauftrag}: ${l(neben.text)}${neben.anzahl > 1 ? ` (${auftragStand(neben)})` : ''}` : '';
     if ($('hud-neben').textContent !== nebenText) $('hud-neben').textContent = nebenText;
     const neu = JSON.stringify([ziel.text, ziel.unter]);
     if (neu !== zielText) {
@@ -821,7 +827,7 @@ async function oeffne(s: Station) {
   fortschritt.loese(s.aufgabe, erg.versuche, erg.gezeigt);
   setzeStatus(s, true); freutSich(s);
   geschichte.pruefeSeiten();
-  if (fortschritt.anzahlGeloest === aufgaben.length) {
+  if (fortschritt.anzahlGeloest === aufgaben.length && !ABEND) {
     if (quest && !geschichte.aktiv) questFertig(quest, () => zeigeCode(sicht));
     else meldung(quest && !stand.beitrag ? t().alleGeloestWeiter : t().alleGeloest, '', 'code');
   }
@@ -895,7 +901,7 @@ setzeGespraechKamera((c) => {
   document.body.classList.toggle('im-gespraech', !!c);
   if (c) spieler.drehe(Math.atan2(c.ort[0] - spieler.position.x, c.ort[2] - spieler.position.z) + Math.PI);
 });
-let gSeite = 0, gZeit = 0;
+let gSeite = 0, gZeit = 0, tafelBlick = false;
 /** Gesprächskamera: Abstand hinter der Figur, seitlich, Höhe */
 const G_QUER = [[0.6, 1.05, 1.62], [0.55, 0.7, 1.72], [0.28, 0.5, 1.88]], G_HOCH = [[1.25, 0.42, 1.72], [0.7, 0.36, 1.8], [0.3, 0.3, 1.9]];
 addEventListener('resize', () => { gSeite = 0; }); // nach dem Drehen des Geräts neu einrichten
@@ -946,6 +952,10 @@ function freieKamera(dt: number, zeit: number) {
     kBlick.copy(s.pos).add(new THREE.Vector3(0, kopf - (hoch ? halbH * (s.figur ? 0.4 : 0.55) : 0), 0)).addScaledVector(quer, hoch ? 0 : -halbB * 0.42);
     kZiel.addScaledVector(quer, hoch ? 0 : -halbB * 0.42);
     schnell = 6;
+  } else if (geschichte instanceof Abend && geschichte.blick) {
+    // Die Tafel, die gerade aufgeht
+    const fov = innerHeight > innerWidth ? 58 : 46; if (Math.abs(kamera.fov - fov) > 0.01) { kamera.fov = fov; kamera.updateProjectionMatrix(); }
+    kZiel.copy(geschichte.blick.ort); kBlick.copy(geschichte.blick.ziel); schnell = 5; spieler.figur.gruppe.visible = false; if (!tafelBlick) { tafelBlick = true; document.body.classList.add('schaut-tafel'); }
   } else if (kapselSicht) {
     // Die Kapsel bleibt im Bild: beim Schloss links der Mitte, danach ein langsamer Halbkreis auf der Südseite
     const [x, y, z] = PUNKTE.kapsel, hoch = innerWidth < 760 && innerHeight > innerWidth;
@@ -975,7 +985,7 @@ function freieKamera(dt: number, zeit: number) {
     // Standorte hinter der Schulter, vom weiten zum engen; ist kein Platz (Wand im Rücken), rückt die Kamera näher und höher
     const ORTE = hochkant ? G_HOCH : G_QUER;
     const ort = (i: number, seite: number) => p.clone().addScaledVector(hin, -ORTE[i][0]).addScaledVector(quer, ORTE[i][1] * seite).add(new THREE.Vector3(0, ORTE[i][2], 0));
-    if (!gSeite) { gSeite = 9; for (let i = 0; i < ORTE.length && gSeite === 9; i++) for (const s of [1, -1]) if (frei(kopf, ort(i, s))) { gSeite = s * (i + 1); break; } }
+    if (!gSeite) { gSeite = 9; for (let i = ABEND && hochkant ? 1 : 0; i < ORTE.length && gSeite === 9; i++) for (const s of [1, -1]) if (frei(kopf, ort(i, s))) { gSeite = s * (i + 1); break; } }
     const abstand = Math.max(0.8, Math.hypot(c.x - p.x, c.z - p.z));
     let fov = 43;
     // Beim Reden rückt das Bild langsam näher ans Gesicht: halbe Bildhöhe von 50 auf 37 cm
@@ -1042,7 +1052,8 @@ let schirmbilder = 0, luft = false, rechenzeit = 0;
 function bild(dt: number) {
   zeit += dt;
   eingabe.lesen();
-  if (!gestartet || figurAnsicht || gespraech || inspekt || kapselSicht) spieler.kameraFrei = true;
+  if (tafelBlick && !(geschichte as Abend).blick) { tafelBlick = false; document.body.classList.remove('schaut-tafel'); spieler.kameraFrei = !!gespraech || !!inspekt; spieler.figur.gruppe.visible = !inspekt; }
+  if (!gestartet || figurAnsicht || gespraech || inspekt || kapselSicht || (geschichte instanceof Abend && geschichte.blick)) spieler.kameraFrei = true;
   mini.update(dt, zeit);
   spieler.update(dt, eingabe, zeit);
   const pos = spieler.position;
@@ -1068,11 +1079,12 @@ function bild(dt: number) {
   kapsel.gruppe.visible = !!kapselSicht || nahGenug(kapsel.gruppe.position, 45);
   animiere(stationen, zeit, inspekt?.figur ? kamera.position : mitte, welt!.zeigt); // wer eine Aufgabe stellt, schaut in die Kamera
   animiereCharaktere(bewohner, zeit, mitte, (id) => geschichte.ruft(id), gespraech?.id ?? null, welt!.zeigt);
+  if (geschichte instanceof Abend) geschichte.update(dt, zeit, welt!.zeigt, stand.einst.ruhig);
   // Niemand steht der Kamera im Bild: wer zu nah davor oder zwischen Kamera und Aufgabe steht, wird für den Moment ausgeblendet
   raeumeSicht(kamera.position, [spieler.figur, inspekt?.figur, gespraech ? bewohner.find((b) => b.c.id === gespraech!.id)?.f : null], inspekt ? 1.5 : 1.1, inspekt?.pos);
   kapsel.update(dt);
   if (gestartet) {
-    const frei = spielBereit() && !mini.laeuft;
+    const frei = spielBereit() && !mini.laeuft && !tafelBlick;
     if (frei) { ortAnzeige(pos); merkeOrt(dt, pos); }
     aktionsKnopf(frei ? inReichweite(pos) : null);
     anker(frei, pos);

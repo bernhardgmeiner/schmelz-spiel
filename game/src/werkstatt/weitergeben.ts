@@ -1,5 +1,6 @@
 // Schritt 2 (Quest benennen) und Schritt 3 (an die Klasse geben).
 
+import { NAME } from '../name';
 import Papa from 'papaparse';
 import { SPALTEN, type Zeile } from '../aufgaben/daten';
 import { alsDatei, dateiname, mitPaket, packe } from '../aufgaben/packen';
@@ -54,7 +55,7 @@ export function schrittQuest(q: Quest, u: Umgebung): HTMLElement {
 function vorschauStart(q: Quest): HTMLElement {
   const x = t(), n = gute(q).length, b = el('div', 'mini-bilder');
   const los = el('span', 'mini-los', symbol('los'), x.start), ende = q.schluss || T('Alle Stationen gelöst.', 'All stations solved.');
-  b.append(el('div', 'mini-start', el('small', '', T('Schmelz · Quest im Schulhaus', 'Schmelz · Quest at school')), el('strong', q.titel.length > 22 ? 'lang' : '', q.titel || x.ohneTitel), el('b', '', n ? x.questUmfang(n, q.art === 'geschichte') : T('Noch keine Aufgaben', 'No tasks yet')), el('p', '', q.gruss || (q.art === 'geschichte' ? x.vorspann : x.vorspannFrei)), los),
+  b.append(el('div', 'mini-start', el('small', '', T(`${NAME} · Quest im Schulhaus`, `${NAME} · Quest at school`)), el('strong', q.titel.length > 22 ? 'lang' : '', q.titel || x.ohneTitel), el('b', '', n ? x.questUmfang(n, q.art === 'geschichte') : T('Noch keine Aufgaben', 'No tasks yet')), el('p', '', q.gruss || (q.art === 'geschichte' ? x.vorspann : x.vorspannFrei)), los),
     el('div', 'mini-ende', el('small', '', T('Am Ende', 'At the end')), el('p', '', ende), el('span', '', 'SCHMELZ-…')));
   return b;
 }

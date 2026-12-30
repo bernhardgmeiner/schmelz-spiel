@@ -1,4 +1,6 @@
-# Schmelz-Spiel
+# Gangaufsicht
+
+Bis Version 3.40 hieß das Spiel „Schmelz“. Webadresse, Links und Abschlusscodes sind gleich geblieben.
 
 3D-Lernspiel im GRG 15 Auf der Schmelz: frei begehbare Schule mit Stationen, deren Aufgaben Lehrer:innen selbst in eine Tabelle schreiben. Browserspiel (Three.js, TypeScript, Vite, Rapier), läuft auf PC, Tablet und Handy.
 
@@ -45,7 +47,7 @@ Dann <http://localhost:5173> öffnen. Veröffentlichen: `npm run veroeffentliche
 
 Online: <https://bernhardgmeiner.github.io/schmelz-spiel/>
 
-Ein bestimmtes Paket: `?paket=name`, ohne Angabe läuft das Abenteuer (`abenteuer`), die alten Beispielstationen liegen unter `?paket=demo`. Weitere Seiten: `werkstatt.html` (Quest aus eigenem Material bauen), `pruefung.html` (Ergebnisse aus den Abschlusscodes).
+Ein bestimmtes Paket: `?paket=name`, ohne Angabe läuft das Abenteuer (`abenteuer`), die alten Beispielstationen liegen unter `?paket=demo`. `?paket=abend` ist das Probestück „Der offene Abend“ in der Bibliothek. Weitere Seiten: `werkstatt.html` (Quest aus eigenem Material bauen), `pruefung.html` (Ergebnisse aus den Abschlusscodes).
 
 ## Ordner
 

@@ -1,0 +1,2 @@
+/** Probestück „Der offene Abend“ (?paket=abend): eine dunkle Bibliothek, drei Aufgaben, drei Tafeln, ein Gast. Alles, was es dazu braucht, hängt an diesem Schalter; ohne ihn bleibt das Spiel, wie es ist. `VITE_PAKET=abend` beim Bauen macht es zum Standard (für eine Fassung zum Herzeigen, deren Adresse keine Angaben durchlässt). */
+export const ABEND = (new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('paket') ?? import.meta.env?.VITE_PAKET ?? '').trim().toLowerCase() === 'abend';

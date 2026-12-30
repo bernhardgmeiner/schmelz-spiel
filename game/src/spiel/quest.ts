@@ -1,6 +1,7 @@
 // Findet heraus, ob eine Quest gespielt werden soll, und lädt sie: aus dem Link (#q1-…), aus einer
 // geöffneten Datei (?quest=…) oder aus der Werkstatt im selben Browser (?probe=…).
 
+import { NAME } from '../name';
 import { ohneStand } from '../aufgaben/adresse';
 import type { Aufgabe } from '../aufgaben/daten';
 import { entpacke, istQuestLink, leseDatei, QuestFehler, type Ladefehler } from '../aufgaben/packen';
@@ -71,8 +72,8 @@ export const questStart = {
     if (fehler) { $('start-unter').textContent = ''; $('start-vorspann').textContent = ''; kasten.append(el('p', 'quest-fehler', fehlerText(fehler))); return; }
     if (!g) return;
     const { quest: q } = g, server = fremdeServer(q.zeilen), titel = q.titel || x.ohneTitel;
-    document.title = `${titel} · Schmelz`;
-    document.querySelector('.start-marke')!.textContent = l({ de: 'Schmelz · Quest im Schulhaus', en: 'Schmelz · Quest at school' });
+    document.title = `${titel} · ${NAME}`;
+    document.querySelector('.start-marke')!.textContent = l({ de: `${NAME} · Quest im Schulhaus`, en: `${NAME} · Quest at school` });
     $('start-titel').textContent = titel; $('start-titel').style.setProperty('--wort', String(Math.max(7, ...titel.split(/[\s-]+/).map((w) => w.length)))); $('start-titel').dataset.lang = titel.length > 44 ? 'sehr' : titel.length > 22 ? 'ja' : '';
     $('start-unter').textContent = x.questUmfang(g.aufgaben.length, q.art === 'geschichte');
     $('start-vorspann').textContent = q.gruss || (q.art === 'geschichte' ? x.vorspann : x.vorspannFrei);

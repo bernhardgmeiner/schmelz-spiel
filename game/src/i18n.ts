@@ -1,6 +1,7 @@
 // Texte der Oberfläche. Aufgabentexte kommen aus der Tabelle, Geschichte und
 // Lexikon stehen in spiel/geschichte.ts und spiel/lexikon.ts.
 
+import { NAME } from './name';
 export type Lang = 'de' | 'en';
 
 /** Der Herr steht nach „mit“ und „zu“ im Dativ */
@@ -8,7 +9,7 @@ const herrn = (n: string) => n.replace(/^Herr /, 'Herrn ');
 
 const texte = {
   de: {
-    titel: 'Schmelz',
+    titel: NAME,
     untertitel: 'Sieben Seiten',
     untertitelFrei: 'Stationen im GRG 15 Auf der Schmelz',
     vorspann: 'Am Schuldach steht eine Zeitkapsel von 1973. Sie hätte 1998 geöffnet werden sollen. Im Kapselbuch fehlen sieben Seiten. Finde heraus, warum.',
@@ -190,7 +191,7 @@ const texte = {
     buchTouch: 'Du findest es oben rechts beim Buch-Symbol', werfen: 'Werfen', jetzt: 'Jetzt', sprint: 'Sprint', wegBedarf: 'Bei Bedarf (Tipp aufs Ziel)', probeAusgelassen: (n: number) => (n === 1 ? 'Eine unfertige Aufgabe wurde ausgelassen.' : `${n} unfertige Aufgaben wurden ausgelassen.`),
   },
   en: {
-    titel: 'Schmelz',
+    titel: NAME,
     untertitel: 'Seven pages',
     untertitelFrei: 'Stations at GRG 15 Auf der Schmelz',
     vorspann: 'There’s a time capsule from 1973 on the school roof. It should’ve been opened in 1998. Seven pages are missing from the capsule book. Find out why.',

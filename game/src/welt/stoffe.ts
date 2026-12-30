@@ -2,6 +2,7 @@
 // die Grafikkarte beim Laden selbst aus, Fotomaterialien aus public/stoffe ersetzen sie. Dazu kommt das
 // vorberechnete Raumlicht (siehe licht.ts) und die Spiegelung in glatten Böden.
 
+import { ABEND } from '../kern/stueck';
 import * as THREE from 'three';
 import { jahreszeit, stand } from '../kern/stand';
 import { KARTE } from './masse';
@@ -196,6 +197,8 @@ export const gemeinsam = {
   uSonneF: { value: new THREE.Color(0, 0, 0) },
   /** Die nächsten Laternen: Ort und Stärke */
   uLampen: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -99, 0, 0)) },
+  /** Der offene Abend: wie hell die drei Teile der Bibliothek sind (Eingang, Mitte, Leseecke) */
+  uAbend: { value: new THREE.Vector3(1, 1, 1) },
 };
 
 /** Alle Lampen im Freien (Ort, Stärke). Der Himmel sucht laufend die acht nächsten aus. */
@@ -258,6 +261,20 @@ uniform vec4 uLampen[8];
 // Warmes Licht der Laternen
 vec3 laternen(vec3 p, vec3 n){ float s=0.; for(int i=0;i<8;i++){ vec4 l=uLampen[i]; if(l.w<.01) continue; vec3 d=l.xyz-p; float q=dot(d,d), r=l.w>1.5?9000.:l.w>1.2?1700.:260.; if(q>r) continue; float f=1.-q/r; s+=l.w*max(dot(n,d)/sqrt(q)*.8+.2,0.)*f*f/(1.+q*(l.w>1.5?.0006:l.w>1.2?.008:.05)); } return vec3(1.,.70,.40)*s; }
 `;
+/**
+ * Der offene Abend (kern/stueck.ts): Die Bibliothek beginnt finster, jede gelöste Aufgabe macht ein Drittel hell. abendGrenze ist die
+ * schräge Türseite des Raums. Im Finstern bleiben ein Rest vom Gang, Nachtblau von den Fenstern und die Leselampe am Pult.
+ */
+const ABEND_GLSL = /* glsl */ `
+uniform vec3 uAbend;
+float abendInnen(vec3 p){ return p.y>4.3||p.y<.1||p.x>34.2||p.z<-.1||p.z>7.4?-1.:p.x-21.73-max(0.,abs(p.z-3.4)-.9); }
+float abendHell(float x){ vec3 w=exp(-pow((vec3(x)-vec3(25.2,28.5,31.8))/2.,vec3(2.))); return min(1.,dot(w,uAbend)/dot(w,vec3(1.))+.05*dot(uAbend,vec3(1.))); }
+vec3 abendLicht(vec3 p, vec3 n, vec3 l){
+  float d=abendInnen(p); if(d<0.) return l;
+  float h=abendHell(p.x), rest=1.-h; vec3 a=vec3(24.15,1.62,1.5)-p; float q=dot(a,a);
+  return l*h+rest*(l*(.008+.5*exp(-d*1.1))*vec3(1.,.93,.82)+vec3(.006,.0098,.019)*(1.+.7*n.y)+vec3(.62,.36,.14)*(max(dot(n,a)/sqrt(q),0.)+.12)/(1.+q*2.6)*exp(-q*.12));
+}
+`;
 const KOPF_F = /* glsl */ `
 precision highp sampler3D; precision highp sampler2DArray;
 uniform sampler2DArray uFarbe, uStapel, uSpur; uniform vec2 uSpuren; const float uKachel[${EBENEN}]=float[](${KACHEL.slice(0, EBENEN).map((k) => k.toFixed(3)).join(',')}); uniform sampler3D uL0, uL1; uniform sampler2D uBoden, uMaske; uniform vec3 uGMin, uGGr, uHimmelF, uSonneR, uSonneF; uniform float uSpiegelAn, uNacht;
@@ -279,7 +296,7 @@ varying vec3 vWP; varying vec3 vWN; varying vec2 vS; flat varying float vStoff; 
 varying vec2 vKante;
 #endif
 vec4 gTex, gDruck=vec4(0.); vec3 gN, gFarbe; float gSchnee=0.;
-vec3 raumlicht(vec3 p, vec3 n){ vec3 q=(p+n*.24-uGMin)/uGGr; vec3 a=texture(uL0,q).rgb; a*=a*3.; vec3 d=texture(uL1,q).rgb*2.-1.; a*=max(.12,1.+1.7*dot(d,n)); return pow(a+.003,vec3(.84))*1.08; } // leichte Kurve: Ecken unter den Galerien bleiben lesbar, das Licht behält sein Gefälle
+${ABEND ? ABEND_GLSL : ''}vec3 raumlicht(vec3 p, vec3 n){ vec3 q=(p+n*.24-uGMin)/uGGr; vec3 a=texture(uL0,q).rgb; a*=a*3.; vec3 d=texture(uL1,q).rgb*2.-1.; a*=max(.12,1.+1.7*dot(d,n)); vec3 li=pow(a+.003,vec3(.84))*1.08; return ${ABEND ? 'abendLicht(p,n,li)' : 'li'}; } // leichte Kurve: Ecken unter den Galerien bleiben lesbar, das Licht behält sein Gefälle
 // Lesen ohne Ableitungen, wo eine Verzweigung davorsteht: Sonst liest Direct3D auch dann, wenn der Zweig gar nicht gilt. gStufe = Meter je Bildpunkt, logarithmisch.
 float gStufe;
 vec3 fern3(vec2 u,float ebene,float mass,float plus){ return textureLod(uFarbe,vec3(u,ebene),max(0.,gStufe+log2(float(textureSize(uFarbe,0).x)*mass)+plus)).rgb; }
@@ -478,6 +495,16 @@ export function belege<T extends THREE.MeshBasicMaterial | THREE.MeshLambertMate
 }
 
 /** Durchscheinende Flächen im Freien mit eigener Textur (Linien, Restschnee, Netze) bekommen dasselbe Laternenlicht wie der Belag darunter. */
+/** Lampenkörper. Am offenen Abend sind sie in der Bibliothek dunkel, solange dort nichts gelöst ist. */
+export function lampenMaterial(): THREE.MeshBasicMaterial {
+  const m = new THREE.MeshBasicMaterial({ vertexColors: true });
+  if (ABEND) m.onBeforeCompile = (s) => {
+    s.uniforms.uAbend = gemeinsam.uAbend;
+    s.vertexShader = 'varying vec3 vWP;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vWP=(modelMatrix*vec4(transformed,1.)).xyz;');
+    s.fragmentShader = 'varying vec3 vWP;\n' + ABEND_GLSL + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n if(vWP.y>2.5&&abendInnen(vWP)>0.) diffuseColor.rgb*=.0015+(vWP.x<27.?uAbend.x:vWP.x<30.?uAbend.y:uAbend.z);');
+  };
+  return m;
+}
 export function beleuchte<T extends THREE.MeshLambertMaterial>(m: T): T {
   m.onBeforeCompile = (s) => {
     s.uniforms.uLampen = gemeinsam.uLampen; s.uniforms.uNacht = gemeinsam.uNacht;

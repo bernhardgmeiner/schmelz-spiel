@@ -580,6 +580,9 @@ body.im-gespraech::before { top: 0; } body.im-gespraech::after { bottom: 0; }
 .im-gespraech .gespraech .fenster-titel.fremd { color: #fff; opacity: .8; }
 .im-gespraech .gespraech .fenster-kopf { min-height: 0; }
 body.an-der-kapsel #hud { opacity: 0; visibility: hidden; }
+/* Der offene Abend: Eine Tafel geht auf, sonst soll nichts im Bild sein */
+body.schaut-tafel :is(#hud, #aktion, #tipp, #stick, #sprung, #meldungen, .griff) { visibility: hidden !important; }
+.abend-liste { list-style: none; margin: 1rem 0 0; padding: 0; } .abend-liste li { display: flex; justify-content: space-between; gap: 1rem; padding: .6rem 0; border-top: 1px solid var(--linie, rgba(23,50,74,.16)); } .abend-liste span { white-space: nowrap; }
 
 /* ---------- Siegel als Stempel ---------- */
 .stempel { display: grid; place-items: center; width: 6.2rem; height: 6.2rem; margin: 1rem auto 1.3rem; border-radius: 50%; background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--farbe, var(--tinte)) 78%, #fff), var(--farbe, var(--tinte)) 62%); box-shadow: inset 0 0 0 5px rgba(255,255,255,.16), inset 0 -6px 10px rgba(0,0,0,.25), 0 3px 8px rgba(15,32,48,.3); color: #fff; }

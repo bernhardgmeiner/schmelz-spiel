@@ -19,7 +19,7 @@ import { vorabGruppe } from './vorab';
 import { Leben } from './leben';
 import { Raumlicht } from './licht';
 import { uhrZeiger } from './moebel';
-import { stunde } from '../kern/stand';
+import { uhrzeit } from '../kern/stand';
 import { raumImErdgeschoss } from './erdgeschoss';
 import { HAUS_O, imDachhof, imHaus, OG2, stockwerk } from './masse';
 import { ECKEN, ECKRAUM, HOEHE, imVieleck, RAUM, raumImPlan, RAUMPLAN, TUER_NAH, TUER_WEIT } from './raumplan';
@@ -34,6 +34,8 @@ export interface Welt {
   sichtbarkeit: (kamera: THREE.Vector3, figurY?: number) => void;
   /** Raumlicht und Spiegelungen nachführen (einmal pro Bild, vor dem Zeichnen). */
   licht: (sofort?: boolean) => void;
+  /** Im Raum hat sich das Licht geändert: Spiegelbilder neu aufnehmen */
+  lichtNeu: () => void;
   spiegelung: (an: boolean) => void;
   /** Wie weit kleine Dinge zu sehen sind: 0 niedrig, 1 mittel, 2 hoch */
   detail: (stufe: number) => void;
@@ -245,7 +247,7 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
         const e = s.matrixWorld.elements, dx = e[12] - k.x, dy = e[13] - k.y, dz = e[14] - k.z; s.visible = dx * dx + dy * dy + dz * dz < w;
       }
       raum = raumBei(k.x, Math.min(k.y, figurY + 2.2), k.z);
-      zeiger.netz.visible = raum !== 'aussen' || (k.z > -30 && k.z < 1 && Math.abs(k.x) < 6); if (zeigerUhr++ % 30 === 0) zeiger.stelle(stunde()); // die große Uhr sieht man auch vom Eingang aus
+      zeiger.netz.visible = raum !== 'aussen' || (k.z > -30 && k.z < 1 && Math.abs(k.x) < 6); if (zeigerUhr++ % 30 === 0) zeiger.stelle(uhrzeit()); // die große Uhr sieht man auch vom Eingang aus
       const neu = new Set(sichtVon(raum, k)); tueren(k, stockwerk(Math.min(k.y, figurY + 1)), raum, !sichtbar.size || k.distanceToSquared(tuerOrt) > 25); tuerOrt.copy(k);
       for (const d of blaetter) if (d.auf > 0 && neu.has(d.t.flur)) neu.add(d.id);
       if (neu.size !== sichtbar.size || [...neu].some((n) => !sichtbar.has(n))) { sichtbar = neu; zeige(neu); himmel.schattenNeu = true; }
@@ -257,6 +259,7 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
         letzter = streifen; drinnen = drin; himmel.schattenNeu = true; weiteOrt.copy(k); stelle();
       } else if (Math.hypot(k.x - weiteOrt.x, k.z - weiteOrt.z) > 4) { weiteOrt.copy(k); stelle(); }
     },
+    lichtNeu: () => { lichtStand++; },
     licht: (sofort) => {
       tagFarbe.copy(himmel.tagFarbe);
       if (raumlicht.setze(himmel.tag, tagFarbe)) lichtStand++;

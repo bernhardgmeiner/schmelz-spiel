@@ -339,3 +339,14 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - „3. 7“ und „2. Rom“ hinter „1. a) … b) …“ sind eigene Einträge im Schlüssel. `verschachtelt` in `uebungen.ts` hat sie zur vorigen Übung gezogen und dort eine Lösung überschrieben. Zählt das Blatt außen weiter, gibt die Funktion jetzt `null` zurück.
 - Steht im Schlüssel eine Einheit („3798 m“), ist der Strich hinter der Frage nur Platz zum Schreiben: Es wird eine Zahlaufgabe. In Lücken mitten im Satz gelten „Meter“ und „m“ als gleich (`einheitVon` in `antwort.ts`); fehlt die Einheit, sagt das Spiel es und zählt keinen Versuch.
 - „Exercise 4: Choose the opposite.“ über Lücken gehört zu jeder Aufgabe darunter (`MIT_LUECKEN` in `arbeitsblatt.ts`). „hot ___“ allein ist nicht lösbar.
+
+## Neuer Name und Probestück „Der offene Abend“
+- Das Spiel heißt „Gangaufsicht“. Der Name steht nur in `src/name.ts` und in den drei HTML-Dateien. Webadresse, Quest-Links, „SCHMELZ-“ im Abschlusscode, die Speicherschlüssel `schmelz:*` und das Lösungswort der Zeitkapsel bleiben, sonst gehen verteilte Links, Codes und Spielstände verloren.
+- Bei jeder Namensänderung die Kopfzeile der Werkstatt bei 320 und 360 Pixeln ansehen, der Startbildschirm teilt sich die Größe über `--wort` selbst ein.
+- `?paket=abend` startet das Probestück (`kern/stueck.ts`, `spiel/abend.ts`) mit eigenem Spielstand. Alles Dunkle hängt am Schalter `ABEND`: Shader und Lampen des normalen Spiels bleiben unberührt.
+- Licht je gelöster Aufgabe: `uAbend` in `stoffe.ts`, drei Lampen im Raum. Nach einer Änderung `lichtNeu()` aufrufen.
+- Beim Reden mit dem Gast rückt man an eine feste Stelle (`ich` in `STUECKE`). Mit frei gewähltem Platz steckte die Kamera zwischen den Regalen im Holz.
+- Der Gast wird schon beim Laden gebaut (`eiltMit`), sonst kommt er in der groben ersten Fassung zur Tür herein.
+- Gesprächszweige, die auf sich selbst zurückführen, brauchen einen Getter (`get folgt()`), sonst endet das Bauen nie.
+- Solange eine Tafel aufgeht, blendet `body.schaut-tafel` alle Anzeigen aus.
+- Die Rückfragen des Gasts sind für die drei Aufgaben von Hand geschrieben. Für Aufgaben aus der Werkstatt gibt es dafür noch keinen Weg.

@@ -1,5 +1,6 @@
 // Fotomodus: Kamera um die Figur drehen, Filter wählen, Bild speichern.
 
+import { NAME } from '../name';
 import * as THREE from 'three';
 import type { Eingabe } from '../eingabe';
 import type { Spieler } from '../spieler';
@@ -87,7 +88,7 @@ export class Fotomodus {
     const r = Math.round(c.width / 90);
     g.fillStyle = '#ffa62b'; g.save(); g.translate(r * 3, c.height - r * 3); g.rotate(Math.PI / 4); g.fillRect(-r * 0.8, -r * 0.8, r * 1.6, r * 1.6); g.restore();
     g.fillStyle = '#fff'; g.font = `700 ${r * 2}px "Bricolage Grotesque Variable", sans-serif`; g.textBaseline = 'middle'; g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = r;
-    g.fillText('Schmelz', r * 5, c.height - r * 3);
+    g.fillText(NAME, r * 5, c.height - r * 3);
     const blitz = document.getElementById('foto')!;
     blitz.classList.remove('blitz'); void blitz.offsetWidth; blitz.classList.add('blitz');
     c.toBlob((b) => {

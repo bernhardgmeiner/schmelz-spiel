@@ -3,12 +3,12 @@
 
 import * as THREE from 'three';
 import { gibBildFrei } from '../kern/speicher';
-import type { Aufgabe } from '../aufgaben/daten';
+import { inSprache, type Aufgabe } from '../aufgaben/daten';
 import { baueFigur, bewege, FRISUREN, HAAR, HAUT, HOSE, JACKE, PERSONEN, rede, type Figur } from '../welt/figur2';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bildflaeche, SCHRIFT } from '../welt/bauer';
 import { belege } from '../welt/stoffe';
-import { beiSprachwechsel, fachName, l } from '../i18n';
+import { beiSprachwechsel, fachName, l, sprache } from '../i18n';
 import { stand } from '../kern/stand';
 import { Kapselinhalt } from './kapsel';
 import { LEXIKON } from './lexikon';
@@ -80,7 +80,7 @@ function schirmBild(fach: string, titel: string, farbe: string, geloest: boolean
   // Bereichsfarben sind teils dunkel: aufgehellt bleibt die kleine Zeile lesbar
   g.font = `700 30px ${SCHRIFT}`; g.fillText(fach, 62, 60, 410); g.fillStyle = 'rgba(255,255,255,.45)'; g.fillText(fach, 62, 60, 410);
   let gr = 60, zeilen: string[]; const breit = 412;
-  do { gr -= 2; g.font = `700 ${gr}px ${SCHRIFT}`; zeilen = ['']; for (const w of titel.split(' ')) { const z = zeilen[zeilen.length - 1], n = z ? z + ' ' + w : w; if (z && g.measureText(n).width > breit) zeilen.push(w); else zeilen[zeilen.length - 1] = n; } } while (gr > 26 && (zeilen.length > 3 || zeilen.some((z) => g.measureText(z).width > breit)));
+  do { gr -= 2; g.font = `700 ${gr}px ${SCHRIFT}`; zeilen = ['']; for (const w of titel.split(' ')) { const z = zeilen[zeilen.length - 1], n = z ? z + ' ' + w : w; if (z && g.measureText(n).width > breit) zeilen.push(w); else zeilen[zeilen.length - 1] = n; } } while (gr > 26 && (zeilen.length > 3 || zeilen.length * gr * 1.14 > 178 || zeilen.some((z) => g.measureText(z).width > breit)));
   g.fillStyle = geloest ? '#aab4ba' : '#f4f7f8'; zeilen.slice(0, 3).forEach((z, i) => g.fillText(z, 62, 84 + gr * 0.95 + i * gr * 1.14, breit));
   g.font = `600 28px ${SCHRIFT}`; g.fillStyle = geloest ? '#8fd0a4' : '#aeb9c0';
   if (geloest) { g.strokeStyle = '#8fd0a4'; g.lineWidth = 6; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(65, 283); g.lineTo(74, 292); g.lineTo(92, 270); g.stroke(); }
@@ -104,7 +104,7 @@ export function baueStationen(szene: THREE.Scene, zuteilung: [Aufgabe, string][]
       gruppe.add(f.gruppe);
     } else {
       const saeule = new THREE.Mesh(saeuleGeo, stahl); saeule.castShadow = true;
-      const male = () => { const a = station.aufgabe, fach = fachName(a.fach); return schirmBild(a.titel ? fach : '', a.titel || fach || 'Station', bereich(ber).farbe, !!station.geloest); }, m = new THREE.MeshBasicMaterial({ map: male() });
+      const male = () => { const a = inSprache(station.aufgabe, sprache()), fach = fachName(a.fach); return schirmBild(a.titel ? fach : '', a.titel || fach || 'Station', bereich(ber).farbe, !!station.geloest); }, m = new THREE.MeshBasicMaterial({ map: male() });
       beiSprachwechsel(station.beschrifte = () => { m.map?.dispose(); m.map = male(); });
       station.anzeige = new THREE.Mesh(schirmGeo, m); gruppe.add(saeule, station.anzeige); gruppe.rotation.y = blickAuf(pos);
     }

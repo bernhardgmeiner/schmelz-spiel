@@ -215,8 +215,14 @@ export function jahreszeit(): Exclude<Jahreszeit, 'auto'> {
   return m === 11 || m < 2 ? 'winter' : m < 5 ? 'fruehling' : m < 8 ? 'sommer' : 'herbst';
 }
 
+/** Feste Uhrzeit für ein Stück, das am Abend spielt. Die Einstellung der Spieler:in bleibt unberührt. */
+let feste: number | null = null, zeiger = 0;
+/** licht = Stunde für Himmel und Lampen, uhr = was die Uhren zeigen (im Winter ist es um halb acht schon ganz finster) */
+export const setzeStunde = (licht: number, uhr: number) => { feste = licht; zeiger = uhr; };
+export const uhrzeit = () => (feste === null ? stunde() : zeiger);
 /** Stunde für den Sonnenstand (0 bis 24). */
 export function stunde(): number {
+  if (feste !== null) return feste;
   switch (stand.einst.zeit) {
     case 'morgen': return 7.2;
     case 'abend': return 19.1;

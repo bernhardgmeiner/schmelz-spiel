@@ -1,6 +1,7 @@
 // Quest-Werkstatt: Lehrkräfte machen aus eigenem Material eine Quest.
 // Startansicht mit gespeicherten Quests, dann drei Schritte: Material, Quest, Weitergeben.
 
+import { NAME } from './name';
 import '@fontsource-variable/bricolage-grotesque/index.css';
 import '@fontsource/atkinson-hyperlegible/400.css';
 import '@fontsource/atkinson-hyperlegible/700.css';
@@ -105,7 +106,7 @@ addEventListener('popstate', async () => {
 // ---------- Gerüst ----------
 function zeige(nachOben = false) {
   adresse();
-  document.title = `${quest?.titel || t().werkstatt} · Schmelz`;
+  document.title = `${quest?.titel || t().werkstatt} · ${NAME}`;
   const imBild = seite.contains(document.activeElement);
   abwurf.nimm = null; maleLeiste('quests', quest ? () => void schliesse() : undefined);
   if (quest) zeigeSchritte(quest); else void zeigeStart();

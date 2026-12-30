@@ -1,6 +1,7 @@
 // Codes prüfen: liest Abschlusscodes und zeigt sie als Tabelle.
 // Eigene Quests erkennt die Seite am Kürzel q-…; Titel und Aufgaben kommen aus der Werkstatt in diesem Browser.
 
+import { NAME } from './name';
 import '@fontsource-variable/bricolage-grotesque/index.css';
 import '@fontsource/atkinson-hyperlegible/400.css';
 import '@fontsource/atkinson-hyperlegible/700.css';
@@ -33,7 +34,7 @@ const $ = (id: string) => document.getElementById(id)!;
 let export_: Record<string, string | number>[] = [];
 
 function texte() {
-  document.title = `${t().pruefseite} · Schmelz`;
+  document.title = `${t().pruefseite} · ${NAME}`;
   maleLeiste('ergebnisse'); $('titel').textContent = t().pruefseite;
   $('text').textContent = T('Füg die Abschlusscodes deiner Klasse ein, zum Beispiel aus Teams kopiert. Text rundherum stört nicht. Alles bleibt in diesem Browser.', 'Paste the completion codes of your class, for example copied from Teams. Other text around them does not matter. Everything stays in this browser.');
   $('code-eingabe').setAttribute('aria-label', T('Abschlusscodes', 'Completion codes'));

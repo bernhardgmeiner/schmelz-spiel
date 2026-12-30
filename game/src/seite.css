@@ -79,3 +79,6 @@ summary { cursor: pointer; font: 600 1rem var(--titel); padding: .4rem 0; }
 .kostprobe ul { list-style: none; margin: 0; padding: 0; } .kostprobe li { display: grid; grid-template-columns: 4rem minmax(3rem, 1fr) 4.2rem 6rem; align-items: center; gap: .9rem; padding: .5rem 0; border-top: 1px solid var(--linie); font-family: var(--titel); } .kostprobe li span { text-align: right; color: var(--leise); white-space: nowrap; }
 .kost-balken { height: .5rem; border-radius: 99px; background: linear-gradient(90deg, var(--gut) var(--teil), var(--papier3) var(--teil)); } .kostprobe p { margin: .7rem 0 0; padding-top: .7rem; border-top: 1px solid var(--linie); }
 @media (max-width: 620px) { .kostprobe li { grid-template-columns: 3.4rem minmax(2rem, 1fr) auto; } .kostprobe li span:last-child { display: none; } }
+/* Der Name ist lang: Auf schmalen Handys rückt die Kopfzeile zusammen, sonst bricht sie auf drei Zeilen um */
+@media (max-width: 400px) { .leiste { gap: .3rem; padding-inline: .75rem; } .leiste-marke b { font-size: 1.15rem; } .leiste-rechts a, .leiste button.still { padding-inline: .4rem; font-size: .92rem; } }
+@media (max-width: 345px) { .leiste button.still svg { display: none; } .leiste-marke b { font-size: 1.05rem; } }

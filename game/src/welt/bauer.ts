@@ -8,7 +8,7 @@ import { gibBildFrei, gibFrei, sofort } from '../kern/speicher';
 import { grobeFassung, waehleAus } from '../kern/vereinfache';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { durchsichtig } from './sicht';
-import { belege, fensterMaterial, scheibenMaterial, glasMaterial, stoffNr, type Spiegel, type Stoff } from './stoffe';
+import { belege, fensterMaterial, scheibenMaterial, glasMaterial, stoffNr, type Spiegel, type Stoff, lampenMaterial } from './stoffe';
 import { kontaktSchatten } from './kontakt';
 import { planRaeume } from './raumplan';
 import { machVersatz, setzeStumm, setzeVersatz, versatzJetzt } from './stellen';
@@ -140,7 +140,7 @@ export class Bauer {
   readonly material = {
     matt: belege(new THREE.MeshLambertMaterial({ vertexColors: true }), { art: 'aussen', spuren: true, traufe: true }),
     mast: durchsichtig(belege(new THREE.MeshLambertMaterial({ vertexColors: true }), { art: 'aussen' })),
-    leucht: new THREE.MeshBasicMaterial({ vertexColors: true }),
+    leucht: lampenMaterial(),
     glas: glasMaterial(),
     fenster: fensterMaterial(),
     scheibe: scheibenMaterial(),

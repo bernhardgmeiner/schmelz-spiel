@@ -770,6 +770,20 @@ await teil('25 Überschriften und Spalten aus echten Dateien', async () => {
   // Schreibweisen von Arbeitsblättern und KI-Antworten (gewohnheiten.ts)
   const loes = (s) => liesMaterial(s).zeilen.map((z) => (z.typ === 'zuordnen' || z.typ === 'reihenfolge' ? z.antworten : z.richtig));
   ist('Schlüssel zählt je Übung neu', loes('Exercise 1: Fill in the preposition.\n1. We arrived ___ London.\n2. She is good ___ maths.\n\nExercise 2: True or false?\n1. London is in Scotland.\n2. The Thames flows through London.\n\nExercise 3: Match.\n1 airport     a) trains stop here\n2 station     b) planes land here\n\nAnswer key\nEx 1: 1 in, 2 at\nEx 2: 1 F, 2 T\nEx 3: 1b, 2a'), ['in', 'at', 'falsch', 'wahr', 'airport = planes land here|station = trains stop here']);
+  // Aus der zweiten Runde der Abnahme
+  const kurz2 = (s) => { const g = liesMaterial(s); return g.zeilen.map((z, i) => `${z.typ}|${z.frage}|${z.richtig || z.antworten}${g.unsicher.has(i) ? '|?' : ''}`); };
+  const DONAU = ['wahr_falsch|Die Donau mündet ins Schwarze Meer.|wahr', 'wahr_falsch|Der Bodensee liegt in Kärnten.|falsch', 'wahr_falsch|Der Inn fließt durch Innsbruck.|wahr'];
+  const donau = 'Richtig oder falsch? Kreuze an.\nDie Donau mündet ins Schwarze Meer.  ☒ richtig ☐ falsch\nDer Bodensee liegt in Kärnten.  ☐ richtig ☒ falsch\nDer Inn fließt durch Innsbruck.  ☒ richtig ☐ falsch';
+  ist('Kästchen hinter Aussagen ohne Nummer', kurz2(donau), DONAU);
+  ist('Eckige Kästchen hinter Aussagen', kurz2(donau.replace(/☒/g, '[x]').replace(/☐/g, '[ ]')), DONAU);
+  ist('Kästchen hinter Aussagen ohne Überschrift', kurz2(donau.split('\n').slice(1).join('\n')), DONAU);
+  ist('Kästchen hinter Aussagen, ja und nein', kurz2(donau.replace(/richtig(?! oder)/g, 'ja').replace(/ falsch(?!\?)/g, ' nein')), DONAU);
+  ist('Kästchen mit Auswahl in einer Zeile', kurz2('Welche Stadt liegt in Tirol?  ☐ Graz ☒ Innsbruck ☐ Linz\nWelcher Fluss fließt durch Graz?  ☒ Mur ☐ Inn ☐ Enns'), ['multiple_choice|Welche Stadt liegt in Tirol?|Innsbruck', 'multiple_choice|Welcher Fluss fließt durch Graz?|Mur']);
+  for (const kopf of ['Kreuze an: richtig (r) oder falsch (f)', 'Are these sentences true (T) or false (F)?', 'Decide if the statements are true (T) or false (F).', 'Sind die Aussagen richtig (R) oder falsch (F)?', 'Richtig (R) oder falsch (F)?'])
+    for (const strich of ['', ' ___'])
+      ist(`„${kopf}“${strich} ist keine Aufgabe`, kurz2(`${kopf}\n1. Wien liegt an der Donau.${strich}\n2. Graz liegt am Inn.${strich}\n\nLösungen: 1 ${kopf.includes('T') ? 'T' : 'R'}, 2 F`), ['wahr_falsch|Wien liegt an der Donau.|wahr', 'wahr_falsch|Graz liegt am Inn.|falsch']);
+  ist('Thema vor „richtig oder falsch?“', kurz2('Klimawandel: richtig oder falsch?\nAussage\trichtig\tfalsch\nDer Meeresspiegel steigt.\tx\t\nGletscher wachsen.\t\tx'), ['wahr_falsch|Der Meeresspiegel steigt.|wahr', 'wahr_falsch|Gletscher wachsen.|falsch']);
+  ist('Zwei Listen nebeneinander ohne Punkte', loes('Match the words.\n1 drought   A a very strong wind\n2 storm   B a long time without rain\n3 flood   C too much water\n\nKey: 1B 2A 3C'), ['drought = a long time without rain|storm = a very strong wind|flood = too much water']);
   ist('Schlüssel ohne Überschrift', loes('1. Womit misst man Spannung?\n(a) Lineal\n(b) Voltmeter\n2. Einheit der Kraft?\n(a) Joule\n(b) Newton\n\n1(b) 2(b)'), ['Voltmeter', 'Newton']);
   ist('Antwort endet auf Punkt', loes('1) Nenne ein Tier.\n\n2) Was stimmt?\nO Das Herz ist ein Muskel.\nO Das Herz ist ein Knochen.\n\nLösungen: 1) Hund 2) Das Herz ist ein Muskel.'), ['Hund', 'Das Herz ist ein Muskel.']);
   ist('Nummern sind die Antworten', loes('### Frage 1\nWer schrieb „Faust“?\n1. Schiller\n2. Goethe\n3. Lessing\n\n**Richtige Antwort:** 2'), ['Goethe']);
@@ -808,6 +822,23 @@ await teil('24 Bitte ansehen, durchgesehen, schon verteilt', async () => {
   q.zeilen[0].hinweis = 'Neu'; ist('geändert', D.alteFassung(q), true);
   q.zeilen[0].hinweis = ''; ist('zurückgeändert', D.alteFassung(q), false);
   q.gruss = 'Hallo'; ist('neuer Gruß', D.alteFassung(q), true);
+});
+await teil('25 Schlüssel, wie sie auf Blättern stehen', async () => {
+  const L = (t) => liesMaterial(t).zeilen.map((z) => [z.typ, z.richtig || z.antworten]);
+  const WF = 'wahr_falsch', MC = 'multiple_choice', LT = 'lueckentext', ZU = 'zuordnen';
+  ist('Verbesserung im Schlüssel', L('Decide if the sentences are true or false. Correct the false ones.\n1. The Thames flows through London.\n2. Dublin is in Northern Ireland.\n3. Edinburgh is the capital of Scotland.\n\nAnswers: 1. true 2. false (Belfast) 3. true'), [[WF, 'wahr'], [WF, 'falsch'], [WF, 'wahr']]);
+  ist('Verbesserung mit Strich', L('Richtig oder falsch?\n1. Rom liegt in Italien.\n2. Oslo liegt in Schweden.\nLösungen:\n1. richtig\n2. falsch – Oslo liegt in Norwegen'), [[WF, 'wahr'], [WF, 'falsch']]);
+  ist('Haken und Kreuz im Kopf', L('Tick: right (✓) or wrong (✗)\n1. Tom lives in Leeds.\n2. Tom has a dog.'), [[WF, ''], [WF, '']]);
+  ist('a) b) unter richtig/falsch', L('Kreise ein: richtig (r) oder falsch (f)?\na) Tom lives in Leeds.\nb) Tom has a dog.\nLösung: a) r  b) f'), [[WF, 'wahr'], [WF, 'falsch']]);
+  ist('T F ohne Schrägstrich', liesMaterial('1. Vienna is in Hungary. T F\n2. Graz is bigger than Linz. T F\nKey: 1F 2T').zeilen.map((z) => [z.frage, z.richtig]), [['Vienna is in Hungary.', 'falsch'], ['Graz is bigger than Linz.', 'wahr']]);
+  ist('Schlüssel ohne Überschrift', L('Exercise 1: Fill in in or at.\n1. He lives ___ Graz.\n2. School starts ___ 8.\n\nExercise 2: True or false?\n1. Rome is in Italy.\n2. Oslo is in Sweden.\n\nEx 1: 1 in, 2 at\nEx 2: 1 T, 2 F'), [[LT, 'in'], [LT, 'at'], [WF, 'wahr'], [WF, 'falsch']]);
+  ist('eine Aufgabe, nur ein Buchstabe', L('1. Which sentence is wrong?\na) She goes home.\nb) She go home.\nKey: b'), [[MC, 'She go home.']]);
+  ist('eine Aufgabe, 1a', L('1. Rom liegt in\na) Italien\nb) Spanien\nLösung: 1a'), [[MC, 'Italien']]);
+  ist('eine Aufgabe, Auswahl hinter der Frage', L('1. Welcher Fluss fließt durch Graz? Donau / Mur\nLösung: 1 Mur'), [[MC, 'Mur']]);
+  ist('eine Aufgabe, Datum', L('1. Wann ist der österreichische Nationalfeiertag?\nLösung: 26. Oktober'), [[LT, '26. Oktober']]);
+  ist('Auswahl mitten unter Aussagen', L('True or false?\n1. Dublin is the capital of Ireland.\n2. Norway is a member of the EU.\n\n3. The capital of Portugal is ...\na) Porto\nb) Lisbon\nc) Faro\n\n4. Last summer we ______ (go) to Italy.\n\nKey: 1 T, 2 F, 3 b, 4 went'), [[WF, 'wahr'], [WF, 'falsch'], [MC, 'Lisbon'], [LT, 'went']]);
+  ist('lange Vokabelzeile', L('Vokabel Unit 5\nto borrow – ausborgen, (sich) leihen\nto lend - verleihen\nexpensive – teuer\nwell-known – bekannt'), [[ZU, 'to borrow = ausborgen, (sich) leihen|to lend = verleihen|expensive = teuer|well-known = bekannt']]);
+  ist('umgebrochener Satz bleibt ganz', liesMaterial('1. Wien liegt an der Donau – das ist der längste\nFluss, der durch Österreich fließt – und heißt auf Latein ______.\nLösung: Vindobona').zeilen.length, 1);
 });
 console.log(fehler ? `${fehler} Fehler, ${gut} gut` : `Alles gut (${gut} Prüfungen)`);
 process.exit(fehler ? 1 : 0);

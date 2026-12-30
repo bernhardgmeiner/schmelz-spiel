@@ -21,7 +21,7 @@ export interface Blatt { stuecke: Stueck[]; schluessel: Map<string, string>; /**
 const ZEILE = 5000;
 
 export const LUECKE_STELLE = /_{3,}|(?:_ ){2,}_|\.{5,}|…{2,}/;
-const KASTEN = '[☐☑☒□■❑✓✔✗✘○◯⬜]|\\[\\s?[xX]?\\s?\\]';
+export const KASTEN = '[☐☑☒□■❑✓✔✗✘○◯⬜]|\\[\\s?[xX]?\\s?\\]';
 const NUMMER = /^\(?(\d{1,2})\s?[.)]\s+(\S.*)$/, BUCHSTABE = /^\(?([a-h])\s?[.)]\s+(\S.*)$/i;
 const FELD = /^(?:tipp?|hinweis|hint|wissen|info|fach|subject|titel|title|quelle|source|bild|l(?:ö|oe)sung(?:en)?|(?:richtige )?antwort(?:en)?|answers?|(?:correct )?(?:solutions?|answers?)|w(?:ö|oe)rter|words|pr(?:ü|ue)fen|check|punkte|sprache)\s*:/i;
 const SCHLUESSEL = /^(?:#{1,6}\s*)?(?:l(?:ö|oe)sung(?:en|sschl(?:ü|ue)ssel|sblatt|steil)?|lsg\.?|answer key|answers|solutions?|key|l(?=:))\s*(?::|$)\s*(.*)$/i;
@@ -30,7 +30,7 @@ const FUERS_BLATT = /^(?:#{1,6}\s*)?(?:l(?:ö|oe)sung(?:en|sschl(?:ü|ue)ssel|sb
 const AUFTRAG = /^(?:aufgabe|frage|(?:ü|ue)bung|nr\.?|task|question|exercise|ex\.?)\s*(\d{1,2})\b/i;
 /** „A Complete the sentences.“ oder „Teil B: …“ */
 const ABSCHNITT = /^(?:[Tt]eil|TEIL|[Pp]art|PART|[Ss]ection|[Aa]bschnitt|Übung|Aufgabe|Exercise|Task)\s+([A-H]|[IVX]{1,4})(?:\s*[.:)–-]\s*|\s+|$)(.*)$/, TEIL = /^([A-H](?=\s?[.):]?\s)|[IVX]{1,4}(?=\s?[.)]))\s?[.):]?\s+([A-ZÄÖÜ].*)$/;
-const TEIL_WORT = /^(?:complete|choose|match|fill|put|read|write|answer|circle|tick|underline|decide|find|correct|translate|use|look|listen|make|true or false|right or wrong|erg(?:ä|ae)nze|ordne|kreuze|verbinde|w(?:ä|ae)hle|setze?|schreib|beantworte|f(?:ü|ue)lle?|lies|unterstreiche|entscheide|finde|bilde|(?:ü|ue)bersetze|berechne|richtig oder falsch|wahr oder falsch|bringe?)\b/i;
+export const TEIL_WORT = /^(?:complete|choose|match|fill|put|read|write|answer|circle|tick|underline|decide|find|correct|translate|use|look|listen|make|true or false|right or wrong|erg(?:ä|ae)nze|ordne|kreuze|verbinde|w(?:ä|ae)hle|setze?|schreib|beantworte|f(?:ü|ue)lle?|lies|unterstreiche|entscheide|finde|bilde|(?:ü|ue)bersetze|berechne|richtig oder falsch|wahr oder falsch|bringe?)\b/i;
 const WR = '(?:wahr|richtig|stimmt|true|right|r|w|t)', FA = '(?:falsch|stimmt nicht|false|wrong|f)';
 const WF_KOPF = new RegExp(`^(?:(?:aussage|statement|behauptung)\\s*)?(${WR}|${FA})\\s*[\\s/|]\\s*(${WR}|${FA})$`, 'i');
 /** Anweisungen, unter denen a) b) c) eigene Aufgaben sind und keine Antworten zur Auswahl */
@@ -233,10 +233,12 @@ export function vorbereite(roh: string, putze: (s: string) => string, ohneSchlue
   setzePunkte(z);
 
   // Umgebrochene Zeilen aus einem PDF: Trennstrich weg, Satz wieder ganz
+  // (eine Vokabelliste „to borrow – ausborgen, (sich) leihen“ ist kein umgebrochener Satz)
+  const VOKABEL = /^[^–—?_]{1,40}\s[–—-]\s+\S[^?_]{0,70}$/, voll2 = z.filter((x) => x.s), liste = voll2.filter((x) => VOKABEL.test(x.s)).length >= Math.max(2, voll2.length * 0.6);
   for (let i = 0; i < z.length - 1; i++) {
     for (let j = i + 1; z[i].s.length >= 30 && z[j]?.s; ) {
       const a = z[i].s, b = z[j].s, klein = /^[a-zäöüß,;]/.test(b);
-      if (z[j].abschnitt || struktur(b) || a.includes('\t') || /^#/.test(a) || LUECKE_STELLE.test(b.slice(0, 5)) || !(klein || (a.length >= 45 && !/[.!?:;)*}_\]]$/.test(a) && !/\s{3,}/.test(a + b)))) break;
+      if (z[j].abschnitt || struktur(b) || (liste && VOKABEL.test(a) && VOKABEL.test(b)) || a.includes('\t') || /^#/.test(a) || LUECKE_STELLE.test(b.slice(0, 5)) || !(klein || (a.length >= 45 && !/[.!?:;)*}_\]]$/.test(a) && !/\s{3,}/.test(a + b)))) break;
       z[i].s = klein && /[a-zäöüß]-$/.test(a) && !/^(?:und|oder|bzw)\b/.test(b) ? a.slice(0, -1) + b : `${a} ${b}`;
       z.splice(j, 1);
     }
@@ -281,7 +283,7 @@ export function vorbereite(roh: string, putze: (s: string) => string, ohneSchlue
 
   // Titel: erste Zeile, wenn sie keine Aufgabe ist
   const k = z.findIndex((x) => x.s), kopf = z[k], danach = kopf && naechste(k);
-  if (kopf && danach && kopf.s.length <= 90 && !ANWEISUNG.test(kopf.s) && !WF_FRAGE.test(kopf.s) && !/^(?:ordne|verbinde|match|connect|finde|find)\b/i.test(kopf.s) && !struktur(kopf.s.replace(/^(?:arbeitsblatt|(?:ü|ue)bungsblatt|worksheet|test|thema|topic|[^:]{0,14}-?test)\s*:\s*/i, '')) && !/[?.!:…]$|_{3,}|[{}]|\([^)]*\)$|\*$/.test(kopf.s)
+  if (kopf && danach && kopf.s.length <= 90 && !new RegExp(KASTEN).test(kopf.s) && !ANWEISUNG.test(kopf.s) && !WF_FRAGE.test(kopf.s) && !/^(?:ordne|verbinde|match|connect|finde|find)\b/i.test(kopf.s) && !struktur(kopf.s.replace(/^(?:arbeitsblatt|(?:ü|ue)bungsblatt|worksheet|test|thema|topic|[^:]{0,14}-?test)\s*:\s*/i, '')) && !/[?.!:…]$|_{3,}|[{}]|\([^)]*\)$|\*$/.test(kopf.s)
     && !kopf.abschnitt && (!z[k + 1].s || z[k + 1].abschnitt || NUMMER.test(z[k + 1].s) || /^(?:aufgabe|task|exercise)\s*\d/i.test(z[k + 1].s) || (/[?？]$/.test(z[k + 1].s) && kopf.s.split(/\s+/).length < 8 && !/[,;]|^(?:aufgabe|frage|übung|uebung|nr|task|question|exercise|teil|part)\b/i.test(kopf.s))) && !(z[k + 1].s === '' && (BUCHSTABE.test(danach.s) || /^[-•*[☐]/.test(danach.s) || FELD.test(danach.s)))) {
     kopf.s = `# ${kopf.s.replace(/^(?:arbeitsblatt|(?:ü|ue)bungsblatt|worksheet)\s*:\s*/i, '').replace(/\s{2,}|\t/g, ', ')}`;
   }

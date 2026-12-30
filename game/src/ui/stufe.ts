@@ -30,7 +30,7 @@ export function stufenFrage(): HTMLElement {
 export function stufenZeile(geaendert: () => void): HTMLElement[] {
   const g = el('div', 'segment'); g.setAttribute('role', 'radiogroup'); g.setAttribute('aria-label', t().stufe);
   werte().forEach(([id, name, alter]) => {
-    const i = el('input'); i.type = 'radio'; i.name = 'einst-stufe'; i.checked = (stand.stufe || 'ober') === id; // Spielstände von früher haben keine Angabe und die Aufgaben der Oberstufe
+    const i = el('input'); i.type = 'radio'; i.name = 'einst-stufe'; i.checked = (stand.stufe || (stand.einfuehrung ? 'ober' : 'unter')) === id; // Spielstände von früher haben keine Angabe und die Aufgaben der Oberstufe
     i.onchange = () => { stand.stufe = id; speichere(); geaendert(); };
     g.append(el('label', '', i, el('span', '', name, el('small', '', alter))));
   });

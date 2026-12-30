@@ -34,7 +34,7 @@ import { el, fensterOffen, knopf, meldung, oeffneFenster, setzeFensterWechsel, s
 import { Fotomodus } from './ui/foto';
 import { setzeGespraechKamera } from './ui/gespraech';
 import { plaudere, waehleOrt } from './ui/rundgang';
-import { figurOffen, stufeOffen, zeigeCode, zeigeEinstellungen, zeigeFigur, zeigeHilfe, zeigeJournal, zeigeKarte, zeigeMenue, zeigeMitnehmen, zeigeTafel, type Spielsicht } from './ui/seiten';
+import { buchName, figurOffen, stufeOffen, zeigeCode, zeigeEinstellungen, zeigeFigur, zeigeHilfe, zeigeJournal, zeigeKarte, zeigeMenue, zeigeMitnehmen, zeigeTafel, type Spielsicht } from './ui/seiten';
 import { FILTER_KAMERA } from './welt/bauer';
 import { baueWelt, type Welt } from './welt';
 import { DACH_Y, stockwerk } from './welt/masse';
@@ -506,7 +506,7 @@ function baueHud() {
     b.onclick = () => { klang.klick(); b.blur(); f(); };
     return b;
   };
-  $('hud-knoepfe').replaceChildren(...(imRundgang() ? [rund(t().karte, 'karte', 'M', () => taste('KeyM'))] : eingabe.touch ? [rund(t().buch, 'journal', 'J', () => taste('KeyJ'))] : []), ...(eingabe.touch ? [] : [rund(l({ de: 'Bewegungen', en: 'Moves' }), 'turnen', 'G', () => taste('KeyG'))]), rund(t().menue, 'menue', 'Esc', () => taste('Escape')));
+  $('hud-knoepfe').replaceChildren(...(imRundgang() ? [rund(t().karte, 'karte', 'M', () => taste('KeyM'))] : eingabe.touch ? [rund(buchName(sicht), 'journal', 'J', () => taste('KeyJ'))] : []), ...(eingabe.touch ? [] : [rund(l({ de: 'Bewegungen', en: 'Moves' }), 'turnen', 'G', () => taste('KeyG'))]), rund(t().menue, 'menue', 'Esc', () => taste('Escape')));
   $('sprung').replaceChildren(symbol('sprung')); koennen?.beschrifte();
   $('hud-ziel').onclick = () => { if (spielBereit()) { klang.klick(); zeigeWeg(); } };
 }

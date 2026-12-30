@@ -151,8 +151,9 @@ export function oeffneFenster(o: { titel: string; unter?: string; klasse?: strin
   hinter.append(f);
   // Der Klick, dessen Druck noch der Welt oder dem Fenster davor galt, löst hier nichts aus
   const auf = performance.now(); let gedrueckt = false;
-  hinter.addEventListener('pointerdown', () => { gedrueckt = true; }, true);
-  hinter.addEventListener('click', (e) => { if (!gedrueckt && e.detail > 0 && performance.now() - auf < 450) { e.preventDefault(); e.stopPropagation(); } }, true);
+  // Der zweite Tipp eines Doppeltipps zählt nicht. timeStamp ist der Augenblick des Tippens, auch wenn das Handy ihn erst später verarbeitet.
+  hinter.addEventListener('pointerdown', (e) => { if (e.timeStamp - auf > 300) gedrueckt = true; }, true);
+  hinter.addEventListener('click', (e) => { if (!gedrueckt && e.detail > 0 && e.timeStamp - auf < 450) { e.preventDefault(); e.stopPropagation(); } }, true);
   // Ein Klick daneben nimmt dem Fenster nicht den Fokus
   hinter.addEventListener('mousedown', (e) => { if (e.target === hinter) e.preventDefault(); });
   document.body.append(hinter);

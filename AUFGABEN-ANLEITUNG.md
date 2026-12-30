@@ -28,7 +28,8 @@ Die Dateien bleiben in deinem Browser, nichts wird hochgeladen. Hochzahlen, Brü
 Du musst nichts umschreiben. Die Werkstatt kommt mit vielem zurecht, was auf Arbeitsblättern steht:
 
 - **Lücken** aus Unterstrichen oder Punkten, auch mit einem Wortkasten darüber. Teilaufgaben a), b), c) werden einzelne Aufgaben.
-- **Lösungsschlüssel am Ende**, zum Beispiel `Lösungen: 1b, 2c, 3a` oder `1. a) 6,25  b) 4,55`. Steht der Schlüssel gleich unter jeder Übung (`Key: 1. saw 2. bought`), passt das auch. Steht er am Ende und beginnt jede Übung wieder bei 1, schreib `Ex 1: 1 in, 2 at` und `Ex 2: 1 F, 2 T`. Die Lösungen kommen zu den richtigen Aufgaben.
+- **Lösungsschlüssel am Ende**, zum Beispiel `Lösungen: 1b, 2c, 3a`, `1b) Rom, 2a) Thames` oder `1. a) 6,25  b) 4,55`. Darüber oder davor steht `Lösungen:` oder `Key:`, sonst erkennt ihn die Werkstatt nicht.
+- **Mehrere Übungen auf einem Blatt:** Jede darf wieder bei 1 beginnen. Der Schlüssel steht gleich unter der Übung (`Key: 1. saw 2. bought`) oder gesammelt am Ende. Dort schreib unter die Zeile `Key:` für jede Übung eine Zeile: `Ex 1: 1 in, 2 at` und `Ex 2: 1 F, 2 T`. Auch durchlaufende Nummern gehen.
 - **Lösungen gleich dabei:** `1. Wer war …? Karl Renner`, `7 · 8 = 56` oder `2,5 km = ____ m (2500)`. Die Lösung verschwindet aus der Frage.
 - **Tabellen** aus Word mit einer Überschrift über jeder Spalte: Jede Spalte wird mit der ersten zu einer Aufgabe zum Zuordnen.
 - **Zwei Listen zum Verbinden** (1, 2, 3 und A, B, C) mit dem Schlüssel `1B, 2A, 3C`.
@@ -36,7 +37,7 @@ Du musst nichts umschreiben. Die Werkstatt kommt mit vielem zurecht, was auf Arb
 - **Auswahl hinter der Frage:** `Liegt Wien an der Donau? Ja / Nein`. Andere Wörter, etwa `Donau / Mur`, brauchen einen Lösungsschlüssel; ohne ihn bittet dich die Werkstatt, nachzusehen.
 - **Was passt nicht dazu?** `apple – pear – carrot – banana` unter „Find the odd one out“ oder „Welches Wort passt nicht dazu?“.
 - **Vokabeln** in der Form `house – Haus`.
-- **Richtig oder falsch** mit Kästchen, mit `R / F` hinter der Aussage oder als Tabelle zum Ankreuzen (Aussage, richtig, falsch). Gesetzte Kreuze gelten als Lösung.
+- **Richtig oder falsch** mit Kästchen, mit `R / F` oder einem Strich hinter der Aussage oder als Tabelle zum Ankreuzen (Aussage, richtig, falsch). Gesetzte Kreuze gelten als Lösung. Darüber steht eine Anweisung, in der beide Wörter vorkommen, etwa `Sind die Aussagen richtig (R) oder falsch (F)?`.
 - **Zahlen** darfst du mit Tausenderzeichen schreiben: 1.000, 1 000 oder 1.000,5. Die Werkstatt zeigt, wie sie eine Zahl wie 1.125 versteht, und du kannst das ändern.
 - Namensfelder, Seitenzahlen, Punkteangaben und Zeilenumbrüche aus PDF-Dateien stören nicht.
 

@@ -94,7 +94,7 @@ export function uebernimmOffenes(q: Quest): Uebernommen | null {
   const bleibt = g.rest((i) => fertig.has(i)).trim();
   // Aus einer Tabelle mit zwei Spalten soll auch der Rest dasselbe werden
   if (neu || doppelt) { zuletzt = offen; if (!bleibt) zwei = ''; else if (g.zweispaltig) zwei ||= g.zeilen[0].typ === 'zuordnen' ? 'paare' : 'fragen'; merkeText(q.id, bleibt); }
-  rest = neu || doppelt ? bleibt : offen.trim(); mehr = !!rest;
+  rest = neu || doppelt ? bleibt : offen.trim(); mehr = neu + doppelt < erkannt; // Ein übriger Titel soll die Liste nicht verdecken
   return { neu, erkannt, doppelt, rest: !!bleibt, ohneLoesung: q.zeilen.filter((z) => maengel(z).length).length, unsicher: zweifelhafte(q).length };
 }
 /** Was nach dem Übernehmen zu sagen ist, gleich für beide Knöpfe. */
@@ -102,13 +102,13 @@ export function meldeUebernommen(r: Uebernommen) {
   const zuviel = r.neu + r.doppelt < r.erkannt;
   if (!r.neu && !zuviel) { meldung(T('Nichts Neues', 'Nothing new'), T('Diese Aufgaben stehen schon in der Liste.', 'These tasks are already in the list.')); return; }
   if (zuviel) meldung(VOLL()[0], T(`${r.neu ? `${aufgabenZahl(r.neu)} übernommen. ` : ''}Der Rest steht noch im Textfeld. Mach daraus eine zweite Quest.`, `${r.neu ? `${aufgabenZahl(r.neu)} added. ` : ''}The rest is still in the text field. Make a second quest from it.`));
-  else if (r.rest) meldung(T(`${aufgabenZahl(r.neu)} übernommen`, `${aufgabenZahl(r.neu)} added`), T('Was nicht mitkam, steht noch im Textfeld.', 'What was left out is still in the text field.'));
+  else if (r.rest) meldung(T(`${aufgabenZahl(r.neu)} übernommen`, `${aufgabenZahl(r.neu)} added`), T('Was nicht mitkam, steht über der Liste.', 'What was left out is shown above the list.'));
   if (r.doppelt) meldung(r.doppelt === 1 ? T('Eine Aufgabe war schon da', 'One task was already there') : T(`${r.doppelt} Aufgaben waren schon da`, `${r.doppelt} tasks were already there`), T('Sie stehen nicht doppelt in der Liste.', 'They are not in the list twice.'));
   if (!zuviel && !r.rest) meldung(T(`${aufgabenZahl(r.neu)} übernommen`, `${aufgabenZahl(r.neu)} added`), r.ohneLoesung ? T('Trag in der Liste die fehlenden Lösungen ein.', 'Fill in the missing solutions in the list.') : r.unsicher ? T('Schau dir die Aufgaben mit „Bitte ansehen“ an.', 'Look at the tasks marked “Please check”.') : T('Schau sie in der Liste noch einmal an.', 'Take another look at them in the list.'));
 }
 
 export function schrittMaterial(q: Quest, u: Umgebung): HTMLElement {
-  if (offenFuer !== q.id) { offen = gemerkterText(q.id); offenFuer = q.id; zwei = ''; zuletzt = rest = ''; weg = 'text'; mehr = false; if (!offen.trim()) dateiHinweis = ''; }
+  if (offenFuer !== q.id) { offen = gemerkterText(q.id); offenFuer = q.id; zwei = ''; zuletzt = rest = ''; weg = 'text'; mehr = false; if (q.zeilen.length && offen.trim() && !liesMaterial(offen).zeilen.length) rest = offen.trim(); if (!offen.trim()) dateiHinweis = ''; }
   const box = el('div', 'schritt');
   const flaeche = el('section', 'kasten eingabe'), liste = el('section', 'aufgaben');
   const stand = (gelesen = 0) => { const n = q.tabelle || restUnveraendert() ? 0 : gelesen; u.weiter(q.zeilen.length > 0 || n > 0, n); };
@@ -119,6 +119,7 @@ export function schrittMaterial(q: Quest, u: Umgebung): HTMLElement {
     const los = () => { if (offen.trim()) zuletzt = offen; merkeText(q.id, g.text); dateiHinweis = g.hinweis; rest = ''; zwei = ''; weg = 'text'; mehr = true; u.merke(); male(); meldeDatei(f, g.hinweis); flaeche.querySelector<HTMLElement>('.vorschau h2')?.focus({ preventScroll: true }); };
     if (offen.trim() && offen.trim() !== g.text) frage(T('Text im Feld ersetzen?', 'Replace the text in the field?'), T('Im Feld steht noch Text, den du nicht übernommen hast. Die Datei tritt an seine Stelle. Geh zurück, wenn du ihn noch brauchst.', 'There is still text in the field that you have not added. The file takes its place. Go back if you still need it.'), T('Ersetzen', 'Replace'), los); else los();
   };
+  const uebrig = el('div', 'uebrig');
   let male = (_fokus = false) => {};
   const zeichneListe = () => { maleListe(liste, q, u, zeichneListe); male(); };
   abwurf.nimm = q.tabelle ? null : (f) => void nimmDatei(f);
@@ -128,7 +129,13 @@ export function schrittMaterial(q: Quest, u: Umgebung): HTMLElement {
     const wege: [Weg, string][] = [['text', T('Text oder Datei', 'Text or file')], ['ki', T('Mit KI umwandeln', 'Convert with AI')], ['einzeln', T('Einzeln schreiben', 'Write one by one')], ['tabelle', 'Google Sheet']];
     male = (fokus = false) => {
       // Sind Aufgaben da und das Feld ist leer, gehört die Seite der Liste
-      const zu = q.zeilen.length > 0 && !mehr && !offen.trim(); auf.hidden = !zu; reiter.hidden = flaeche.hidden = zu; if (zu) { stand(); return; }
+      const zu = q.zeilen.length > 0 && !mehr && (!offen.trim() || restUnveraendert()); auf.hidden = !zu; reiter.hidden = flaeche.hidden = zu; uebrig.hidden = !zu || !offen.trim();
+      if (!uebrig.hidden) {
+        const z = offen.split('\n').map((s) => s.trim()).filter(Boolean), erste = z[0].length > 90 ? `${z[0].slice(0, 88)}…` : z[0];
+        uebrig.replaceChildren(el('p', '', el('strong', '', T('Nicht übernommen: ', 'Left out: ')), `„${erste}“`, z.length > 1 ? T(` und ${z.length - 1} weitere ${z.length === 2 ? 'Zeile' : 'Zeilen'}`, ` and ${z.length - 1} more ${z.length === 2 ? 'line' : 'lines'}`) : ''),
+          el('div', 'reihe', knopf(T('Ansehen', 'View'), 'klein', () => { mehr = true; weg = 'text'; male(); flaeche.querySelector<HTMLElement>('textarea')?.focus({ preventScroll: true }); }), knopf(T('Verwerfen', 'Discard'), 'klein', () => { zuletzt = offen; merkeText(q.id, ''); rest = ''; u.merke(); male(); auf.focus({ preventScroll: true }); })));
+      }
+      if (zu) { stand(); return; }
       reiter.replaceChildren(...wege.map(([w, name], i) => {
         const b = knopf(name, w === weg ? 'an' : '', () => { weg = w; male(true); });
         b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(w === weg)); b.tabIndex = w === weg ? 0 : -1;
@@ -142,7 +149,7 @@ export function schrittMaterial(q: Quest, u: Umgebung): HTMLElement {
     };
     male();
     flaeche.setAttribute('role', 'tabpanel');
-    box.append(auf, reiter, flaeche, liste);
+    box.append(auf, uebrig, reiter, flaeche, liste);
   }
   maleListe(liste, q, u, zeichneListe); if (q.tabelle) stand();
   return box;
@@ -166,7 +173,7 @@ function wegText(q: Quest, u: Umgebung, stand: (n?: number) => void, zurKi: () =
     }
     const g = liesMaterial(offen, zwei);
     stand(g.zeilen.length);
-    rechts.replaceChildren(...maleVorschau(g, feld, (w) => { zwei = w; lies(); rechts.querySelector<HTMLElement>('.wahl-zwei .an')?.focus(); }, zurKi));
+    rechts.replaceChildren(...maleVorschau(g, feld, (w) => { zwei = w; lies(); rechts.querySelector<HTMLElement>('.wahl-zwei .an')?.focus(); }, zurKi, q.zeilen.length > 0));
   };
   feld.oninput = () => { merkeText(q.id, feld.value); u.merke(); clearTimeout(uhr); uhr = window.setTimeout(lies, 200); };
   // Chrome braucht für sehr lange Texte viele Sekunden zum Einfügen, der direkte Weg nicht
@@ -207,9 +214,9 @@ let dateiHinweis = '';
 export const eingefuegt = (e: ClipboardEvent) => mitHochzahlen((e.clipboardData?.getData('text/plain') ?? '').replace(/\r\n?/g, '\n'), e.clipboardData?.getData('text/html') ?? '');
 export const meldeDatei = (f: File, hinweis: string) => meldung(T(`„${f.name.slice(0, 60)}“ gelesen`, `“${f.name.slice(0, 60)}” read`), hinweis || T('Alles ist in diesem Browser geblieben.', 'Everything stayed in this browser.'));
 
-function maleVorschau(g: Gelesen, feld: HTMLTextAreaElement, waehle: (w: 'paare' | 'fragen') => void, zurKi: () => void): HTMLElement[] {
+function maleVorschau(g: Gelesen, feld: HTMLTextAreaElement, waehle: (w: 'paare' | 'fragen') => void, zurKi: () => void, schonWelche = false): HTMLElement[] {
   const n = g.zeilen.length, namen = TYPNAMEN(), aus: HTMLElement[] = [], kiZuerst = g.offeneFragen > n || !n;
-  const h2 = el('h2', '', n ? T(`${aufgabenZahl(n)} erkannt`, `${aufgabenZahl(n)} recognised`) : T('Noch keine Aufgabe erkannt', 'No task recognised yet')); h2.tabIndex = -1;
+  const h2 = el('h2', '', n ? T(`${aufgabenZahl(n)} erkannt`, `${aufgabenZahl(n)} recognised`) : schonWelche ? T('Hier steht keine weitere Aufgabe', 'There is no further task here') : T('Noch keine Aufgabe erkannt', 'No task recognised yet')); h2.tabIndex = -1;
   aus.push(el('div', 'vorschau-kopf', h2));
   if (dateiHinweis && feld.value.trim()) aus.push(el('p', 'warnkasten', dateiHinweis));
   if (g.zweispaltig) {

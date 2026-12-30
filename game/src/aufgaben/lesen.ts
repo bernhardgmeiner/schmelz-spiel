@@ -3,6 +3,7 @@
 
 import Papa from 'papaparse';
 import { l, sprache } from '../i18n';
+import { ohneNummernspalte } from './uebungen';
 import { hatKreuztabelle, istWfKopf, MONATSNAME, vorbereite, WF_FRAGE, type Blatt } from './arbeitsblatt';
 import { SPALTEN, TYPEN, type AufgabenTyp, type Zeile } from './daten';
 import { brauchtLoesung, maengel } from './pruefen';
@@ -139,7 +140,7 @@ function zweifel(z: Zeile): string[] {
     const x = r.find(mehrereLoesungen);
     if (x) g.push(T(`In der Lösung „${kurz(x)}“ stecken mehrere Lösungen.`, `The solution “${kurz(x)}” contains several solutions.`));
     else if (!a.length) {
-      const liste = r.find((s) => /\S,\s+\S/.test(s)), b = r.find((s) => /^[a-h]$/i.test(s));
+      const liste = r.find((s) => /\S,\s+\S/.test(s)), b = r.find((s) => /^[a-hrtw]$/i.test(s));
       if (liste) g.push(T(`„${kurz(liste)}“ müsste genau so eingetippt werden. Ist das wirklich eine einzige Lösung?`, `“${kurz(liste)}” would have to be typed exactly like this. Is it really one solution?`));
       if (b) g.push(T(`Die Lösung ist nur der Buchstabe „${b}“.`, `The solution is only the letter “${b}”.`));
     }
@@ -623,6 +624,9 @@ function werteAus(b: Block, aus: Gelesen, sagt: Sagt, vorgabe: Record<string, st
   }
 
   z.typ = typ; z.frage = text;
+  // Sicherheitsnetz: Was so aussieht, ist beim Lesen zusammengerutscht
+  if (/[☐☑☒]|\[\s?[xX]?\s?\]/.test(text) && typ !== 'lueckentext') zweifelhaft.push(T('Im Text stehen noch Kästchen. Vielleicht sind es mehrere Aufgaben.', 'There are still boxes in the text. This may be more than one task.'));
+  else if (typ === 'wahr_falsch' && /\b(?:richtig|wahr|true|right)\b.{0,12}\b(?:oder|or)\b.{0,8}\b(?:falsch|false|wrong)\b/i.test(text)) zweifelhaft.push(T('Das sieht nach einer Anweisung aus und nicht nach einer Aussage.', 'This looks like an instruction, not a statement.'));
   if (z.medien) { const m = z.medien; z.medien = erlaubtesMedium(m); if (!z.medien) sagt(b.von, T(`„${kurz(m)}“ ist keine erlaubte Bildadresse. Erlaubt sind Adressen mit https. Eigene Bilder fügst du nach dem Übernehmen bei der Aufgabe ein.`, `“${kurz(m)}” is not an allowed picture address. Only https addresses work. You can add your own pictures to the task after adding it.`), false); }
   if (b.pruefen && !/^Hinter der Frage stehen mehrere/.test(b.pruefen)) sagt(b.von, T(`Bitte prüfen: ${b.pruefen}`, `Please check: ${b.pruefen}`), false);
   if (/^Hinter der Frage stehen mehrere/.test(b.pruefen)) zweifelhaft.push(T('Hinter der Frage stehen mehrere Wörter, und alle gelten als richtig. Ist nur eines richtig, ändere die Lösung.', 'There are several words after the question, and all of them count as correct. If only one is right, change the solution.'));
@@ -840,7 +844,7 @@ function ohneLeereSpalte(text: string): string {
   return z.join('\n');
 }
 export function liesMaterial(eingabe: string, zwei: 'paare' | 'fragen' | '' = ''): Gelesen {
-  const ganz = ohneLeereSpalte(eingabe.normalize('NFC').replace(/\r\n?/g, '\n'));
+  const ganz = ohneNummernspalte(ohneLeereSpalte(eingabe.normalize('NFC').replace(/\r\n?/g, '\n')));
   const roh = ganz.slice(0, ZEICHEN).split('\n', ZEILEN).join('\n');
   const g = istTabelle(roh) ? liesTabelle(roh, zwei) : liesText(roh, zwei);
   if (roh.length < ganz.trimEnd().length) { const rest = g.rest; g.rest = (fertig) => `${rest(fertig)}\n${ganz.slice(roh.length)}`.trim(); g.hinweise.unshift({ zeile: roh.split('\n').length, ernst: true, text: T('Der Text ist sehr lang. Ab hier wurde nichts mehr gelesen. Füg ihn in Teilen ein.', 'The text is very long. Nothing was read from here on. Paste it in parts.') }); }

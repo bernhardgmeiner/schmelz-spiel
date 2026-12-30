@@ -54,7 +54,7 @@ async function pruefe() {
   const body = $('tabelle').querySelector('tbody')!;
   body.replaceChildren();
   export_ = [];
-  const fehl = new Map<string, number>(), stimmt = T('stimmt', 'valid'), nicht = T('stimmt nicht', 'not valid');
+  const fehl = new Map<string, number>(), namen = new Map<string, string>(), stimmt = T('stimmt', 'valid'), nicht = T('stimmt nicht', 'not valid');
   let gueltig = 0, fremd = false; const anteil: number[] = [];
   for (const c of codes) {
     const r = leseCode(c);
@@ -77,13 +77,19 @@ async function pruefe() {
     const mitStufe = !quest && i.paket === 'abenteuer' && hatStufen(alleImPaket), geloest = new Set(i.loesungen.map((x) => x[0]));
     const imPaket = mitStufe ? fuerStufe(alleImPaket, i.stufe, (id) => geloest.has(id)) : alleImPaket;
     const stufenName = (s: Stufe) => (s === 'unter' ? t().unterstufe : t().oberstufe), stufe = mitStufe ? stufenName(i.stufe) : '';
-    const name = (id: string) => { const a = alleImPaket.find((x) => x.id === id); return a?.titel || (quest && kuerze(a?.frage.split('\n')[0] ?? '')) || id; };
+    // Mehrere Aufgaben unter derselben Anweisung: Den Unterschied macht die letzte Zeile, sonst die Nummer
+    const zeile = (a: (typeof alleImPaket)[number], letzte: boolean) => { const s = a.frage.split('\n').filter((x) => x.trim() && !/^_+$/.test(x.trim())); return kuerze((letzte ? s[s.length - 1] : s[0]) ?? ''); };
+    const name = (id: string) => {
+      const a = alleImPaket.find((x) => x.id === id); if (!a || a.titel || !quest) return a?.titel || id;
+      for (const letzte of [false, true]) { const s = zeile(a, letzte); if (s && !alleImPaket.some((x) => x !== a && !x.titel && zeile(x, letzte) === s)) return s; }
+      return `${zeile(a, false) || id} (${T('Aufgabe', 'task')} ${alleImPaket.indexOf(a) + 1})`;
+    };
     // Wer die Stufe gewechselt hat, behält gelöste Aufgaben der anderen. Bei Codes von früher gab es nichts zu wechseln.
     const fremdeStufe = (id: string) => { const s = mitStufe && i.stufe && alleImPaket.find((x) => x.id === id)?.stufe; return s && s !== i.stufe ? ` (${stufenName(s)})` : ''; };
     const angesehen = i.loesungen.filter((x) => x[2] === 0).length, unklar = i.loesungen.filter((x) => x[2] < 0).length, selbst = i.loesungen.length - angesehen - unklar, offen = Math.max(0, imPaket.length - i.loesungen.length);
     const wie = (v: number) => (v === 0 ? T('Lösung angesehen', 'looked at the solution') : v < 0 ? T(`${-v}. Versuch oder Lösung angesehen`, `try ${-v} or looked at the solution`) : T(`${v}. Versuch`, `try ${v}`));
     if (echt && imPaket.length) anteil.push(Math.min(1, i.loesungen.length / imPaket.length));
-    if (echt) for (const [id, v] of [...i.loesungen.map(([id, , v]): [string, number] => [id, v]), ...i.offen.map(([id]): [string, number] => [id, 0])]) if (v !== 1 && alleImPaket.some((x) => x.id === id)) fehl.set(name(id), (fehl.get(name(id)) ?? 0) + 1);
+    if (echt) for (const [id, v] of [...i.loesungen.map(([id, , v]): [string, number] => [id, v]), ...i.offen.map(([id]): [string, number] => [id, 0])]) if (v !== 1 && alleImPaket.some((x) => x.id === id)) { const k = `${i.paket} ${id}`; fehl.set(k, (fehl.get(k) ?? 0) + 1); namen.set(k, name(id)); }
     body.append(el('tr', '',
       el('td', '', i.kuerzel || T('ohne', 'none')), el('td', '', stufe ? `${paket} (${stufe})` : paket), el('td', '', i.datum.split('-').reverse().join('.')),
       el('td', '', balken(i.loesungen.length, imPaket.length), imPaket.length ? `${i.loesungen.length}/${imPaket.length}` : String(i.loesungen.length)), el('td', '', String(punkte)),
@@ -100,7 +106,7 @@ async function pruefe() {
   // Woran die Klasse hing: nicht im ersten Versuch gelöst, angesehen oder offen geblieben
   const schwer = [...fehl].sort((a, b) => b[1] - a[1]).slice(0, 5), kasten = $('schwer'); kasten.hidden = !schwer.length || gueltig < 2;
   kasten.replaceChildren(el('h2', '', T('Daran hing die Klasse', 'Where the class got stuck')), el('p', 'hinweis-klein', T('Nicht im ersten Versuch gelöst, Lösung angesehen oder offen geblieben', 'Not solved at the first try, solution looked at or left open')),
-    el('ol', 'schwer-liste', ...schwer.map(([name_, n]) => el('li', '', el('span', '', name_), balken(n, gueltig), el('b', '', T(`${n} von ${gueltig}`, `${n} of ${gueltig}`))))));
+    el('ol', 'schwer-liste', ...schwer.map(([k, n]) => el('li', '', el('span', '', namen.get(k) ?? ''), balken(n, gueltig), el('b', '', T(`${n} von ${gueltig}`, `${n} of ${gueltig}`))))));
   $('uebersicht').replaceChildren(...(codes.length ? [
     z(codes.length, codes.length === 1 ? T('Code gefunden', 'code found') : T('Codes gefunden', 'codes found')), z(gueltig, T('davon unbeschädigt', 'of them undamaged')),
     ...(anteil.length ? [z(`${Math.round((100 * anteil.reduce((s, x) => s + x, 0)) / anteil.length)} %`, T('im Schnitt gelöst', 'solved on average'))] : []),

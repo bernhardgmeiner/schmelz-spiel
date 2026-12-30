@@ -303,7 +303,7 @@ const sicht: Spielsicht = {
       } else { spieler.drehe(fUr); kamera.fov = grundFov(); kamera.updateProjectionMatrix(); }
       if (gestartet) spieler.kameraFrei = an; else ersterBlick = true; // vom Startbild aus ohne Kamerafahrt durch die Figur
     }
-    figurAnsicht = an; figurBlick = blick; fSoll = dreh; fIst -= Math.round((fIst - fSoll) / (2 * Math.PI)) * 2 * Math.PI;
+    figurAnsicht = an; spieler.figur.freundlich = an; figurBlick = blick; fSoll = dreh; fIst -= Math.round((fIst - fSoll) / (2 * Math.PI)) * 2 * Math.PI;
   },
   figurDrehen: (um) => { fSoll += um; },
   einstellungGeaendert: (k) => {

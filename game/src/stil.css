@@ -953,3 +953,10 @@ body:is(.im-gespraech, .an-der-kapsel) #meldungen { visibility: hidden; }
 .touch .ziel-weg { padding-left: .7rem; } .touch .ziel-weg span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (max-width: 760px) { .touch #hud-ziel { gap: .6rem; padding-inline: .75rem .7rem; } .touch .ziel-weg { margin-left: 0; padding-left: .55rem; } .touch .ziel-weg .symbol { width: 1.2rem; height: 1.2rem; } }
 .leere-seiten { width: min(100%, 17.2rem); justify-content: center; } .leere-seiten i:nth-child(n) { flex: 0 1 2.1rem; width: auto; min-width: 0; } .grosse-schrift .leere-seiten { gap: .25rem; } .grosse-schrift .leere-seiten i { font-size: .8rem; }
+/* Aufgeschlagenes Kapselbuch, bevor man es hat */
+.buch-offen { display: grid; grid-template-columns: 1fr 1fr; width: min(34rem, 100%); min-height: 12.5rem; padding: 7px; background: #5b3a28; border-radius: 8px; box-shadow: 0 10px 24px rgba(15, 32, 48, .22); }
+.buch-offen > div { display: grid; align-content: center; justify-items: center; gap: .35rem; padding: 1.2rem 1rem; background: #fffaf0; color: #3b2a1c; }
+.buch-offen > div:first-child { border-radius: 4px 0 0 4px; box-shadow: inset -22px 0 24px -18px rgba(70, 45, 20, .4); } .buch-offen > div:last-child { border-radius: 0 4px 4px 0; box-shadow: inset 22px 0 24px -18px rgba(70, 45, 20, .4); }
+.buch-offen small { font: 600 .85rem var(--titel); letter-spacing: .04em; color: #7a5c3a; } .buch-offen strong { font: 700 1.5rem/1.15 Georgia, "Times New Roman", serif; hyphens: none; } .buch-leer .buch-offen p { font: italic 1rem/1.4 Georgia, "Times New Roman", serif; }
+.buch-offen .leere-seiten { display: grid; grid-template-columns: repeat(4, 1fr); width: min(11rem, 100%); gap: .5rem; } .buch-offen .leere-seiten i:nth-child(n) { height: 3.4rem; font-family: Georgia, "Times New Roman", serif; }
+@media (max-width: 760px) { .buch-offen > div { padding: 1rem .7rem; } .buch-offen strong { font-size: 1.15rem; } .buch-offen .leere-seiten { gap: .35rem; } .buch-offen .leere-seiten i:nth-child(n) { height: 2.7rem; font-size: .85rem; } }

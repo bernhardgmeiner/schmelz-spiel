@@ -21,7 +21,7 @@ import { ALTERSSTUFEN, GESCHLECHTER, STARTFRISUR, koerperFuer, koerperWahl, type
 import { kapselbuch, type Geschichte } from '../spiel/geschichte';
 import { LEXIKON } from '../spiel/lexikon';
 import { SPIELNAMEN, wertText } from '../spiel/minispiele';
-import { BEREICHE, FUNDE, TAFELN, type Bereich, type P3, type Zweisprachig } from '../spiel/orte';
+import { BEREICHE, FUNDE, PUNKTE, TAFELN, type Bereich, type P3, type Zweisprachig } from '../spiel/orte';
 import type { Station } from '../spiel/stationen';
 import { speichereDatei } from './datei';
 import { el, frage, knopf, oeffneFenster, symbol, type Symbolname } from './dom';
@@ -161,7 +161,7 @@ export function zeigeKarte(sp: Spielsicht) {
       if (sicht === 'umgebung' && Math.abs(b.reise[0]) < 35 && b.id !== 'garten' && b.id !== 'stadion') continue;
       const [ax, az, bx, bz] = b.flaeche, g = s('g', { class: war(b) ? 'plan-ort' : 'plan-ort fremd', tabindex: -1 });
       g.append(s('rect', { ...rechteck(ax, az, bx, bz), rx: e * 1.2, fill: b.farbe, 'fill-opacity': b.id === 'dach' ? 0.75 : 0.26, stroke: b.farbe, 'stroke-width': e * 0.5 }));
-      const mx = b.id === 'gang' ? (10.4 + bx) / 2 : (ax + bx) / 2, mz = b.id === 'galerie' || b.id === 'stock2' ? 34 : b.id === 'gang' ? (az + bz) / 2 : b.id === 'trakt' ? 66 : (az + bz) / 2;
+      const mx = b.id === 'gang' ? (10.4 + bx) / 2 : (ax + bx) / 2, mz = b.id === 'galerie' ? 28.5 : b.id === 'stock2' ? 34 : b.id === 'gang' ? (az + bz) / 2 : b.id === 'trakt' ? 66 : (az + bz) / 2;
       const name = s('text', { x: kx(mx, mz), y: ky(mx, mz), class: 'plan-text', 'font-size': schrift, 'text-anchor': 'middle' }, l(b.kurz));
       if (b.id !== 'stock2') g.append(name); // der Stock steht schon im Reiter
       g.addEventListener('click', () => reise(b));
@@ -178,7 +178,17 @@ export function zeigeKarte(sp: Spielsicht) {
       const r = e * 0.95, x = kx(st.pos.x, st.pos.z), y = ky(st.pos.x, st.pos.z);
       svg.append(s('path', { d: `M${x} ${y - r}L${x + r} ${y}L${x} ${y + r}L${x - r} ${y}Z`, fill: sp.fortschritt.istGeloest(st.aufgabe.id) ? 'none' : '#fdf8ee', stroke: '#17324a', 'stroke-width': e * 0.25, 'pointer-events': 'none' }));
     }
-    // Ziel wie der rote Wegweiser: in einem anderen Stock steht es auf dem Plan dort
+    // Lift und Stiegen: So kommt man in den anderen Stock
+    if (sicht !== 'umgebung') {
+      const nr = sicht === 'og2' ? 2 : sicht === 'og1' ? 1 : 0;
+      const marke = (x: number, z: number, pfad: string, name: string) => {
+        const g = s('g', { 'pointer-events': 'none' }), r = e * 1.55, cx = kx(x, z), cy = ky(x, z), titel = s('title', {}, name);
+        g.append(titel, s('rect', { x: cx - r, y: cy - r, width: r * 2, height: r * 2, rx: e * 0.5, fill: '#14283d' }), s('path', { d: pfad, transform: `translate(${cx} ${cy}) scale(${r / 10})`, fill: 'none', stroke: '#fff', 'stroke-width': 1.9, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })); svg.append(g);
+      };
+      marke(PUNKTE.lift[nr][0], PUNKTE.lift[nr][2], 'M-3.5 -1.5L0 -5.5L3.5 -1.5M-3.5 1.5L0 5.5L3.5 1.5', l({ de: 'Lift', en: 'Lift' }));
+      for (const w of [-9.7, 9.7]) marke(w, 22.7, 'M-6 5.5H-2V1.5H2V-2.5H6V-6', l({ de: 'Stiege', en: 'Stairs' }));
+    }
+    // Ziel wie der Wegweiser: in einem anderen Stock steht es auf dem Plan dort
     if (ziel && stockPasst(ziel[1]) && (sicht !== 'umgebung' || Math.abs(ziel[0]) > 35 || ziel[2] < 0 || ziel[2] > 84)) {
       const zx = kx(ziel[0], ziel[2]), zy = ky(ziel[0], ziel[2]);
       svg.append(s('circle', { cx: zx, cy: zy, r: e * 2.1, fill: 'none', stroke: '#14283d', 'stroke-width': e * 1.15, 'pointer-events': 'none' }), s('circle', { cx: zx, cy: zy, r: e * 2.1, fill: 'none', stroke: '#ffa62b', 'stroke-width': e * 0.7, 'pointer-events': 'none' }), s('circle', { cx: zx, cy: zy, r: e * 0.8, fill: '#ffa62b', stroke: '#14283d', 'stroke-width': e * 0.22, 'pointer-events': 'none' }));
@@ -222,7 +232,9 @@ export function zeigeJournal(sp: Spielsicht, start: Buchseite = sp.geschichte.ak
     seite.replaceChildren();
     if (x === 'buch') {
       seite.append(kapselbuch(sp.geschichte));
-      if (!stand.gesprochen.includes('brandl')) seite.append(el('div', 'buch-leer', el('div', 'leere-seiten', ...['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'].map((n) => el('i', '', n))), el('p', '', t().buchFehlt), stand.einst.hilfe === 'aus' ? null : knopf(l({ de: 'Weg zu Frau Brandl zeigen', en: 'Show me the way' }), 'haupt', () => { w.schliessen(); sp.zeigeWeg(); }, 'karte')));
+      if (!stand.gesprochen.includes('brandl')) seite.append(el('div', 'buch-leer', el('div', 'buch-offen',
+        el('div', '', el('small', '', l({ de: 'Zeitkapsel 1973', en: 'Time capsule 1973' })), el('strong', '', buchName(sp)), el('p', '', l({ de: 'Sieben Seiten fehlen.', en: 'Seven pages are missing.' }))),
+        el('div', '', el('div', 'leere-seiten', ...['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'].map((n) => el('i', '', n))))), el('p', '', t().buchFehlt), stand.einst.hilfe === 'aus' ? null : knopf(l({ de: 'Weg zu Frau Brandl zeigen', en: 'Show me the way' }), 'haupt', () => { w.schliessen(); sp.zeigeWeg(); }, 'karte')));
     }
     if (x === 'lexikon') {
       seite.append(el('p', 'hilfe', t().tafelnStand(stand.tafeln.length, TAFELN.length)));

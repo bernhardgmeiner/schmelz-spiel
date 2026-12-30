@@ -290,7 +290,7 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Nie `trim()` auf Text mit Tabulatoren: Der erste Tabulator ist eine leere Zelle, sonst verrutscht der Kopf um eine Spalte.
 - Regeln für Reiterleisten mit fünf Reitern treffen auch den Figureneditor. Dort nach jeder Änderung bei 390, 360 und 320 px nachsehen.
 
-## Zurück-Taste, Sprachübungen, zweiter Feinschliff (nach 3.38.0)
+## Zurück-Taste, Sprachübungen, zweiter Feinschliff (3.39.0)
 - Jedes offene Fenster legt einen Eintrag in den Verlauf (`wache` in `ui/dom.ts`), „Zurück“ schließt es. Wer die Adresse mit `replaceState` ändert, muss `history.state` mitgeben, sonst geht die Zählung verloren. Prüfen: Fenster mit X schließen, schneller Wechsel, Neuladen mit offenem Fenster, Formular mit ungesicherten Änderungen.
 - `aufgaben/uebungen.ts` läuft vor `gewohnheiten.ts` und kennt Übungen von Sprachblättern: zwei Listen mit „1B, 2A“, Schlüssel unter jeder Übung, „go / goes“, Wörter ordnen, Antworten ohne Zeichen davor. Erkennt es mehr Aufgaben, können sich Nummern wiederholen, und ein Schlüssel passt plötzlich zu keiner mehr. Deshalb nach jeder neuen Regel alle Beispieldateien vorher und nachher vergleichen.
 - Leere Seiten erklären sich nicht. „Ergebnisse“ zeigt drei Schritte und eine erfundene Beispielklasse, das Kapselbuch am Anfang den Weg zu Frau Brandl.
@@ -312,7 +312,7 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - „Lösung: 1 gets, 2 has“ unter einem Lückentext: Die Zahlen sind Nummern der Lücken. Sie standen früher in der Lösung, die Aufgabe war damit im Spiel unlösbar (dritte Abnahme, beide Prüfungen).
 - Tabellen aus Word: Ob die erste Zeile eine Überschrift ist, entscheidet `istKopfzeile` in `lesen.ts` (`SPALTENNAME`, `OBERBEGRIFF`). Kennt der Leser das Wort nicht, sagt ein Satz, dass die erste Zeile als Paar zählt.
 
-## Dritter Feinschliff der Oberfläche (nach 3.38.0)
+## Dritter Feinschliff der Oberfläche (3.39.0)
 - Klassen an `html` oder `body` nie so nennen wie ein Bauteil. `.tasten` ist die Klaviertastatur im Minispiel; als Merkmal „bedient mit Tastatur“ an `html` machte sie die ganze Seite zum Raster, Klicks gingen daneben. Das Merkmal heißt `mit-tastatur`. Vorher mit `grep "\.name\b" src/*.css` nachsehen.
 - „Prüfen“ ist erst orange, wenn eine Antwort dasteht (`wartet` in `ansicht.ts`). Der Knopf bleibt trotzdem bedienbar und sagt, was fehlt.
 - Der Hinweis „E …“ rückt über den Kopf der eigenen Figur, wenn sie davorsteht (`anker` in `main.ts`).
@@ -321,3 +321,5 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - „I saw / have seen him“: Wie lang die Auswahl ist, sagt der Schlüssel oder das Hilfsverb davor (`schreibweisen.ts`).
 - `.aufgabe-text` gibt es im Spiel und in der Werkstatt. Abstände aus `stil.css` gelten in beiden, darum setzt `werkstatt.css` sie eigens zurück. `pruefung.html` lädt nur `stil.css` und `seite.css`.
 - Ein QR-Code wird immer gezeigt, auch wenn er dicht ist. Ein Platzhalter an seiner Stelle kam in der Bewertung schlechter an als der Code samt Hinweis.
+- Die Karte zeichnet Lift (`PUNKTE.lift`) und Stiegen als dunkle Zeichen. Ein neues Zeichen kann einen Raumnamen verdecken, darum danach alle drei Stockwerke am PC und am Handy ansehen.
+- `freundlich` an einer Figur hebt Mundwinkel und Brauen. Gesetzt wird es nur, solange der Figureneditor offen ist.

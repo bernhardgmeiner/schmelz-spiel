@@ -45,6 +45,7 @@ export interface Figur extends alt.Figur {
   /** Wird einmal gerufen, wenn der neue Körper steht */
   beiFertig?: () => void;
   /** Zustand, den beide Arten von Figur kennen */
+  /** freundliche Miene, zum Beispiel vor dem Spiegel im Figureneditor */ freundlich?: boolean;
   sitzt?: boolean; sitzhoehe?: number; /** sitzt im Unterricht */ lernt?: boolean; redet?: boolean; /** der Satz dazu, für die Lippen (lippen.ts) */ rede?: Rede; mundZu?: boolean; /** nickt beim Zuhören: Sekunden seit Beginn (negativ = wartet noch) */ nickt?: number; winkt?: number; zeigt?: number; ruhe?: Haltung; /** Sekunden, die noch gelacht wird */ lacht?: number;
   /** steht der Spieler:in gegenüber und wartet, dass sie etwas sagt */
   zugewandt?: boolean;
@@ -962,10 +963,10 @@ function mimik(f: Figur, n: Neu, dt: number, zeit: number, angeschaut: boolean) 
   if (!n.b.WinkelL) return;
   const m = (n.mimik ??= { lach: 0, braue: 0, ruhe: Object.fromEntries(MIMIK.filter((x) => n.b[x]).map((x) => [x, n.b[x].position.clone()])) });
   const saat = wuerfel(n.takt0, 9.1), lacht = f.lacht !== undefined, w = Math.sin(zeit * 0.23 + n.takt0 * 5);
-  const soll = lacht ? 1 : Math.max(0, 0.08 + saat * 0.22 + w * 0.1 + (angeschaut ? 0.3 + saat * 0.25 : 0)) * (f.redet ? 0.6 : 1);
+  const soll = lacht ? 1 : f.freundlich ? 0.72 : Math.max(0, 0.08 + saat * 0.22 + w * 0.1 + (angeschaut ? 0.3 + saat * 0.25 : 0)) * (f.redet ? 0.6 : 1);
   m.lach += (soll - m.lach) * (1 - Math.exp(-dt * (lacht ? 7 : 2.2)));
   const la = f.redet && !f.mundZu ? n.laut : undefined;
-  const hebt = lacht ? 0.35 : la ? Math.min(1, la.akzent * 0.75 + la.frage) : f.redet ? Math.max(0, Math.sin(zeit * 1.9 + n.takt0 * 3)) ** 3 * 0.9 : Math.max(0, Math.sin(zeit * 0.41 + n.takt0 * 7)) ** 14 * 0.8 + (angeschaut ? 0.12 : 0);
+  const hebt = lacht ? 0.35 : la ? Math.min(1, la.akzent * 0.75 + la.frage) : f.redet ? Math.max(0, Math.sin(zeit * 1.9 + n.takt0 * 3)) ** 3 * 0.9 : f.freundlich ? 0.34 : Math.max(0, Math.sin(zeit * 0.41 + n.takt0 * 7)) ** 14 * 0.8 + (angeschaut ? 0.12 : 0);
   m.braue += (hebt - m.braue) * (1 - Math.exp(-dt * 9));
   const zieht = la ? la.breit * (0.35 + 0.65 * Math.min(1, Math.max(0, la.auf) * 2)) : 0, spricht = la ? Math.max(0, -zieht) * 1.35 : f.redet && !f.mundZu ? 0.5 + 0.5 * Math.sin(zeit * 9.7 + n.takt0) * Math.sin(zeit * 4.3) : 0; // Laute: Mundwinkel wandern zwischen breit und rund
   const setz = (name: string, x: number, y: number, z: number) => { const b = n.b[name]; if (b) b.position.copy(m.ruhe[name]).add(mV.set(x, y, z).applyQuaternion(n.k.kopfRein).divideScalar(n.k.kopfMass)); };

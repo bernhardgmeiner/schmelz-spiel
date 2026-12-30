@@ -197,8 +197,8 @@ export const gemeinsam = {
   uSonneF: { value: new THREE.Color(0, 0, 0) },
   /** Die nächsten Laternen: Ort und Stärke */
   uLampen: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -99, 0, 0)) },
-  /** Der offene Abend: wie hell die drei Teile der Bibliothek sind (Eingang, Mitte, Leseecke) */
-  uAbend: { value: new THREE.Vector3(1, 1, 1) },
+  /** Der offene Abend: wie hell die drei Teile jedes Raums sind, in der Reihenfolge von RAEUME (spiel/abendstoff.ts) */
+  uAbend: { value: Array.from({ length: 4 }, () => new THREE.Vector3(1, 1, 1)) },
 };
 
 /** Alle Lampen im Freien (Ort, Stärke). Der Himmel sucht laufend die acht nächsten aus. */
@@ -262,17 +262,24 @@ uniform vec4 uLampen[8];
 vec3 laternen(vec3 p, vec3 n){ float s=0.; for(int i=0;i<8;i++){ vec4 l=uLampen[i]; if(l.w<.01) continue; vec3 d=l.xyz-p; float q=dot(d,d), r=l.w>1.5?9000.:l.w>1.2?1700.:260.; if(q>r) continue; float f=1.-q/r; s+=l.w*max(dot(n,d)/sqrt(q)*.8+.2,0.)*f*f/(1.+q*(l.w>1.5?.0006:l.w>1.2?.008:.05)); } return vec3(1.,.70,.40)*s; }
 `;
 /**
- * Der offene Abend (kern/stueck.ts): Die Bibliothek beginnt finster, jede gelöste Aufgabe macht ein Drittel hell. abendGrenze ist die
- * schräge Türseite des Raums. Im Finstern bleiben ein Rest vom Gang, Nachtblau von den Fenstern und die Leselampe am Pult.
+ * Der offene Abend (kern/stueck.ts): Vier Räume beginnen finster, jede gelöste Aufgabe macht ein Drittel davon hell. Die Reihenfolge ist die von
+ * RAEUME in spiel/abendstoff.ts. Im Finstern bleiben ein Rest vom Gang bei der Tür, Nachtblau von den Fenstern und ein kleines Licht:
+ * die Leselampe in der Bibliothek, der Bildschirm am Pult im Klassenzimmer, in den Sälen oben das grüne Notlicht über der Tür.
+ * abendRaum gibt die Nummer des Raums oder -1, abendTuer den Abstand zur Tür (in der Bibliothek zur schrägen Türseite).
  */
 const ABEND_GLSL = /* glsl */ `
-uniform vec3 uAbend;
-float abendInnen(vec3 p){ return p.y>4.3||p.y<.1||p.x>34.2||p.z<-.1||p.z>7.4?-1.:p.x-21.73-max(0.,abs(p.z-3.4)-.9); }
-float abendHell(float x){ vec3 w=exp(-pow((vec3(x)-vec3(25.2,28.5,31.8))/2.,vec3(2.))); return min(1.,dot(w,uAbend)/dot(w,vec3(1.))+.05*dot(uAbend,vec3(1.))); }
+uniform vec3 uAbend[4];
+const vec3 aVon[4]=vec3[4](vec3(21.73,.1,-.1),vec3(13.94,.1,23.9),vec3(-21.3,8.1,9.92),vec3(-12.2,8.1,37.22)), aBis[4]=vec3[4](vec3(34.2,4.3,7.4),vec3(21.3,4.3,36.6),vec3(-13.94,12.1,19.88),vec3(6.5,12.1,43.8));
+const vec3 aTuer[4]=vec3[4](vec3(21.73,1.3,3.4),vec3(13.94,1.3,30.),vec3(-13.94,9.3,18.2),vec3(-3.3,9.3,37.22)), aLicht[4]=vec3[4](vec3(24.15,1.62,1.5),vec3(19.9,1.3,35.2),vec3(-14.35,10.75,18.2),vec3(-3.3,10.75,37.65)), aTon[4]=vec3[4](vec3(.62,.36,.14),vec3(.16,.24,.36),vec3(.04,.34,.16),vec3(.04,.34,.16));
+const vec2 aLampe[12]=vec2[12](vec2(25.2,3.4),vec2(28.5,3.4),vec2(31.8,3.4), vec2(17.,25.9),vec2(17.,30.3),vec2(17.,34.6), vec2(-19.6,12.4),vec2(-17.5,18.2),vec2(-15.2,12.4), vec2(-10.6,40.),vec2(-6.6,40.),vec2(.6,40.));
+int abendRaum(vec3 p){ for(int i=0;i<4;i++) if(all(greaterThan(p,aVon[i]))&&all(lessThan(p,aBis[i]))) return i; return -1; }
+float abendTuer(int r,vec3 p){ return r==0?p.x-21.73-max(0.,abs(p.z-3.4)-.9):max(0.,distance(p,aTuer[r])-.55); }
+vec3 abendTeile(int r,vec3 p){ vec3 q; for(int k=0;k<3;k++){ vec2 e=p.xz-aLampe[r*3+k]; if(r==0) e.y=0.; q[k]=dot(e,e); } return q; }
+float abendHell(int r,vec3 p){ vec3 u=uAbend[r], q=abendTeile(r,p), w=exp(-(q-min(q.x,min(q.y,q.z)))/4.); return min(1.,dot(w,u)/dot(w,vec3(1.))+.05*dot(u,vec3(1.))); }
 vec3 abendLicht(vec3 p, vec3 n, vec3 l){
-  float d=abendInnen(p); if(d<0.) return l;
-  float h=abendHell(p.x), rest=1.-h; vec3 a=vec3(24.15,1.62,1.5)-p; float q=dot(a,a);
-  return l*h+rest*(l*(.008+.5*exp(-d*1.1))*vec3(1.,.93,.82)+vec3(.006,.0098,.019)*(1.+.7*n.y)+vec3(.62,.36,.14)*(max(dot(n,a)/sqrt(q),0.)+.12)/(1.+q*2.6)*exp(-q*.12));
+  int r=abendRaum(p); if(r<0) return l; float d=abendTuer(r,p); if(d<0.) return l;
+  float h=abendHell(r,p), rest=1.-h; if(rest<.001) return l; vec3 a=aLicht[r]-p; float q=dot(a,a);
+  return l*h+rest*(l*(.008+.5*exp(-d*1.1))*vec3(1.,.93,.82)+vec3(.006,.0098,.019)*(1.+.7*n.y)+aTon[r]*(max(dot(n,a)/sqrt(q),0.)+.12)/(1.+q*2.6)*exp(-q*.12));
 }
 `;
 const KOPF_F = /* glsl */ `
@@ -495,13 +502,13 @@ export function belege<T extends THREE.MeshBasicMaterial | THREE.MeshLambertMate
 }
 
 /** Durchscheinende Flächen im Freien mit eigener Textur (Linien, Restschnee, Netze) bekommen dasselbe Laternenlicht wie der Belag darunter. */
-/** Lampenkörper. Am offenen Abend sind sie in der Bibliothek dunkel, solange dort nichts gelöst ist. */
+/** Lampenkörper. Am offenen Abend sind sie in den vier Räumen dunkel, solange dort nichts gelöst ist. */
 export function lampenMaterial(): THREE.MeshBasicMaterial {
   const m = new THREE.MeshBasicMaterial({ vertexColors: true });
   if (ABEND) m.onBeforeCompile = (s) => {
     s.uniforms.uAbend = gemeinsam.uAbend;
     s.vertexShader = 'varying vec3 vWP;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vWP=(modelMatrix*vec4(transformed,1.)).xyz;');
-    s.fragmentShader = 'varying vec3 vWP;\n' + ABEND_GLSL + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n if(vWP.y>2.5&&abendInnen(vWP)>0.) diffuseColor.rgb*=.0015+(vWP.x<27.?uAbend.x:vWP.x<30.?uAbend.y:uAbend.z);');
+    s.fragmentShader = 'varying vec3 vWP;\n' + ABEND_GLSL + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n int aR=abendRaum(vWP); if(aR>=0&&vWP.y>aVon[aR].y+2.4&&abendTuer(aR,vWP)>0.){ vec3 aQ=abendTeile(aR,vWP); diffuseColor.rgb*=.0015+(aQ.x<aQ.y&&aQ.x<aQ.z?uAbend[aR].x:aQ.y<aQ.z?uAbend[aR].y:uAbend[aR].z); }');
   };
   return m;
 }

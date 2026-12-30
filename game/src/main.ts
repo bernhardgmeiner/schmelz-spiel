@@ -14,10 +14,10 @@ import { Eingabe } from './eingabe';
 import { Fortschritt, type Abzeichen } from './fortschritt';
 import { liesSpielCode, spielCode, uebernimmStand } from './mitnehmen';
 import { beiSprachwechsel, l, setzeSprache, sprache, t } from './i18n';
-import { imRundgang, neuesAbenteuer, rundgang, setzeSpeicherFehler, speichere, speicherGeht, stand, standFuerQuest, uebernimmTab } from './kern/stand';
+import { freierOrt, imRundgang, neuesAbenteuer, rundgang, setzeSpeicherFehler, speichere, speicherGeht, stand, standFuerQuest, uebernimmTab } from './kern/stand';
 import { klang, setzeInnen, setzeRaum, tonStart } from './kern/ton';
-import { ABEND } from './kern/stueck';
-import { Abend, ABEND_AUFGABEN, ABEND_START, ABEND_TEXTE } from './spiel/abend';
+import { ABEND, GEWAEHLT } from './kern/stueck';
+import { Abend, ABEND_AUFGABEN, ABEND_START } from './spiel/abend';
 import { Nachlass } from './spiel/nachlass';
 import { auftragHier, auftragStand, auftragTat } from './spiel/auftraege';
 import { Kleinigkeiten } from './spiel/kleinigkeiten';
@@ -26,9 +26,9 @@ import { Geschichte, SEITEN, type Kapselsicht } from './spiel/geschichte';
 import type { Ding } from './spiel/kapsel';
 import { NAME } from './name';
 import { paketName } from './paketname';
-import { questFertig, questStart, questLaden, type GeladeneQuest } from './spiel/quest';
+import { questFertig, questKaputt, questStart, questLaden, type GeladeneQuest } from './spiel/quest';
 import { Minispiele, SPIELNAMEN } from './spiel/minispiele';
-import { BEREICHE, bereichBei, BRANDL_ORTE, istInnen, PUNKTE, type Bereich, type Charakter, type P3 } from './spiel/orte';
+import { BEREICHE, bereichBei, BRANDL_ORTE, istInnen, PUNKTE, type Charakter, type P3 } from './spiel/orte';
 import { animiere, animiereCharaktere, baueCharaktere, bauePunkte, baueStationen, baueTafeln, DACHRUNDE, Funde, Kapsel, setzeStatus, stelleFigur, tauscheAufgaben, verteile, type Bewohner, type Punkt, type Station } from './spiel/stationen';
 import { verteileQuest } from './spiel/verteilen';
 import { Wegsuche, type Wegstueck } from './spiel/wege';
@@ -36,8 +36,9 @@ import { Spieler } from './spieler';
 import { el, fensterOffen, knopf, meldung, oeffneFenster, setzeFensterWechsel, symbol } from './ui/dom';
 import { Fotomodus } from './ui/foto';
 import { setzeGespraechKamera } from './ui/gespraech';
-import { plaudere, waehleOrt } from './ui/rundgang';
-import { buchName, figurOffen, stufeOffen, zeigeCode, zeigeEinstellungen, zeigeFigur, zeigeHilfe, zeigeJournal, zeigeKarte, zeigeMenue, zeigeMitnehmen, zeigeTafel, type Spielsicht } from './ui/seiten';
+import { ABENTEUER, kacheln, zeigeAuswahl, type Auswahl } from './ui/abenteuer';
+import { plaudere } from './ui/rundgang';
+import { buchName, figurOffen, stufeOffen, zeigeCode, zeigeEinstellungen, zeigeFigur, zeigeHilfe, zeigeJournal, zeigeKarte, zeigeMenue, zeigeMitnehmen, zeigeTafel, zeigeVorSeiten, type Spielsicht } from './ui/seiten';
 import { FILTER_KAMERA } from './welt/bauer';
 import { baueWelt, type Welt } from './welt';
 import { DACH_Y, stockwerk } from './welt/masse';
@@ -55,7 +56,10 @@ import { programmeFertig, schattenFilter } from './welt/stoffe';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 /** Wo ein neues Spiel beginnt */
 const ANFANG: { ort: P3; blick: number } = ABEND ? ABEND_START : { ort: BEREICHE[0].reise, blick: BEREICHE[0].blick };
-let paket = ABEND ? 'abend' : (new URLSearchParams(location.search).get('paket') || 'abenteuer').trim().toLowerCase();
+let paket = GEWAEHLT || 'abenteuer';
+/** Grundeinstellung: Der Startbildschirm lädt zum freien Herumgehen ein, die Abenteuer stehen daneben. Quests und Adressen mit ?paket= haben ihren eigenen. */
+let freiStart = !GEWAEHLT, questGeprueft = false;
+const adresse = (p: string) => { const u = new URL(location.href); if (p) u.searchParams.set('paket', p); else u.searchParams.delete('paket'); return u.href; };
 
 // ---------- Grafik ----------
 const TOUCH = matchMedia('(pointer: coarse)').matches;
@@ -199,7 +203,7 @@ function probe() {
 let vorab: THREE.Group | null = null; // hält die früh angemeldeten Programme am Leben
 async function laden() {
   figurenVorladen();
-  const questDa = questLaden().then((q) => { quest = q; if (q) paket = q.paket; startTexte(); });
+  const questDa = questLaden().then((q) => { quest = q; if (q) paket = q.paket; questGeprueft = true; freiStart &&= !q && !questKaputt(); startTexte(); });
   await Promise.all([RAPIER.init(), document.fonts.load('700 20px "Bricolage Grotesque Variable"').catch(() => {})]);
   balken(0.1);
   physik = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
@@ -260,7 +264,7 @@ async function laden() {
   winterspur = new Winterspur(); szene.add(winterspur.gruppe); const fussOrt = new THREE.Vector3();
   spieler.beiTritt = (u, tempo) => { if (u !== 'gras' || !winterspur!.an) return; const f = spieler.figur, a = aufsetzer(f, fussOrt); if (a && aufWiese(fussOrt.x, fussOrt.z)) winterspur!.tritt(fussOrt.x, f.gruppe.position.y, fussOrt.z, f.gruppe.rotation.y, a.links, Math.min(1, tempo / 6)); };
   spieler.sichtfeld = kamera.fov;
-  geschichte = ABEND ? new Abend({ szene, stationen: () => stationen, fortschritt, bewohner, nachher: () => hud(), regie, lichtNeu: () => welt!.lichtNeu(), vonVorn: () => sicht.neustart(), stelle: (o, zu, dann) => { warten = true; eingabeRegeln(); regie.blende(() => { spieler.versetze([o[0], spieler.position.y + 0.05, o[1]], Math.atan2(zu[0] - o[0], zu[1] - o[1]) + Math.PI); warten = false; eingabeRegeln(); dann(); }); } }) : new Geschichte(mitGeschichte && stationen.length > 0, () => stationen, fortschritt.istGeloest, () => { buehne(); hud(); }, regie, quest?.quest ?? null);
+  geschichte = ABEND ? new Abend({ szene, stationen: () => stationen, fortschritt, bewohner, nachher: () => hud(), regie, lichtNeu: () => welt!.lichtNeu(), vonVorn: () => sicht.neustart(), umstellen: () => regie.blende(() => { buehne(); hud(); }), stelle: (o, zu, dann) => { warten = true; eingabeRegeln(); regie.blende(() => { spieler.versetze([o[0], o[1] + 0.05, o[2]], Math.atan2(zu[0] - o[0], zu[1] - o[2]) + Math.PI); warten = false; eingabeRegeln(); dann(); }); } }) : new Geschichte(mitGeschichte && stationen.length > 0, () => stationen, fortschritt.istGeloest, () => { buehne(); hud(); }, regie, quest?.quest ?? null);
   mini = new Minispiele({ szene, kamera, spieler, eingabe, gruppe: (v) => { if (welt) welt.leben.takt.vorgabe = v; }, nachher: () => { const neu = neueAbzeichen(); geschichte.pruefeSeiten(); hud(); return neu; } });
   foto = new Fotomodus(renderer, szene, kamera, spieler, eingabe, () => { document.body.classList.remove('foto-an'); eingabeRegeln(); });
   buehne(true);
@@ -320,13 +324,23 @@ const sicht: Spielsicht = {
   // Die Übungspakete teilen sich den Stand mit dem Abenteuer: Dort fallen nur die Aufgaben des Pakets weg
   neustart: () => { if (quest || ABEND || paket === 'abenteuer') neuesAbenteuer(); fortschritt.zuruecksetzen(); history.replaceState(history.state, '', mitStand(location.href, '')); location.reload(); },
   uebernimm: (m) => {
-    uebernimmStand(m, fortschritt);
+    uebernimmStand(m, fortschritt); if (freiStart) history.replaceState(history.state, '', adresse('abenteuer'));
     // Hinter dem #: Dieser Teil der Adresse geht nicht an den Server
     history.replaceState(history.state, '', mitStand(location.href, speicherGeht() ? '' : spielCode(paket, alleAufgaben, fortschritt)));
     location.reload();
   },
   foto: () => starteFoto(),
-  mitAufgaben: () => mitAufgaben(),
+  auswahl: () => (quest || paket !== 'abenteuer' && !ABEND ? null : auswahl),
+};
+/** Frei herumgehen oder ein Abenteuer: Am Startbildschirm, im Menü und bei Frau Brandl ist es dieselbe Auswahl */
+const auswahl: Auswahl = {
+  jetzt: () => (ABEND ? 'abend' : imRundgang() ? 'frei' : gestartet ? 'seiten' : ''),
+  bereit: () => document.body.classList.contains('geladen'),
+  waehle: (s) => {
+    if (s === 'abend' ? ABEND : !ABEND) { if (s === 'frei') umschauen(); else if (imRundgang()) mitAufgaben(); else seitenLos(); }
+    else location.href = adresse(s === 'frei' ? '' : ABENTEUER[s].paket);
+  },
+  laden: () => { if (!imRundgang()) zeigeMitnehmen(sicht); },
 };
 let figurAnsicht = false, figurBlick: 'ganz' | 'kopf' | 'oben' | 'beine' = 'ganz';
 /** Figurfenster: Blickrichtung vorher, Richtung zur Kamera, gewünschte und erreichte Drehung */
@@ -380,17 +394,18 @@ setzeSpeicherFehler((art) => {
 
 /** Ein Quest-Titel ist oft ein halber Satz: je länger, desto kleiner die Schrift */
 function startTexte() {
-  const abenteuer = paket === 'abenteuer';
-  document.title = abenteuer ? `${NAME}: ${t().untertitel}` : NAME;
+  const abenteuer = paket === 'abenteuer', x = ABEND ? ABENTEUER.abend : ABENTEUER.seiten, eines = (ABEND || abenteuer) && !freiStart;
+  document.title = eines ? `${l(x.titel)} · ${NAME}` : NAME; document.body.classList.toggle('start-frei', freiStart);
   $('sprung').setAttribute('aria-label', l({ de: 'Springen', en: 'Jump' }));
   $('welt').setAttribute('aria-label', l({ de: 'Spielwelt', en: 'Game world' }));
   document.querySelector('.start-marke')!.textContent = l({ de: '3D-Lernspiel · GRG 15 Auf der Schmelz, Wien', en: '“Corridor duty” · 3D learning game · GRG 15, Vienna' });
   $('start-titel').textContent = NAME; $('start-titel').style.setProperty('--wort', String(NAME.length));
-  $('start-unter').textContent = abenteuer ? t().untertitel : t().untertitelFrei;
-  $('start-vorspann').textContent = abenteuer ? t().vorspann : `${t().paket}: ${paketName(paket)}. ${t().vorspannFrei}`;
+  $('start-unter').textContent = freiStart ? t().untertitelOffen : t().untertitelFrei;
+  $('start-vorspann').textContent = freiStart ? t().vorspannOffen : `${t().paket}: ${paketName(paket)}. ${t().vorspannFrei}`;
   $('start-quellen').querySelector('summary')!.textContent = t().startQuellen;
   $('start-quellen').querySelector('details p')!.textContent = `${t().erfunden} © OpenStreetMap, Stadt Wien, basemap.at`;
-  if (ABEND) { const x = ABEND_TEXTE; document.title = `${l(x.titel)} · ${NAME}`; document.querySelector('.start-marke')!.textContent = `${NAME} · ${l(x.marke)}`; $('start-titel').textContent = l(x.titel); $('start-titel').style.setProperty('--wort', '7'); $('start-unter').textContent = l(x.unter); $('start-vorspann').textContent = l(x.vorspann); }
+  if (eines) { document.querySelector('.start-marke')!.textContent = l({ de: `${NAME} · Abenteuer`, en: `${NAME} · Adventure` }); $('start-titel').textContent = l(x.titel); $('start-titel').style.setProperty('--wort', '7'); $('start-unter').textContent = l(x.kurz); $('start-vorspann').textContent = l(x.text); }
+  const kasten = $('start-abenteuer'); kasten.hidden = !freiStart || !questGeprueft; if (!kasten.hidden) kasten.replaceChildren(el('h2', '', l({ de: 'Oder ein Abenteuer', en: 'Or an adventure' })), el('div', '', ...kacheln(auswahl)));
   $('lade-text').textContent = t().laden;
   $('start-credits').textContent = l({
     de: 'Karten: © OpenStreetMap-Mitwirkende (ODbL), Stadt Wien, data.wien.gv.at, basemap.at (CC BY 4.0). Gebäudeform nach einem Modell aus dem 3D Warehouse, Erdgeschoß vorne nach einem Grundriss von GP Architekten. Materialien: Poly Haven, ambientCG. Figuren: MakeHuman, Bewegungen: Quaternius (CC0), Bewegungsaufnahmen: 100STYLE von Ian Mason u. a. (CC BY 4.0, bearbeitet) und Carnegie Mellon University (mocap.cs.cmu.edu, gefördert von der NSF, EIA-0196217). Tonaufnahmen: freesound.org (CC0). Lage und Nummern der Räume stimmen mit dem Haus überein, die Einrichtung ist nachempfunden. Die Geschichte, die Zeitkapsel und alle Personen sind erfunden.',
@@ -398,7 +413,7 @@ function startTexte() {
   });
   $('mini-ende').textContent = t().abbrechen;
   startNeben();
-  questStart.texte(quest);
+  questStart.texte(quest, eines);
 }
 /** Rechts oben: Die Sprache lässt sich schon beim Laden wechseln, der Rest braucht die fertige Welt */
 function startNeben() {
@@ -427,20 +442,28 @@ function baueStart(fokus = false) {
   const b = stand.ort ? bereichBei(stand.ort[0], stand.ort[1], stand.ort[2]) : null;
   const wo = !schon ? '' : geschichte.aktiv ? t().zuletzt(stand.siegel.length, b ? l(b.name) : '') : fortschritt.anzahlGeloest ? t().questStand(fortschritt.anzahlGeloest, aufgaben.length) : '';
   // Vor dem ersten Start einmal nach der Figur fragen (überspringbar); danach steht sie im Menü unter „Figur“
-  const los = ohne ? startKnopf(t().neuLaden, '', 'neu', () => location.reload()) : startKnopf(schon ? t().weiterspielen : t().start, wo, 'los', () => (figurOffen() || stufeOffen(sicht) ? zeigeFigur(sicht, starte) : starte()));
-  const zweite = el('div', 'start-zweite', ...(ohne || quest || paket !== 'abenteuer' ? [] : [knopf(t().umschauen, '', () => waehleOrt(umschauen), 'karte')]), knopf(t().figur, '', () => zeigeFigur(sicht), 'figur'));
-  const dritte = el('div', 'start-dritte', ...(quest ? [] : [questStart.datei((s) => { $('start-meldung').textContent = s; })]), knopf(t().mitnehmenKurz, 'still', () => zeigeMitnehmen(sicht), 'mitnehmen'));
-  $('start-knoepfe').replaceChildren(los, zweite, dritte);
+  const los = ohne ? startKnopf(t().neuLaden, '', 'neu', () => location.reload()) : startKnopf(schon ? t().weiterspielen : t().start, wo, 'los', seitenLos);
+  const figurKnopf = (klasse = '') => knopf(t().figur, klasse, () => zeigeFigur(sicht), 'figur'), datei = () => questStart.datei((s) => { $('start-meldung').textContent = s; });
+  if (freiStart && !ohne) {
+    const o = freierOrt(), b = o && bereichBei(o[0], o[1], o[2]), los = startKnopf(o ? t().weitergehen : t().losgehen, b ? t().zuletztIn(l(b.name)) : '', 'los', () => (figurOffen() ? zeigeFigur(sicht, umschauen) : umschauen()));
+    $('start-knoepfe').replaceChildren(los, el('div', 'start-dritte', figurKnopf('still'), datei())); if (fokus && !eingabe.touch) los.focus({ preventScroll: true });
+  } else {
+  const zweite = el('div', 'start-zweite', figurKnopf());
+  const dritte = el('div', 'start-dritte', ...(quest || ABEND ? [] : [datei()]), knopf(t().mitnehmenKurz, 'still', () => zeigeMitnehmen(sicht), 'mitnehmen'));
+  $('start-knoepfe').replaceChildren(los, zweite, dritte); if (fokus && !eingabe.touch) los.focus({ preventScroll: true });
+  }
   const gesperrt = !speicherGeht(), warnung = $('start-warnung');
   if (warnung.hidden === gesperrt) warnung.hidden = !gesperrt;
   if (gesperrt) warnung.textContent = `${t().speicherVoll}. ${t().speicherVollText}`;
   $('start-meldung').textContent = ohne ? t().fehlerLaden : startFehler;
-  if (questStart.knoepfe(quest, fortschritt.anzahlGeloest, sicht.neustart)) return;
-  if (fokus && !eingabe.touch) los.focus({ preventScroll: true });
+  questStart.knoepfe(quest, fortschritt.anzahlGeloest, sicht.neustart);
 }
 
+/** Vor dem ersten Mal: Figur, Schulstufe und Länge, was davon noch offen ist */
+function seitenLos() { if (figurOffen()) zeigeFigur(sicht, starte); else if (stufeOffen(sicht)) zeigeVorSeiten(sicht, starte); else starte(); }
 function starte() {
   if (gestartet) return;
+  if (freiStart && !imRundgang()) history.replaceState(history.state, '', adresse('abenteuer')); // Neuladen führt wieder hierher
   tonStart();
   gestartet = true; if (nachAbbruch) { nachAbbruch = false; meldung(t().nachAbbruch, t().nachAbbruchUnter); }
   $('start').hidden = true;
@@ -458,27 +481,28 @@ function starte() {
   if (!speicherGeht()) warneSpeicher();
 }
 
-// ---------- Nur umschauen: dieselbe Welt ohne Stationen, Ziele und Geschichte. Der Spielstand liegt so lange beiseite (kern/stand.ts). ----------
+// ---------- Freies Herumgehen: dieselbe Welt ohne Stationen, Ziele und Geschichte. Der Stand von „Sieben Seiten“ liegt so lange beiseite (kern/stand.ts). ----------
 let beiseite: { stationen: Station[]; geschichte: Geschichte } | null = null;
-function umschauen(b: Bereich) {
-  if (gestartet) return;
-  const neuHier = !stand.einfuehrung;
+function umschauen() {
+  if (imRundgang()) return;
+  if (gestartet) { gestartet = false; eingabeRegeln(); speichere(); }
   beiseite = { stationen, geschichte };
+  const kennt = stand.einfuehrung;
   rundgang(true, BEREICHE.map((x) => x.id));
-  stand.einfuehrung = true; stand.ort = [...b.reise, b.blick];
+  stand.einfuehrung ||= kennt;
   stationen.forEach((s) => { s.gruppe.visible = false; }); stationen = [];
   geschichte = new Geschichte(false, () => [], () => false, () => {}, regie, null);
-  geschichte.rede = plaudere;
+  geschichte.rede = (c) => plaudere(c, () => zeigeAuswahl(auswahl));
+  freiStart = true; history.replaceState(history.state, '', adresse(''));
   wechsle(true);
   starte();
-  if (neuHier) tippNr = 0;
 }
 function mitAufgaben() {
   if (!beiseite) return;
   ({ stationen, geschichte } = beiseite); beiseite = null;
   rundgang(false); wechsle(false);
   tippNr = -1; gestartet = false; eingabeRegeln();
-  if (figurOffen() || stufeOffen(sicht)) zeigeFigur(sicht, starte); else starte();
+  seitenLos();
 }
 function wechsle(rund: boolean) {
   document.body.classList.toggle('umschauen', rund);
@@ -513,7 +537,7 @@ function baueHud() {
     b.onclick = () => { klang.klick(); b.blur(); f(); };
     return b;
   };
-  $('hud-knoepfe').replaceChildren(...(imRundgang() ? [rund(t().karte, 'karte', 'M', () => taste('KeyM'))] : eingabe.touch ? [rund(buchName(sicht), 'journal', 'J', () => taste('KeyJ'))] : []), ...(eingabe.touch ? [] : [rund(l({ de: 'Bewegungen', en: 'Moves' }), 'turnen', 'G', () => taste('KeyG'))]), rund(t().menue, 'menue', 'Esc', () => taste('Escape')));
+  $('hud-knoepfe').replaceChildren(...(imRundgang() ? [rund(t().karte, 'karte', 'M', () => taste('KeyM')), ...(eingabe.touch ? [rund(buchName(sicht), 'journal', 'J', () => taste('KeyJ'))] : [])] : eingabe.touch ? [rund(buchName(sicht), 'journal', 'J', () => taste('KeyJ'))] : []), ...(eingabe.touch ? [] : [rund(l({ de: 'Bewegungen', en: 'Moves' }), 'turnen', 'G', () => taste('KeyG'))]), rund(t().menue, 'menue', 'Esc', () => taste('Escape')));
   $('sprung').replaceChildren(symbol('sprung')); koennen?.beschrifte();
   const wegText = l({ de: 'Weg', en: 'Way' }); $('hud-weg').replaceChildren(...(eingabe.touch ? [symbol('karte')] : [el('kbd', '', 'H')]), el('span', '', wegText));
   $('hud-ziel').onclick = () => { if (spielBereit()) { klang.klick(); zeigeWeg(); } };

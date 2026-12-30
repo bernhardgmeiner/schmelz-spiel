@@ -1,33 +1,12 @@
-// „Nur umschauen“: Ortswahl vor dem Rundgang und was die Leute dabei sagen.
+// Freies Herumgehen: was die Leute sagen, wenn man sie anspricht. Frau Brandl kennt die beiden Abenteuer.
 
-import { l, t } from '../i18n';
-import { BEREICHE, type Bereich, type Charakter, type Zweisprachig } from '../spiel/orte';
-import { el, knopf, oeffneFenster } from './dom';
+import type { Charakter, Zweisprachig } from '../spiel/orte';
 import { sagt, sprich } from './gespraech';
 
 const z = (de: string, en: string): Zweisprachig => ({ de, en });
-/** Die übrigen Orte stehen auf der Karte */
-const ORTE: [Zweisprachig, string[]][] = [
-  [z('Draußen', 'Outside'), ['vorplatz', 'garten', 'stadion', 'kleingaerten']],
-  [z('Erdgeschoß', 'Ground floor'), ['atrium', 'bibliothek', 'klasse', 'turnsaal']],
-  [z('Oben', 'Upstairs'), ['galerie', 'labor', 'musik', 'dach']],
-];
-
-export function waehleOrt(los: (b: Bereich) => void) {
-  const w = oeffneFenster({ titel: t().umschauenWo });
-  w.inhalt.append(el('p', '', t().umschauenText), ...ORTE.flatMap(([name, ids]) => [
-    el('h3', '', l(name)),
-    el('div', 'orte-wahl', ...ids.map((id) => {
-      const b = BEREICHE.find((x) => x.id === id)!, k = knopf(l(b.name), 'ort-knopf', () => { w.schliessen(); los(b); });
-      k.style.setProperty('--farbe', b.farbe);
-      return k;
-    })),
-  ]));
-  requestAnimationFrame(() => (w.inhalt.querySelector('.ort-knopf') as HTMLElement | null)?.focus({ preventScroll: true }));
-}
 
 const SAGT: Record<string, Zweisprachig> = {
-  brandl: z('Schau dich in Ruhe um, es ist alles offen. Wenn du lieber etwas zu tun hast: Im Menü gibt es das Spiel mit Aufgaben.', 'Take your time and look around, everything’s open. If you’d rather have something to do, you’ll find the game with tasks in the menu.'),
+  brandl: z('Schau dich in Ruhe um, es ist alles offen. Wenn du etwas erleben willst: Ich wüsste zwei Geschichten. Eine spielt heute, die andere hat vor fünfzig Jahren angefangen.', 'Take your time and look around, everything’s open. If you’d like something to happen, I know two stories. One of them’s tonight, the other one started fifty years ago.'),
   novak: z('Nimm dir Zeit. In einer Bibliothek muss niemand schnell sein.', 'Take your time. Nobody has to hurry in a library.'),
   yildiz: z('Schau dir im Labor an, was du willst. Nur gegessen und getrunken wird hier nicht.', 'Look at anything you like in the lab. Just no eating or drinking in here.'),
   okafor: z('Hör einmal hin, wie der Raum klingt. Leise ist er nur, wenn keine Klasse da ist.', 'Listen to how this room sounds. It’s only quiet when there’s no class in here.'),
@@ -36,4 +15,8 @@ const SAGT: Record<string, Zweisprachig> = {
   ferdl: z('Servus. Im Garten geht alles ein bisserl langsamer, das ist ja das Schöne daran.', 'Servus! Everything’s a bit slower in the garden. That’s the nice thing about it.'),
   pokorny: z('Auf den Postern hier siehst du, was auf der Schmelz schon alles war. Lies ruhig, du musst dir nichts merken.', 'These posters show you everything the Schmelz has been over the years. Have a read, you don’t have to remember any of it.'),
 };
-export const plaudere = (c: Charakter) => sprich(c, [sagt(SAGT[c.id])]);
+export function plaudere(c: Charakter, abenteuer: () => void) {
+  if (c.id !== 'brandl') { sprich(c, [sagt(SAGT[c.id])]); return; }
+  let will = false;
+  sprich(c, [sagt(SAGT.brandl), { wahl: [{ text: z('Welche Geschichten?', 'What stories?'), tu: () => { will = true; } }, { text: z('Ich schau mich noch um.', 'I’ll keep looking around.'), folgt: [sagt(z('Mach das. Vom Dach aus sieht man am weitesten.', 'You do that. You get the best view from the roof.'))] }] }], () => { if (will) abenteuer(); });
+}

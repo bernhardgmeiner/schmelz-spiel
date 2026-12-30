@@ -11,7 +11,8 @@ import { erzeugeCode } from '../code';
 import type { Aufgabe } from '../aufgaben/daten';
 import { paketName } from '../paketname';
 import { figurwahl, wuerfle, type Figurblick } from './figurwahl';
-import { stufenFrage, stufenZeile } from './stufe';
+import { laengenFrage, laengenZeile, stufenFrage, stufenZeile } from './stufe';
+import { zeigeAuswahl, type Auswahl } from './abenteuer';
 import { istQuestPaket } from '../aufgaben/quest';
 import { liesSpielCode, liesSpielDatei, spielCode, spielDatei, type Mitgebracht, type Mitnahmefehler } from '../mitnehmen';
 import { imRundgang, jahreszeit, speichere, stand, type Einstellungen } from '../kern/stand';
@@ -54,8 +55,8 @@ export interface Spielsicht {
   foto: () => void;
   /** Wegweiser für ein paar Sekunden einschalten */
   zeigeWeg: () => void;
-  /** aus „Nur umschauen“ zurück ins Spiel */
-  mitAufgaben: () => void;
+  /** Frei herumgehen oder ein Abenteuer. null bei Quests: Da bleibt die Klasse bei ihrer Aufgabe. */
+  auswahl: () => Auswahl | null;
 }
 
 // ---------- Karte ----------
@@ -217,16 +218,16 @@ export function zeigeKarte(sp: Spielsicht) {
 }
 
 // ---------- Kapselbuch ----------
-type Buchseite = 'buch' | 'lexikon' | 'funde' | 'pausen' | 'stand';
+type Buchseite = 'buch' | 'abend' | 'lexikon' | 'funde' | 'pausen' | 'stand';
 export const buchName = (sp: Spielsicht) => (sp.geschichte.aktiv ? t().buch : t().notizen);
-export function zeigeJournal(sp: Spielsicht, start: Buchseite = sp.geschichte.aktiv ? 'buch' : imRundgang() ? 'lexikon' : 'stand') {
+export function zeigeJournal(sp: Spielsicht, start: Buchseite = sp.geschichte.aktiv ? 'buch' : sp.geschichte.abendbuch ? 'abend' : imRundgang() ? 'pausen' : 'stand') {
   const w = oeffneFenster({ titel: buchName(sp), klasse: 'weit', taste: 'KeyJ' });
   const reiter = el('div', 'reiter'), seite = el('div', 'journal-seite');
   reiter.setAttribute('role', 'tablist');
-  const seiten = (sp.geschichte.aktiv ? ['buch', 'lexikon', 'funde', 'pausen', 'stand'] : imRundgang() ? ['lexikon', 'funde'] : ['lexikon', 'funde', 'pausen', 'stand']) as Buchseite[];
+  const abend = sp.geschichte.abendbuch, seiten = (abend ? ['abend', 'lexikon', 'funde', 'pausen', 'stand'] : sp.geschichte.aktiv ? ['buch', 'lexikon', 'funde', 'pausen', 'stand'] : imRundgang() ? ['pausen', 'lexikon', 'funde', 'stand'] : ['lexikon', 'funde', 'pausen', 'stand']) as Buchseite[];
   const zeige = (x: Buchseite, fokus = false) => {
     reiter.replaceChildren(...seiten.map((n) => {
-      const b = knopf(n === 'buch' ? l({ de: 'Buch', en: 'Book' }) : n === 'stand' ? l({ de: 'Stand', en: 'Status' }) : t()[n], n === x ? 'an' : '', () => zeige(n, true));
+      const b = knopf(n === 'buch' ? l({ de: 'Buch', en: 'Book' }) : n === 'abend' ? l({ de: 'Abend', en: 'Evening' }) : n === 'stand' ? l({ de: 'Stand', en: 'Status' }) : t()[n], n === x ? 'an' : '', () => zeige(n, true));
       b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(n === x));
       return b;
     }));
@@ -237,6 +238,12 @@ export function zeigeJournal(sp: Spielsicht, start: Buchseite = sp.geschichte.ak
       if (!stand.gesprochen.includes('brandl')) seite.append(el('div', 'buch-leer', el('div', 'buch-offen',
         el('div', '', el('small', '', l({ de: 'Zeitkapsel 1973', en: 'Time capsule 1973' })), el('strong', '', buchName(sp)), el('p', '', l({ de: 'Sieben Seiten fehlen.', en: 'Seven pages are missing.' }))),
         el('div', '', el('div', 'leere-seiten', ...['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'].map((n) => el('i', '', n))))), el('p', '', t().buchFehlt), stand.einst.hilfe === 'aus' ? null : knopf(l({ de: 'Weg zu Frau Brandl zeigen', en: 'Show me the way' }), 'haupt', () => { w.schliessen(); sp.zeigeWeg(); }, 'karte')));
+    }
+    if (x === 'abend' && abend) {
+      const gehoert = abend.spuren.filter((q) => q.da);
+      seite.append(el('div', 'bestliste', ...abend.raeume.map((r) => el('div', '', el('span', '', l(r.name)), el('b', '', r.durch ? l({ de: 'gezeigt', en: 'shown' }) : l({ de: `${r.tafeln} von 3 Tafeln`, en: `${r.tafeln} of 3 boards` }))))),
+        el('h3', '', l({ de: 'Was die Gäste erzählen', en: 'What the guests say' })),
+        ...(gehoert.length ? gehoert.map((q) => el('div', 'lexikon fund', el('strong', '', q.wer), el('p', '', l(q.text)))) : [el('p', 'hilfe', l({ de: 'Noch nichts. Hängen in einem Raum alle drei Tafeln, kommt jemand und schaut sie sich an.', en: 'Nothing yet. When all three boards are up in a room, someone will come and look at them.' }))]));
     }
     if (x === 'lexikon') {
       seite.append(el('p', 'hilfe', t().tafelnStand(stand.tafeln.length, TAFELN.length)));
@@ -260,16 +267,16 @@ export function zeigeJournal(sp: Spielsicht, start: Buchseite = sp.geschichte.ak
         schonDa.length ? el('div', 'bestliste raeume', ...schonDa.map((b) => { const [da, alle] = raumStand(b.id); return el('div', '', el('span', '', l(b.name)), el('b', '', `${da}/${alle}`)); })) : el('p', 'hilfe', l({ de: 'Noch nichts. Geh in einen Raum und probier etwas aus.', en: 'Nothing yet. Walk into a room and try something.' })));
     }
     if (x === 'stand') {
-      const f = sp.fortschritt;
+      const f = sp.fortschritt, frei = imRundgang();
       seite.append(
         el('div', 'zahlen',
-          zahl(f.punkte, t().punkte), zahl(`${f.anzahlGeloest}/${sp.aufgaben.length}`, t().stationen),
+          ...(frei ? [] : [zahl(f.punkte, t().punkte), zahl(`${f.anzahlGeloest}/${sp.aufgaben.length}`, t().stationen)]),
           ...(sp.geschichte.aktiv ? [zahl(`${stand.siegel.length}/7`, t().siegel)] : []),
           zahl(`${stand.fund.length}/${FUNDE.length}`, t().funde), zahl(`${stand.tafeln.length}/${TAFELN.length}`, t().tafeln)),
         el('h3', '', t().bestwert),
         el('div', 'bestliste', ...Object.keys(SPIELNAMEN).map((k) => el('div', '', el('span', '', l(SPIELNAMEN[k])), el('b', '', stand.best[k] === undefined ? '–' : wertText(k, stand.best[k]))))),
-        el('h3', '', t().abzeichen),
-        el('div', 'abzeichen', ...f.abzeichen().map((a) => el('div', a.da ? 'da' : '', symbol(a.symbol), el('span', '', l(a.name))))));
+        ...(frei ? [] : [el('h3', '', t().abzeichen),
+        el('div', 'abzeichen', ...f.abzeichen().map((a) => el('div', a.da ? 'da' : '', symbol(a.symbol), el('span', '', l(a.name)))))]));
     }
   };
   zeige(start);
@@ -334,7 +341,7 @@ export function zeigeEinstellungen(sp: Spielsicht) {
   stimmenWeg = beiStimmen(zeigeVorlesen); zeigeVorlesen();
   const seiten: Record<string, [name: string, () => (Node | string)[]]> = {
     spiel: [l({ de: 'Spiel', en: 'Game' }), () => [
-      ...(sp.stufen ? stufenZeile(sp.neueStufe) : []),
+      ...(sp.stufen ? stufenZeile(sp.neueStufe) : []), ...(sp.stufen && !sp.geschichte.fertig ? [laengenZeile(() => sp.geschichte.pruefeSeiten())] : []),
       segment(x.wegweiser, sp.touch() ? l({ de: 'Bei Bedarf: Tipp oben auf dein Ziel.', en: 'On demand: tap your goal at the top.' }) : l({ de: 'Bei Bedarf: Taste H.', en: 'On demand: press H.' }), 'hilfe', [['bedarf', l({ de: 'Bei Bedarf', en: 'On demand' })], ['immer', l({ de: 'Immer', en: 'Always' })], ['aus', l({ de: 'Aus', en: 'Off' })]]),
       ...(sp.touch() ? [] : [schalter(l({ de: 'Minikarte', en: 'Minimap' }), 'minikarte')]),
       regler(x.musik, 'musik', 0, 1, 0.05), regler(x.effekte, 'effekte', 0, 1, 0.05)]],
@@ -439,7 +446,7 @@ export function zeigeFigur(sp: Spielsicht, erst?: () => void) {
     const auf = knopf(l({ de: 'Aussehen anpassen', en: 'Change the look' }), 'still', () => { mehr.hidden = !mehr.hidden; auf.setAttribute('aria-expanded', String(!mehr.hidden)); if (!mehr.hidden) { mehr.scrollIntoView({ block: 'start' }); (mehr.querySelector('button') as HTMLElement | null)?.focus({ preventScroll: true }); } }, 'figur');
     auf.setAttribute('aria-expanded', 'false');
     w.inhalt.append(
-      ...(mitStufe ? [stufenFrage(), el('h3', '', l({ de: 'Deine Figur', en: 'Your character' }))] : []),
+      ...(mitStufe ? [stufenFrage(), laengenFrage(), el('h3', '', l({ de: 'Deine Figur', en: 'Your character' }))] : []),
       ...koerper,
       el('p', 'hilfe', mitStufe ? t().stufenOhne : l({ de: 'Im Menü kannst du alles später ändern.', en: 'You can change everything later in the menu.' })), mehr);
     w.fuss.append(auf,
@@ -454,6 +461,13 @@ export function zeigeFigur(sp: Spielsicht, erst?: () => void) {
   w.fuss.append(zurueck,
     knopf(l({ de: 'Zufall', en: 'Random' }), '', () => { wuerfle(f); geaendert(); neuMalen(); sp.figurKamera(true, 'ganz'); }, 'neu'),
     knopf(x.fertig, 'haupt', w.schliessen));
+}
+
+/** Vor dem ersten Mal „Sieben Seiten“, wenn die Figur schon steht: Schulstufe und Länge. Schließen ohne Wahl nimmt die Unterstufe. */
+export function zeigeVorSeiten(sp: Spielsicht, dann: () => void) {
+  const w = oeffneFenster({ titel: t().vorStart, klasse: 'schmal', beiZu: () => { stand.stufe ||= 'unter'; speichere(); sp.neueStufe(); dann(); } });
+  w.inhalt.append(stufenFrage(), laengenFrage(), el('p', 'hilfe', l({ de: 'Beides kannst du später in den Einstellungen ändern.', en: 'You can change both later in the settings.' })));
+  w.fuss.append(knopf(l({ de: 'Los geht’s', en: 'Let’s go' }), 'haupt', w.schliessen));
 }
 
 // ---------- Hilfe ----------
@@ -551,7 +565,7 @@ export function zeigeMitnehmen(sp: Spielsicht) {
 
 // ---------- Menü ----------
 export function zeigeMenue(sp: Spielsicht) {
-  const x = t(), frei = imRundgang(), f = sp.fortschritt, w = oeffneFenster({ titel: x.menue, klasse: 'menue' });
+  const x = t(), frei = imRundgang(), wahl = sp.auswahl(), f = sp.fortschritt, w = oeffneFenster({ titel: x.menue, klasse: 'menue' });
   const punkt = (name: string, sym: Symbolname, tu: () => void, klasse = '') => knopf(name, `menuepunkt ${klasse}`, () => { w.schliessen(); tu(); }, sym);
   requestAnimationFrame(() => (w.inhalt.querySelector('.menuepunkt') as HTMLElement | null)?.focus({ preventScroll: true }));
   // Wo stehe ich? Sieben Siegel oder, bei einer Quest, der Anteil gelöster Stationen
@@ -562,7 +576,7 @@ export function zeigeMenue(sp: Spielsicht) {
   w.inhalt.append(
     ...(frei || !von ? [] : [el('div', 'menue-stand', el('p', '', el('strong', '', siegel ? l({ de: `${da} von 7 Siegeln`, en: `${da} of 7 seals` }) : x.questStand(da, von)), el('span', '', siegel ? `${f.anzahlGeloest}/${sp.aufgaben.length} ${x.stationen} · ${f.punkte} ${x.punkte}` : `${f.punkte} ${x.punkte}`)), balken)]),
     el('div', 'menue-liste',
-      punkt(frei ? x.umschauenWeiter : x.weiterspielen, 'los', () => {}, 'haupt gross'), ...(frei ? [punkt(x.mitAufgaben, 'haken', sp.mitAufgaben)] : []),
+      punkt(frei ? x.weitergehen : x.weiterspielen, 'los', () => {}, 'haupt gross'), ...(wahl ? [punkt(x.abenteuerWaehlen, 'buch', () => zeigeAuswahl(wahl))] : []),
       el('div', 'menue-kacheln', punkt(x.karte, 'karte', () => zeigeKarte(sp), 'kachel'), punkt(buchName(sp), 'journal', () => zeigeJournal(sp), 'kachel'), punkt(x.figur, 'figur', () => zeigeFigur(sp), 'kachel'), punkt(x.foto, 'foto', sp.foto, 'kachel')),
       el('div', 'menue-gruppe', punkt(x.einstellungen, 'regler', () => zeigeEinstellungen(sp)), punkt(x.hilfe, 'hilfe', () => zeigeHilfe(sp)), punkt(x.sprache, 'sprache', () => setzeSprache(sprache() === 'de' ? 'en' : 'de'))),
       ...(frei ? [] : [el('div', 'menue-gruppe', punkt(x.abschluss, 'code', () => zeigeCode(sp)), punkt(x.mitnehmen, 'mitnehmen', () => zeigeMitnehmen(sp)), punkt(x.neustart, 'neu', neustart, 'gefahr'))])),

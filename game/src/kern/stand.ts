@@ -81,6 +81,10 @@ export interface SpielStand {
   figur: FigurWahl;
   einst: Einstellungen;
   einfuehrung: boolean;
+  /** „Sieben Seiten“ in der kurzen Fassung: eine Aufgabe je Seite statt drei */
+  kurz: boolean;
+  /** Wen man in „Sieben Seiten“ verdächtigt (Kennung der Figur), solange man es noch nicht weiß */
+  verdacht: string;
   /** Schulstufe im Abenteuer. Leer in Spielständen von früher: Dort bleiben die Aufgaben, wie sie waren. */
   stufe: Stufe;
   /** Letzter Aufenthaltsort: x, y, z, Blickrichtung */
@@ -103,7 +107,7 @@ function neu(): SpielStand {
   return {
     siegel: [], gesprochen: [], kapsel: false, kipferl: [], tafeln: [], fund: [], fundFertig: false, klein: [], auftraege: [], auftragTeil: {}, wende: false, entscheidung: '', spuren: [], beitrag: '', finale: 0, haltung: '', nachher: [], v: 3, besucht: [], best: {}, tore: [], gespielt: [],
     figur: { haut: 1, haar: 1, frisur: 'kurz', jacke: 0, hose: 0, rucksack: 0, hut: 'keiner' },
-    einst: { ...STANDARD_EINST }, einfuehrung: false, stufe: '', ort: null,
+    einst: { ...STANDARD_EINST }, einfuehrung: false, kurz: false, verdacht: '', stufe: '', ort: null,
   };
 }
 
@@ -171,18 +175,32 @@ export function standFuerQuest(kennung: string) {
   Object.assign(stand, lade(`${SCHLUESSEL}:${quest}`), { figur, einst });
 }
 
-/** „Nur umschauen“: Der echte Spielstand liegt so lange hier, gespielt wird mit einem leeren. Gespeichert werden nur Figur und Einstellungen. */
+/** Freies Herumgehen hat einen eigenen Stand (Ort, Funde, Bestwerte). Der Stand von „Sieben Seiten“ liegt so lange hier. */
 let daheim = '';
+const FREI = `${SCHLUESSEL}:frei`;
 export const imRundgang = () => !!daheim;
+/** besucht = alle Orte: Auf der Karte ist von Anfang an alles offen */
 export function rundgang(an: boolean, besucht: string[] = []) {
   if (an === !!daheim) return;
   const { figur, einst } = stand;
-  if (an) { daheim = JSON.stringify(stand); Object.assign(stand, neu(), { figur, einst, besucht }); }
-  else { const s = JSON.parse(daheim); daheim = ''; Object.assign(stand, s, { figur, einst }); }
+  if (an) { daheim = JSON.stringify(stand); Object.assign(stand, freierStand ?? lade(FREI), { figur, einst, besucht }); }
+  else { freierStand = JSON.parse(JSON.stringify(stand)); const s = JSON.parse(daheim); daheim = ''; Object.assign(stand, s, { figur, einst }); }
+}
+
+/** Zwischenstand, wenn man in derselben Sitzung wechselt und der Browser nichts speichert */
+let freierStand: SpielStand | null = null;
+/** Letzter Ort beim freien Herumgehen, für den Startbildschirm */
+export const freierOrt = () => (freierStand ?? lade(FREI)).ort;
+/** Wie weit ist jemand in einem Abenteuer? Gelesen wird, was gespeichert ist, ohne den laufenden Stand anzurühren. */
+export function abenteuerStand(paket: 'abenteuer' | 'abend'): { begonnen: boolean; siegel: number; geloest: number; fertig: boolean } {
+  const s = paket === 'abend' ? (quest === 'abend' ? stand : lade(`${SCHLUESSEL}:abend`)) : daheim ? (JSON.parse(daheim) as SpielStand) : quest ? lade() : stand;
+  let geloest = 0; try { geloest = Object.keys(JSON.parse(localStorage.getItem(`schmelz:v1:${paket}`) ?? '{}').geloest ?? {}).length; } catch { /* ohne Speicher */ }
+  return { begonnen: s.einfuehrung && (s.gesprochen.length > 0 || geloest > 0), siegel: s.siegel.length, geloest, fertig: paket === 'abend' ? s.gesprochen.includes('abschluss') : s.finale >= 9 };
 }
 
 export function speichere() {
   if (daheim) {
+    const { figur, einst, ...rest } = stand; schreibe(FREI, JSON.stringify(rest));
     const s = JSON.stringify({ ...JSON.parse(daheim), figur: stand.figur, einst: stand.einst });
     if (s !== daheim) { daheim = s; schreibe(SCHLUESSEL, s); }
     return;

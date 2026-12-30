@@ -583,6 +583,7 @@ body.an-der-kapsel #hud { opacity: 0; visibility: hidden; }
 /* Der offene Abend: Eine Tafel geht auf, sonst soll nichts im Bild sein */
 body.schaut-tafel :is(#hud, #aktion, #tipp, #stick, #sprung, #meldungen, .griff) { visibility: hidden !important; }
 .abend-liste { list-style: none; margin: 1rem 0 0; padding: 0; } .abend-liste li { display: flex; justify-content: space-between; gap: 1rem; padding: .6rem 0; border-top: 1px solid var(--linie, rgba(23,50,74,.16)); } .abend-liste span { white-space: nowrap; }
+.abend-raum { margin: 1.3rem 0 -.6rem; font-size: 1rem; }
 
 /* ---------- Siegel als Stempel ---------- */
 .stempel { display: grid; place-items: center; width: 6.2rem; height: 6.2rem; margin: 1rem auto 1.3rem; border-radius: 50%; background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--farbe, var(--tinte)) 78%, #fff), var(--farbe, var(--tinte)) 62%); box-shadow: inset 0 0 0 5px rgba(255,255,255,.16), inset 0 -6px 10px rgba(0,0,0,.25), 0 3px 8px rgba(15,32,48,.3); color: #fff; }
@@ -970,3 +971,27 @@ body:is(.im-gespraech, .an-der-kapsel) #meldungen { visibility: hidden; }
 @keyframes figur-laedt { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) { .figur-laedt i { animation-duration: 4s; } }
 @media (max-width: 760px) { .figur-laedt { left: .8rem; top: calc(.8rem + env(safe-area-inset-top)); transform: none; } }
+
+/* ---------- Abenteuer: Bildkacheln am Startbildschirm, Fenster und Auswahl ---------- */
+#start-abenteuer { max-width: 27rem; margin-top: 1.1rem; }
+#start-abenteuer h2 { margin: 0 0 .5rem; font: 600 1rem var(--titel); color: var(--leiser); }
+#start-abenteuer > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
+#start .abenteuer-kachel { position: relative; display: flex; align-items: flex-end; justify-content: flex-start; min-height: 7.6rem; padding: .7rem .85rem; border-radius: 16px; overflow: hidden; color: #fff; text-align: left; background: #17324a var(--bild) center / cover; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2); }
+#start .abenteuer-kachel::before { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(8, 18, 30, .9) 0, rgba(8, 18, 30, .7) 38%, rgba(8, 18, 30, .08) 78%); transition: opacity .2s; }
+.abenteuer-kachel span { position: relative; display: grid; gap: .1rem; min-width: 0; } .abenteuer-kachel strong { font: 700 1.1rem/1.15 var(--titel); } .abenteuer-kachel small { font: .88rem/1.25 var(--text); color: rgba(255, 255, 255, .9); }
+@media (hover: hover) and (pointer: fine) { #start .abenteuer-kachel:hover { background-color: #17324a; } #start .abenteuer-kachel:hover::before { opacity: .82; } }
+.start-frei #start-tun { min-height: 7.4rem; max-width: 27rem; }
+.start-frei .credits { align-self: end; }
+.abenteuer-bild { background: #17324a center / cover; border-radius: 14px; }
+.abenteuer-fenster .abenteuer-bild { aspect-ratio: 16 / 8; margin-bottom: 1rem; }
+.abenteuer-umfang { font-weight: 600; font-family: var(--titel); }
+.abenteuer-zeile { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: 1rem; padding: .8rem 0; border-top: 1px solid var(--linie); } .abenteuer-zeile:first-child { border: 0; padding-top: 0; }
+.abenteuer-zeile h3 { margin: 0 0 .15rem; } .abenteuer-zeile p { margin: 0 0 .3rem; } .abenteuer-zeile small { display: block; margin-bottom: .6rem; color: var(--leise); } .abenteuer-zeile .abenteuer-bild { min-height: 6.5rem; }
+.abenteuer-hier { display: inline-block; padding: .35em .8em; border-radius: 99px; background: var(--blau-zart); font: 600 .92rem var(--titel); }
+@media (max-width: 520px) { .abenteuer-zeile { grid-template-columns: minmax(0, 1fr); gap: .6rem; } .abenteuer-zeile .abenteuer-bild { min-height: 0; aspect-ratio: 16 / 6; } }
+/* Hochformat */
+@media (max-width: 760px) and (min-height: 521px), (max-aspect-ratio: 1/1) and (min-height: 521px) {
+  #start-abenteuer { max-width: none; margin-top: .3rem; } #start-abenteuer h2 { margin-bottom: .35rem; } #start .abenteuer-kachel { min-height: 5.6rem; padding: .55rem .7rem; } #start-abenteuer > div { gap: .5rem; } .abenteuer-kachel strong { font-size: 1.03rem; }
+  .start-frei #start-tun { min-height: 6.9rem; } .start-frei .start-dritte { justify-content: flex-start; gap: 0 1rem; }
+}
+@media (max-width: 760px) and (min-height: 521px) { .start-frei #start-vorspann { display: none; } }

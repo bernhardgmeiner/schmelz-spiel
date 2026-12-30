@@ -261,6 +261,7 @@ export function beitragText(): string {
 export type Kapselsicht = 'schloss' | 'ding' | 'sprecher' | 'rund';
 
 /** Was die Geschichte von der Bühne braucht: Kamera, Deckel, Aufstellung der Figuren. */
+export interface Abendbuch { spuren: { wer: string; text: Zweisprachig; da: boolean }[]; raeume: { name: Zweisprachig; tafeln: number; durch: boolean }[] }
 export interface Regie {
   /** Kamera an der Kapsel, null = wieder normal */
   kapselKamera: (art: Kapselsicht | null) => void;
@@ -294,6 +295,9 @@ export class Geschichte {
   constructor(public aktiv: boolean, private stationen: () => Station[], private istGeloest: (id: string) => boolean, private nachAenderung: () => void, private regie: Regie, readonly eigenes: Eigenes | null = null) {
     for (const id of this.buchBereiche) this.bekannt.set(id, this.teile(id));
   }
+
+  /** Notizen am offenen Abend (abend.ts), sonst null */
+  get abendbuch(): Abendbuch | null { return null; }
 
   /** Bereiche, in denen Stationen ein Stück Papier bringen */
   private get buchBereiche() { return ['vorplatz', 'atrium', ...SEITEN.map((a) => a.id)]; }

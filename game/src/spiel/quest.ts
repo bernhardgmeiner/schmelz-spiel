@@ -45,6 +45,7 @@ export async function holeQuest(): Promise<GeladeneQuest | null> {
 const $ = (id: string) => document.getElementById(id)!;
 /** Was beim Öffnen schiefging. Dann steht am Startbildschirm eine Erklärung statt „Los geht's“. */
 let fehler: Ladefehler | null = null;
+export const questKaputt = () => !!fehler;
 const fehlerText = (art: Ladefehler) => t().questFehler[art];
 
 export async function questLaden(): Promise<GeladeneQuest | null> {
@@ -65,9 +66,9 @@ const SERVER = 5;
 export const serverListe = (s: string[]) => (s.length > SERVER ? t().undWeitere(s.slice(0, SERVER).join(', '), s.length - SERVER) : s.join(', '));
 
 export const questStart = {
-  texte(g: GeladeneQuest | null) {
+  texte(g: GeladeneQuest | null, abenteuer = false) {
     const kasten = $('start-quest'), x = t(), probe = new URLSearchParams(location.search).get('probe');
-    kasten.replaceChildren(); startKarte(g, probe);
+    kasten.replaceChildren(); startKarte(g, probe, abenteuer);
     document.body.classList.toggle('mit-quest', !!g); document.body.classList.toggle('quest-kaputt', !!fehler);
     if (fehler) { $('start-unter').textContent = ''; $('start-vorspann').textContent = ''; kasten.append(el('p', 'quest-fehler', fehlerText(fehler))); return; }
     if (!g) return;
@@ -98,7 +99,7 @@ export const questStart = {
 
 const weg = (text: string, href: string, klasse = '') => { const a = el('a', klasse, text); a.href = href; return a; };
 /** Rechts unten: der Eingang für Lehrkräfte. Er besteht nur aus Links und geht deshalb schon, während die Schule noch lädt. */
-function startKarte(g: GeladeneQuest | null, probe: string | null) {
+function startKarte(g: GeladeneQuest | null, probe: string | null, abenteuer: boolean) {
   const x = t(), box = $('start-lehr'); box.className = '';
   if (probe && g) {
     box.className = 'probe';
@@ -106,8 +107,9 @@ function startKarte(g: GeladeneQuest | null, probe: string | null) {
       el('div', 'lehr-knoepfe', weg(x.zurWerkstatt, `werkstatt.html?quest=${g.quest.id}&schritt=3`, 'knopf-link')));
   } else if (g) { box.className = 'nur-links'; box.replaceChildren(weg(x.questVerlassen, location.pathname)); }
   else if (fehler) box.replaceChildren();
-  else box.replaceChildren(el('h2', '', x.lehrkraefte), el('p', '', l({ de: 'Aus deinem Arbeitsblatt wird eine Quest im Schulhaus. Deine Klasse spielt über einen Link, ohne Konto.', en: 'Turn your worksheet into a quest at school. Your class plays through a link, no account needed.' })), el('p', 'kurz', l({ de: 'Dein Arbeitsblatt wird zum Spiel.', en: 'Your worksheet becomes a game.' })),
-    el('div', 'lehr-knoepfe', weg(l({ de: 'Quest bauen', en: 'Build a quest' }), 'werkstatt.html', 'knopf-link'), weg(l({ de: 'Ergebnisse ansehen', en: 'View results' }), 'pruefung.html')));
+  else if (abenteuer) { box.className = 'nur-links'; box.replaceChildren(weg(x.zurUebersicht, location.pathname)); }
+  else box.replaceChildren(el('h2', '', x.questBauen), el('p', '', l({ de: 'Aus deinem Arbeitsblatt oder deinen eigenen Fragen wird ein Spiel im Schulhaus. Andere spielen es über einen Link, ohne Konto.', en: 'Turn your worksheet or your own questions into a game at school. Others play it through a link, no account needed.' })), el('p', 'kurz', l({ de: 'Deine Fragen werden zum Spiel.', en: 'Your questions become a game.' })),
+    el('div', 'lehr-knoepfe', weg(l({ de: 'Zur Werkstatt', en: 'Open the workshop' }), 'werkstatt.html', 'knopf-link'), weg(l({ de: 'Ergebnisse ansehen', en: 'View results' }), 'pruefung.html')));
 }
 
 /** „Nur Stationen“: Schlusssatz und Abschlusscode, wenn alles gelöst ist. */

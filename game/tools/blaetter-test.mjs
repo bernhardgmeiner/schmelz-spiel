@@ -1,7 +1,7 @@
 // Zwei große Proben für den Leser der Werkstatt: übliche Überschriften × Aufgabenformen × Schlüsselschreibweisen,
 // dazu Blätter mit ein bis drei Übungen. Die richtigen Lösungen sind bekannt. Eine falsche ohne Hinweis ist ein Fehler.
 // Aufruf: node tools/blaetter-test.mjs   (SEED=7 ANZ=20000 für andere Mischungen)
-import { mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
 import { build } from 'esbuild'; import { pathToFileURL } from 'node:url';
 const speicher=new Map([['schmelz:sprache','de']]); const alles=new Proxy(function(){}, {get:(_,k)=>k===Symbol.toPrimitive?()=>0:k===Symbol.iterator?function*(){}:alles,apply:()=>alles,construct:()=>alles,set:()=>true});
 Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:k=>speicher.get(k)??null,setItem(){}}}); Object.assign(globalThis,{document:alles,addEventListener(){},location:{search:'',hash:'',href:'http://x/'},matchMedia:()=>({matches:false})});
@@ -72,5 +72,24 @@ for(let q=0;q<N0;q++){
 console.log(N0,'gemischte Blätter, ganz richtig',gut,'gemeldet',laut,'STILL FALSCH',still.length);
 schlecht+=still.length; if(gut/N0<.99) schlecht++;
 still.slice(0,3).forEach(([k,t,f])=>console.log(k,'\n'+t,'\n=>',f));
+}
+// 3. Blätter, wie sie wirklich aussehen (blaetter.json): Was der Leser daraus macht, wurde einzeln durchgesehen und soll so bleiben.
+//    NEU=1 schreibt den neuen Stand hinein. Danach die Unterschiede in git ansehen!
+{
+  const datei = new URL('./blaetter.json', import.meta.url), B = JSON.parse(readFileSync(datei, 'utf8'));
+  const jetzt = B.map(({ text }) => { const g = liesMaterial(text); return g.zeilen.map((z, i) => [z.typ, z.frage, z.antworten, z.richtig, g.unsicher?.has?.(i) ? 1 : 0]); });
+  const anders = B.flatMap((b, i) => (JSON.stringify(b.soll) === JSON.stringify(jetzt[i]) ? [] : [i]));
+  if (process.env.NEU) writeFileSync(datei, `[\n${B.map((b, i) => JSON.stringify({ text: b.text, soll: jetzt[i] })).join(',\n')}\n]\n`);
+  else schlecht += anders.length;
+  console.log(B.length, 'durchgesehene Blätter, anders gelesen', anders.length);
+  anders.slice(0, 3).forEach((i) => console.log(B[i].text, '\n=> soll', JSON.stringify(B[i].soll), '\n=> ist ', JSON.stringify(jetzt[i])));
+  // 4. Zeilen aller Blätter durcheinander: darf nie abstürzen und nie lang dauern
+  const zeilen = B.flatMap((b) => b.text.split('\n')); let s = 7, kaputt = 0, lang = 0; const r = (n) => { s = (s * 1103515245 + 12345) % 2147483648; return s % n; };
+  for (let i = 0; i < 20000; i++) {
+    const t = Array.from({ length: 1 + r(14) }, () => { const x = zeilen[r(zeilen.length)], w = r(12); return w === 0 ? x.repeat(20) : w === 1 ? x.slice(r(x.length + 1)) : x; }).join('\n'), ab = performance.now();
+    try { const g = liesMaterial(t); g.rest(() => true); g.rest(() => false); } catch (e) { if (!kaputt++) console.log(e.stack.split('\n').slice(0, 2).join(' '), JSON.stringify(t).slice(0, 400)); }
+    if (performance.now() - ab > 500) lang++;
+  }
+  console.log(20000, 'Zufallsmischungen, Abstürze', kaputt, 'zu langsam', lang); schlecht += kaputt + lang;
 }
 console.log(schlecht?'NEIN':'Alles gut'); process.exit(schlecht?1:0);

@@ -17,7 +17,7 @@ function gruppen(s: string): Eintrag[][] | null {
   gilt.forEach((t, i) => { if (!i || +t[1] === 1) aus.push([]); aus[aus.length - 1].push([+t[1], s.slice(t.index! + t[0].length, gilt[i + 1]?.index).replace(/[\s,;]+$/, '').trim()]); });
   return aus.every((g) => g.every(([, w]) => w)) ? aus : null;
 }
-interface Block { von: number; bis: number; teile: { name: string; werte: Eintrag[][] }[] }
+interface Block { von: number; bis: number; teile: { name: string; werte: Eintrag[][]; liste?: string[] }[] }
 interface Uebung { von: number; erste: number; bis: number; name: string; nummern: number[]; werte: Eintrag[] | null }
 
 export function jedeUebungFuerSich<T extends Zeilen1>(z: T[], istSchluessel: RegExp, lies: (teil: T[]) => T[]): T[] | null {
@@ -29,12 +29,14 @@ export function jedeUebungFuerSich<T extends Zeilen1>(z: T[], istSchluessel: Reg
   const antwort = (j: number) => { const m = /^\(?([A-Za-z])\s?[.)]\s/.exec(s[j]); if (!m) return /^[-•*☐☑☒□[]/.test(s[j]); if (m[1] !== m[1].toUpperCase()) return true; const v = s[j - 1] ?? '', c = m[1].charCodeAt(0); return c === 65 ? PUNKT.test(v) : new RegExp(`^\\(?${String.fromCharCode(c - 1)}\\s?[.)]\\s`).test(v); };
   // „Find the odd one out.“ nach einer Leerzeile: Hier beginnt etwas Neues, auch wenn die Nummern weiterlaufen
   const anweisung = (i: number) => !s[i - 1] && s[i].length < 120 && !/_{3,}/.test(s[i]) && (TEIL_WORT.test(s[i]) || istWfKopf(s[i]) || /\b(?:true|richtig|wahr)\b.*\b(?:false|falsch)\b/i.test(s[i]) || /passt nicht|gehört nicht|multiple choice/i.test(s[i]) || (s[i].length < 40 && !/[?!.,;:=\d]/.test(s[i])));
+  // „Task 2: much, many“ im Schlüssel, ohne Nummern: der Reihe nach, wenn es genau so viele Aufgaben sind
+  const reihum = (t: string, rest: string) => { const w = rest.replace(/\.$/, '').split(/\s*[,;]\s*/); return NAME.test(t) && w.length > 1 && w.every((x) => x && x.length <= 25 && !/[.?!:\d]/.test(x)) ? w : null; };
   // Schlüssel: „Key: 1b 2a“ oder „Key“ mit „Ex 1: …“ in den Zeilen darunter
   const bloecke: Block[] = [];
   for (let i = 0; i < z.length; i++) {
     const m = s[i] ? istSchluessel.exec(s[i]) : null; if (!m || PUNKT.test(s[i])) continue;
-    const teile: { name: string; text: string[] }[] = []; let j = i + 1;
-    const nimm = (t: string) => { const b = benannt(t); if (b && (eintrag(b.rest) || !b.rest)) teile.push({ name: b.name, text: b.rest ? [b.rest] : [] }); else if (eintrag(t)) (teile[teile.length - 1] ?? (teile.push({ name: '', text: [] }), teile[0])).text.push(t); else return false; return true; };
+    const teile: { name: string; text: string[]; liste?: string[] }[] = []; let j = i + 1;
+    const nimm = (t: string) => { const b = benannt(t); if (b && (eintrag(b.rest) || !b.rest)) teile.push({ name: b.name, text: b.rest ? [b.rest] : [] }); else if (b && reihum(t, b.rest)) teile.push({ name: b.name, text: [], liste: reihum(t, b.rest)! }); else if (eintrag(t)) (teile[teile.length - 1] ?? (teile.push({ name: '', text: [] }), teile[0])).text.push(t); else return false; return true; };
     if (m[1] && !nimm(m[1])) return null;
     for (; j < z.length; j++) {
       if (!s[j]) continue;
@@ -45,7 +47,7 @@ export function jedeUebungFuerSich<T extends Zeilen1>(z: T[], istSchluessel: Reg
       if (!s[j - 1] && !b && teile.length && /_{3,}|\?$/.test(s[j])) break;
       if (!nimm(s[j])) break;
     }
-    const fertig = teile.map((t) => ({ name: t.name, werte: gruppen(t.text.join(' ')) })); if (!fertig.length || fertig.some((t) => !t.werte)) return null;
+    const fertig = teile.map((t) => ({ name: t.name, werte: t.liste ? [[]] : gruppen(t.text.join(' ')), liste: t.liste })); if (!fertig.length || fertig.some((t) => !t.werte)) return null;
     bloecke.push({ von: i, bis: j, teile: fertig as Block['teile'] }); i = j - 1;
   }
   if (!bloecke.length) return null;
@@ -78,7 +80,9 @@ export function jedeUebungFuerSich<T extends Zeilen1>(z: T[], istSchluessel: Reg
       if (!da && namen.length !== ziel.length) return null;
       // „Ex 1“ im Schlüssel und „A)“ auf dem Blatt: der Reihe nach, wenn es gleich viele sind
       const passt = da && namen.every((n) => ziel.some((u) => u.name === n)); if (!passt && namen.length !== ziel.length) return null;
-      b.teile.forEach((t, i) => { (passt ? ziel.find((u) => u.name === t.name)! : ziel[i]).werte = t.werte[0]; });
+      const zu = b.teile.map((t, i) => (passt ? ziel.find((u) => u.name === t.name)! : ziel[i]));
+      if (b.teile.some((t, i) => t.liste && t.liste.length !== zu[i].nummern.length)) return null;
+      b.teile.forEach((t, i) => { zu[i].werte = t.liste ? t.liste.map((w, j) => [zu[i].nummern[j], w]) : t.werte[0]; });
     } else {
       const w = b.teile[0].werte;
       if (w.length === ziel.length) ziel.forEach((u, i) => { u.werte = w[i]; });

@@ -79,7 +79,7 @@ export function gewohnheiten<T extends Zeilen1>(z: T[]): T[] {
       if (n > 1) {
         const da = [...x.s.matchAll(/(?:^|[\s,;])\(?(\d{1,2})\s?[.):]?\s+(?=\S)/g)];
         if (da.length === n && da[0].index === 0 && da.every((t, j) => +t[1] === j + 1)) return [{ ...x, s: `Lösung: ${da.map((t, j) => x.s.slice(t.index! + t[0].length, da[j + 1]?.index).replace(/[\s,;]+$/, '').trim()).join('; ')}` }];
-        const w = x.s.split(/\s+[–—•|/·-]\s+/); if (w.length >= n && w.length < n + 6 && w.every((y) => y.length < 26 && !/[.?!:=]$/.test(y))) return [{ ...x, s: `Wörter: ${w.join(', ')}` }];
+        const w = x.s.split(/\s+[–—•|/·-]\s+/); if (w.length >= n && w.length < n + 6 && !/^[^:]{3,20}:\s*\(?\d/.test(x.s) && w.every((y) => y.length < 26 && !/[.?!:=]$/.test(y))) return [{ ...x, s: `Wörter: ${w.join(', ')}` }];
       }
     }
     // „Wie viel Prozent …?“, darunter allein „ca. 71 %“

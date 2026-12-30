@@ -130,7 +130,7 @@ function zerlege(text: string, zahl: boolean, nummern: number[] = []): [string, 
   const zeichen = /^\(?(?:\d{1,2}|[a-h])\s?([.):])/i.exec(text)?.[1] ?? '';
   const suche = (n: number, ab: number) => {
     const t = text.slice(ab), r = zahl
-      ? new RegExp(`(?:^|[\\s,;|])\\(?${n}\\s?(?:[.](?!\\d)|[):=–-]|(?=[a-hrtw](?:$|[\\s,;+&/]))|(?=\\s+\\S))\\s*`, 'i')
+      ? new RegExp(`(?:^|[\\s,;|])\\(?${n}\\s?(?:[.](?!\\d)|[):=–-]|(?=(?:[a-h]{1,4}|[rtw])(?:$|[\\s,;+&/]))|(?=\\s+\\S))\\s*`, 'i')
       : new RegExp(`(?:^|[\\s,;|])\\(?${name(n)}\\s?[.):=]\\s*`, 'i');
     // Heißt es „1.“, ist auch die nächste Nummer „2.“. Sonst wird aus „2. 3  3. 25“ die Lösung 3 zur Nummer 3
     const streng = zeichen ? new RegExp(`(?:^|[\\s,;|])\\(?${name(n)}\\s?\\${zeichen}${zeichen === '.' ? '(?!\\d)' : ''}\\s*`, 'i').exec(t) : null;
@@ -164,7 +164,7 @@ function mitBuchstaben(text: string, nummern: number[]): [string, string][] {
     return nur ? (paare.findIndex((x) => x[0] === n) === i ? [[n, gleiche.map((x) => x[1]).join(', ')] as [string, string]] : []) : [[n + b, wert] as [string, string]];
   });
 }
-function liesSchluessel(roh: string[], nummern: number[]): Map<string, string> {
+function liesSchluessel(roh: string[], nummern: number[], gibtAntwort: (b: string) => boolean): Map<string, string> {
   const m = new Map<string, string>(), zeilen = roh.map((z) => z.replace(/(^|\s)(?:aufgabe|frage|(?:ü|ue)bung|nr\.?|task|question|exercise|ex\.?)\s*(?=\d)/gi, '$1'));
   // Jede Zeile kann mit ihrer Nummer beginnen, oder alles steht in einer Zeile
   const eintraege = zeilen.length > 1 && zeilen.every((z) => /^\(?(?:\d{1,2}|[a-h][.)])/i.test(z))
@@ -178,7 +178,9 @@ function liesSchluessel(roh: string[], nummern: number[]): Map<string, string> {
     return quer.length > reihe.length ? quer : reihe;
   })) {
     const teile = zerlege(wert, false);
-    if (/^[a-h](?:\s*(?:[,;+&/]|und|and)?\s*[a-h])*$/i.test(wert)) m.set(nr, wert.replace(/und|and/gi, ' ').match(/[a-h]/gi)!.join(', '));
+    // „ac“ sind zwei Antworten, „had“ und „be“ sind Wörter
+    const wort = /^[a-h]{2,}$/i.test(wert) && (!/^a?b?c?d?e?f?g?h?$/i.test(wert) || ![...wert].every(gibtAntwort));
+    if (!wort && /^[a-h](?:\s*(?:[,;+&/]|und|and)?\s*[a-h])*$/i.test(wert)) m.set(nr, wert.replace(/und|and/gi, ' ').match(/[a-h]/gi)!.join(', '));
     else if (teile.length > 1) for (const [b, w] of teile) m.set(nr + b, w);
     else if (wert) m.set(nr, wert);
   }
@@ -260,7 +262,8 @@ export function vorbereite(roh: string, putze: (s: string) => string, ohneSchlue
     const nummern = [...new Set(z.slice(0, i).flatMap((x) => { const n = NUMMER.exec(x.s) ?? /^\(?(\d{1,2})[.)]/.exec(x.s) ?? AUFTRAG.exec(x.s.replace(/^[#*\s]+/, '')); return n ? [+n[1]] : []; }))].sort((x, y) => x - y);
     let lueckenDavor = 0; for (let j = i - 1; j >= 0 && z[j].s; j--) { lueckenDavor += z[j].s.match(new RegExp(LUECKE_STELLE.source, 'g'))?.length ?? 0; if (NUMMER.test(z[j].s)) break; }
     const rest = [m[1], ...z.slice(i + 1).map((x) => x.s)].filter(Boolean), nackt = rest.join(' ');
-    let gelesen = liesSchluessel(rest, nummern);
+    const gibtAntwort = (b: string) => z.some((x) => x.s.length < 1000 && (/^(?:[-•*☐□○]|\[\s*\])\s/.test(x.s) || new RegExp(`(?:^|\\s)\\(?${b}\\s?[.)]\\s`, 'i').test(x.s)));
+    let gelesen = liesSchluessel(rest, nummern, gibtAntwort);
     // „a) der b) die“ zu einer Übung mit a), b), c) und Lücken
     const teile = !gelesen.size && fuersBlatt ? zerlege(nackt, false).filter((x) => x[1]) : [];
     if (teile.length > 1 && z.slice(0, i).filter((x) => BUCHSTABE.test(x.s) && (LUECKE_STELLE.test(x.s) || /=\s*$/.test(x.s) || /\/\s*F\)?$/i.test(x.s))).length >= teile.length) { schluessel = new Map(teile); schluesselAb = z[i].nr; z = z.slice(0, i); break; }
@@ -321,7 +324,8 @@ export function vorbereite(roh: string, putze: (s: string) => string, ohneSchlue
       continue;
     }
     // 1 umbrella      a) Regenschirm
-    const lies = (x?: { s: string }) => /^\(?(\d{1,2})[.)]?\s+(\S.*?)(?:\t+|\s{3,})\(?([a-h])[.)]\s*(\S.*)$/i.exec(x?.s ?? '');
+    // (steht auch b) in der Zeile, sind es Antworten nebeneinander)
+    const lies = (x?: { s: string }) => (/\s\(?a\s?[.)]\s.*\s\(?b\s?[.)]\s/i.test(x?.s ?? '') ? null : /^\(?(\d{1,2})[.)]?\s+(\S.*?)(?:\t+|\s{3,})\(?([a-h])[.)]\s*(\S.*)$/i.exec(x?.s ?? ''));
     if (lies(z[i]) && lies(z[i + 1])) {
       const lauf: RegExpExecArray[] = []; while (lies(z[i])) lauf.push(lies(z[i++])!);
       i--;
@@ -346,15 +350,16 @@ export function vorbereite(roh: string, putze: (s: string) => string, ohneSchlue
       const w = s.replace(/^[([]|[)\]]$/g, '').split(/\s{2,}|\t+|\s+[–•·|/-]\s+|\s*[,;]\s*/).filter(Boolean);
       if (w.length > 2 && w.every((x) => x.length <= 25 && !/[.?!:]/.test(x) && x.split(' ').length < 4) && z.slice(i + 1, i + 8).some((x) => LUECKE_STELLE.test(x.s))) { aus.push({ s: `Wörter: ${w.join('; ')}`, nr }); continue; }
     }
-    // Teilaufgaben unter einer Anweisung
-    const art = BUCHSTABE.test(s) && /^\(?a/i.test(s) ? BUCHSTABE : NUMMER.test(s) && /^\(?1\b/.test(s) ? NUMMER : null;
+    // Teilaufgaben unter einer Anweisung. Die zweite Übung eines Blattes zählt weiter: „---“, „Write the plural.“, „3. child – ___“
+    const nachStrich = () => { const da = aus.filter((x) => x.s).slice(-2); return da.length === 2 && da[0].s === '---' && da[1].s !== '---' && !NUMMER.test(da[1].s); };
+    const art = BUCHSTABE.test(s) && /^\(?a/i.test(s) ? BUCHSTABE : NUMMER.test(s) && (/^\(?1\b/.test(s) || nachStrich()) ? NUMMER : null, start = art === NUMMER ? +NUMMER.exec(s)![1] : 1;
     if (art) {
       const lauf: { t: string; e: string; nr: number }[] = [];
       let j = i;
       for (; j < z.length; j++) {
         if (!z[j].s) { if (art.test(naechste(j)?.s ?? '')) continue; break; }
         const m = art.exec(z[j].s);
-        if (m && m[1].toLowerCase() === (art === NUMMER ? String(lauf.length + 1) : 'abcdefgh'[lauf.length])) lauf.push({ e: m[1].toLowerCase(), t: m[2], nr: z[j].nr }); else break;
+        if (m && m[1].toLowerCase() === (art === NUMMER ? String(lauf.length + start) : 'abcdefgh'[lauf.length])) lauf.push({ e: m[1].toLowerCase(), t: m[2], nr: z[j].nr }); else break;
       }
       const luecken = lauf.filter((x) => LUECKE_STELLE.test(x.t) || /=\s*$/.test(x.t)).length, markiert = lauf.some((x) => /\*|\((?:richtig|correct|wahr|falsch|true|false)\)|[{}✓✔]/i.test(x.t));
       const box = vor && /^Wörter: /.test(vor.s) ? vor : null, oben = box ? aus.filter((x) => x.s).at(-2) : vor;

@@ -2,6 +2,7 @@
 // „go / goes“ im Satz, durcheinandergeworfene Wörter, Antworten ohne Buchstaben. Jede wird in die übliche Form gebracht.
 import type { Zeilen1 } from './gewohnheiten';
 import { jedeUebungFuerSich } from './gliedern';
+import { schreibweisen } from './schreibweisen';
 import { istWfKopf, KASTEN, MONATSNAME } from './arbeitsblatt';
 
 const LUECKE = /_{3,}|\.{5,}|…{2,}/, KURZ = 240;
@@ -36,12 +37,20 @@ function eintraege(s: string): string[] | null {
 interface Schluessel { i: number; ende: number; werte: string[] }
 
 export function uebungen<T extends Zeilen1>(alt: T[], istSchluessel: RegExp): T[] {
+  alt = schreibweisen(alt, istSchluessel);
   // „Answer key 1 table 2 Berlin“ ohne Doppelpunkt
   alt = alt.map((x) => (x.s.length < 1000 && /^(?:answer key|answers|solutions|key|l(?:ö|oe)sungen)\s+\(?1(?:\s?[.):]|[a-h]?\s|[a-h](?:[,;]|$))/i.test(x.s) ? { ...x, s: x.s.replace(/^(answer key|\S+)\s+/i, '$1: ') } : x));
   // „Ex 1: 1 in, 2 at“ und „Ex 2: 1 T, 2 F“ ganz unten, ohne „Key:“ darüber
   let von = alt.length; while (von && (!alt[von - 1].s || (KOPF.test(blank(alt[von - 1].s)) && /^\(?1(?:\s?[.):]|[a-h]\b|\s)\s*\S.*?[\s,;]\(?2(?:\s?[.):]|[a-h]\b|\s)/i.test(KOPF.exec(blank(alt[von - 1].s))![1])))) von--;
   while (von < alt.length && !alt[von].s) von++;
   if (alt.slice(von).filter((x) => x.s).length > 1 && !alt.some((x) => istSchluessel.test(blank(x.s)))) alt = [...alt.slice(0, von), { ...alt[von], s: '' }, { ...alt[von], s: 'Key:' }, ...alt.slice(von)];
+  // „(1 in, 2 on, 3 at)“ in der letzten Zeile ist der Schlüssel, „Lösung: wrote, begin, taken“ unter drei Lücken gilt für alle drei
+  const allein = !alt.some((x) => istSchluessel.test(blank(x.s))), punkte = alt.filter((x) => NUMMER.test(blank(x.s))), wo = alt.map((x) => !!x.s).lastIndexOf(true), ganz = wo > 0 ? /^\((.*)\)$/.exec(blank(alt[wo].s)) : null;
+  if (allein && ganz && punkte.length > 1 && eintraege(ganz[1])?.length === punkte.length) alt = alt.map((x, i) => (i === wo ? { ...x, s: `Key: ${ganz[1]}` } : x));
+  const reihum = wo > 0 ? /^(?:l(?:ö|oe)sung|answer|solution)\s*:\s*(\S.*)$/i.exec(blank(alt[wo].s)) : null;
+  if (reihum && punkte.length > 1 && alt.filter((x) => istSchluessel.test(blank(x.s)) || /^(?:l(?:ö|oe)sung|answer|solution)\s*:/i.test(blank(x.s))).length === 1 && punkte.every((x) => (x.s.match(/_{3,}|\.{5,}|…{2,}/g) ?? []).length === 1) && !/\d/.test(reihum[1]) && reihum[1].split(/\s*[,;]\s*/).filter(Boolean).length === punkte.length) alt = alt.map((x, i) => (i === wo ? { ...x, s: `Lösungen: ${reihum[1]}` } : x));
+  // „Exercise 3 (Listening)“
+  alt = alt.map((x) => { const t = x.s.length < 80 ? /^((?:exercise|ex\.?|(?:ü|ue)bung|aufgabe|task|part)\s*(?:\d{1,2}|[A-H]))\s*[:.)–-]?\s*\((?!.*(?:richtig|falsch|true|false|\/))[^()]*\)$/i.exec(blank(x.s)) : null; return t ? { ...x, s: t[1] } : x; });
   // Eine einzige Aufgabe auf dem Blatt: „Key: b“, „Lösung: 1a“, „Key: 1. Good morning“
   const nr = alt.filter((x) => NUMMER.test(blank(x.s))), k = alt.map((x) => x.s.length < KURZ && istSchluessel.test(blank(x.s))).lastIndexOf(true);
   if (k > 0 && nr.filter((x) => alt.indexOf(x) < k).length === 1 && nr.length === 1 && !istWf(NUMMER.exec(blank(nr[0].s))![2]) && !alt.slice(k + 1).some((x) => x.s) && !alt.some((x) => KOPF.test(blank(x.s)))) {
@@ -51,9 +60,37 @@ export function uebungen<T extends Zeilen1>(alt: T[], istSchluessel: RegExp): T[
     const wahl = /^(.*\?)\s+([^?_]{1,60}\s\/\s[^?_]{1,60})$/.exec(nr[0].s), o = wahl?.[2].split(/\s+\/\s+/) ?? [], r = o.findIndex((x) => x.toLowerCase() === (t?.[1] ?? m).toLowerCase());
     if (wahl && o.length < 7 && r >= 0) alt = alt.flatMap((x, i) => (x === nr[0] ? [{ ...x, s: wahl[1] }, ...o.map((y, j) => ({ ...x, s: `${'abcdefgh'[j]}) ${y}` }))] : [i === k ? { ...x, s: `Lösung: ${'abcdefgh'[r]}` } : x]));
   }
+  const tief = verschachtelt(alt, istSchluessel), so = tief && jedeUebungFuerSich(tief, istSchluessel, (teil) => liesEine(teil, istSchluessel)); if (so) return so;
   return jedeUebungFuerSich(alt, istSchluessel, (teil) => liesEine(teil, istSchluessel)) ?? liesEine(alt, istSchluessel);
 }
+/** „1 Complete the sentences. a) … b) …“, „2 Match. 1 … 2 …“ mit „Key: 1 a) milk b) tea; 2 1c, 2a“: Aus den Nummern außen werden Übungen, aus a) b) c) innen Nummern. */
+const AUFTRAG_VORNE = /^(?:complete|match|fill|choose|circle|tick|true|right|read|put|write|underline|find|answer|translate|correct|which word|ordne|verbinde|erg(?:ä|ae)nze|setze?|kreuze?|w(?:ä|ae)hle?|richtig|wahr|schreib|beantworte|(?:ü|ue)bersetze|bilde|unterstreiche|was passt|f(?:ü|ue)lle|trag)\b/i;
+function verschachtelt<T extends Zeilen1>(alt: T[], istSchluessel: RegExp): T[] | null {
+  const s = alt.map((x) => (x.s.length < 1000 ? blank(x.s) : '')), k = s.findIndex((x) => istSchluessel.test(x)); if (k < 0 || s.filter((x) => istSchluessel.test(x)).length > 1) return null;
+  const AUSSEN = /^\(?(\d{1,2})\s?[.):]?\s+(\S.*)$/, oben: number[] = [];
+  for (let i = 0; i < k; i++) { const m = AUSSEN.exec(s[i]); if (m && +m[1] === oben.length + 1 && AUFTRAG_VORNE.test(m[2]) && !LUECKE.test(m[2])) oben.push(i); }
+  if (oben.length < 2 || s.slice(0, oben[0]).some((x) => AUSSEN.test(x))) return null;
+  // Schlüssel zerlegen: „1“ zählt nur, wenn danach „a“ oder „1“ kommt
+  const text = [istSchluessel.exec(s[k])![1], ...s.slice(k + 1)].filter(Boolean).join(' '), orte: { n: number; von: number; bis: number }[] = [];
+  for (let n = 1, ab = 0; n <= oben.length; n++) { const m = new RegExp(`(?:^|[;,\\s])\\(?${n}\\s?[.):]?\\s+(?=\\(?(?:a\\s?[.):]|1\\s?[.):]?\\s?\\S))`).exec(text.slice(ab)); if (m) { orte.push({ n, von: ab + m.index, bis: ab + m.index + m[0].length }); ab += m.index + m[0].length; } }
+  if (!orte.length || orte[0].von !== 0) return null;
+  const aus = alt.slice(0, k).map((x) => ({ ...x })), zahl = (t: string) => t.toLowerCase().charCodeAt(0) - 96;
+  for (const [j, i] of oben.entries()) {
+    const m = AUSSEN.exec(s[i])!; aus[i].s = `Exercise ${j + 1}: ${m[2]}`;
+    const bis = oben[j + 1] ?? k, o = orte.find((x) => x.n === j + 1), innen = o && /^\(?a\s?[.):]/.test(text.slice(o.bis)) ? /^\(?([a-m])\s?[.):]\s+(\S.*)$/ : /^\(?(\d{1,2})\s?[.):]?\s+(\S.*)$/; let n = 0;
+    for (let q = i + 1; q < bis; q++) { const t = s[q].includes('\t') && /^\t|[☐☒☑]/.test(s[q]) ? null : innen.exec(s[q]); if (t && (/\d/.test(t[1]) ? +t[1] : zahl(t[1])) === n + 1) { n++; aus[q].s = `${n}. ${t[2].replace(/(\t+|\s{3,})\(?([a-m])\s?[.):]?\s+(?=\S)/, '$1$2) ')}`; } }
+    if (o && !n) return null;
+  }
+  const zeile = alt[k];
+  return [...aus, { ...zeile, s: '' }, { ...zeile, s: 'Key:' }, ...orte.map((o, i) => { let t = text.slice(o.bis, orte[i + 1]?.von).replace(/[\s;,]+$/, ''); if (/^\(?a\s?[.):]/.test(t)) { let n = 0; t = t.replace(/(^|[\s,;])\(?([a-m])\s?[.):]\s*/g, (g, v, b) => (zahl(b) === n + 1 ? `${v}${++n}. ` : g)); } return { ...zeile, s: `Exercise ${o.n}: ${t}` }; })];
+}
 function liesEine<T extends Zeilen1>(alt: T[], istSchluessel: RegExp): T[] {
+  // „Exercise 3“ allein über „Tick the correct picture.“ und „1. …“: Die Zeile dazwischen ist die Anweisung, keine Aufgabe
+  alt = alt.map((x, i) => {
+    const t = blank(x.s); if (!KOPF.test(t) || KOPF.exec(t)![1]) return x;
+    const da = alt.slice(i + 1).filter((y) => y.s).slice(0, 2).map((y) => blank(y.s));
+    return da.length > 1 && !/\?|_{3,}|\d\s*$/.test(da[0]) && da[0].length < 160 && !NUMMER.test(da[0]) && /^\(?1\s?[.)]\s/.test(da[1]) ? { ...x, s: '' } : x;
+  });
   let z = alt.map((x) => ({ ...x }));
   const neu = (x: T, s: string, abschnitt = false): T => ({ ...x, s, abschnitt });
   const weiter = (i: number) => { let j = i; while (j < z.length && !z[j].s) j++; return j; };
@@ -77,7 +114,7 @@ function liesEine<T extends Zeilen1>(alt: T[], istSchluessel: RegExp): T[] {
     if (PAAR.test(s1)) { i += Math.max(0, dicht(i, PAAR, (t) => t === '1') - 1); continue; }
     if (!/^\(?1\s?[.)]\s/.test(s1)) continue;
     let j = i, n = 0; while (j < z.length && (!z[j].s || (z[j].s.length < KURZ && NUMMER.exec(blank(z[j].s))?.[1] === String(n + 1)))) { if (z[j].s) n++; j++; }
-    const auswahl = z[j - 1].s && z.slice(i, j).some((x) => !x.s); // „… 2. Satz, Leerzeile, 3. Frage, a) b) c)“: Die Buchstaben gehören zur letzten Nummer
+    const auswahl = j > i && !!z[j - 1].s && z.slice(i, j).some((x) => !x.s); // „… 2. Satz, Leerzeile, 3. Frage, a) b) c)“: Die Buchstaben gehören zur letzten Nummer
     if (n > 1 && !auswahl && j < z.length && /^\(?[Aa]\s?[.)]\s/.test(blank(z[j].s))) { let q = j, b = 0; while (q < z.length && (!z[q].s || (z[q].s.length < KURZ && folgtAuf(b, BU.exec(blank(z[q].s))?.[1] ?? '')))) { if (z[q].s) b++; q++; } if (b >= n) { dicht(i, NUMMER, (t) => t === '1'); dicht(weiter(i + n), BU, (t) => /a/i.test(t)); i = q - 1; } }
   }
 

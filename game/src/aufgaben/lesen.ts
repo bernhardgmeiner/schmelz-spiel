@@ -3,6 +3,7 @@
 
 import Papa from 'papaparse';
 import { l, sprache } from '../i18n';
+import { lueckenTabelle, ohneAntwortTabs } from './schreibweisen';
 import { ohneNummernspalte } from './uebungen';
 import { hatKreuztabelle, istWfKopf, MONATSNAME, vorbereite, WF_FRAGE, type Blatt } from './arbeitsblatt';
 import { SPALTEN, TYPEN, type AufgabenTyp, type Zeile } from './daten';
@@ -375,12 +376,18 @@ export function liesText(roh: string, zwei: 'paare' | 'fragen' | '' = '', ohneSc
   }
   if (blatt.weg.length) sagt(blatt.weg[0], T('Kopfzeilen, Seitenzahlen und Text rund um die Aufgaben wurden weggelassen.', 'Headers, page numbers and text around the tasks were left out.'), false);
   for (const nr of blatt.lang) { einzeln.add(nr); sagt(nr, T('Diese Zeile ist zu lang, der Schluss wurde nicht gelesen. Teil sie auf.', 'This line is too long, its end was not read. Split it up.')); }
+  // „Kreuze die richtige Antwort an.“ steckt schon in der Aufgabenart. Dafür braucht es weder Meldung noch Rest.
+  if (aus.zeilen.length) {
+    const zeilen = roh.split('\n'), klar = new Set(teile.filter((x) => !x.aufgaben.length && NUR_AUFTRAG.test((zeilen[x.nr - 1] ?? '').replace(/\*\*/g, '').trim())).map((x) => x.nr));
+    aus.hinweise = aus.hinweise.filter((h) => h.ernst || !klar.has(h.zeile)); blatt.weg.push(...klar);
+  }
   aus.hinweise.sort((x, y) => x.zeile - y.zeile);
   begrenze(aus);
   aus.rest = (fertig) => restText(roh, blatt, teile, einzeln, (i) => fertig(i) && !aus.gekuerzt.has(i));
   return aus;
 }
 
+const NUR_AUFTRAG = /^(?:(?:kreuze?|wähle?|markiere?|kreise?|umkreise?|unterstreiche?)\b.{0,12}\b(?:richtige|passende|korrekte|zutreffende)[nr]?\b.{0,3}\b(?:antwort(?:en)?|lösung(?:en)?|wort|wörter|form|artikel)\b.{0,4}(?:an|aus|ein)?|(?:choose|tick|circle|select|mark|underline)\s+the\s+(?:correct|right|best)\s+(?:answers?|options?|words?|forms?|articles?)(?:\s*[,:(]?\s*a,? b(?:,?(?: or)? c)?(?:,?(?: or)? d)?\)?)?|(?:ergänze|setze|fülle)\s+(?:die\s+lücken\s*)?(?:aus|ein)?|fill in(?:\s+the gaps)?|complete the sentences|multiple[ -]choice)\s*[.:!]?$/i;
 interface Teil { nr: number; kopf: boolean; /** gilt für das ganze Blatt (Fach, Sprache) */ immer: boolean; marke: string; aufgaben: number[]; tabelle?: (fertig: (nr: number) => boolean) => string }
 function restText(roh: string, blatt: Blatt, teile: Teil[], einzeln: Set<number>, fertig: (nr: number) => boolean): string {
   const zeilen = roh.split(/\r\n?|\n/), weg = new Set(blatt.weg), ende = Math.min(zeilen.length + 1, blatt.schluesselAb);
@@ -844,7 +851,7 @@ function ohneLeereSpalte(text: string): string {
   return z.join('\n');
 }
 export function liesMaterial(eingabe: string, zwei: 'paare' | 'fragen' | '' = ''): Gelesen {
-  const ganz = ohneNummernspalte(ohneLeereSpalte(eingabe.normalize('NFC').replace(/\r\n?/g, '\n')));
+  const ganz = ohneNummernspalte(lueckenTabelle(ohneAntwortTabs(ohneLeereSpalte(eingabe.normalize('NFC').replace(/\r\n?/g, '\n')))));
   const roh = ganz.slice(0, ZEICHEN).split('\n', ZEILEN).join('\n');
   const g = istTabelle(roh) ? liesTabelle(roh, zwei) : liesText(roh, zwei);
   if (roh.length < ganz.trimEnd().length) { const rest = g.rest; g.rest = (fertig) => `${rest(fertig)}\n${ganz.slice(roh.length)}`.trim(); g.hinweise.unshift({ zeile: roh.split('\n').length, ernst: true, text: T('Der Text ist sehr lang. Ab hier wurde nichts mehr gelesen. Füg ihn in Teilen ein.', 'The text is very long. Nothing was read from here on. Paste it in parts.') }); }

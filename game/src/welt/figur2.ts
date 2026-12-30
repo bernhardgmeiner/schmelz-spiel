@@ -46,7 +46,7 @@ export interface Figur extends alt.Figur {
   beiFertig?: () => void;
   /** Zustand, den beide Arten von Figur kennen */
   /** freundliche Miene, zum Beispiel vor dem Spiegel im Figureneditor */ freundlich?: boolean;
-  sitzt?: boolean; sitzhoehe?: number; /** sitzt im Unterricht */ lernt?: boolean; redet?: boolean; /** der Satz dazu, für die Lippen (lippen.ts) */ rede?: Rede; mundZu?: boolean; /** nickt beim Zuhören: Sekunden seit Beginn (negativ = wartet noch) */ nickt?: number; winkt?: number; zeigt?: number; ruhe?: Haltung; /** Sekunden, die noch gelacht wird */ lacht?: number;
+  sitzt?: boolean; sitzhoehe?: number; /** auf dem Sofa: angelehnt */ sofa?: boolean; /** sitzt im Unterricht */ lernt?: boolean; redet?: boolean; /** der Satz dazu, für die Lippen (lippen.ts) */ rede?: Rede; mundZu?: boolean; /** nickt beim Zuhören: Sekunden seit Beginn (negativ = wartet noch) */ nickt?: number; winkt?: number; zeigt?: number; ruhe?: Haltung; /** Sekunden, die noch gelacht wird */ lacht?: number;
   /** steht der Spieler:in gegenüber und wartet, dass sie etwas sagt */
   zugewandt?: boolean;
   blick?: THREE.Vector3 | null; spieler?: boolean; weg?: boolean;
@@ -1622,13 +1622,16 @@ const UNTEN = [0, -1, 0.05], SITZARTEN: Record<string, SitzArt> = {
   schreiben: { neig: 0.3, gier: -0.07, roll: -0.02, blick: [0.08, 0.2], schreibt: true, r: [[0.1, 0.035, 0.1], [-0.55, -0.8, 0], [-0.35, -0.25, 0.9], [0.8, -0.7, -0.2]], l: [[-0.06, 0.03, 0.11], UNTEN, [0.85, 0, 0.5], [-0.8, -0.7, -0.1]] },
   verschraenkt: { neig: 0.3, gier: 0.03, roll: 0, l: [[-0.02, 0.035, 0.08], UNTEN, [0.97, 0, 0.2], [-0.8, -0.7, 0]], r: [[0.03, 0.055, 0.12], UNTEN, [-0.97, 0, 0.15], [0.8, -0.7, 0]] },
   wange: { neig: 0.24, gier: 0.08, roll: 0.1, wange: true, r: [[0, 0, 0], [-0.8, 0.45, 0], [-0.1, 0.95, -0.25], [0.35, -1, 0.35]], l: [[-0.05, 0.03, 0.1], UNTEN, [0.9, 0, 0.4], [-0.8, -0.7, 0]] },
-  auflegen: { neig: 0.12, gier: -0.05, roll: 0.02, l: [[-0.1, 0.03, 0.09], UNTEN, [0.45, 0, 0.9], [-0.7, -0.8, 0]], r: [[0.12, 0.03, 0.08], UNTEN, [-0.45, 0, 0.9], [0.7, -0.8, 0]] },
+  auflegen: { neig: 0.2, gier: -0.05, roll: 0.02, l: [[-0.09, 0.03, 0.14], UNTEN, [0.6, 0, 0.8], [-0.75, -0.8, 0]], r: [[0.12, 0.03, 0.12], UNTEN, [-0.55, 0, 0.85], [0.75, -0.8, 0]] },
   zeigtAuf: { neig: -0.02, gier: -0.05, roll: -0.05, r: [[0.27, 0.86, 0.02], [0, 0.05, 1], [0, 1, 0.05], [1, 0.1, 0.2]], l: [[-0.05, 0.03, 0.09], UNTEN, [0.8, 0, 0.5], [-0.8, -0.7, 0]] },
   // ohne Tisch; vorn zählt ab der Körpermitte
   knie: { neig: 0.42, gier: 0.04, roll: 0, l: [[-0.03, 0.17, 0.4], [0.9, -0.1, -0.3], [0.45, -0.45, 0.8], [-0.75, -0.6, 0.1]], r: [[0.05, 0.19, 0.38], [-0.9, -0.1, -0.3], [-0.45, -0.45, 0.8], [0.75, -0.6, 0.1]] },
-  schoss: { neig: 0.05, gier: -0.05, roll: 0.01, l: [[-0.03, 0.14, 0.2], [0.3, -1, 0], [0.8, -0.15, 0.6], [-0.9, -0.5, -0.3]], r: [[0.05, 0.165, 0.21], [-0.3, -1, 0], [-0.8, -0.15, 0.6], [0.9, -0.5, -0.3]] },
+  // Hände locker auf den Oberschenkeln, auf dem Sofa angelehnt
+  sofa: { neig: -0.2, gier: 0.04, roll: 0.02, l: [[-0.13, 0.175, 0], [0.12, -1, -0.12], [0.3, -0.12, 1], [-0.85, -0.45, -0.4]], r: [[0.13, 0.175, -0.02], [-0.12, -1, -0.12], [-0.3, -0.12, 1], [0.85, -0.45, -0.4]] },
+  schenkel: { neig: 0.04, gier: 0, roll: 0, l: [[-0.12, 0.175, 0.05], [0.12, -1, -0.12], [0.3, -0.12, 1], [-0.85, -0.45, -0.4]], r: [[0.12, 0.175, 0.03], [-0.12, -1, -0.12], [-0.3, -0.12, 1], [0.85, -0.45, -0.4]] },
+  schoss: { neig: 0.05, gier: -0.05, roll: 0.01, l: [[-0.03, 0.14, 0.06], [0.3, -1, 0], [0.8, -0.15, 0.6], [-0.9, -0.5, -0.3]], r: [[0.05, 0.165, 0.07], [-0.3, -1, 0], [-0.8, -0.15, 0.6], [0.9, -0.5, -0.3]] },
 };
-interface Sitzend { art: string; bis: number; platz: string; tisch: { ab: number; y: number } | null; neig: number; gier: number; roll: number; m: [number, number]; hand: [number[], number[]]; grund: Map<THREE.Bone, { basis: THREE.Quaternion; zuletzt: THREE.Quaternion }>; stift: THREE.Mesh | null; nr: number }
+interface Sitzend { art: string; bis: number; platz: string; mass: number[]; tisch: { ab: number; y: number } | null; neig: number; gier: number; roll: number; m: [number, number]; hand: [number[], number[]]; grund: Map<THREE.Bone, { basis: THREE.Quaternion; zuletzt: THREE.Quaternion }>; stift: THREE.Mesh | null; nr: number }
 const wuerfel = (a: number, b: number) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
 /** Schreibt der Mixer einen Knochen nicht neu (ruhige Spur), von der gemerkten Grundhaltung ausgehen, sonst summieren sich die Drehungen */
 const vonGrund = (s: Sitzend, bn: THREE.Bone) => { let m = s.grund.get(bn); if (!m) s.grund.set(bn, (m = { basis: new THREE.Quaternion(), zuletzt: new THREE.Quaternion(9, 9, 9, 9) })); if (bn.quaternion.equals(m.zuletzt)) bn.quaternion.copy(m.basis); else m.basis.copy(bn.quaternion); };
@@ -1637,16 +1640,21 @@ let stiftForm: THREE.BufferGeometry | null = null, stiftFarbe: THREE.Material | 
 /** Haltung im Sitzen, erster Teil: Rumpf. Vor der Blickführung. Gibt die Lage zurück, auf die beim Schreiben geschaut wird. */
 function sitzRumpf(f: Figur, n: Neu, dt: number, zeit: number): THREE.Vector3 | null {
   const o = f.gruppe.position, saat = n.takt0, platz = `${o.x.toFixed(1)},${o.z.toFixed(1)}`;
-  const s = (n.sitzend ??= { art: 'ruhig', bis: -1, platz: '', tisch: null, neig: 0, gier: 0, roll: 0, m: [0, 0], hand: [[0, 0, 0], [0, 0, 0]], grund: new Map(), stift: null, nr: Math.floor(saat * 100) });
-  const neu = s.platz !== platz; if (neu) { s.platz = platz; s.tisch = tischVor(o.x, o.y + alt.SITZ, o.z, f.gruppe.rotation.y); s.bis = -1; if (s.tisch && s.tisch.ab > 0.32) s.tisch = null; } // Sessel weit weg vom Tisch: zurückgelehnt, die Hände im Schoß
+  const s = (n.sitzend ??= { art: 'ruhig', bis: -1, platz: '', mass: [], tisch: null, neig: 0, gier: 0, roll: 0, m: [0, 0], hand: [[0, 0, 0], [0, 0, 0]], grund: new Map(), stift: null, nr: Math.floor(saat * 100) });
+  const neu = s.platz !== platz; if (neu) { s.platz = platz; s.bis = -1; }
+  // Beim Hinsetzen gleitet und dreht sich die Figur noch: den Tisch so lange neu messen, sonst greifen die Hände an die Stelle, wo er unterwegs lag
+  const jetzt = [o.x, o.y, o.z, f.gruppe.rotation.y]; if (neu || jetzt.some((v, i) => Math.abs(v - s.mass[i]) > 0.004)) {
+    s.mass = jetzt; const t = tischVor(o.x, o.y + alt.SITZ, o.z, f.gruppe.rotation.y), da = t && t.ab <= 0.2 ? t : null; // Sessel weit weg vom Tisch: zurückgelehnt, die Hände im Schoß
+    if (!da !== !s.tisch) s.bis = -1; s.tisch = da;
+  }
   if (zeit > s.bis || s.bis - zeit > 60) {
     const w = wuerfel(saat, ++s.nr), lernt = !!f.lernt; let art = 'ruhig';
-    if (f.spieler) art = s.tisch ? 'auflegen' : 'schoss';
+    if (f.spieler) art = s.tisch ? (s.nr % 3 === 2 ? 'verschraenkt' : 'auflegen') : f.sofa ? 'sofa' : s.nr % 3 === 2 ? 'schoss' : 'schenkel';
     else if (s.tisch) art = lernt ? (w < 0.4 ? 'schreiben' : w < 0.56 ? 'wange' : w < 0.72 ? 'verschraenkt' : w < 0.86 ? 'auflegen' : w < 0.91 ? 'zeigtAuf' : 'zurueck') : w < 0.24 ? 'wange' : w < 0.5 ? 'verschraenkt' : w < 0.82 ? 'auflegen' : 'zurueck';
     else art = w < 0.3 ? (lernt ? 'zurueck' : 'knie') : w < 0.68 ? 'schoss' : w < 0.85 ? 'ruhig' : 'zurueck';
     s.art = art; s.bis = zeit + (art === 'zeigtAuf' ? 4.5 : 9 + wuerfel(s.nr, saat) * 15);
   }
-  const a = SITZARTEN[s.art], g = neu || n.bild < 3 ? 1 : 1 - Math.exp(-dt * 2.6), eng = s.tisch ? THREE.MathUtils.clamp((s.tisch.ab - 0.1) / 0.2, 0.3, 1.35) : 1; // weit weg vom Tisch: weiter vorbeugen
+  const a = SITZARTEN[s.art], g = neu || n.bild < 3 ? 1 : 1 - Math.exp(-dt * 2.6), eng = s.tisch ? THREE.MathUtils.clamp((s.tisch.ab + 0.07) / 0.2, 0.3, 1.35) : 1; // weit weg vom Tisch: weiter vorbeugen
   const redend = f.redet && !a.wange ? 0.5 : 1;
   s.neig += (a.neig * (a.neig > 0 ? eng : 1) * redend - s.neig) * g; s.gier += (a.gier * (saat > 3.14 ? 1 : -1) - s.gier) * g; s.roll += (a.roll - s.roll) * g;
   for (const name of SITZKNOCHEN) { const bn = n.b[name]; if (bn) vonGrund(s, bn); }
@@ -1660,7 +1668,7 @@ function sitzHaende(f: Figur, n: Neu, dt: number, zeit: number) {
   const s = n.sitzend; if (!s) return;
   const a = SITZARTEN[s.art], o = f.gruppe.position, r = f.gruppe.rotation.y, F = new THREE.Vector3(-Math.sin(r), 0, -Math.cos(r)), R = new THREE.Vector3(Math.cos(r), 0, -Math.sin(r));
   const ri = (v: number[]) => new THREE.Vector3().addScaledVector(R, v[0]).addScaledVector(Y, v[1]).addScaledVector(F, v[2]);
-  const weit = s.tisch ? Math.max(s.tisch.ab, 0.2) : 0, unten = s.tisch ? s.tisch.y : o.y + alt.SITZ; let bereit = false;
+  const weit = s.tisch ? Math.max(s.tisch.ab, 0.05) : 0, unten = s.tisch ? s.tisch.y : o.y + alt.SITZ; let bereit = false;
   const seiten = ['_l', '_r'] as const;
   for (let i = 0; i < 2; i++) {
     const L = i ? a.r : a.l, soll = L && !(f.redet && i && !a.wange) && f.winkt === undefined ? 1 : 0, war = s.m[i];

@@ -7,7 +7,7 @@ import { stand } from '../kern/stand';
 import { klang, spieleNoten } from '../kern/ton';
 import { beiStimmen, kannVorlesen, liesVor, stopp } from '../kern/vorlesen';
 import { el, knopf, oeffneFenster, symbol, type Fenster } from '../ui/dom';
-import { norm, notenNamen, pruefeWahl, pruefeWort, pruefeZahl } from './antwort';
+import { norm, notenNamen, pruefeLuecke, pruefeWahl, pruefeZahl } from './antwort';
 import { gespraechAus, inSprache, medienUrl, type Aufgabe, type DialogSchritt } from './daten';
 import { leseLoesung, zeigeZahl } from './zahl';
 
@@ -230,13 +230,17 @@ function lueckentext(a: Aufgabe): Pruefer {
     f.addEventListener('input', () => markiere(teil(f), null, f));
     box.append(el('span', 'luecke-box', f));
   });
+  let einheitFehlt = false;
   const urteil = (f: Feld, i: number): Marke => {
     // aus einer Liste kann man sich nicht vertippen
-    return f instanceof HTMLSelectElement ? pruefeWahl(f.value, a.richtig[i] ?? '', a.antworten, a.sprache) : pruefeWort(f.value, a.richtig[i] ?? '', a.sprache);
+    if (f instanceof HTMLSelectElement) return pruefeWahl(f.value, a.richtig[i] ?? '', a.antworten, a.sprache);
+    const u = pruefeLuecke(f.value, a.richtig[i] ?? '', a.frage, teile[i + 1] ?? '', a.sprache);
+    if (u === 'einheit') { einheitFehlt = true; return 'fast'; }
+    return u;
   };
   return {
     el: box,
-    pruefe: () => zusammen(felder.map((f, i) => { const m = urteil(f, i); markiere(teil(f), m, f); return m; })),
+    pruefe: () => { einheitFehlt = false; const z = zusammen(felder.map((f, i) => { const m = urteil(f, i); markiere(teil(f), m, f); return m; })); return z.frei && einheitFehlt ? { ...z, frei: t().einheitFehlt } : z; },
     loese: () => felder.forEach((f, i) => { f.value = (a.richtig[i] ?? '').split('/')[0].trim(); markiere(teil(f), 'richtig', f); }),
     leere: () => leereFelder(felder, teil),
     text: () => [teile.map((x, i) => x + (i < felder.length ? ` ${felder[i].value || t().vorleseLuecke} ` : '')).join(''), ...(a.antworten.length ? [a.antworten.join(', ')] : [])],

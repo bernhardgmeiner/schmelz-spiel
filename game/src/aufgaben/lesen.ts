@@ -3,6 +3,7 @@
 
 import Papa from 'papaparse';
 import { l, sprache } from '../i18n';
+import { einheitVon } from './antwort';
 import { dreiMitStrich, lueckenTabelle, ohneAntwortTabs } from './schreibweisen';
 import { ohneNummernspalte } from './uebungen';
 import { hatKreuztabelle, istWfKopf, MONATSNAME, vorbereite, WF_FRAGE, type Blatt } from './arbeitsblatt';
@@ -537,6 +538,8 @@ function werteAus(b: Block, aus: Gelesen, sagt: Sagt, vorgabe: Record<string, st
     return m ? [m[1].trim().replace(/=/g, ':'), m[2].trim()] : null;
   };
   const quelle = [...b.punkte, ...opt].map((o) => o.text);
+  // „Wie viele Meter“, „Wie viel Prozent“: Die Einheit steht als Wort in der Frage
+  const sagtEinheit = (e: string) => { if (e && !text.toLowerCase().includes(e.toLowerCase()) && !text.split(/[\s?!.,;:()]+/).some((w) => w && einheitVon(w) === einheitVon(e))) sagt(b.von, T(`„${e}“ steht nur in der Lösung. Schreib die Einheit auch in die Frage, zum Beispiel „in ${e}“.`, `“${e}” only appears in the solution. Add the unit to the question too, for example “in ${e}”.`), false); };
   if (typ === 'zuordnen') {
     if (quelle.length) paare = quelle.map((s) => trenne(s, true)).filter((p): p is [string, string] => !!p);
     else {
@@ -569,6 +572,10 @@ function werteAus(b: Block, aus: Gelesen, sagt: Sagt, vorgabe: Record<string, st
     z.antworten = verbinde(e.length === 1 ? e[0].split(/\s*(?:→|->|>|;)\s*/) : e); if (b.vermutet || /Reihenfolge der Wörter/.test(b.pruefen)) z.richtig = '?'; text ||= T('Bring die Einträge in die richtige Reihenfolge.', 'Put the items in the right order.');
   } else if (typ === 'dialog') {
     z.antworten = verbinde(b.gespraech); z.figur = b.gespraech.find((s) => !/^[*-]/.test(s))?.split(':')[0] ?? '';
+  } else if (!typ && anzahl === 1 && !inKlammer.length && !opt.length && !b.woerter.length && /\?\s*_{3,}\s*$/.test(text) && alsZahl(loes, z.sprache || sprache(), text)?.einheit) {
+    // „Wie hoch ist der Großglockner? ______“ mit „3798 m“: Der Strich ist nur Platz zum Schreiben, gefragt ist eine Zahl
+    text = text.replace(/\s*_{3,}\s*$/, ''); const n = alsZahl(loes, z.sprache || sprache(), text) ?? alsZahl(loes)!;
+    nimm('zahl'); z.richtig = n.wert; sagtLesart(n.zahl, loes, b.von, z.sprache || sprache(), sagt); sagtEinheit(n.einheit);
   } else if (inKlammer.length || (anzahl && !opt.length && typ !== 'zahl')) {
     nimm('lueckentext');
     let r = inKlammer;
@@ -586,7 +593,7 @@ function werteAus(b: Block, aus: Gelesen, sagt: Sagt, vorgabe: Record<string, st
     }
     // „2500 m“ in „2,5 km = ___ m“: Die Einheit steht schon da
     const danach = text.split(/_{3,}/).slice(1).map((s) => s.trim().split(/\s/)[0]);
-    r = r.map((x, i) => (danach[i] && x.endsWith(` ${danach[i]}`) ? x.slice(0, -danach[i].length).trim() : x));
+    r = r.map((x, i) => (danach[i] && x.endsWith(` ${danach[i]}`) ? x.slice(0, -danach[i].length).trim() : danach[i] && /^[\d.,\s]*\d\s*\D+$/.test(x) && einheitVon(x.replace(/^[\d.,\s]+/, '')) === einheitVon(danach[i].replace(/[.,;:!?]+$/, '')) ? x.replace(/\s*\D+$/, '') : x));
     z.richtig = verbinde(r);
     if (b.woerter.length) z.antworten = verbinde([...new Set([...r.map((x) => x.split('/')[0].trim()), ...b.woerter.map((w) => w.trim())])]);
   } else if (opt.length) {
@@ -623,7 +630,7 @@ function werteAus(b: Block, aus: Gelesen, sagt: Sagt, vorgabe: Record<string, st
     if (stelle) { nimm('bild_klick'); z.richtig = loes.replace(/;/g, ',').replace(/\s/g, ''); }
     else if (n) {
       nimm('zahl'); z.richtig = n.wert; sagtLesart(n.zahl, loes, b.von, sp, sagt);
-      if (n.einheit && !text.toLowerCase().includes(n.einheit.toLowerCase())) sagt(b.von, T(`„${n.einheit}“ steht nur in der Lösung. Schreib die Einheit auch in die Frage, zum Beispiel „in ${n.einheit}“.`, `“${n.einheit}” only appears in the solution. Add the unit to the question too, for example “in ${n.einheit}”.`), false);
+      sagtEinheit(n.einheit);
     } else { nimm('lueckentext'); text = `${text}\n${gleich ? `${gleich[1]} = ` : ''}___`; z.richtig = verbinde([mitBruch(loes).replace(/\s*[;|]\s*/g, '/')]); }
   } else if (!typ && text && (OFFEN.test(text) || b.schreib > 1 || ((b.schreib || b.marke || /\?$/.test(text)) && text.split(/[.!?:]\s+|\n/).some((s) => OFFEN.test(s.trim()))))) {
     aus.offeneFragen++;

@@ -12,7 +12,7 @@ import { pseudoZufall } from './bauer';
 import { baueFigur, bewege, FRISUREN, HAAR, HAUT, haltung, HOSE, JACKE, lache, nicke, rede, schritte, SITZ, sitze, winke, zeige, type Figur, type Wurf, spiele } from './figur2';
 import { BODEN, GALERIE, GRUBE, HARTPLATZ, imHaus, MATTEN, OG2, TURN_X } from './masse';
 import { HOEHE, RAUMPLAN } from './raumplan';
-import { STELLEN } from './stellen';
+import { SITZ_VOR, sitzplatz, STELLEN } from './stellen';
 
 export type Phase = 'stunde' | 'pause' | 'aus';
 /** Dauer in Sekunden. Die erste Stunde ist kürzer, damit man die Pause bald erlebt. */
@@ -111,7 +111,7 @@ export class Takt {
     const fest = [...Object.values(PLAETZE), ...CHARAKTERE.map((c) => c.ort), ...FUNDE.map((f) => f.ort), PUNKTE.klavier], r = pseudoZufall(saat);
     return STELLEN.filter((s) => s.art === 'sitz' && s.x > x0 && s.x < x1 && s.z > z0 && s.z < z1 && Math.abs(s.y - y) < 0.3 && !fest.some((p) => Math.abs(p[1] - y) < 1 && Math.hypot(p[0] - s.x, p[2] - s.z) < 0.95)
       && !this.andere.some((q) => { const o = q.f.gruppe.position; return Math.abs(o.y - y) < 1 && Math.hypot(o.x - s.x, o.z - s.z) < 0.5; })) // dort sitzt schon jemand
-      .map((s) => ({ s, r: r() })).sort((a, b) => a.r - b.r).slice(0, n).map(({ s }) => ({ x: s.x, y: s.y, z: s.z, n: s.n, sitz: s.g, beine: s.g }));
+      .map((s) => ({ s, r: r() })).sort((a, b) => a.r - b.r).slice(0, n).map(({ s }) => { const p = sitzplatz(s); return { x: p.x, y: s.y, z: p.z, n: s.n, sitz: p.g, beine: p.g }; });
   }
   private klasse(szene: string, flaeche: [number, number, number, number, number], n: number, vorne: [number, number], saat: number, lehrkraft?: [number, number, number]) {
     const v = new THREE.Vector3(vorne[0], flaeche[2] + 1.5, vorne[1]);
@@ -137,7 +137,7 @@ export class Takt {
     });
     this.klasse('klasse', [14, 21, BODEN, 24.5, 32.6], 8, [17.16, 34.6], 4);
     this.tische('musik', 'stunde', this.sessel(-2.4, 1.4, OG2, 40.5, 43, 6, 2), 0.4);
-    const hocker = (x: number, z: number): Partial<Platz> => ({ x, y: OG2, z, n: 0, sitz: 0.6, beine: 0.6 });
+    const hocker = (x: number, z: number): Partial<Platz> => ({ x, y: OG2, z: z - SITZ_VOR, n: 0, sitz: 0.6, beine: 0.6 });
     this.tische('labor', 'stunde', [hocker(-18.85, 13.82), hocker(-17.9, 13.82), hocker(-16.95, 15.67), hocker(-16, 15.67), hocker(-19.8, 17.52)], 0.45);
     this.tische('atrium', 'stunde', this.sessel(11, 13.2, BODEN, 19, 20.2, 2, 9), 0.6);
     // Pause: aus den Türen ins Atrium

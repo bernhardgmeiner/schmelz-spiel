@@ -14,7 +14,7 @@ import { raumBei } from '../welt';
 import { augenhoehe, blickZu, dreheZu, rede, springe, winke, zeige, type Figur } from '../welt/figur2';
 import { redeZu } from '../welt/lippen';
 import { SCHWAERME } from '../welt/leben';
-import { merke, STELLEN, type Stelle } from '../welt/stellen';
+import { merke, sitzplatz, STELLEN, type Stelle } from '../welt/stellen';
 import { LEUTE, ORTE, TATEN, VONSELBST, type Zeile } from './taten';
 
 const T = (z: Zeile) => l({ de: z[0], en: z[1] });
@@ -180,7 +180,7 @@ export class Kleinigkeiten {
     const ersatz: Record<string, string> = { zeit: new Date().toLocaleTimeString(sprache() === 'de' ? 'de-AT' : 'en-GB', { hour: '2-digit', minute: '2-digit' }), ort: T(ORTE[Math.floor(Math.random() * ORTE.length)]) };
     const nr = this.naechste(k.art, t.z.length); let warte = 0.25, fx = t.fx;
     switch (t.tu) {
-      case 'sitz': this.setze(s, s.g); break;
+      case 'sitz': this.setze(s); break;
       case 'sitzTief': this.spieler.setzeDich(s.x - Math.sin(s.n) * 0.13, s.y, s.z - Math.cos(s.n) * 0.13, s.n, 0.37, 0.37); break;
       case 'stufe': this.spieler.setzeDich(s.x, s.y, s.z, s.n, 0.71, 0.35); break;
       case 'vorhang': {
@@ -213,7 +213,7 @@ export class Kleinigkeiten {
     this.fx(fx, o);
     this.nach(warte, () => this.melde(k.art, k.id, () => this.sage(t.z, k.art, mk, ich, ersatz, nr)));
   }
-  private setze(s: Stelle, hoehe: number) { this.spieler.setzeDich(s.x, s.y, s.z, s.n, hoehe); }
+  private setze(s: Stelle) { const p = sitzplatz(s); this.spieler.setzeDich(p.x, s.y, p.z, s.n, p.g); this.spieler.figur.sofa = s.art === 'sofa'; }
   private korbOrt(s: Stelle, daneben: boolean) { const d = Math.atan2(this.pos.x - s.x, this.pos.z - s.z); return new THREE.Vector3(s.x + Math.sin(d) * (daneben ? 0.2 : 0.35), 3.05, s.z + Math.cos(d) * (daneben ? 0.2 : 0.35)); }
   private nahe(r: number) { return this.welt.leben.personen.filter((q) => q.f.gruppe.visible && q.f.gruppe.position.distanceTo(this.pos) < r).map((q) => q.f); }
 

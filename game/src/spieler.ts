@@ -5,12 +5,13 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { Eingabe } from './eingabe';
-import { sitze, SITZ, alsSpieler, ausWahl, baueFigur, bewege, eiltMit, entsorge, figurenNahe, lande, schritte, spiele, springe, tatInfo, type Bodentreffer, type Figur } from './welt/figur2';
+import { sitze, SITZ, alsSpieler, ausWahl, baueFigur, bewege, eiltMit, entsorge, figurenNahe, lande, legeSackAb, schritte, spiele, springe, tatInfo, type Bodentreffer, type Figur } from './welt/figur2';
 import { hinaus } from './welt/hindernis';
 import { FILTER_KAMERA, SCHMAL } from './welt/bauer';
 import { SICHT } from './welt/sicht';
 import { stand } from './kern/stand';
 import { klang, laut, type Untergrund } from './kern/ton';
+import { STELLEN } from './welt/stellen';
 import { aufWiese } from './welt/umgebung';
 import { BODEN, GALERIE, imDachhof, KLETTERWAENDE, STADION, type Kletterwand } from './welt/masse';
 import type { P3 } from './spiel/orte';
@@ -103,6 +104,17 @@ export class Spieler {
   private davor: P3 = [0, 0, 0];
   /** y = Boden, hoehe = Sitzfläche darüber, n = Blickrichtung */
   setzeDich(x: number, y: number, z: number, n: number, hoehe: number, beine = hoehe) { this.beende(); if (this.hocke) this.stelleEin(false); const p = this.position; this.davor = [p.x, p.y, p.z]; this.tempo.set(0, 0, 0); this.sitz = { x, y: y + hoehe + 0.03 - SITZ, z, n, hoehe: beine, seit: 0 }; }
+  /** Rucksack, der neben dem Sitzplatz steht: Mit ihm auf dem Rücken lehnt niemand an der Sessellehne */
+  private abgestellt: { f: Figur; sack: THREE.Object3D | null } | null = null;
+  private stellSackAb(q: { x: number; y: number; z: number; n: number; hoehe: number }) {
+    if (this.abgestellt?.f === this.figur || !this.figur.neu) return; this.nimmSack();
+    const sack = legeSackAb(this.figur), sitz = q.y + SITZ - 0.03, rx = Math.cos(q.n), rz = -Math.sin(q.n); if (!sack) { this.abgestellt = { f: this.figur, sack: null }; return; }
+    // Neben den Sessel auf den Boden oder auf dieselbe Stufe; ist links und rechts kein Platz (Sofa), vor die Füße
+    const ort = (seite: number, vor: number) => { const x = q.x + rx * seite - Math.sin(q.n) * vor, z = q.z + rz * seite - Math.cos(q.n) * vor, t = this.physik.castRay(new RAPIER.Ray({ x, y: sitz + 0.4, z }, { x: 0, y: -1, z: 0 }), 1.6, true, undefined, undefined, undefined, this.koerper); return { x, z, y: t ? sitz + 0.4 - t.timeOfImpact : sitz - q.hoehe }; };
+    const frei = [ort(0.4, -0.12), ort(-0.4, -0.12)].filter((o) => Math.abs(o.y - sitz) < 0.05 || Math.abs(o.y - sitz + q.hoehe) < 0.06), voll = (o: { x: number; z: number }) => STELLEN.filter((s) => (s.art === 'sitz' || s.art === 'rucksack') && Math.hypot(s.x - o.x, s.z - o.z) < 0.5).length;
+    const o = frei.sort((a, b) => voll(a) - voll(b))[0] ?? ort(0.45, 0.62); sack.position.set(o.x, o.y, o.z); sack.rotation.y = q.n + 0.35; this.szene.add(sack); this.abgestellt = { f: this.figur, sack };
+  }
+  private nimmSack() { const a = this.abgestellt; if (!a) return; this.abgestellt = null; if (!a.f.weg) legeSackAb(a.f, true); if (!a.sack) return; a.sack.removeFromParent(); (a.sack.children[0] as THREE.Mesh).geometry.dispose(); }
   stehAuf() { if (!this.sitz) return; const a = this.aktAbstand; this.sitz = null; this.versetze(this.davor); this.aktAbstand = a; }
   rutsche(p: THREE.Vector3[], dauer: number) { const a = p[0], b = p[p.length - 1]; this.fahrt = { p, t: 0, dauer, n: Math.atan2(b.x - a.x, b.z - a.z) + Math.PI }; }
   private gesprungen = false;
@@ -198,7 +210,7 @@ export class Spieler {
     return !this.physik.intersectionWithShape({ x, y: unten + 0.4 + HALBE_HOEHE + RADIUS * 0.8, z }, { x: 0, y: 0, z: 0, w: 1 }, new RAPIER.Capsule(HALBE_HOEHE - 0.2, RADIUS * 0.8), undefined, undefined, undefined, this.koerper);
   }
   versetze([x, y, z]: P3, blick?: number) {
-    this.steig = null; this.sitz = null; this.fahrt = null; this.wand = null; this.hinauf = null; this.aktion = null; this.pose = null; if (this.figur) this.figur.tat = undefined; this.hocke = false; this.kapselHoehe(false);
+    this.nimmSack(); this.steig = null; this.sitz = null; this.fahrt = null; this.wand = null; this.hinauf = null; this.aktion = null; this.pose = null; if (this.figur) this.figur.tat = undefined; this.hocke = false; this.kapselHoehe(false);
     const m = { x, y: y + HALBE_HOEHE + RADIUS + 0.03, z };
     this.koerper.setTranslation(m, true);
     this.fallen = 0; this.tempo.set(0, 0, 0); this.rest = 0; this.vVor = 0; this.drehrate = 0;
@@ -363,7 +375,7 @@ export class Spieler {
         if (f.t >= 1) { const e2 = f.p[f.p.length - 1], a = this.aktAbstand; this.versetze([e2.x, 0.05, e2.z]); this.aktAbstand = a; }
       } else if (q) {
         q.seit += dt; const k = 1 - Math.exp(-dt * 9); g.position.x += (q.x - g.position.x) * k; g.position.y += (q.y - g.position.y) * k; g.position.z += (q.z - g.position.z) * k;
-        g.rotation.y += wickel(q.n - g.rotation.y) * k; this.richtung = this.richtungVor = g.rotation.y; sitze(this.figur, zeit, q.hoehe);
+        g.rotation.y += wickel(q.n - g.rotation.y) * k; this.richtung = this.richtungVor = g.rotation.y; sitze(this.figur, zeit, q.hoehe); if (q.seit > 0.3) this.stellSackAb(q);
       }
       if (!this.kameraFrei) this.kameraNachziehen(dt); else SICHT.uSicht.value.w = 0;
       return;

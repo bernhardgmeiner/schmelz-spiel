@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { dreheGlobus } from './dinge';
 import { fliege, Katze, kraehe, stehe, type Kraehe } from './tiere';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { SITZ_VOR } from './stellen';
 import { baueFigur, bewege, FRISUREN, HAAR, HAUT, haltung, HOSE, JACKE, RUCKSACK, SITZ, sitze, type Figur } from './figur2';
 import { belege } from './stoffe';
 import { pseudoZufall } from './bauer';
@@ -72,7 +73,8 @@ export class Leben {
     });
     for (const [x, y, z, d, sitzt] of RUHEND) {
       const f = person(x === 9.95 ? { alter: 42, rucksack: undefined, hut: 'keiner', frisur: 'dutt' } : {}); // hinter dem Buffet steht eine Erwachsene
-      f.gruppe.position.set(x, sitzt ? y - SITZ : y, z); f.gruppe.rotation.y = d;
+      const vor = sitzt && y > BODEN ? SITZ_VOR : 0; // auf Sesseln und Bänken; auf den Stufen stimmt der Ort schon
+      f.gruppe.position.set(x - Math.sin(d) * vor, sitzt ? y - SITZ : y, z - Math.cos(d) * vor); f.gruppe.rotation.y = d;
       if (sitzt) sitze(f, 0, y < BODEN ? 0.35 : 0.47); else if (this.ruhende.length % 3 !== 2) haltung(f, this.ruhende.length % 3 ? (z > 57 && z < 83 ? 'arme' : 'handy') : 'arme'); // nicht alle stehen gleich da
       szene.add(f.gruppe); this.ruhende.push(f);
     }

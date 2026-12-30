@@ -324,9 +324,18 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Die Karte zeichnet Lift (`PUNKTE.lift`) und Stiegen als dunkle Zeichen. Ein neues Zeichen kann einen Raumnamen verdecken, darum danach alle drei Stockwerke am PC und am Handy ansehen.
 - `freundlich` an einer Figur hebt Mundwinkel und Brauen. Gesetzt wird es nur, solange der Figureneditor offen ist.
 
-## Dreierlei Antworten und Rucksackgurt (nach 3.39.0)
+## Dreierlei Antworten und Rucksackgurt (3.40.0)
 - „True / False / Not given“ (auch „Richtig, falsch oder nicht im Text?“) wird eine Auswahl aus drei Antworten (`dreierlei` in `schreibweisen.ts`). Der Schlüssel muss genau die Nummern 1 bis n haben, sonst bleibt das Blatt unverändert und die Werkstatt meldet es. Mit Beistrichen sieht die Überschrift wie eine Tabelle aus, darum schreibt `dreiMitStrich` sie vorher um.
 - Die Riemen des Rucksacks sind auf die Haltung mit waagrechten Armen gelegt. `tragesack.ts` holt das untere Stück an den Rumpf heran: zu wenig, und es steht vor dem hängenden Arm; zu viel, und es verschwindet im Leiberl. Immer alle vier Figuren von vorn, schräg und von der Seite ansehen.
 - Bei der älteren männlichen Figur im T-Shirt verschwindet der Riemen oben auf der Schulter ein Stück im Stoff (offen).
 - Wechsel im Figureneditor: Die alte Figur bleibt stehen, bis die neue geladen ist und ihre Haltung hat (`wenn` in `spieler.ts`). Früher sprang nach 6 s die Baukastenfigur ein, und das erste Bild zeigte ausgestreckte Arme. `eiltMit` holt den gewählten Körper vor allen anderen, `holeAuswahl` die übrigen fünf, sobald der Editor offen ist.
 - Ausfall prüfen: im Test `ja.glb` sperren. Dann muss die Baukastenfigur kommen und der nächste Wechsel wieder klappen.
+
+## Sitzen und vierte Abnahme (3.40.0)
+- Das Becken liegt beim Sitzen 26 cm hinter dem Ort der Figur. `SITZ_VOR` in `stellen.ts` rückt sie deshalb vor, sonst sitzt sie in der Lehne und greift ins Leere. Wer einen Sitzplatz ausrechnet, nimmt `sitzplatz()`; nur auf den Stufen im Atrium stimmt der Ort schon.
+- Die Arme richten sich nach der Tischkante. Gemessen wird, solange die Figur noch rutscht oder sich dreht, und nicht nur beim Hinsetzen: Sonst hängen die Hände in der Luft. Ist der Tisch zu weit weg (über 20 cm), liegen die Hände auf den Oberschenkeln.
+- Der Rucksack steht beim Sitzen neben dem Sessel (`stellSackAb` in `spieler.ts`) und kommt beim Aufstehen wieder auf den Rücken.
+- Prüfen: `tools/sitz-pruefung.mjs`, danach Bilder von jeder Sitzart von der Seite und von vorn (Sessel, Bank, Sofa, Chefsessel, Tribüne, Turnbank).
+- „3. 7“ und „2. Rom“ hinter „1. a) … b) …“ sind eigene Einträge im Schlüssel. `verschachtelt` in `uebungen.ts` hat sie zur vorigen Übung gezogen und dort eine Lösung überschrieben. Zählt das Blatt außen weiter, gibt die Funktion jetzt `null` zurück.
+- Steht im Schlüssel eine Einheit („3798 m“), ist der Strich hinter der Frage nur Platz zum Schreiben: Es wird eine Zahlaufgabe. In Lücken mitten im Satz gelten „Meter“ und „m“ als gleich (`einheitVon` in `antwort.ts`); fehlt die Einheit, sagt das Spiel es und zählt keinen Versuch.
+- „Exercise 4: Choose the opposite.“ über Lücken gehört zu jeder Aufgabe darunter (`MIT_LUECKEN` in `arbeitsblatt.ts`). „hot ___“ allein ist nicht lösbar.

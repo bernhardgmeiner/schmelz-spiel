@@ -32,7 +32,7 @@ export function baueRaeume(b: Bauer, haenge: Haenge) {
 /** Zweiertische in Reihen mit Blick nach vorne (nach Süden zur Tafel) */
 export function reihen(b: Bauer, s: number, y: number, zA: number, n: number, ab: number, xs: number[], platte: number, bein: number, sitz: number, rohr: number, kufen: boolean, saat: number, blick = 1) {
   // Benutzte Plätze: Die Sessel stehen verschieden weit weg und verdreht, manche mit Jacke über der Lehne
-  const dreh = [-0.1, 0.07, -0.34, 0.05, 0.16, 0.46, -0.07], weg = [0, 0.05, 0.17, 0.02, 0.09, 0.24, 0.03];
+  const dreh = [-0.1, 0.07, -0.2, 0.05, 0.14, 0.26, -0.07], weg = [0, 0.04, 0.09, 0.02, 0.06, 0.12, 0.03];
   for (let i = 0; i < n; i++) xs.forEach((ax, k) => {
     const x = s * ax, z = zA + i * ab; tisch(b, x, y, z, 1.32, 0.55, platte, bein, 0.74, kufen);
     for (const q of [-0.34, 0.34]) { const m = (i * 5 + k * 3 + (q > 0 ? 1 : 0) + saat) % 7; const sz = z - blick * (0.5 + weg[m]), sd = (blick > 0 ? S : 0) + dreh[m]; stuhl(b, x + q, y, sz, sd, sitz, rohr); if (m < 5) kram(b, x + q, y + 0.745, z, m + saat + i * 3, blick > 0 ? Math.PI : 0); if (m === 3 && (i + k + saat) % 2) jackeAmSessel(b, x + q, y, sz, sd, i + k * 2); if (m === 2 || m === 5) rucksack(b, x + Math.sign(q) * 0.72, y, z - blick * 0.16, Math.sign(q) * O + (m - 3) * 0.08, TASCHEN[(i * 2 + k + m) % 6]); }
@@ -168,7 +168,7 @@ function direktion(b: Bauer, haenge: Haenge) {
   tisch(b, 19.2, y, 20.5, 0.85, 1.9, 0x8a5a38, 0x2f3338); b.box(19.55, y + 0.1, 20.5, 0.04, 0.58, 1.6, 0x7a4e30, { ...deko, stoff: 'holz' });
   computer(b, 19.25, y + 0.745, 21.0, O); kram(b, 19.1, y + 0.745, 20.0, 6); b.zylinder(19.0, y + 0.745, 19.68, 0.036, 0.04, 0.1, 0x24466e, { ...deko, seiten: 30 }); for (let i = 0; i < 4; i++) b.stab([19.0, y + 0.8, 19.68], [19.0 + (i - 1.5) * 0.02, y + 0.93, 19.68 + (i % 2) * 0.03], 0.008, [0xd4483b, 0x3f77b5, 0xf0b63a, 0x22252c][i], { ...deko, seiten: 5 });
   // Bürosessel und Besuchsstühle
-  drehsessel(b, 20.15, y, 20.5, W);
+  drehsessel(b, 20.15, y, 20.5, O);
   stuhl(b, 18.15, y, 20.0, O, 0x6a3a2a, F.ALU); stuhl(b, 18.15, y, 21.0, O, 0x6a3a2a, F.ALU);
   regal(b, XI + 0.22, y, 20.4, 3.6, 'z', false, 2.1, r); sofa(b, 16.3, y, 21.95, 0, 1.7, 0x3f6f6a);
   // Pokale

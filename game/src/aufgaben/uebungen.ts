@@ -72,7 +72,8 @@ function verschachtelt<T extends Zeilen1>(alt: T[], istSchluessel: RegExp): T[] 
   if (oben.length < 2 || s.slice(0, oben[0]).some((x) => AUSSEN.test(x))) return null;
   // Schlüssel zerlegen: „1“ zählt nur, wenn danach „a“ oder „1“ kommt
   const text = [istSchluessel.exec(s[k])![1], ...s.slice(k + 1)].filter(Boolean).join(' '), orte: { n: number; von: number; bis: number }[] = [];
-  for (let n = 1, ab = 0; n <= oben.length; n++) { const m = new RegExp(`(?:^|[;,\\s])\\(?${n}\\s?[.):]?\\s+(?=\\(?(?:a\\s?[.):]|1\\s?[.):]?\\s?\\S))`).exec(text.slice(ab)); if (m) { orte.push({ n, von: ab + m.index, bis: ab + m.index + m[0].length }); ab += m.index + m[0].length; } }
+  for (let n = 1, ab = 0; n <= oben.length; n++) { const m = new RegExp(`(?:^|[;,\\s])\\(?${n}\\s?[.):]?\\s+(?=\\(?(?:a\\s?[.):]|1\\s?[.):]?\\s?\\S))`).exec(text.slice(ab)); if (m) { orte.push({ n, von: ab + m.index, bis: ab + m.index + m[0].length }); ab += m.index + m[0].length; }
+    else if (new RegExp(`(?:^|[;,\\s])\\(?${n}\\s?[.):]\\s*\\S`).test(text.slice(ab))) return null; } // „2. Rom“ hinter „1. a) … b) …“: Die Lösung gehört zu Nummer 2 und nicht mehr zu b)
   if (!orte.length || orte[0].von !== 0) return null;
   const aus = alt.slice(0, k).map((x) => ({ ...x })), zahl = (t: string) => t.toLowerCase().charCodeAt(0) - 96;
   for (const [j, i] of oben.entries()) {
@@ -80,6 +81,8 @@ function verschachtelt<T extends Zeilen1>(alt: T[], istSchluessel: RegExp): T[] 
     const bis = oben[j + 1] ?? k, o = orte.find((x) => x.n === j + 1), innen = o && /^\(?a\s?[.):]/.test(text.slice(o.bis)) ? /^\(?([a-m])\s?[.):]\s+(\S.*)$/ : /^\(?(\d{1,2})\s?[.):]?\s+(\S.*)$/; let n = 0;
     for (let q = i + 1; q < bis; q++) { const t = s[q].includes('\t') && /^\t|[☐☒☑]/.test(s[q]) ? null : innen.exec(s[q]); if (t && (/\d/.test(t[1]) ? +t[1] : zahl(t[1])) === n + 1) { n++; aus[q].s = `${n}. ${t[2].replace(/(\t+|\s{3,})\(?([a-m])\s?[.):]?\s+(?=\S)/, '$1$2) ')}`; } }
     if (o && !n) return null;
+    // „3. Wie hoch ist …?“ nach a) und b) zählt außen weiter: Das Blatt ist gemischt, seine Nummern gelten, wie sie dastehen
+    if (j === oben.length - 1) for (let q = i + 1; q < bis; q++) if (aus[q].s === alt[q].s && +(NUMMER.exec(s[q])?.[1] ?? 0) === oben.length + 1) return null;
   }
   const zeile = alt[k];
   return [...aus, { ...zeile, s: '' }, { ...zeile, s: 'Key:' }, ...orte.map((o, i) => { let t = text.slice(o.bis, orte[i + 1]?.von).replace(/[\s;,]+$/, ''); if (/^\(?a\s?[.):]/.test(t)) { let n = 0; t = t.replace(/(^|[\s,;])\(?([a-m])\s?[.):]\s*/g, (g, v, b) => (zahl(b) === n + 1 ? `${v}${++n}. ` : g)); } return { ...zeile, s: `Exercise ${o.n}: ${t}` }; })];

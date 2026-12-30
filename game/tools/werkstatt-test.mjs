@@ -872,5 +872,23 @@ await teil('26 „Not given“: drei Antworten zur Auswahl', () => {
   const halb = liesMaterial('True / False / Not given\n1. Tom likes tea.\n2. Tom has a dog.\nKey: 1 T'); ist('halber Schlüssel wird gemeldet', halb.zeilen.length > 0 || halb.hinweise.length > 0, true);
 });
 
+await teil('27 Abnahme: Rest des Schlüssels, Einheiten, Anweisung über den Lücken', () => {
+  const L = (t) => liesMaterial(t).zeilen.map((z) => [z.typ, z.richtig]), kopf = (t) => liesMaterial(t).zeilen.map((z) => z.frage.split('\n')[0]), LT = 'lueckentext', soll1 = [[LT, 'went'], [LT, 'ate'], [LT, 'Do'], [LT, 'Does'], ['zahl', '7']];
+  const b1 = '1. Complete the sentences.\na) He ______ (go) home.\nb) They ______ (eat) pizza.\n\n2. Complete the questions.\na) ______ you like tea?\nb) ______ she like tea?\n\n3. How many days are there in a week?\n\nKey:\n';
+  ist('Frage 3 nach zwei Übungen mit a) b)', L(`${b1}1. a) went b) ate\n2. a) Do b) Does\n3. 7`), soll1);
+  ist('… in einer Zeile', L(`${b1}1. a) went b) ate 2. a) Do b) Does 3. 7`), soll1);
+  ist('Rom gehört nicht zu Trockenzeit', L('1. Ergänze die fehlenden Begriffe.\na) Die regenreichste Klimazone liegt am _________.\nb) In der Savanne wechseln sich Regenzeit und __________ ab.\n\n2. Kreuze an: Welche Stadt liegt in der Subtropenzone?\n☐ Oslo\n☐ Rom\n☐ Reykjavik\n\n3. Wie viele Meter hoch ist der Großglockner?\n\nLösungen:\n1. a) Äquator b) Trockenzeit\n2. Rom\n3. 3798'), [[LT, 'Äquator'], [LT, 'Trockenzeit'], ['multiple_choice', 'Rom'], ['zahl', '3798']]);
+  const e = liesMaterial('1. Wie hoch ist der Großglockner? ____________\n2. Wie viele Meter sind 4 cm auf einer Karte im Maßstab 1:50 000? ____________\n3. Wie viel Prozent der Erdoberfläche sind Wasser? ____________\n\nLösungen: 1. 3798 m, 2. 2000 m, 3. 71 %');
+  ist('Schreibstrich hinter der Frage, Einheit im Schlüssel', [e.zeilen.map((z) => [z.typ, z.richtig]), e.hinweise.length], [[['zahl', '3798'], ['zahl', '2000'], ['zahl', '71']], 1]);
+  const { pruefeLuecke: p } = m.aufgaben_antwort;
+  ist('Einheit als Wort oder Zeichen', [p('2000 Meter', '2000 m', '', ''), p('71 Prozent', '71 %', '', ''), p('71%', '71 %', '', ''), p('2000 km', '2000 m', '', ''), p('2001 m', '2000 m', '', '')], ['richtig', 'richtig', 'richtig', 'falsch', 'falsch']);
+  ist('Einheit fehlt', [p('3798', '3798 m', 'Der Berg ist ___ hoch.', 'hoch.'), p('2000', '2000 m', 'Wie viele Meter sind das: ___', ''), p('2500 m', '2500', '2,5 km = ___ m', ' m'), p('2500 km', '2500', '2,5 km = ___ m', ' m'), p('3', '3 cats', '___', '')], ['einheit', 'richtig', 'richtig', 'falsch', 'falsch']);
+  for (const [n, a] of [['Exercise 3', 'Choose will or going to.'], ['Exercise 5', 'Circle the correct word: much or many.'], ['Exercise 3', 'Choose the right preposition: in, on or at.'], ['Übung 2', 'Wähle den richtigen Begriff: Import oder Export.'], ['Exercise 4', 'Opposites']])
+    ist(`„${a}“ bleibt stehen`, kopf(`${n}: ${a}\n1. One ____ two.\n2. Three ____ four.\nKey: 1. und 2. oder`), [a, a]);
+  ist('„Choose the opposite.“ ohne Nummer', kopf('Choose the opposite.\n1. hot ____\n2. early ____\nKey: 1. cold 2. late'), ['Choose the opposite.', 'Choose the opposite.']);
+  ist('Auswahl bleibt Auswahl', L('1. Choose the correct answer.\na) Inn\nb) Donau\nKey: 1b'), [['multiple_choice', 'Donau']]);
+  ist('„Tick the correct answer: Which …?“', L('1. Tick the correct answer: Which one is an animal?\n☐ dog\n☐ car\n☐ pen\n2. Choose the right answer: Who wrote Hamlet?\na) Keats\nb) Shakespeare\nKey: 1. dog 2. b'), [['multiple_choice', 'dog'], ['multiple_choice', 'Shakespeare']]);
+});
+
 console.log(fehler ? `${fehler} Fehler, ${gut} gut` : `Alles gut (${gut} Prüfungen)`);
 process.exit(fehler ? 1 : 0);

@@ -37,9 +37,17 @@ export function tischVor(x: number, y: number, z: number, n: number): { ab: numb
   for (const t of TISCHE) {
     if (Math.abs(t.x - x) > 2 || Math.abs(t.z - z) > 2 || t.y < y + 0.05 || t.y > y + 0.45) continue;
     const c = Math.cos(t.d), s = Math.sin(t.d);
-    for (let ab = 0.12; ab < 0.52; ab += 0.02) { const dx = x + rx * ab - t.x, dz = z + rz * ab - t.z, u = dx * c - dz * s, v = dx * s + dz * c; if (Math.abs(u) < t.br / 2 && Math.abs(v) < t.t / 2) { if (!best || ab < best.ab) best = { ab, y: t.y }; break; } }
+    for (let ab = 0.02; ab < 0.52; ab += 0.02) { const dx = x + rx * ab - t.x, dz = z + rz * ab - t.z, u = dx * c - dz * s, v = dx * s + dz * c; if (Math.abs(u) < t.br / 2 && Math.abs(v) < t.t / 2) { if (!best || ab < best.ab) best = { ab, y: t.y }; break; } }
   }
   return best;
+}
+
+/** In der Sitzhaltung liegt das Becken 26 cm hinter dem Ort der Figur. So weit rückt sie vor, damit sie auf der Sitzfläche sitzt und nicht in der Lehne. */
+export const SITZ_VOR = 0.17;
+/** Wo man auf einem Sessel wirklich sitzt: Steht er weit weg vom Tisch, rutscht man noch bis zu 10 cm nach vorn, sonst reichen die Arme nicht. Auf dem Sofa schauen die Knie über den Polster. */
+export function sitzplatz(s: Stelle): { x: number; z: number; g: number } {
+  const t = s.art === 'sitz' ? tischVor(s.x, s.y + s.g + 0.03, s.z, s.n) : null, vor = s.art === 'sofa' ? 0.31 : SITZ_VOR + (t ? Math.min(0.1, Math.max(0, t.ab - 0.25)) : 0);
+  return { x: s.x - Math.sin(s.n) * vor, z: s.z - Math.cos(s.n) * vor, g: s.art === 'sofa' ? 0.47 : s.g };
 }
 
 /** Boden unter einem Ding: Stockwerk im Haus, sonst die Wiese */

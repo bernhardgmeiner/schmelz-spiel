@@ -13,10 +13,19 @@ function ohneRand(s: string): string {
   const k = s.replace(/^[\s"„“”«»(]+/, '').replace(/[\s.,;:!?…"„“”«»)]+$/, '');
   return k || s;
 }
+/** „Meter“ und „m“, „Prozent“ und „%“ sind dieselbe Einheit. Klein geschrieben, denn norm() macht alles klein. */
+const EINHEITEN: Record<string, string> = Object.fromEntries(([['mm', 'millimeter millimetre millimetres millimeters'], ['cm', 'zentimeter centimeter centimetre centimetres centimeters'], ['m', 'meter metre metres meters metern'], ['km', 'kilometer kilometre kilometres kilometers kilometern'],
+  ['g', 'gramm gram grams'], ['kg', 'kilo kilogramm kilogram kilograms'], ['t', 'tonne tonnen tonnes tons'], ['l', 'liter litre litres liters litern'], ['%', 'prozent percent percentage'], ['€', 'euro euros eur'], ['$', 'dollar dollars usd'], ['°c', 'grad gradcelsius degrees degreescelsius °celsius c °'],
+  ['h', 'stunde stunden hour hours std'], ['min', 'minute minuten minutes'], ['s', 'sekunde sekunden second seconds sek sec'], ['ha', 'hektar hectare hectares'], ['m2', 'm² quadratmeter squaremetres squaremeters'], ['km2', 'km² quadratkilometer squarekilometres squarekilometers'], ['m3', 'm³ kubikmeter']] as const).flatMap(([k, w]) => [k, ...w.split(' ')].map((x) => [x, k])));
+export const einheitVon = (s: string) => { const k = norm(s).replace(/[\s.]/g, ''); return EINHEITEN[k] ?? k; };
+/** Die Zahl stimmt, nur die Einheit fehlt: „3798“ statt „3798 m“ */
+export function ohneEinheit(eingabe: string, loesung: string, sprache = ''): boolean {
+  return gueltige(loesung).some((x) => { const m = /^([-+]?[\d.,'\s]*\d)\s*(\D+)$/.exec(x); return !!m && Object.values(EINHEITEN).includes(einheitVon(m[2])) && gleicheZahl(ohneRand(norm(eingabe)), m[1], sprache); });
+}
 /** „1000 km“ und „1.000km“ sind dieselbe Angabe. */
 function gleicheZahl(a: string, b: string, sprache: string): boolean {
   const [x, y] = [a, b].map((s) => /^([-+]?[\d.,'\s]*\d)(\D.*)?$/.exec(s));
-  if (!x || !y || (x[2] ?? '').replace(/\s/g, '') !== (y[2] ?? '').replace(/\s/g, '')) return false;
+  if (!x || !y || einheitVon(x[2] ?? '') !== einheitVon(y[2] ?? '')) return false;
   const w = lesarten(y[1], sprache).map((z) => z.wert);
   return lesarten(x[1], sprache).some((z) => w.includes(z.wert));
 }
@@ -25,6 +34,17 @@ function gleicheZahl(a: string, b: string, sprache: string): boolean {
 function gleichesDatum(a: string, b: string): boolean {
   const lies = (s: string) => { const d = /^(\d{1,2})\s?([./-])\s?(\d{1,2})\s?\2\s?(\d{4})$/.exec(s), u = /^(\d{1,2}):(\d\d)(?:\s?uhr)?$/.exec(s); return d ? [+d[1], +d[3], +d[4]].join('.') : u ? `${+u[1]}:${u[2]}` : ''; };
   return !!lies(a) && lies(a) === lies(b);
+}
+
+/** Eine Lücke im Satz. „2500 m“ zählt auch, wenn „m“ schon dahinter steht, und „2000“ zählt für „2000 m“, wenn der Text nach Metern fragt. Sonst fehlt die Einheit noch. */
+export function pruefeLuecke(eingabe: string, loesung: string, frage: string, danach: string, sprache = ''): Treffer | 'einheit' {
+  const u = pruefeWort(eingabe, loesung, sprache);
+  if (u !== 'falsch') return u;
+  const wort = danach.trim().split(/\s/)[0].replace(/[.,;:!?)]+$/, ''), m = /^(\s*[-+−]?[\d.,'\s]*\d)\s*(\D+)$/.exec(eingabe);
+  if (wort && m && einheitVon(m[2]) === einheitVon(wort) && pruefeWort(m[1], loesung, sprache) === 'richtig') return 'richtig';
+  if (!ohneEinheit(eingabe, loesung, sprache)) return 'falsch';
+  const soll = einheitVon(/\d\s*(\D+)$/.exec(loesung.split('/')[0].trim())?.[1] ?? '');
+  return [...frage.matchAll(/(?:wie ?viele?|how (?:many|much)|\bin|what)\s+([^\s?.,;:!]+)/gi)].some((x) => einheitVon(x[1]) === soll) ? 'richtig' : 'einheit';
 }
 
 export type Treffer = 'richtig' | 'fast' | 'falsch';

@@ -35,6 +35,8 @@ const WR = '(?:wahr|richtig|stimmt|true|right|r|w|t)', FA = '(?:falsch|stimmt ni
 const WF_KOPF = new RegExp(`^(?:(?:aussage|statement|behauptung)\\s*)?(${WR}|${FA})\\s*[\\s/|]\\s*(${WR}|${FA})$`, 'i');
 /** Anweisungen, unter denen a) b) c) eigene Aufgaben sind und keine Antworten zur Auswahl */
 const ANWEISUNG = /(?:^|[.:]\s*)(?:berechne|rechne|wandle|k(?:ü|ue)rze|erweitere|runde|l(?:ö|oe)se|(?:ü|ue)bersetze|bilde|setze?|erg(?:ä|ae)nze|f(?:ü|ue)lle?|vervollst|schreib|beantworte|calculate|solve|convert|translate|put|fill|complete|write|answer|use)\b/i;
+/** Unter diesen stehen auch Antworten zur Auswahl. Sie gelten nur, wenn die Zeilen darunter Lücken haben. */
+const MIT_LUECKEN = /(?:^|[.:]\s*)(?:choose|circle|underline|tick|find|correct|decide|make|form|look|read|w(?:ä|ae)hle?|unterstreiche?|umkreise?|kreise?|finde?|entscheide?|verbessere?|korrigiere?|bestimme?|nenne?|trage?|benutze?|verwende?|which|welche[srn]?)\b/i;
 export const WF_FRAGE = /^(?:(?:wahr|richtig|stimmt(?: es)?)\s*(?:oder|\/)\s*(?:falsch|nicht)|(?:true|right)\s*(?:or|\/)\s*(?:false|wrong))\s*(?:\(\s*[rwtf]\s*\/\s*[rwtf]\s*\)\s*)?[?.!:]?\s*(.*)$/i;
 /** Überschrift über Aussagen: „Richtig oder falsch? Kreuze an.“, „Are these sentences true or false?“ */
 export function istWfKopf(s: string): boolean {
@@ -98,6 +100,8 @@ function vereinheitliche(z: Zeilen): Zeilen {
   });
   return z.flatMap((x) => {
     const m = /^(Frage: .*\S)\s+A:\s+(\S.*)$/.exec(x.s) ?? (NUMMER.test(x.s) || AUFTRAG.test(x.s) || /[?？]/.test(x.s) ? /^(.*\S)\s+(?:l(?:ö|oe)sung|lsg\.?|antwort|answer|solution)\s*:\s*(\S.*)$/i.exec(x.s) : null);
+    // „Tick the correct answer: Which one is …?“ ist eine Anweisung mit der Frage dahinter, keine Lösung
+    if (m && /\?$|_{3,}/.test(m[2]) && !/[?？]/.test(m[1])) return [x];
     return m ? [{ ...x, s: m[1] }, { ...x, s: `Lösung: ${m[2]}` }] : [x];
   });
 }
@@ -363,7 +367,7 @@ export function vorbereite(roh: string, putze: (s: string) => string, ohneSchlue
       }
       const luecken = lauf.filter((x) => LUECKE_STELLE.test(x.t) || /=\s*$/.test(x.t)).length, markiert = lauf.some((x) => /\*|\((?:richtig|correct|wahr|falsch|true|false)\)|[{}✓✔]/i.test(x.t));
       const box = vor && /^Wörter: /.test(vor.s) ? vor : null, oben = box ? aus.filter((x) => x.s).at(-2) : vor;
-      const text = oben ? oben.s.replace(NUMMER, '$2').replace(/^(?:aufgabe|task|exercise|nr\.?)\s*\d+\s*[.:)]?\s*/i, '').replace(/\*\*/g, '').trim() : '', anweisung = ANWEISUNG.test(text) && !/\?$/.test(text);
+      const text = oben ? oben.s.replace(NUMMER, '$2').replace(/^(?:aufgabe|task|exercise|nr\.?)\s*\d+\s*[.:)]?\s*/i, '').replace(/\*\*/g, '').trim() : '', lueckig = !!oben && luecken * 2 >= lauf.length && !lauf.some((x) => /(?:^|\s)\(?a\s?[.)]\s*\S.*\s\(?b\s?[.)]\s*\S/i.test(x.t)) && !istWfKopf(text) && !/reihenfolge|\border\b|^(?:ordne|verbinde|match|connect)\b/i.test(text) && (MIT_LUECKEN.test(text) || (!!oben.abschnitt && /\p{L}{3}/u.test(text))), anweisung = (ANWEISUNG.test(text) || lueckig) && !/\?$/.test(text);
       if (lauf.length > 1 && !markiert && !FELD.test(z[j]?.s ?? '') && (luecken * 2 >= lauf.length || (art === BUCHSTABE && anweisung)) && (art === BUCHSTABE || anweisung)) {
         // „2. Berechne:“ oder „Aufgabe 2“ in der Zeile darüber
         const davor = aus.filter((x) => x.s).at(box ? -3 : -2), allein = /^(?:aufgabe|(?:ü|ue)bung|task|exercise|nr\.?)\s*(\d{1,2})\s*[.:)]?$/i.exec(davor?.s ?? '');

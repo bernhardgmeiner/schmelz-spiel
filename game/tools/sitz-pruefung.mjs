@@ -21,7 +21,8 @@ try {
     const a = new V(), b = new V(), c = new V();
     const sitze = [
       ...leben.RUHEND.filter((q) => q[4]).map(([x, y, z]) => ({ name: 'ruhend', x, y, z })),
-      ...takt.plaetze.filter((q) => q.sitz).map((q) => ({ name: q.szene + ' ' + q.wann, x: q.x, y: q.y + q.sitz, z: q.z })),
+      // Das Becken liegt hinter dem Ort der Figur (SITZ_VOR in stellen.ts); auf den Stufen im Atrium zählt der Ort selbst
+      ...takt.plaetze.filter((q) => q.sitz).map((q) => { const h = q.sitz === 0.71 ? 0 : 0.2; return { name: q.szene + ' ' + q.wann, x: q.x + Math.sin(q.n) * h, y: q.y + q.sitz, z: q.z + Math.cos(q.n) * h }; }),
     ].map((s) => ({ ...s, treffer: [] }));
     const pruefe = (x1, y1, z1, x2, y2, z2, x3, y3, z3) => {
       const x0 = Math.min(x1, x2, x3), x9 = Math.max(x1, x2, x3), z0 = Math.min(z1, z2, z3), z9 = Math.max(z1, z2, z3);

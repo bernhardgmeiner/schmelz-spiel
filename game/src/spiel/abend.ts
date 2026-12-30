@@ -32,18 +32,21 @@ export const ABEND_START: { ort: P3; blick: number } = { ort: [18.1, BODEN, 3.35
 if (ABEND) {
   setzeStunde(23, 19.3);
   BRANDL_ORTE.vorplatz = { ort: [20.75, BODEN, 2.35], blick: BLICK.W };
-  BRANDL_ORTE.atrium = { ort: [0.5, BODEN, 8.9], blick: BLICK.S };
+  BRANDL_ORTE.atrium = { ort: [0.5, BODEN, 9.65], blick: BLICK.S };
   // Wer sonst in den vier Räumen unterrichtet, steht an diesem Abend draußen, sonst stünden alle allein im Finstern
   for (const { lehrkraft: k } of RAEUME) Object.assign(CHARAKTERE.find((c) => c.id === k.id)!, { ort: k.ort, blick: k.blick, bereich: k.bereich });
 }
 
 /** Wo die Gäste nach ihrer Runde im Atrium stehen, und wo die Lehrkräfte am Schluss dazukommen */
-const IM_ATRIUM: Record<string, [x: number, z: number, blick: number]> = {
-  lindner: [-0.55, 7.8, BLICK.S - 0.1], moser: [2.5, 7.9, BLICK.S + 0.6], haddad: [3.4, 7.1, BLICK.S + 2.4], berger: [-3.1, 7.4, BLICK.S - 2.2],
-  ida: [-1.0, 8.5, BLICK.S - 0.2], winkler: [4.3, 9.2, BLICK.S + 0.9], yildiz: [-4.3, 9.0, BLICK.S - 0.9], okafor: [-3.4, 9.5, BLICK.S - 0.6], novak: [1.9, 9.3, BLICK.S + 0.5],
+const IM_ATRIUM: Record<string, Punkt2> = {
+  // Ida und ihre Mutter dicht bei Frau Brandl: Beim Schluss sieht man am Handy nur einen schmalen Ausschnitt
+  ida: [-0.42, 9.6], lindner: [0.15, 8.0], berger: [-2.1, 7.7], haddad: [-1.7, 8.8], moser: [2.1, 8.1],
+  novak: [2.0, 9.7], winkler: [3.5, 10.0], okafor: [-2.3, 10.0], yildiz: [-3.6, 9.9],
 };
 /** Hier steht man beim letzten Gespräch: hinter einem ist die Grube, da hat die Kamera Platz */
 const FINALE: Punkt2 = [0.15, 10.9];
+/** Alle schauen zu dieser Stelle. Ausgerechnet, weil von Hand gesetzte Winkel schon einmal seitenverkehrt waren. */
+const zurMitte = ([x, zz]: Punkt2) => Math.atan2(x - FINALE[0], zz - FINALE[1]);
 
 const mischung = (n: number) => [[1, 0, 2], [2, 1, 0], [1, 2, 0]][n % 3];
 
@@ -169,7 +172,7 @@ export class Abend extends Geschichte {
   private idaRedet(c: Charakter) {
     if (this.gesagt('ida')) { sprich(c, [sagt(z('Zwölf. Ich hab richtig gezählt.', 'Twelve. I counted right.'))]); return; }
     if (!this.gesagt('ida-ort')) { sprich(c, [sagt(z('Psst. Ich zähle.', 'Shh. I’m counting.'))]); return; }
-    sprich(c, IDA_OBEN, () => this.o.stelle([FINALE[0], BODEN, FINALE[1]], [0.5, 8.9], () => {
+    sprich(c, IDA_OBEN, () => this.o.stelle([FINALE[0], BODEN, FINALE[1]], [0.5, 9.65], () => {
       this.merke('ida'); this.versammle();
       const b = this.o.bewohner.find((x) => x.c.id === 'brandl')!; setTimeout(() => this.abschied(b.c), 700);
     }));
@@ -225,12 +228,12 @@ export class Abend extends Geschichte {
     b.c.ort = ort; b.c.blick = blick; b.c.bereich = ort[1] > 6 ? 'dach' : 'atrium'; b.pos.set(...ort); b.daheim = { ort, blick }; f.gruppe.position.copy(b.pos); f.gruppe.rotation.y = blick; f.gruppe.visible = true;
     return b;
   }
-  private insAtrium(r: Abendraum) { const [x, zz, blick] = IM_ATRIUM[r.gast.id]; this.setze(r.gast, this.figur(r.gast, r.koerper), [x, BODEN, zz], blick); this.o.nachher(); }
+  private insAtrium(r: Abendraum) { const p = IM_ATRIUM[r.gast.id]; this.setze(r.gast, this.figur(r.gast, r.koerper), [p[0], BODEN, p[1]], zurMitte(p)); this.o.nachher(); }
   private holeIda() { if (!this.gesagt('ida')) this.setze(IDA, this.figur(IDA, IDA_KOERPER), IDA.ort, IDA.blick); }
   /** Zum Schluss stehen alle beisammen */
   private versammle() {
-    const [x, zz, blick] = IM_ATRIUM.ida; this.setze(IDA, this.figur(IDA, IDA_KOERPER), [x, BODEN, zz], blick);
-    for (const { lehrkraft: k } of RAEUME) { const b = this.o.bewohner.find((q) => q.c.id === k.id), p = IM_ATRIUM[k.id]; if (b) this.setze(b.c, b.f, [p[0], BODEN, p[1]], p[2]); }
+    const i = IM_ATRIUM.ida; this.setze(IDA, this.figur(IDA, IDA_KOERPER), [i[0], BODEN, i[1]], zurMitte(i));
+    for (const { lehrkraft: k } of RAEUME) { const b = this.o.bewohner.find((q) => q.c.id === k.id), p = IM_ATRIUM[k.id]; if (b) this.setze(b.c, b.f, [p[0], BODEN, p[1]], zurMitte(p)); }
   }
 
   override pruefeSeiten() {

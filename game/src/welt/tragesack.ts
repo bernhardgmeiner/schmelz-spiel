@@ -25,6 +25,12 @@ export function tragesack(netz: THREE.BufferGeometry, raum: THREE.Matrix4, namen
     if (z >= 0) { sw.setComponent(i, j, w * 0.45); sw.setComponent(i, z, sw.getComponent(i, z) + w * 0.55); }
   } }
   if (box.isEmpty()) return;
+  // Unten läuft der Riemen unter dem Arm nach hinten. In der Ruhehaltung (Arme waagrecht) ist dort Platz, bei hängenden Armen ragte er davor heraus: seitlich an den Rumpf heranholen und schräg nach unten führen
+  { const w = box.max.x, h = box.max.y - box.min.y, kehrt = raum.clone().invert();
+    for (let i = 0; i < pos.count; i++) if (!istSack[i]) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(raum); const x = Math.abs(v.x), unten = 1 - S((v.y - box.min.y) / h, 0.5, 0.68), drueber = Math.max(0, x - w * 0.86); if (!unten || !drueber) continue;
+      v.x = Math.sign(v.x) * (x - drueber * 0.34 * unten); v.y -= drueber * 0.7 * unten * S(v.z, -0.03, 0.05); v.applyMatrix4(kehrt); pos.setXYZ(i, v.x, v.y, v.z);
+    } }
   const mx = (box.min.x + box.max.x) / 2, B = (box.max.x - box.min.x) / 2, H = box.max.y - box.min.y, y0 = box.min.y, zr = box.max.z + 0.004, T = Math.max(0.15, (box.max.z - box.min.z) * 1.12), k = H / 0.42;
 
   const P: number[] = [], N: number[] = [], U: number[] = [], I: number[] = [];

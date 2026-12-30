@@ -861,5 +861,16 @@ await teil('25 Schlüssel, wie sie auf Blättern stehen', async () => {
   ist('zwei Formen, ganze Auswahl', liesMaterial("Circle the correct form.\n1. I saw / have seen him yesterday.\n2. He is / are tall.\nKey: 1 saw, 2 is").zeilen.map((z) => z.antworten), ['saw|have seen', 'is|are']);
   ist('umgebrochener Satz bleibt ganz', liesMaterial('1. Wien liegt an der Donau – das ist der längste\nFluss, der durch Österreich fließt – und heißt auf Latein ______.\nLösung: Vindobona').zeilen.length, 1);
 });
+await teil('26 „Not given“: drei Antworten zur Auswahl', () => {
+  const kurz = (t) => liesMaterial(t).zeilen.map((x) => { const y = x.zeile ?? x; return `${y.typ}:${y.antworten}:${y.richtig}`; }), en = 'multiple_choice:True|False|Not given:', de = 'multiple_choice:Richtig|Falsch|Nicht im Text:';
+  ist('Schlüssel in einer Zeile', kurz('True/False/Not given\n1. Tom likes tea.\n2. Tom has a dog.\nKey: 1 True 2 Not given'), [`${en}True`, `${en}Not given`]);
+  ist('Abkürzungen', kurz('Are the statements true (T), false (F) or not given (NG)?\n1. Tom likes tea. ____\n2. Tom has a dog. ____\nKey: 1. NG, 2. F'), [`${en}Not given`, `${en}False`]);
+  ist('Schlüssel Zeile für Zeile', kurz('True / False / Not Given\n1. Tom likes tea.\n2. Tom has a dog.\nAnswers\n1. False\n2. Not given'), [`${en}False`, `${en}Not given`]);
+  ist('Deutsch mit Beistrich, Lösung in Klammer', kurz('Richtig, falsch oder nicht im Text?\n1. Wien liegt an der Donau. (richtig)\n2. Wien hat 23 Bezirke. (nicht im Text)'), [`${de}Richtig`, `${de}Nicht im Text`]);
+  ist('ohne Schlüssel bleibt die Lösung offen', kurz('True / False / Not given\n1. Tom likes tea.\n2. Tom has a dog.'), [en, en]);
+  ist('nur richtig oder falsch bleibt, wie es war', kurz('True or false?\n1. Tom likes tea.\n2. Tom has a dog.\nKey: 1 T, 2 F'), ['wahr_falsch::wahr', 'wahr_falsch::falsch']);
+  const halb = liesMaterial('True / False / Not given\n1. Tom likes tea.\n2. Tom has a dog.\nKey: 1 T'); ist('halber Schlüssel wird gemeldet', halb.zeilen.length > 0 || halb.hinweise.length > 0, true);
+});
+
 console.log(fehler ? `${fehler} Fehler, ${gut} gut` : `Alles gut (${gut} Prüfungen)`);
 process.exit(fehler ? 1 : 0);

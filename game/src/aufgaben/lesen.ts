@@ -3,7 +3,7 @@
 
 import Papa from 'papaparse';
 import { l, sprache } from '../i18n';
-import { lueckenTabelle, ohneAntwortTabs } from './schreibweisen';
+import { dreiMitStrich, lueckenTabelle, ohneAntwortTabs } from './schreibweisen';
 import { ohneNummernspalte } from './uebungen';
 import { hatKreuztabelle, istWfKopf, MONATSNAME, vorbereite, WF_FRAGE, type Blatt } from './arbeitsblatt';
 import { SPALTEN, TYPEN, type AufgabenTyp, type Zeile } from './daten';
@@ -874,7 +874,7 @@ function ohneLeereSpalte(text: string): string {
   return z.join('\n');
 }
 export function liesMaterial(eingabe: string, zwei: 'paare' | 'fragen' | '' = ''): Gelesen {
-  const ganz = ohneNummernspalte(lueckenTabelle(ohneAntwortTabs(ohneLeereSpalte(eingabe.normalize('NFC').replace(/\r\n?/g, '\n')))));
+  const ganz = ohneNummernspalte(lueckenTabelle(dreiMitStrich(ohneAntwortTabs(ohneLeereSpalte(eingabe.normalize('NFC').replace(/\r\n?/g, '\n'))))));
   const roh = ganz.slice(0, ZEICHEN).split('\n', ZEILEN).join('\n');
   const g = istTabelle(roh) ? liesTabelle(roh, zwei) : liesText(roh, zwei);
   if (roh.length < ganz.trimEnd().length) { const rest = g.rest; g.rest = (fertig) => `${rest(fertig)}\n${ganz.slice(roh.length)}`.trim(); g.hinweise.unshift({ zeile: roh.split('\n').length, ernst: true, text: T('Der Text ist sehr lang. Ab hier wurde nichts mehr gelesen. Füg ihn in Teilen ein.', 'The text is very long. Nothing was read from here on. Paste it in parts.') }); }

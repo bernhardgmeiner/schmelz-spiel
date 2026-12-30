@@ -28,12 +28,47 @@ export function lueckenTabelle(roh: string): string {
 
 const JN = /\b(?:yes or no|ja oder nein|yes\s*\/\s*no|ja\s*\/\s*nein|[JY]\s*\((?:ja|yes)\)\s*(?:oder|or|\/|,)\s*N\s*\((?:nein|no)\))/i;
 
+const JA3 = "true|right|richtig|wahr|yes|ja|[TRWYJ]", NEIN3 = "false|wrong|falsch|no|nein|[FN]", OFFEN3 = "not\\s*-?\\s*given|not mentioned|not stated|not in the text|(?:does ?n[o'’]t|does not) say|(?:steht )?nicht im text|nicht erw(?:ä|ae)hnt|keine angabe|n\\.?\\s?g\\.?|d\\.?s\\.?|k\\.?\\s?a\\.?";
+const KOPF3 = new RegExp(`(?:^|[\\s:(–-])(${JA3})\\)?\\s*(?:\\([A-Z]\\)\\s*)?(?:,|/|\\||or|oder)\\s*(${NEIN3})\\s*(?:\\([A-Z]\\)\\s*)?(?:,|/|\\||or|oder)+\\s*(?:or\\s+|oder\\s+)?(${OFFEN3})(?=$|[\\s?.!:;)])`, 'i');
+const WERT3 = new RegExp(`(?:^|[\\s,;:])\\(?(\\d{1,2})\\s?[.):=–-]?\\s?(${OFFEN3}|${JA3}|${NEIN3})(?=$|[\\s,;.)])`, 'gi'), welcher = (w: string) => (new RegExp(`^(?:${OFFEN3})$`, 'i').test(w) ? 2 : new RegExp(`^(?:${JA3})$`, 'i').test(w) ? 0 : 1);
+/** „Wahr, falsch oder nicht im Text?“ mit Beistrich hielt der Leser für eine Tabelle: gleich in „Wahr / falsch / nicht im Text“ umschreiben. */
+export const dreiMitStrich = (roh: string): string => roh.split('\n').map((x) => (x.length < 180 && x.includes(',') && !/^\s*(?:key|answers?|l(?:ö|oe)sung)/i.test(x) ? x.replace(KOPF3, (alles, ja: string, nein: string, offen: string) => `${/^[\s:(–-]/.test(alles) ? alles[0] : ''}${ja} / ${nein} / ${offen}`) : x)).join('\n');
+/** „True / False / Not given“ über nummerierten Aussagen: eine Auswahl aus drei Antworten. Passt der Schlüssel nicht genau, bleibt alles, wie es ist. */
+function dreierlei<T extends Zeilen1>(z: T[], istSchluessel: RegExp): T[] {
+  const t = z.map((x) => (x.s.length < 1000 ? blank(x.s) : '')), dazu = (x: T, y: string): T => ({ ...x, s: y });
+  const i = t.findIndex((x) => x.length < 180 && KOPF3.test(x) && !istSchluessel.test(x)); if (i < 0) return z;
+  const k = t.findIndex((x, j) => j > i && istSchluessel.test(x)), ende = k < 0 ? t.length : k, saetze: number[] = [];
+  for (let j = i + 1; j < ende; j++) if (t[j]) { if (new RegExp(`^\\(?${saetze.length + 1}\\s?[.)]\\s+\\S`).test(t[j])) saetze.push(j); else if (saetze.length) break; }
+  if (saetze.length < 2 || saetze.some((j) => /\?$|_{3,}\s*[^\s_]/.test(t[j]))) return z;
+  const m = KOPF3.exec(t[i])!, namen = [m[1], m[2], m[3]].map((x, q) => (x.length > 2 && !x.includes('.') ? (x[0].toUpperCase() + x.slice(1).toLowerCase()).replace(/ text$/, ' Text') : (/^[rwj]$/i.test(m[1]) ? [/^w$/i.test(m[1]) ? 'Wahr' : /^j$/i.test(m[1]) ? 'Ja' : 'Richtig', /^n/i.test(m[2]) ? 'Nein' : 'Falsch', 'Nicht im Text'] : [/^y/i.test(m[1]) ? 'Yes' : 'True', /^n/i.test(m[2]) ? 'No' : 'False', 'Not given'])[q]));
+  const ANHANG = new RegExp(`\\s*(?:\\(\\s*(${OFFEN3}|${JA3}|${NEIN3})\\s*\\)|\\(\\s*\\)|_{2,}|\\(?(?:T|R|W|Y|J)\\s*/\\s*(?:F|N)\\s*/\\s*(?:NG|DS|KA)\\)?)$`, 'i');
+  const satz = new Map(saetze.map((j) => { const h = ANHANG.exec(t[j]); return [j, { s: h ? t[j].slice(0, h.index) : t[j], w: h?.[1] ? welcher(h[1]) : -1 }]; }));
+  const mitWert = [...satz.values()].filter((x) => x.w >= 0).length, neu = new Map<number, string>();
+  if (mitWert && mitWert < saetze.length) return z;
+  if (k >= 0 && !mitWert) {
+    // Im Schlüssel genau eine Folge 1 bis n mit diesen Werten, in einer Zeile oder jede Nummer für sich
+    const buchstabe = (w: string) => 'abc'[welcher(w)], folge = (g: RegExpMatchArray[]) => g.length === saetze.length && g.every((x, q) => +x[1] === q + 1);
+    const zeile = t.flatMap((x, j) => { if (j < k || !x) return []; const g = [...x.matchAll(WERT3)]; return folge(g) && !/[a-zäöü]{3}/i.test(x.slice(g[g.length - 1].index! + g[g.length - 1][0].length)) ? [{ j, g }] : []; });
+    const einzeln = t.flatMap((x, j) => { const g = j > k ? new RegExp(`^\\(?(\\d{1,2})\\s?[.):]?\\s+(${OFFEN3}|${JA3}|${NEIN3})\\.?$`, 'i').exec(x) : null; return g ? [{ j, g }] : []; });
+    if (zeile.length === 1) { const { j, g } = zeile[0]; neu.set(j, `${t[j].slice(0, g[0].index! + g[0][0].search(/\(?\d/))}${g.map((x) => `${x[1]}${buchstabe(x[2])}`).join(', ')}`); }
+    else if (!zeile.length && folge(einzeln.map((x) => x.g))) for (const { j, g } of einzeln) neu.set(j, `${g[1]}. ${buchstabe(g[2])}`);
+    else return z;
+  }
+  return z.flatMap((x, j) => {
+    const q = satz.get(j); if (q) return [dazu(x, q.s), ...namen.map((n, w) => dazu(x, `${'abc'[w]}) ${n}${q.w === w ? ' (richtig)' : ''}`))];
+    if (j === i) { const vor = /^(?:(?:exercise|task|activity|aufgabe|(?:ü|ue)bung|ex\.?|teil|part)\s*\w{1,2}\s?[:.)]?|\(?[A-H]\s?[.):]|\(?\d{1,2}\s?[.)])\s+/i.exec(t[i])?.[0] ?? ''; return [dazu(x, `${vor}${/richtig|wahr|falsch|nicht|ja\b/i.test(m[0]) ? 'Wähle die richtige Antwort.' : 'Choose the correct answer.'}`)]; }
+    return [neu.has(j) ? dazu(x, neu.get(j)!) : x];
+  });
+}
+
 export function schreibweisen<T extends Zeilen1>(alt: T[], istSchluessel: RegExp): T[] {
   let z = alt;
   const s = () => z.map((x) => (x.s.length < 1000 ? blank(x.s) : '')), dazu = (x: T, t: string): T => ({ ...x, s: t });
   // „T / F  1. Vienna is …“ und „( T ) 1. Vienna is …“
   const VOR = /^(\(?\s*[TRW]\s*\/\s*F\s*\)?|[([]\s*[TRWF]\s*[)\]])\s+(\(?\d{1,2}\s?[.)]\s+\S.*)$/;
   if (s().filter((x) => VOR.test(x)).length > 1) z = z.map((x) => { const m = x.s.length < KURZ ? VOR.exec(blank(x.s)) : null; if (!m) return x; const b = m[1].replace(/[^TRWF]/g, ''); return dazu(x, `${m[2]}${b.length > 1 ? ' T/F' : b === 'F' ? ' (falsch)' : ' (wahr)'}`); });
+
+  z = dreierlei(z, istSchluessel);
 
   // „F: Wie heißt …?“ und darunter „A: Mont Blanc“
   { const t = s(), f = t.flatMap((x, i) => (/^F\s?:\s*\S.*\?$/.test(x) && /^A\s?:\s*\S/.test(t[i + 1] ?? '') ? [i] : [])); if (f.length) z = z.map((x, i) => (f.includes(i) ? dazu(x, x.s.replace(/F\s?:\s*/, 'Frage: ')) : f.includes(i - 1) ? dazu(x, x.s.replace(/A\s?:\s*/, 'Lösung: ')) : x)); }

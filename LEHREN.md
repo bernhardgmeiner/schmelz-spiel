@@ -323,3 +323,9 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Ein QR-Code wird immer gezeigt, auch wenn er dicht ist. Ein Platzhalter an seiner Stelle kam in der Bewertung schlechter an als der Code samt Hinweis.
 - Die Karte zeichnet Lift (`PUNKTE.lift`) und Stiegen als dunkle Zeichen. Ein neues Zeichen kann einen Raumnamen verdecken, darum danach alle drei Stockwerke am PC und am Handy ansehen.
 - `freundlich` an einer Figur hebt Mundwinkel und Brauen. Gesetzt wird es nur, solange der Figureneditor offen ist.
+
+## Dreierlei Antworten und Rucksackgurt (nach 3.39.0)
+- „True / False / Not given“ (auch „Richtig, falsch oder nicht im Text?“) wird eine Auswahl aus drei Antworten (`dreierlei` in `schreibweisen.ts`). Der Schlüssel muss genau die Nummern 1 bis n haben, sonst bleibt das Blatt unverändert und die Werkstatt meldet es. Mit Beistrichen sieht die Überschrift wie eine Tabelle aus, darum schreibt `dreiMitStrich` sie vorher um.
+- Die Riemen des Rucksacks sind auf die Haltung mit waagrechten Armen gelegt. `tragesack.ts` holt das untere Stück an den Rumpf heran: zu wenig, und es steht vor dem hängenden Arm; zu viel, und es verschwindet im Leiberl. Immer alle vier Figuren von vorn, schräg und von der Seite ansehen.
+- Bei der älteren männlichen Figur im T-Shirt verschwindet der Riemen oben auf der Schulter ein Stück im Stoff (offen).
+- Im Test ohne Grafikkarte dauert es über 25 s, bis die richtige Figur da ist. Vorher sieht man die einfache Ersatzfigur.

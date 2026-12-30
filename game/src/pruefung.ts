@@ -44,6 +44,10 @@ function texte() {
     [T('Codes einsammeln', 'Collect the codes'), T('Zum Beispiel als Antwort in Teams oder per Mail.', 'For example as replies in Teams or by e-mail.')],
     [T('Hier einfügen', 'Paste them here'), T('Du siehst, wer was gelöst hat und woran die Klasse hing.', 'You see who solved what and where the class got stuck.')],
   ].map(([a, b], i) => el('li', '', el('b', '', String(i + 1)), el('span', '', el('strong', '', a), el('small', '', b)))));
+  // Was man am Ende sieht, bevor der erste Code da ist: drei erfundene Zeilen
+  const reihe = (wer: string, da: number, punkte: number) => { const b = el('i', 'kost-balken'); b.style.setProperty('--teil', `${(da / 8) * 100}%`); return el('li', '', el('strong', '', wer), b, el('span', '', T(`${da} von 8`, `${da} of 8`)), el('span', '', `${punkte} ${t().punkte}`)); };
+  $('kostprobe').replaceChildren(el('figcaption', '', el('small', '', T('Beispiel', 'Example')), el('strong', '', T('Wetter und Klima', 'Weather and climate'))),
+    el('ul', '', reihe('ANNH', 8, 75), reihe('BENK', 6, 50), reihe('CLAS', 7, 60)), el('p', '', el('strong', '', T('Daran hing die Klasse: ', 'Where the class got stuck: ')), T('„Womit misst man den Luftdruck?“', '“What do you measure air pressure with?”')));
   $('fuss').textContent = T('Beschädigte Codes erkennt die Seite. Vor Fälschung schützt das nicht, für Noten eignet sich der Code daher nicht.', 'This page detects damaged codes. That does not protect against forgery, so the code is not suitable for grades.');
   $('tabelle').querySelector('thead tr')!.replaceChildren(...[T('Kürzel', 'Initials'), T('Quest oder Paket', 'Quest or pack'), T('Datum', 'Date'), T('Gelöst', 'Solved'), t().punkte, T('Code', 'Code'), T('Aufgaben', 'Tasks')].map((x) => el('th', '', x)));
 }

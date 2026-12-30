@@ -69,7 +69,7 @@ button, select, input, a, summary, [tabindex] { outline-offset: 3px; }
 #start-titel[data-lang="sehr"] { --tg: clamp(2rem, 3.6vw, 3rem); line-height: 1.04; letter-spacing: -.025em; }
 #start-unter { margin: 1rem 0 .6rem; font: 600 1.35rem/1.25 var(--titel); }
 #start-unter:empty, #start-vorspann:empty, #start-meldung:empty { display: none; }
-#start-vorspann { max-width: 29rem; margin: 0; font-size: 1.08rem; color: var(--leiser); white-space: pre-line; overflow-wrap: anywhere; }
+#start-vorspann { max-width: 26.5rem; margin: 0; font-size: 1.08rem; color: var(--leiser); white-space: pre-line; overflow-wrap: anywhere; }
 .mit-quest #start-vorspann { max-height: 14rem; overflow: auto; }
 .quest-hinweis { max-width: 29rem; margin: .7rem 0 0; font-size: .88rem; line-height: 1.4; color: var(--leiser); overflow-wrap: anywhere; }
 .quest-hinweis summary { cursor: pointer; } .quest-hinweis summary + p { margin: .3rem 0 0; }

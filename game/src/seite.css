@@ -72,3 +72,10 @@ summary { cursor: pointer; font: 600 1rem var(--titel); padding: .4rem 0; }
   .tabelle-wrap td:nth-child(5), .tabelle-wrap td.ok { display: none; } .tabelle-wrap td:nth-child(7) { grid-column: 1 / -1; }
   .schwer-liste li { grid-template-columns: 1fr 5.5rem; } .schwer-liste span:first-child { grid-column: 1 / -1; }
 }
+/* Ergebnisse: Kostprobe, solange kein Code da ist */
+.kostprobe { margin: 1.6rem 0 1.2rem; padding: 1.1rem 1.2rem; background: #fff; border-radius: 16px; box-shadow: var(--schatten1); }
+#ablauf[hidden] + .kostprobe { display: none; }
+.kostprobe figcaption { display: flex; align-items: baseline; gap: .7rem; margin-bottom: .6rem; } .kostprobe small { padding: .1rem .55rem; border-radius: 99px; background: var(--papier2); color: var(--leise); font: 600 .85rem/1.5 var(--titel); }
+.kostprobe ul { list-style: none; margin: 0; padding: 0; } .kostprobe li { display: grid; grid-template-columns: 4rem minmax(3rem, 1fr) 4.2rem 6rem; align-items: center; gap: .9rem; padding: .5rem 0; border-top: 1px solid var(--linie); font-family: var(--titel); } .kostprobe li span { text-align: right; color: var(--leise); white-space: nowrap; }
+.kost-balken { height: .5rem; border-radius: 99px; background: linear-gradient(90deg, var(--gut) var(--teil), var(--papier3) var(--teil)); } .kostprobe p { margin: .7rem 0 0; padding-top: .7rem; border-top: 1px solid var(--linie); }
+@media (max-width: 620px) { .kostprobe li { grid-template-columns: 3.4rem minmax(2rem, 1fr) auto; } .kostprobe li span:last-child { display: none; } }

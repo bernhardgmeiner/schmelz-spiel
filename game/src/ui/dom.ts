@@ -73,6 +73,30 @@ export const fensterOffen = () => stapel.length > 0;
 /** Ist dieses Fenster das oberste? */
 export const istOben = (f: Fenster) => stapel[stapel.length - 1]?.wurzel.parentElement === f.wurzel;
 
+// ---------- Zurück-Taste ----------
+// Jedes offene Fenster legt einen Eintrag in den Verlauf. „Zurück“ schließt dann das oberste Fenster und verlässt nicht die Seite.
+const marke = (): number => Number((globalThis.history?.state as { wache?: number } | null)?.wache) || 0;
+let wachen = marke(), schluck = false, raeumUhr = 0;
+const stelleWachen = () => { clearTimeout(raeumUhr); while (!schluck && wachen < stapel.length) history.pushState({ wache: ++wachen }, ''); };
+/** Fenster mit dem Knopf geschlossen: Der Eintrag im Verlauf geht mit, aber erst, wenn nicht gleich das nächste Fenster kommt */
+const raeumeWachen = () => {
+  clearTimeout(raeumUhr);
+  raeumUhr = window.setTimeout(() => {
+    const zuviel = wachen - stapel.length; if (zuviel <= 0 || schluck) return;
+    wachen = stapel.length;
+    if (marke() === wachen + zuviel) { schluck = true; history.go(-zuviel); }
+  }, 250);
+};
+addEventListener('popstate', (e) => {
+  if (schluck) { schluck = false; e.stopImmediatePropagation(); stelleWachen(); return; }
+  const da = marke();
+  if (!stapel.length || da >= wachen) { wachen = da; if (da) { e.stopImmediatePropagation(); raeumeWachen(); } return; }
+  e.stopImmediatePropagation(); wachen = da;
+  for (let n = stapel.length; n > da; n = stapel.length) { const f = stapel[n - 1]; if (f.zubar) f.schliessen(); if (stapel.length >= n) break; }
+  stelleWachen();
+});
+if (wachen) raeumeWachen(); // nach dem Neuladen mit offenem Fenster
+
 document.addEventListener('keydown', (e) => {
   const f = stapel[stapel.length - 1];
   if (!f) return;
@@ -112,7 +136,7 @@ export function oeffneFenster(o: { titel: string; unter?: string; klasse?: strin
     offen = false;
     hinter.remove();
     stapel.splice(stapel.findIndex((x) => x.wurzel === f), 1);
-    beiWechsel(stapel.length > 0);
+    beiWechsel(stapel.length > 0); raeumeWachen();
     // Im Spiel bleibt der Fokus frei, damit E und Leertaste wirken; am Startbildschirm und in der Werkstatt geht er zurück auf den Knopf
     if ((stapel.length || zurueck?.closest('#start, .seite')) && zurueck?.isConnected) zurueck.focus();
     o.beiZu?.();
@@ -133,7 +157,7 @@ export function oeffneFenster(o: { titel: string; unter?: string; klasse?: strin
   hinter.addEventListener('mousedown', (e) => { if (e.target === hinter) e.preventDefault(); });
   document.body.append(hinter);
   stapel.push({ schliessen, wurzel: f, zubar: o.zubar !== false, taste: o.taste });
-  beiWechsel(true);
+  beiWechsel(true); stelleWachen();
   klang.oeffnen();
   requestAnimationFrame(() => { if (offen && !f.contains(document.activeElement)) f.focus({ preventScroll: true }); });
   return { wurzel: hinter, inhalt, fuss, schliessen };

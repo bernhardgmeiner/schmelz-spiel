@@ -79,7 +79,7 @@ addEventListener('beforeunload', (e) => {
 /** neu: eigener Eintrag im Verlauf, damit die Zurück-Taste einen Schritt zurückgeht und nicht aus der Werkstatt hinaus */
 function adresse(neu = false) {
   const p = location.pathname + (quest ? `?quest=${quest.id}${schritt > 1 ? `&schritt=${schritt}` : ''}` : '');
-  if (neu && p !== location.pathname + location.search) history.pushState(null, '', p); else history.replaceState(null, '', p);
+  if (neu && p !== location.pathname + location.search) history.pushState(null, '', p); else history.replaceState(history.state, '', p);
 }
 function oeffne(q: Quest, s = 1, neu = true) { quest = q; gesehen = nurHier.has(q.id) ? fassungVon.get(q.id)! : q.geaendert; schritt = s; if (neu) adresse(true); zeige(true); }
 async function schliesse(neu = true) {

@@ -236,7 +236,7 @@ async function laden() {
   // Ohne Speicher reist ein mitgebrachter Spielstand in der Adresse mit
   const mit = standAus(location.href);
   // Ältere Adressen tragen ihn als ?stand=: hinter das # damit, sonst geht er bei jedem Neuladen an den Server
-  if (new URLSearchParams(location.search).has('stand')) history.replaceState(null, '', mitStand(location.href, mit ?? ''));
+  if (new URLSearchParams(location.search).has('stand')) history.replaceState(history.state, '', mitStand(location.href, mit ?? ''));
   if (mit && !speicherGeht()) { const m = liesSpielCode(mit, paket, alleAufgaben); if (typeof m === 'object') uebernimmStand(m, fortschritt); }
   if (sicht.stufen) aufgaben = fuerStufe(alleAufgaben, stand.stufe, fortschritt.istGeloest);
   const { zuteilung, warnungen } = teileZu(aufgaben);
@@ -312,11 +312,11 @@ const sicht: Spielsicht = {
     if (k === 'schrift' || k === 'ruhig' || k === 'kontrast' || k === 'stick') lesbarkeit();
   },
   // Die Übungspakete teilen sich den Stand mit dem Abenteuer: Dort fallen nur die Aufgaben des Pakets weg
-  neustart: () => { if (quest || paket === 'abenteuer') neuesAbenteuer(); fortschritt.zuruecksetzen(); history.replaceState(null, '', mitStand(location.href, '')); location.reload(); },
+  neustart: () => { if (quest || paket === 'abenteuer') neuesAbenteuer(); fortschritt.zuruecksetzen(); history.replaceState(history.state, '', mitStand(location.href, '')); location.reload(); },
   uebernimm: (m) => {
     uebernimmStand(m, fortschritt);
     // Hinter dem #: Dieser Teil der Adresse geht nicht an den Server
-    history.replaceState(null, '', mitStand(location.href, speicherGeht() ? '' : spielCode(paket, alleAufgaben, fortschritt)));
+    history.replaceState(history.state, '', mitStand(location.href, speicherGeht() ? '' : spielCode(paket, alleAufgaben, fortschritt)));
     location.reload();
   },
   foto: () => starteFoto(),

@@ -3,6 +3,7 @@
 // Jedes Stück behält die Zeilennummer aus dem Original, damit die Hinweise stimmen.
 
 import { gewohnheiten, zaehleDurch } from './gewohnheiten';
+import { uebungen } from './uebungen';
 export interface Stueck {
   s: string; nr: number;
   /** Hier beginnt sicher eine Aufgabe: Nummer für den Lösungsschlüssel („2“, „2a“) und Anweisung darüber */
@@ -211,7 +212,7 @@ export function vorbereite(roh: string, putze: (s: string) => string, ohneSchlue
     if (/^\|.*\|$/.test(x.s)) x.s = /^[|\s:-]+$/.test(x.s) ? '' : x.s.slice(1, -1).split('|').map((c) => c.trim()).join('\t');
   });
 
-  z = zaehleDurch(gewohnheiten(vereinheitliche(z)), SCHLUESSEL);
+  z = zaehleDurch(gewohnheiten(uebungen(vereinheitliche(z), SCHLUESSEL)), SCHLUESSEL);
   // „Ordne zu: Fuchs - Bau, Vogel - Nest“: Paare in derselben Zeile wie die Anweisung
   z = z.flatMap((x) => {
     const m = /^((?:\(?\d{1,2}\s?[.)]\s+)?(?:ordne|verbinde|match|connect)\b[^:]*:)\s+(\S.*)$/i.exec(x.s), t = m?.[2].replace(/[.]$/, '').split(/\s*[,;]\s+/) ?? [];

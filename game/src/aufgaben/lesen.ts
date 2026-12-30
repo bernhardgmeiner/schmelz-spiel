@@ -554,7 +554,7 @@ function werteAus(b: Block, aus: Gelesen, sagt: Sagt, vorgabe: Record<string, st
     const e = liste ? [...b.punkte, ...opt].sort((p, q) => p.nr - q.nr).map((p) => p.text) : paarText.slice(frage).map((t) => t.s);
     if (!liste) text = frage ? paarText[0].s : '';
     e.forEach((s, i) => { e[i] = s.replace(/^_+\s*|\s*_{2,}$/g, '') || s; }); // „__ Mauerfall“: Strich für die Nummer
-    z.antworten = verbinde(e.length === 1 ? e[0].split(/\s*(?:→|->|>|;)\s*/) : e); if (b.vermutet) z.richtig = '?'; text ||= T('Bring die Einträge in die richtige Reihenfolge.', 'Put the items in the right order.');
+    z.antworten = verbinde(e.length === 1 ? e[0].split(/\s*(?:→|->|>|;)\s*/) : e); if (b.vermutet || /Reihenfolge der Wörter/.test(b.pruefen)) z.richtig = '?'; text ||= T('Bring die Einträge in die richtige Reihenfolge.', 'Put the items in the right order.');
   } else if (typ === 'dialog') {
     z.antworten = verbinde(b.gespraech); z.figur = b.gespraech.find((s) => !/^[*-]/.test(s))?.split(':')[0] ?? '';
   } else if (inKlammer.length || (anzahl && !opt.length && typ !== 'zahl')) {

@@ -591,7 +591,7 @@ Part C – Reading
 a. in London
 b. in York
 
-Answers: 4 goes, 5 were, 6 true, 7 b`, [['paar', 'Match', 'big = groß|small = klein|tall = hoch'], ['luecke', 'He go', 'goes'], ['luecke', 'They was', 'were'], ['wf', 'Tom has a dog.', 'wahr'], ['wahl', 'Where does', 'in London|*in York']], { titel: 'Unit 2 Test' });
+Answers: 4 goes, 5 were, 6 true, 7 b`, [['paar', 'Match', 'big = groß|small = klein|tall = hoch'], ['wahl', 'He ___ to school.', 'go|*goes'], ['wahl', 'They ___ happy.', 'was|*were'], ['wf', 'Tom has a dog.', 'wahr'], ['wahl', 'Where does', 'in London|*in York']], { titel: 'Unit 2 Test' });
   blatt('Schlüssel mit „a und c“', `1) Was gehört nicht dazu?
 a) Apfel  b) Birne  c) Tisch  d) Kirsche
 
@@ -730,6 +730,16 @@ await teil('25 Überschriften und Spalten aus echten Dateien', async () => {
   ist('Leere Zelle A1', liesMaterial('\tFrage\tRichtig\tFalsch 1\tFalsch 2\n1\tHauptstadt von Italien?\tRom\tMailand\tTurin\n2\tHauptstadt von Spanien?\tMadrid\tSevilla\tBilbao').zeilen.map((z) => [z.frage, z.richtig]), [['Hauptstadt von Italien?', 'Rom'], ['Hauptstadt von Spanien?', 'Madrid']]);
   ist('Kahoot mit Titelzeilen und Nummern', liesMaterial('\tQuiz template\n\tAdd questions, at least two answer alternatives.\n\tQuestion - max 120 characters\tAnswer 1 - max 75 characters\tAnswer 2 - max 75 characters\tAnswer 3 - max 75 characters\tTime limit (sec) – 5, 10, 20, 30, 60, 90, 120, or 240 secs\tCorrect answer(s) - choose at least one\n1\tWhich planet is red?\tVenus\tMars\tPluto\t20\t2\n2\tWhich are gas giants?\tJupiter\tMars\tSaturn\t20\t1,3\n3\n4').zeilen.map((z) => z.richtig), ['Mars', 'Jupiter|Saturn']);
   ist('Leere Spalte links', liesMaterial('\tEnglisch\tDeutsch\n\tdog\tHund\n\tcat\tKatze').zeilen.map((z) => z.antworten), ['dog = Hund|cat = Katze']);
+  // Übungen von Sprachblättern
+  const kurzf = (s) => liesMaterial(s).zeilen.map((z) => [z.typ, z.antworten, z.richtig]);
+  for (const [n, s] of [['mit Abstand', '1. dog\n2. cat\n3. horse\n\nA. Katze\nB. Hund\nC. Pferd\n\nAnswers: 1B, 2A, 3C'], ['ohne Abstand', '1. dog\n2. cat\n3. horse\nA. Katze\nB. Hund\nC. Pferd\nKey: 1b 2a 3c'], ['nebeneinander', '1. dog\tA. Katze\n2. cat\tB. Hund\n3. horse\tC. Pferd\n\nKey: 1B, 2A, 3C']]) ist(`Zwei Listen und Schlüssel ${n}`, kurzf(`Match the words.\n${s}`), [['zuordnen', 'dog = Hund|cat = Katze|horse = Pferd', '']]);
+  ist('Falscher Schlüssel ergibt keine Paare', liesMaterial('Match the words.\n1. dog\n2. cat\nA. Katze\nB. Hund\nKey: 1B, 2B').zeilen.filter((z) => z.antworten).length, 0);
+  ist('Schlüssel unter jeder Übung', kurzf('Exercise 1: Past simple\n1. I ___ (see) him.\n2. She ___ (buy) a car.\nKey: 1. saw 2. bought\n\nExercise 2\n1. Which is a fruit?\na) Apple\nb) Carrot\n2. Which is a drink?\na) Bread\nb) Water\nKey: 1a, 2b'), [['lueckentext', '', 'saw'], ['lueckentext', '', 'bought'], ['multiple_choice', 'Apple|Carrot', 'Apple'], ['multiple_choice', 'Bread|Water', 'Water']]);
+  ist('Circle the correct form', liesMaterial('Circle the correct form.\n1. She go / goes to school.\n2. They is/are happy.\n\nKey: 1. goes 2. are').zeilen.map((z) => [z.frage, z.richtig]), [['She ___ to school.', 'goes'], ['They ___ happy.', 'are']]);
+  ist('Wörter ordnen mit Schlüssel', kurzf('Put the words in the correct order.\n1. always / breakfast / has / she / at seven\n2. to / went / cinema / we / the\n\nKey: 1. She always has breakfast at seven. 2. We went to the cinema.'), [['reihenfolge', 'she|always|has|breakfast|at seven', ''], ['reihenfolge', 'we|went|to|the|cinema', '']]);
+  { const g = liesMaterial('Put the words in the correct order.\n1. always / breakfast / has / she\n2. to / went / cinema / we / the'); ist('Wörter ordnen ohne Schlüssel wird gemeldet', [g.zeilen.length, g.zeilen.filter((z, i) => g.unsicher.has(i) || z.richtig === '?').length], [2, 2]); }
+  ist('Antworten ohne Zeichen davor', kurzf('1. Hauptstadt von Frankreich?\nLyon\nParis\nNizza\n\n2. Hauptstadt von Italien?\nRom\nMailand\nTurin\n\nLösungen: 1. Paris 2. Rom'), [['multiple_choice', 'Lyon|Paris|Nizza', 'Paris'], ['multiple_choice', 'Rom|Mailand|Turin', 'Rom']]);
+  ist('Lesetext unter Fragen wird nicht zur Auswahl', kurzf('Warum ist das so?\nDas weiß niemand\nauch nicht der Lehrer\n\nUnd jetzt?\nWeiter geht es morgen\nmit einem neuen Kapitel').filter((z) => z[0] === 'multiple_choice').length, 0);
   // Nichts verschwindet vor einer Tabelle, und zwei Aufgaben bleiben zwei
   const alle = (s) => liesMaterial(s.replaceAll('|', '\t')).zeilen.map((z) => [z.typ, z.richtig || z.antworten]);
   ist('Lücke vor einer Zuordnung', alle('Der längste Fluss ist die {Donau}. Sie fließt durch ____.\n\nOrdne die Hauptstadt dem Bundesland zu.\nTirol|Klagenfurt\nKärnten|Bregenz\nVorarlberg|Innsbruck').map((x) => x[0]), ['lueckentext', 'zuordnen']);

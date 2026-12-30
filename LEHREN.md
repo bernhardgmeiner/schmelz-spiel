@@ -350,3 +350,11 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Gesprächszweige, die auf sich selbst zurückführen, brauchen einen Getter (`get folgt()`), sonst endet das Bauen nie.
 - Solange eine Tafel aufgeht, blendet `body.schaut-tafel` alle Anzeigen aus.
 - Die Rückfragen des Gasts sind für die drei Aufgaben von Hand geschrieben. Für Aufgaben aus der Werkstatt gibt es dafür noch keinen Weg.
+
+## Fünf Einlesefehler (3.41.1)
+- Zwei Spalten unter „Ordne zu“ bleiben absichtlich offen, denn auf Schulblättern ist die rechte Seite oft gemischt. Nur mit Schlüssel werden Paare daraus. Die Meldung dazu steht in `pruefen.ts` und `werkstatt/material.ts` (`nurBestaetigen`): Die Vorschau zeigt „dog – Hund?“, nie „dog =“ ohne Gegenstück.
+- Nummer und Buchstabe in eigenen Tabellenspalten bringt `ohneNummernspalte` in die Form „1. airport ⇥ a) …“. Danach greift alles Übrige.
+- „1. a) 2,5 · 2,5 = ____“: Die Nummer kommt vor dem Lesen in eine eigene Zeile, aber nur, wenn a) und b) Lücken haben. Sonst wird aus einer Auswahlfrage eine Rechnung.
+- Im gemischten Schlüssel ist eine Zahl ohne Punkt nur dann eine Nummer, wenn sie genau weiterzählt und ein Beistrich davorsteht. „1b 2 cm, 2 Rom“ ist die Gegenprobe. Ohne Beistrich wird gelesen und zum Ansehen gemeldet.
+- Bei Wortkästen gilt die Schreibung im Kasten. Sonst stehen „However“ und „however“ zur Wahl, und der große Buchstabe verrät die Lösung.
+- Nach a), b) unter einer Anweisung endet die Übung mit dem nächsten ganzen Satz (`teil` in `lesen.ts`). Kleingeschriebenes und Umgebrochenes gehört noch zur Zeile davor.

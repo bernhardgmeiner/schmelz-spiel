@@ -27,11 +27,11 @@ Die Dateien bleiben in deinem Browser, nichts wird hochgeladen. Hochzahlen, Brü
 
 Du musst nichts umschreiben. Die Werkstatt kommt mit vielem zurecht, was auf Arbeitsblättern steht:
 
-- **Lücken** aus Unterstrichen oder Punkten, auch mit einem Wortkasten darüber. Teilaufgaben a), b), c) werden einzelne Aufgaben.
-- **Lösungsschlüssel am Ende**, zum Beispiel `Lösungen: 1b, 2c, 3a`, `1b) Rom, 2a) Thames` oder `1. a) 6,25  b) 4,55`. Darüber oder davor steht `Lösungen:` oder `Key:`, sonst erkennt ihn die Werkstatt nicht.
+- **Lücken** aus Unterstrichen oder Punkten, auch mit einem Wortkasten darüber (es gilt die Schreibung im Kasten). Teilaufgaben a), b), c) werden einzelne Aufgaben.
+- **Lösungsschlüssel am Ende**, zum Beispiel `Lösungen: 1b, 2c, 3a`, `1b) Rom, 2a) Thames` oder `1. a) 6,25  b) 4,55`, auch gemischt: `1b, 2a, 2c, 3: neun / Wien, 4 richtig, 5: 8`. Trenn die Lösungen mit Beistrichen, dann bleibt nichts zweideutig. Darüber oder davor steht `Lösungen:` oder `Key:`, sonst erkennt ihn die Werkstatt nicht.
 - **Mehrere Übungen auf einem Blatt:** Jede darf wieder bei 1 beginnen. Der Schlüssel steht gleich unter der Übung (`Key: 1. saw 2. bought`) oder gesammelt am Ende. Dort schreib unter die Zeile `Key:` für jede Übung eine Zeile: `Ex 1: 1 in, 2 at` und `Ex 2: 1 F, 2 T`. Auch durchlaufende Nummern gehen.
 - **Lösungen gleich dabei:** `1. Wer war …? Karl Renner`, `7 · 8 = 56` oder `2,5 km = ____ m (2500)`. Die Lösung verschwindet aus der Frage.
-- **Tabellen** aus Word mit einer Überschrift über jeder Spalte: Jede Spalte wird mit der ersten zu einer Aufgabe zum Zuordnen.
+- **Tabellen** aus Word mit einer Überschrift über jeder Spalte: Jede Spalte wird mit der ersten zu einer Aufgabe zum Zuordnen. Steht „Ordne zu“ oder „Match“ über zwei Spalten, könnte die rechte gemischt sein: Dann bestätigst du die Paare mit einem Klick.
 - **Zwei Listen zum Verbinden** (1, 2, 3 und A, B, C) mit dem Schlüssel `1B, 2A, 3C`.
 - **Übungen von Sprachblättern:** `She go / goes to school.` unter „Circle the correct form“ und `always / breakfast / has / she` unter „Put the words in the correct order“.
 - **Auswahl hinter der Frage:** `Liegt Wien an der Donau? Ja / Nein`. Andere Wörter, etwa `Donau / Mur`, brauchen einen Lösungsschlüssel; ohne ihn bittet dich die Werkstatt, nachzusehen.

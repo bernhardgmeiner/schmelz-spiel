@@ -12,6 +12,13 @@ const KOPF = /^(?:#{1,4}\s*)?(?:exercise|ex\.?|(?:ü|ue)bung|aufgabe|task|teil|p
 /** „Nr.“ in einer eigenen Spalte ohne Überschrift: „1⇥Wien liegt an der Donau.“ wird „1. Wien liegt an der Donau.“ Die Zeilen bleiben, wo sie sind. */
 export function ohneNummernspalte(roh: string): string {
   const z = roh.split('\n');
+  // „1 | airport | a | planes land here“: Nummer und Buchstabe haben in der Tabelle eine eigene Spalte
+  const VIER = /^\s*(\d{1,2})\s?(?:[.)]\s*|(?=\t))\t?([^\t]*[^\t\s])\s*\t+\s*\(?([a-mA-M])\s?[.)]?\t\s*([^\t]*\S)\s*$/;
+  for (let i = 0; i < z.length; i++) {
+    const m: RegExpExecArray[] = [];
+    for (let j = i; j < z.length && m.length < 13; j++) { const t = z[j].length < 1000 ? VIER.exec(z[j]) : null; if (!t || +t[1] !== m.length + 1 || m.some((x) => x[3].toLowerCase() === t[3].toLowerCase())) break; m.push(t); }
+    if (m.length > 1) { m.forEach((t, j) => { z[i + j] = `${t[1]}. ${t[2]}\t${t[3].toLowerCase()}) ${t[4]}`; }); i += m.length - 1; }
+  }
   for (let i = 0; i < z.length; i++) {
     const m: RegExpExecArray[] = [];
     for (let j = i; j < z.length && m.length < 100; j++) { const t = z[j].length < 1000 ? /^\s*(\d{1,2})\s?[.)]?\t([^\t]*\S)\s*$/.exec(z[j]) : null; if (!t || +t[1] !== m.length + 1) break; m.push(t); }

@@ -890,5 +890,40 @@ await teil('27 Abnahme: Rest des Schlüssels, Einheiten, Anweisung über den Lü
   ist('„Tick the correct answer: Which …?“', L('1. Tick the correct answer: Which one is an animal?\n☐ dog\n☐ car\n☐ pen\n2. Choose the right answer: Who wrote Hamlet?\na) Keats\nb) Shakespeare\nKey: 1. dog 2. b'), [['multiple_choice', 'dog'], ['multiple_choice', 'Shakespeare']]);
 });
 
+await teil('28 Fünf Einlesefehler', async () => {
+  const lies = (t) => liesMaterial(t.replaceAll('|', '\t')), L = (t) => lies(t).zeilen.map((z) => (z.typ === 'zuordnen' ? z.antworten : z.richtig)), F = (t) => lies(t).zeilen.map((z) => z.frage), offen = (t) => [...lies(t).unsicher.keys()];
+  // Zuordnen: Nummer und Buchstabe in eigenen Spalten; ohne Schlüssel bestätigt die Lehrkraft, und die Meldung sagt das auch
+  const vier = 'Match.\n1|airport|a|you borrow books here\n2|library|b|planes land here\n3|bakery|c|you buy bread here', paare = ['airport = planes land here|library = you borrow books here|bakery = you buy bread here'];
+  ist('Tabelle mit vier Spalten', L(`${vier}\n\nKey: 1b, 2a, 3c`), paare);
+  ist('Buchstaben in anderer Reihenfolge', L('Match.\n1|airport|b|planes land here\n2|library|a|you borrow books here\n\nKey: 1b, 2a'), ['airport = planes land here|library = you borrow books here']);
+  const g = lies('Match the German words.\nEnglish|Deutsch\ndog|Hund\ncat|Katze\nbird|Vogel');
+  ist('Tabelle unter der Anweisung: Paare da, Bestätigung offen', [g.zeilen[0].antworten, g.zeilen[0].richtig, /gemischt/.test(g.hinweise[0].text), g.hinweise.length], ['dog =|cat =|bird =', 'Hund|Katze|Vogel', true, 1]);
+  ist('Halbe Paare bleiben ein Mangel', /mindestens zwei/.test(m.aufgaben_pruefen.maengel(Z({ typ: 'zuordnen', frage: 'x', antworten: 'a = |b = 2' })).join()), true);
+  // „1. a)“ in einer Zeile
+  const eins = '1. a) 2,5 · 2,5 = ____\nb) 1,3 · 3,5 = ____';
+  for (const k of ['Lösungen: 1. a) 6,25  b) 4,55', 'Lösungen:\n1a) 6,25\n1b) 4,55', 'Lösungen: 1a: 6,25, 1b: 4,55']) ist(`1. a) Rechnung, ${JSON.stringify(k)}`, L(`${eins}\n\n${k}`), ['6,25', '4,55']);
+  ist('… zwei solche Nummern', L(`${eins}\n2. a) 12 : 4 = ____\n   b) 15 : 3 = ____\n\nLösungen: 1. a) 6,25 b) 4,55 2. a) 3 b) 5`), ['6,25', '4,55', '3', '5']);
+  ist('… die Nummer steht nicht in der Frage', F(eins), ['2,5 · 2,5 = ___', '1,3 · 3,5 = ___']);
+  ist('… echte Auswahl bleibt Auswahl', lies('1. a) Rom b) Mailand c) Turin\n2. a) Wien b) Graz c) Linz').zeilen.map((z) => z.typ), ['multiple_choice', 'multiple_choice']);
+  // Wortkasten: Die Schreibung im Kasten gilt
+  const saetze = '1. ____ it was raining, we went out.\n2. We stayed ____ it was fun.\n3. It was late. ____, we stayed.\n\nKey: 1 Although 2 because 3 However', kasten = (z) => [z.richtig, z.antworten.split('|').sort().join()];
+  for (const a of ['Fill in the words.', 'Fill in the gaps with words from the box.']) ist(`Kasten klein, Schlüssel groß: ${a}`, lies(`${a}\nalthough, however, because\n${saetze}`).zeilen.map(kasten), [['although', 'although,because,however'], ['because', 'although,because,however'], ['however', 'although,because,however']]);
+  ist('Stehen beide im Kasten, gilt der Schlüssel', L('Setze ein.\nWien, Graz, laufen, Laufen\n1. Wir ____ gern.\n2. Das ____ macht Spaß.\n\nLösungen: 1. laufen 2. Laufen'), ['laufen', 'Laufen']);
+  // Gemischter Schlüssel
+  const blatt4 = '1. Was ist die Hauptstadt von Österreich?\na) Graz\nb) Wien\nc) Linz\n2. Welche Länder grenzen an Österreich?\na) Italien\nb) Spanien\nc) Ungarn\n3. Österreich hat ____ Bundesländer. Die Hauptstadt ist ____.\n4. Die Donau fließt durch Wien. (richtig/falsch)\n5. Wie viele Planeten hat das Sonnensystem?\n\nLösungen: ', soll4 = ['Wien', 'Italien|Ungarn', 'neun|Wien', 'wahr', '8'];
+  for (const k of ['1b, 2a, 2c, 3: neun / Wien, 4 richtig, 5: 8', '1b; 2a, 2c; 3: neun / Wien; 4: richtig; 5: 8', '\n1b\n2a, 2c\n3 neun / Wien\n4 richtig\n5 8', '1b, 2a, 2c, 3. neun / Wien, 4. richtig, 5. 8']) ist(`Gemischt ${JSON.stringify(k)}`, [L(blatt4 + k), offen(blatt4 + k)], [soll4, [2]]);
+  const teile4 = '1. Setze ein.\na) She ____ home.\nb) They ____ a film.\n2. Welche Stadt?\na) Graz\nb) Wien\n3. Wie viele Planeten gibt es?\n\nLösungen: ';
+  ist('Teilaufgaben, Buchstabe, Zahl', [L(`${teile4}1a: went, 1b: saw, 2b, 3: 8`), offen(`${teile4}1a: went, 1b: saw, 2b, 3: 8`)], [['went', 'saw', 'Wien', '8'], []]);
+  const cm = '1. Wandle um.\na) 300 cm = ____\nb) 200 cm = ____\n2. Hauptstadt von Italien?\n3. Fluss in Wien?\n\nLösungen: ';
+  ist('Zahl mit Einheit ist keine Nummer', [L(`${cm}1a 3 m, 1b 2 m, 2 Rom, 3 Donau`), L(`${cm}1a 3 cm, 1b 2 cm, 2 Rom, 3 Donau`)], [['3 m', '2 m', 'Rom', 'Donau'], ['3 cm', '2 cm', 'Rom', 'Donau']]);
+  ist('Zwei Lücken, Zahlen als Lösung', L('1. Setze ein.\na) Es gibt ____ und ____.\nb) Es ist ____.\n2. Hauptstadt von Italien?\n\nLösungen: 1a: 1, 2; 1b: 5; 2: Rom'), ['1|2', '5', 'Rom']);
+  const tee = 'Exercise 1: Complete the questions.\na) ____ you like fish?\nb) ____ she live here?\n\n3. Where do penguins live?\n\nKey: 1a Do 1b Does 3 Antarctica';
+  ist('Ohne Trennzeichen: gelesen, aber zum Ansehen', [L(tee), offen(tee)], [['Do', 'Does', 'Antarctica'], [0, 1, 2]]);
+  // Frage nach a) und b)
+  for (const luft of ['\n', '\n\n']) for (const kopf of ['Complete the sentences.', '1. Complete the sentences.', 'Exercise 1: Complete the sentences.'])
+    ist(`Frage nach b) ${JSON.stringify(kopf + luft)}`, F(`${kopf}\na) She ____ home.\nb) They ____ a film.${luft}Where do penguins live?\na) Antarctica *\nb) Arctic`), ['Complete the sentences.\nShe ___ home.', 'Complete the sentences.\nThey ___ a film.', 'Where do penguins live?']);
+  ist('Umgebrochener Satz bleibt bei b)', F('1. Setze ein.\na) Sie ____ viel.\nb) Er ____ gern im Garten seiner\nOma mit Freunden.').map((s) => /Oma/.test(s)), [false, true]);
+});
+
 console.log(fehler ? `${fehler} Fehler, ${gut} gut` : `Alles gut (${gut} Prüfungen)`);
 process.exit(fehler ? 1 : 0);

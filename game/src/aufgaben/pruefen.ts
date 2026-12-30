@@ -32,7 +32,10 @@ export function maengel(z: Zeile, dialoge?: { has: (n: string) => boolean }): st
       else if (r.length !== n || alleR.length !== n) m.push(T(`${n === 1 ? 'Es gibt eine Lücke' : `Es gibt ${n} Lücken`}, aber ${r.length === 1 ? 'eine Lösung' : `${r.length} Lösungen`}.`, `There ${n === 1 ? 'is one gap' : `are ${n} gaps`} but ${r.length === 1 ? 'one solution' : `${r.length} solutions`}.`));
       if (a.length && r.some((x) => !a.includes(x.split('/')[0].trim()))) m.push(T('Eine Lösung fehlt in der Auswahlliste.', 'A solution is missing from the word list.'));
       break;
-    case 'zuordnen': if (a.length < 2 || a.some((x) => !/\S\s*=\s*\S/.test(x))) m.push(T('Es braucht mindestens zwei vollständige Paare.', 'At least two complete pairs are needed.')); break;
+    case 'zuordnen':
+      // Vom Blatt gelesen: Die Paare sind da, nur ob die rechte Spalte gemischt ist, weiß die Lehrkraft
+      if (a.length > 1 && r.length === a.length) { m.push(T('Steht rechts schon das passende Gegenstück, oder ist die Spalte gemischt? Bestätige die Paare oder ordne sie zu.', 'Is the right-hand column already in the matching order, or is it shuffled? Confirm the pairs or match them.')); break; }
+      if (a.length < 2 || a.some((x) => !/\S\s*=\s*\S/.test(x))) m.push(T('Es braucht mindestens zwei vollständige Paare.', 'At least two complete pairs are needed.')); break;
     case 'reihenfolge': if (r[0] === '?') m.push(T('Prüf die Reihenfolge.', 'Check the order.')); if (a.length < 2) m.push(T('Es braucht mindestens zwei Einträge.', 'At least two items are needed.')); break;
     case 'zahl': if (!leseLoesung(r[0] ?? '', z.sprache)) m.push(T('Die richtige Zahl fehlt.', 'The correct number is missing.')); break;
     case 'bild_klick': {

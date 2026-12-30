@@ -75,6 +75,8 @@ interface Block {
   gespraech: string[];
   /** Nummer auf dem Arbeitsblatt, dazu passt der Lösungsschlüssel */
   marke: string; schreib: number;
+  /** Teilaufgabe a), b) unter einer Anweisung: Mit dem nächsten ganzen Satz ist sie zu Ende */
+  teil: boolean;
   /** Die Aufgabenart kommt nur aus einer Anweisung wie „Ordne zu“ */
   vermutet: boolean;
   felder: Record<string, string>; pruefen: string;
@@ -163,7 +165,7 @@ export function liesText(roh: string, zwei: 'paare' | 'fragen' | '' = '', ohneSc
   let b: Block | null = null, leer = false, zaeltPunkte = false, modus: AufgabenTyp | '' = '', wfNr = '';
   const neu = (nr: number, typ: AufgabenTyp | '' = '', nummeriert = false): Block => {
     schliesse(); zaeltPunkte = false;
-    return (b = { von: nr, typ, nummeriert, text: [], optionen: [], punkte: [], loesung: [], woerter: [], wf: '', gespraech: [], marke: '', schreib: 0, vermutet: false, felder: {}, pruefen: '' });
+    return (b = { von: nr, typ, nummeriert, text: [], optionen: [], punkte: [], loesung: [], woerter: [], wf: '', gespraech: [], marke: '', schreib: 0, teil: false, vermutet: false, felder: {}, pruefen: '' });
   };
   // Merkt sich, wo jede Aufgabe im Text steht, damit nach dem Übernehmen nur der Rest im Feld bleibt.
   // „kopf“ gilt für alles bis zum nächsten Kopf (Anweisung, Zwischentitel) und bleibt nur mit einer Aufgabe darunter stehen.
@@ -224,7 +226,7 @@ export function liesText(roh: string, zwei: 'paare' | 'fragen' | '' = '', ohneSc
     if (stueck.frisch) {
       const x = neu(nr, stueck.frisch.wf ? 'wahr_falsch' : '', true); modus = ''; leer = false;
       if (stueck.frisch.ab !== undefined) kopfAb(stueck.frisch.ab);
-      x.marke = stueck.frisch.marke;
+      x.marke = stueck.frisch.marke; x.teil = !stueck.frisch.wf;
       if (stueck.frisch.anweisung) x.text.push({ s: stueck.frisch.anweisung, nr });
       x.text.push({ s: z, nr }); pruefeWf(x); return;
     }
@@ -353,10 +355,12 @@ export function liesText(roh: string, zwei: 'paare' | 'fragen' | '' = '', ohneSc
     }
     // Hinter einer offenen Frage oder einer Aussage ohne Lösung beginnt mit der nächsten Frage etwas Neues
     const davor = b ? (b as Block).text : [], offene = davor.length === 1 && /\?$/.test(z) && /[.!?]$/.test(davor[0].s) && OFFEN.test(davor[0].s), ohneWf = b?.typ === 'wahr_falsch' && nachLeer && davor.length > 0;
+    // „b) They ____ a film.“ und darunter „Which city …?“: Die Frage gehört nicht mehr zu b) und übernimmt auch dessen Anweisung nicht
+    const nachTeil = !!b && (b as Block).teil && !/^[a-zäöüß,;(]/.test(z) && (/[?？]\s*$/.test(z) || /(?:[.!?:)“”"]|_{3,})$/.test(davor[davor.length - 1]?.s ?? ''));
     // Über „Ordne … zu“ oder „Hauptstadt von Italien? a) Rom“ steht schon eine ganze Aufgabe mit Lücke oder Paaren: Hier beginnt die nächste
     const fertig = !!b && davor.some((t) => /_{3,}/.test(t.s)), paareDa = !!b && !voll(b) && ((b.typ === 'zuordnen' && davor.length > 2) || paarLauf(b)), wahlFolgt = /\?$/.test(z) && !!alsOption(naechste(i), 0);
     const neueAufgabe = (fertig && (anderes && !/_{3,}/.test(z) || wahlFolgt)) || (paareDa && wahlFolgt);
-    if (!b || neueAufgabe || offene || ohneWf || voll(b) || (nachLeer && (paarLauf(b) || /\?$/.test((b as Block).text[(b as Block).text.length - 1]?.s ?? '') || (b.typ === 'zuordnen' && b.text.length > 1) || (b.typ === 'lueckentext' && b.text.length) || (b.typ === 'reihenfolge' && einfach(b).length > 1 && einfach(b).slice(-2).every((t) => t.s))))) {
+    if (!b || neueAufgabe || offene || ohneWf || nachTeil || voll(b) || (nachLeer && (paarLauf(b) || /\?$/.test((b as Block).text[(b as Block).text.length - 1]?.s ?? '') || (b.typ === 'zuordnen' && b.text.length > 1) || (b.typ === 'lueckentext' && b.text.length) || (b.typ === 'reihenfolge' && einfach(b).length > 1 && einfach(b).slice(-2).every((t) => t.s))))) {
       const t: AufgabenTyp | '' = nachLeer ? '' : modus; // „Wahr oder falsch:“ gilt für alle Zeilen direkt darunter
       neu(nr, modus === 'wahr_falsch' ? modus : t);
     }
@@ -581,7 +585,9 @@ function werteAus(b: Block, aus: Gelesen, sagt: Sagt, vorgabe: Record<string, st
     let r = inKlammer;
     if (!r.length && loes) {
       const loes_ = mitBruch(loes), teile = [/\s*[;|]\s*|\s*\n\s*/, /\s*(?:\.{2,}|…)\s*/, /\s*,\s+/, /\s*,\s*/, /[\s,]+/].map((t) => ohneNummern(loes_).split(t).filter(Boolean));
-      r = anzahl === 1 ? [loes_.replace(/\s*[;|]\s*/g, '/')] : teile.find((t) => t.length === anzahl) ?? teile[0];
+      const schraeg = loes_.split(/\s+\/\s+/).filter(Boolean); // „neun / Wien“ zu zwei Lücken
+      r = anzahl === 1 ? [loes_.replace(/\s*[;|]\s*/g, '/')] : teile.find((t, i) => t.length === anzahl && !(i === 4 && schraeg.length === anzahl)) ?? (schraeg.length === anzahl ? schraeg : teile[0]);
+      if (anzahl > 1 && r === schraeg) zweifelhaft.push(T(`„${kurz(loes)}“ wurde der Reihe nach auf die Lücken verteilt. Schau nach, ob das stimmt.`, `“${kurz(loes)}” was assigned to the gaps in order. Check that this is right.`));
     }
     // „Lösung: 1 gets, 2 has“: Die Nummern zählen die Lücken und gehören nicht zur Antwort
     const NR = /^\(?(\d{1,2})\s?(?:[.):=–—-]\s*|\s)(?=\S)/, ohneNr = r.map((x) => x.replace(NR, ''));
@@ -594,6 +600,8 @@ function werteAus(b: Block, aus: Gelesen, sagt: Sagt, vorgabe: Record<string, st
     // „2500 m“ in „2,5 km = ___ m“: Die Einheit steht schon da
     const danach = text.split(/_{3,}/).slice(1).map((s) => s.trim().split(/\s/)[0]);
     r = r.map((x, i) => (danach[i] && x.endsWith(` ${danach[i]}`) ? x.slice(0, -danach[i].length).trim() : danach[i] && /^[\d.,\s]*\d\s*\D+$/.test(x) && einheitVon(x.replace(/^[\d.,\s]+/, '')) === einheitVon(danach[i].replace(/[.,;:!?]+$/, '')) ? x.replace(/\s*\D+$/, '') : x));
+    // „4 However“ im Schlüssel, „however“ im Kasten: Es gilt die Schreibung im Kasten. Stünden beide zur Wahl, verriete der große Buchstabe die Lösung.
+    if (b.woerter.length) r = r.map((x) => x.split('/').map((s) => { const t = s.trim(); return b.woerter.some((w) => w.trim() === t) ? t : b.woerter.find((w) => w.trim().toLowerCase() === t.toLowerCase())?.trim() ?? t; }).join('/'));
     z.richtig = verbinde(r);
     if (b.woerter.length) z.antworten = verbinde([...new Set([...r.map((x) => x.split('/')[0].trim()), ...b.woerter.map((w) => w.trim())])]);
   } else if (opt.length) {

@@ -224,7 +224,9 @@ function maleVorschau(g: Gelesen, feld: HTMLTextAreaElement, waehle: (w: 'paare'
     const b = (name: string, an: boolean, w: 'paare' | 'fragen') => { const x = knopf(name, an ? 'klein an' : 'klein', () => waehle(w)); x.setAttribute('aria-pressed', String(an)); return x; };
     aus.push(el('div', 'reihe wahl-zwei', el('span', '', T('Was soll aus der Tabelle werden?', 'What should the table become?')), b(T('Zuordnen', 'Matching'), paare, 'paare'), b(g.breit ? T('Fragen mit Auswahl', 'Multiple choice') : T('Eintippen', 'Type the answer'), !paare, 'fragen')));
   }
-  const ohne = g.zeilen.filter(brauchtLoesung).length;
+  // Zwei Spalten ohne Schlüssel sind gelesen, es fehlt nur die Bestätigung
+  const paareOffen = g.zeilen.filter(nurBestaetigen).length, ohne = g.zeilen.filter(brauchtLoesung).length - paareOffen;
+  if (paareOffen) aus.push(el('p', 'warnkasten', T(`${paareOffen === 1 ? 'Eine Aufgabe zum Zuordnen hat' : `${paareOffen} Aufgaben zum Zuordnen haben`} keinen Lösungsschlüssel. Nach dem Übernehmen bestätigst du die Paare mit einem Klick oder ordnest sie zu.`, `${paareOffen === 1 ? 'One matching task has' : `${paareOffen} matching tasks have`} no answer key. After adding, confirm the pairs with one click or match them yourself.`)));
   if (ohne) aus.push(el('p', 'warnkasten', T(`${ohne === 1 ? 'Bei einer Aufgabe' : `Bei ${ohne} Aufgaben`} fehlt die Lösung. Übernimm sie trotzdem, danach trägst du die Lösung in der Liste ein.`, `${ohne === 1 ? 'One task has' : `${ohne} tasks have`} no solution yet. Add ${ohne === 1 ? 'it' : 'them'} anyway, then fill in the solution in the list.`)));
   const zweifel_ = g.zeilen.filter((_, i) => g.unsicher.has(i)).length;
   if (zweifel_) aus.push(el('p', 'warnkasten', T(`${zweifel_ === 1 ? 'Eine Aufgabe wurde' : `${zweifel_} Aufgaben wurden`} vielleicht falsch gelesen. Schau dort nach, wo „Bitte ansehen“ steht.`, `${zweifel_ === 1 ? 'One task may' : `${zweifel_} tasks may`} have been read incorrectly. Look where it says “Please check”.`)));
@@ -251,11 +253,13 @@ function maleVorschau(g: Gelesen, feld: HTMLTextAreaElement, waehle: (w: 'paare'
 }
 /** Lückentexte mit eingesetzter Lösung, alles andere als Fragetext. */
 const ohneLuecke = (z: Zeile) => (z.frage || z.titel).trim();
+/** Paare vom Blatt: Die rechte Spalte kann gemischt sein, das sagt nur die Lehrkraft */
+const nurBestaetigen = (z: Zeile) => z.typ === 'zuordnen' && teile(z.richtig).length > 1 && teile(z.richtig).length === teile(z.antworten).length;
 export function kurzLoesung(z: Zeile, sicher = true): HTMLElement {
   const a = teile(z.antworten), r = teile(z.richtig), p = el('div', sicher ? 'loesung' : 'loesung unsicher');
   if (z.typ === 'multiple_choice') a.forEach((x) => p.append(el('span', r.includes(x) ? 'ok' : '', x)));
   else if (z.typ === 'wahr_falsch') p.append(el('span', 'ok', r[0] === 'wahr' ? T('stimmt', 'true') : r[0] ? T('stimmt nicht', 'false') : '?'));
-  else if (z.typ === 'zuordnen') a.forEach((x) => p.append(el('span', '', x)));
+  else if (z.typ === 'zuordnen') a.forEach((x, i) => p.append(el('span', '', nurBestaetigen(z) && !rechts(x) ? `${links(x)} – ${r[i]}?` : x)));
   else if (z.typ === 'reihenfolge') a.forEach((x, i) => p.append(el('span', '', `${i + 1}. ${x}`)));
   else if (z.typ === 'dialog') a.forEach((x) => p.append(el('span', x[0] === '*' ? 'ok' : '', x.replace(/^[*-]/, ''))));
   else if (z.typ === 'bild_klick') p.append(el('span', '', T('Stelle im Bild', 'Spot in the picture')));
@@ -453,7 +457,8 @@ function nachtragen(z: Zeile, wort: string, fertig: () => void): HTMLElement {
     });
     // Erst wenn jedes Paar steht, fällt die Liste der Gegenstücke weg
     const sichern = () => { z.antworten = links.map((x, i) => `${x} = ${wahl[i]}`).join('|'); z.richtig = wahl.every(Boolean) ? '' : rechts.join('|'); fertig(); };
-    box.append(...links.map((x, i) => el('label', 'nachtrag-paar', el('span', '', x), felder[i])),
+    const blatt = el('p', 'hinweis-klein', T(`Auf dem Blatt steht nebeneinander: ${links.map((x, i) => `${x} – ${rechts[i] ?? ''}`).join(', ')}.`, `Side by side on the sheet: ${links.map((x, i) => `${x} – ${rechts[i] ?? ''}`).join(', ')}.`));
+    box.append(blatt, ...links.map((x, i) => el('label', 'nachtrag-paar', el('span', '', x), felder[i])),
       knopf(T('Passt so, wie es auf dem Blatt steht', 'Correct as it stands on the sheet'), 'klein', () => { rechts.forEach((r, i) => { wahl[i] = felder[i].value = r; }); sichern(); }));
     return box;
   }

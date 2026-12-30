@@ -138,6 +138,8 @@ function zerlege(text: string, zahl: boolean, nummern: number[] = []): [string, 
       : new RegExp(`(?:^|[\\s,;|])\\(?${name(n)}\\s?[.):=]\\s*`, 'i');
     // Heißt es „1.“, ist auch die nächste Nummer „2.“. Sonst wird aus „2. 3  3. 25“ die Lösung 3 zur Nummer 3
     const streng = zeichen ? new RegExp(`(?:^|[\\s,;|])\\(?${name(n)}\\s?\\${zeichen}${zeichen === '.' ? '(?!\\d)' : ''}\\s*`, 'i').exec(t) : null;
+    // „2. a) 3 b) 5“: Die 3 ist eine Lösung. Ohne Punkt zählt eine Nummer nur, wenn es sie auf dem Blatt gibt.
+    if (zahl && !streng && zeichen && nummern.length && !nummern.includes(n)) return null;
     const m = streng ?? r.exec(t); return m && !(zahl && m[0].includes('.') && MONATSNAME.test(t.slice(m.index + m[0].length))) ? { von: ab + m.index, bis: ab + m.index + m[0].length } : null;
   };
   let n = zahl ? +(/^\(?(\d{1,2})/.exec(text)?.[1] ?? 0) : 1, hier = n ? suche(n, 0) : null;
@@ -159,9 +161,19 @@ function verstreut(text: string, nummern: number[]): [string, string][] {
 }
 /** „3a) 21 3b) 56 4) 7“: Nummer und Buchstabe zusammen. Nur, wenn eine Nummer mehrere Buchstaben hat, sonst ist b die Antwort. */
 function mitBuchstaben(text: string, nummern: number[]): [string, string][] {
-  const orte = [...text.matchAll(/(?:^|[\s,;|])\(?(\d{1,2})(?:\s?([a-h])(?:\s?[.):=]\s*|(?=\s+\S))|([a-h])(?=\s*(?:$|[,;|]))|\s?[.)](?!\d)\s*)/gi)].filter((m) => m[2] || nummern.includes(+m[1])).map((m) => Object.assign(m, { 2: m[2] ?? m[3] ?? '' }));
+  const muster = (bloss: boolean) => new RegExp(`(?:^|[\\s,;|])\\(?(\\d{1,2})(?:\\s?([a-h])(?:\\s?[.):=]\\s*|(?=\\s+\\S))|([a-h])(?=\\s*(?:$|[,;|]))|\\s?[.)](?!\\d)\\s*${bloss ? '|\\s?[:=]\\s*|(?=\\s+[^\\s,;|])' : ''})`, 'gi');
+  const suche = (bloss: boolean) => [...text.matchAll(muster(bloss))].filter((m) => m[2] || m[3] || nummern.includes(+m[1])).map((m) => Object.assign(m, { 2: m[2] ?? m[3] ?? '' }));
+  // „1b, 2a, 2c, 3: neun, 4 richtig“: Eine Zahl ohne Punkt ist nur dann eine Nummer, wenn sie genau weiterzählt und nach Beistrich oder Zeilenende steht (oder vor einem Wort, das bleibt eine Vermutung)
+  let orte = suche(false);
+  const mehr: typeof orte = [];
+  for (const m of suche(true)) {
+    const davor = mehr.length ? +mehr[mehr.length - 1][1] : 0, n = +m[1], frei = !m[2] && !/^[\s,;|]*\(?\d+\s?[.)]/.test(m[0]);
+    if (frei && !(mehr.length && n === nummern.find((x) => x > davor) && (/(?:[,;|]|\n)\s*$/.test(text.slice(0, m.index + 1)) || (/^\s*\p{L}{2}/u.test(text.slice(m.index + m[0].length)) && !new RegExp(`[,;|\\n]\\s*${n}\\s*[:=]?\\s+\\S`).test(text.slice(m.index + m[0].length)))))) continue; // „1b 2 cm, 2 Rom“
+    mehr.push(m);
+  }
+  if (mehr.length > orte.length && mehr.every((m, i) => !i || +m[1] >= +mehr[i - 1][1])) orte = mehr;
   if (orte.length < 2 || orte[0].index !== 0 || !orte.some((m, i) => i && m[2] && orte[i - 1][2] && m[1] === orte[i - 1][1]) || new Set(orte.map((m) => m[1] + m[2].toLowerCase())).size < orte.length) return [];
-  const paare = orte.map((m, i): [string, string, string] => [m[1], m[2].toLowerCase(), text.slice(m.index! + m[0].length, orte[i + 1]?.index).replace(/[\s,;|]+$/, '').trim()]);
+  const paare = orte.map((m, i): [string, string, string] => [m[1], m[2].toLowerCase(), text.slice(m.index! + m[0].length, orte[i + 1]?.index).replace(/[\s,;|]+$/, '').replace(/\s*\n\s*/g, ' ').trim()]);
   // „1a bin 1b hast 2b“: Steht hinter der Nummer nur ein Buchstabe, ist er die Antwort zu dieser Nummer
   return paare.flatMap(([n, b, wert], i) => {
     const gleiche = paare.filter((x) => x[0] === n), nur = b && gleiche.every((x) => x[1] && !x[2]);
@@ -173,7 +185,7 @@ function liesSchluessel(roh: string[], nummern: number[], gibtAntwort: (b: strin
   // Jede Zeile kann mit ihrer Nummer beginnen, oder alles steht in einer Zeile
   const eintraege = zeilen.length > 1 && zeilen.every((z) => /^\(?(?:\d{1,2}|[a-h][.)])/i.test(z))
     ? zeilen.reduce<string[]>((a, z) => { if (/^\(?\d/.test(z)) a.push(z); else if (a.length) a[a.length - 1] += ` ${z}`; return a; }, []) : [zeilen.join(' ')];
-  const paarweise = mitBuchstaben(zeilen.join(' '), nummern);
+  const paarweise = mitBuchstaben(zeilen.join('\n'), nummern);
   if (paarweise.length) return new Map(paarweise.filter((x) => x[1]));
   const einzeln = eintraege.length > 1 ? nummern.filter((n) => !eintraege.some((e) => parseInt(e.replace(/^\(/, ''), 10) === n)) : nummern;
   for (const [nr, wert] of eintraege.flatMap((e) => {
@@ -241,10 +253,12 @@ export function vorbereite(roh: string, putze: (s: string) => string, ohneSchlue
   // Umgebrochene Zeilen aus einem PDF: Trennstrich weg, Satz wieder ganz
   // (eine Vokabelliste „to borrow – ausborgen, (sich) leihen“ ist kein umgebrochener Satz)
   const VOKABEL = /^[^–—?_]{1,40}\s[–—-]\s+\S[^?_]{0,70}$/, voll2 = z.filter((x) => x.s), liste = voll2.filter((x) => VOKABEL.test(x.s)).length >= Math.max(2, voll2.length * 0.6);
+  // „although, however, because“ unter „… with the words from the box.“ ist der Wortkasten
+  const kasten = (a: string, b: string) => { const w = b.split(/\s*[,;]\s*/); return /[.:!)]$/.test(a) && w.length > 2 && w.every((x) => x && x.length <= 25 && !/[.?!:_]/.test(x) && x.split(' ').length < 4); };
   for (let i = 0; i < z.length - 1; i++) {
     for (let j = i + 1; z[i].s.length >= 30 && z[j]?.s; ) {
       const a = z[i].s, b = z[j].s, klein = /^[a-zäöüß,;]/.test(b);
-      if (z[j].abschnitt || struktur(b) || (liste && VOKABEL.test(a) && VOKABEL.test(b)) || a.includes('\t') || /^#/.test(a) || LUECKE_STELLE.test(b.slice(0, 5)) || !(klein || (a.length >= 45 && !/[.!?:;)*}_\]]$/.test(a) && !/\s{3,}/.test(a + b)))) break;
+      if (z[j].abschnitt || kasten(a, b) || struktur(b) || (liste && VOKABEL.test(a) && VOKABEL.test(b)) || a.includes('\t') || /^#/.test(a) || LUECKE_STELLE.test(b.slice(0, 5)) || !(klein || (a.length >= 45 && !/[.!?:;)*}_\]]$/.test(a) && !/\s{3,}/.test(a + b)))) break;
       z[i].s = klein && /[a-zäöüß]-$/.test(a) && !/^(?:und|oder|bzw)\b/.test(b) ? a.slice(0, -1) + b : `${a} ${b}`;
       z.splice(j, 1);
     }
@@ -254,6 +268,12 @@ export function vorbereite(roh: string, putze: (s: string) => string, ohneSchlue
   z = z.flatMap((x) => {
     const t = x.s.split(/(?:\s{2,}|\t+)(?=\(?[a-h][.)]\s)/i);
     return t.length > 1 && t.slice(1).every((s) => BUCHSTABE.test(s)) && t.some((s) => LUECKE_STELLE.test(s) || /=\s*$/.test(s)) ? t.map((s) => ({ s, nr: x.nr })) : [x];
+  });
+
+  // „1. a) 2,5 · 2,5 = ____“, darunter „b) …“: Die Nummer steht in derselben Zeile wie a) und kommt in eine eigene
+  z = z.flatMap((x, i) => {
+    const m = x.s.length < 1000 ? /^(\(?\d{1,2}\s?[.)])\s*(\(?a\s?[.)]\s*\S.*)$/i.exec(x.s) : null, b = m ? naechste(i)?.s ?? '' : '', rechnet = (s: string) => LUECKE_STELLE.test(s) || /=\s*$/.test(s);
+    return m && !/\s\(?b\s?[.)]\s/i.test(m[2]) && /^\(?b\s?[.)]\s/i.test(b) && rechnet(m[2]) && rechnet(b) ? [{ ...x, s: m[1] }, { ...x, s: m[2].replace(/^(\(?a\s?[.)])\s*/i, '$1 '), abschnitt: false }] : [x];
   });
 
   // Lösungsschlüssel am Schluss. „Lösung: b“ direkt unter einer Aufgabe ist keiner.
@@ -282,6 +302,8 @@ export function vorbereite(roh: string, putze: (s: string) => string, ohneSchlue
     }
     // „1 b 3 Italien“ in einer Zeile: 2 fehlt, und 3 könnte auch zur Lösung gehören
     if (ja && rest.length === 1 && /^\(?\d{1,2}\s+\S/.test(rest[0]) && nummern.some((n) => !gelesen.has(String(n)) && [...gelesen.keys()].some((k) => +k < n) && [...gelesen.keys()].some((k) => +k > n))) geraten = true;
+    // „1a Do 1b Does 3 Antarctica“: Die 3 ohne Trennzeichen davor könnte auch zur Lösung von 1b gehören
+    if (ja && [...gelesen.keys()].some((k) => /[a-h]$/.test(k)) && rest.some((r) => [...r.matchAll(/(\S*[^\s,;|:.)])\s+(?=(\d{1,2})\s+\p{L}{2})/gu)].some((m) => gelesen.has(m[2]) && !/^\(?\d{0,2}[a-h]$/i.test(m[1])))) geraten = true;
     if (ja) { schluessel = gelesen; schluesselAb = z[i].nr; z = z.slice(0, i); }
     break;
   }
@@ -367,7 +389,7 @@ export function vorbereite(roh: string, putze: (s: string) => string, ohneSchlue
       }
       const luecken = lauf.filter((x) => LUECKE_STELLE.test(x.t) || /=\s*$/.test(x.t)).length, markiert = lauf.some((x) => /\*|\((?:richtig|correct|wahr|falsch|true|false)\)|[{}✓✔]/i.test(x.t));
       const box = vor && /^Wörter: /.test(vor.s) ? vor : null, oben = box ? aus.filter((x) => x.s).at(-2) : vor;
-      const text = oben ? oben.s.replace(NUMMER, '$2').replace(/^(?:aufgabe|task|exercise|nr\.?)\s*\d+\s*[.:)]?\s*/i, '').replace(/\*\*/g, '').trim() : '', lueckig = !!oben && luecken * 2 >= lauf.length && !lauf.some((x) => /(?:^|\s)\(?a\s?[.)]\s*\S.*\s\(?b\s?[.)]\s*\S/i.test(x.t)) && !istWfKopf(text) && !/reihenfolge|\border\b|^(?:ordne|verbinde|match|connect)\b/i.test(text) && (MIT_LUECKEN.test(text) || (!!oben.abschnitt && /\p{L}{3}/u.test(text))), anweisung = (ANWEISUNG.test(text) || lueckig) && !/\?$/.test(text);
+      const text = oben ? oben.s.replace(/^\(?\d{1,2}\s?[.)]$/, '').replace(NUMMER, '$2').replace(/^(?:aufgabe|task|exercise|nr\.?)\s*\d+\s*[.:)]?\s*/i, '').replace(/\*\*/g, '').trim() : '', lueckig = !!oben && luecken * 2 >= lauf.length && !lauf.some((x) => /(?:^|\s)\(?a\s?[.)]\s*\S.*\s\(?b\s?[.)]\s*\S/i.test(x.t)) && !istWfKopf(text) && !/reihenfolge|\border\b|^(?:ordne|verbinde|match|connect)\b/i.test(text) && (MIT_LUECKEN.test(text) || (!!oben.abschnitt && /\p{L}{3}/u.test(text))), anweisung = (ANWEISUNG.test(text) || lueckig) && !/\?$/.test(text);
       if (lauf.length > 1 && !markiert && !FELD.test(z[j]?.s ?? '') && (luecken * 2 >= lauf.length || (art === BUCHSTABE && anweisung)) && (art === BUCHSTABE || anweisung)) {
         // „2. Berechne:“ oder „Aufgabe 2“ in der Zeile darüber
         const davor = aus.filter((x) => x.s).at(box ? -3 : -2), allein = /^(?:aufgabe|(?:ü|ue)bung|task|exercise|nr\.?)\s*(\d{1,2})\s*[.:)]?$/i.exec(davor?.s ?? '');

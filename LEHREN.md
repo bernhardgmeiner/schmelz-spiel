@@ -285,3 +285,7 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - „3a“, „5x“ und „4B“ sind keine Zahlen mit Einheit. `istEinheit` in `lesen.ts` kennt die erlaubten Einheiten.
 - Ankreuztabellen im PDF haben keine Zellen, nur Text an Koordinaten. `kreuztabelle` in `dateien.ts` ordnet die Kreuze nach ihrer Lage unter „richtig“ und „falsch“.
 - Wiederholte Kopfzeilen nur weglassen, wenn sie wörtlich gleich sind. Mit gleichgesetzten Ziffern verschwanden Aussagen.
+- Eine gelöste Station wird sofort gespeichert (`beiLoesung` in `ansicht.ts`), nicht erst beim Schließen des Fensters. Viele schließen nach „Richtig!“ den Tab.
+- Vor einer Tabelle fällt nur eine reine Anweisung weg. Eine Lücke, Frage oder Aussage darüber ist eine eigene Aufgabe.
+- Nie `trim()` auf Text mit Tabulatoren: Der erste Tabulator ist eine leere Zelle, sonst verrutscht der Kopf um eine Spalte.
+- Regeln für Reiterleisten mit fünf Reitern treffen auch den Figureneditor. Dort nach jeder Änderung bei 390, 360 und 320 px nachsehen.

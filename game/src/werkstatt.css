@@ -181,6 +181,7 @@ canvas.qr { display: block; width: 100%; height: auto; image-rendering: pixelate
 .eintrag-zeile.haken, .eintrag-zeile.nummer { grid-template-columns: auto 1fr auto; }
 .eintrag-zeile.paarung { grid-template-columns: 1fr 1fr auto; }
 .eintrag-zeile input[type="checkbox"], .nimm input { width: 1.4rem; height: 1.4rem; accent-color: var(--gut); }
+.haken-feld { display: grid; place-items: center; min-width: 2.75rem; min-height: 2.75rem; margin: 0 -.3rem; cursor: pointer; }
 .zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: .5rem; }
 .adresse { flex-wrap: nowrap; }
 .klickbild { position: relative; display: block; max-width: 34rem; margin: .5rem 0; cursor: crosshair; }

@@ -802,7 +802,7 @@ async function oeffne(s: Station) {
   const vorher = fortschritt.istGeloest(s.aufgabe.id);
   inspekt = s; iLage = null; spieler.kameraFrei = true; spieler.figur.gruppe.visible = false;
   const id = s.aufgabe.id;
-  const erg = await zeigeAufgabe(s.aufgabe, dialoge, vorher, { fehler: fortschritt.fehlversuche(id), beiFehler: (n) => fortschritt.merkeFehler(id, n), loesung: vorher ? fortschritt.geloest[id] : undefined });
+  const erg = await zeigeAufgabe(s.aufgabe, dialoge, vorher, { fehler: fortschritt.fehlversuche(id), beiFehler: (n) => fortschritt.merkeFehler(id, n), beiLoesung: (n, gezeigt) => { if (!vorher) fortschritt.loese(s.aufgabe, n, gezeigt); }, loesung: vorher ? fortschritt.geloest[id] : undefined });
   inspekt = null; spieler.kameraFrei = false; spieler.figur.gruppe.visible = true;
   if (!erg.geloest || vorher) return;
   fortschritt.loese(s.aufgabe, erg.versuche, erg.gezeigt);

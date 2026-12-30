@@ -34,7 +34,7 @@ let export_: Record<string, string | number>[] = [];
 function texte() {
   document.title = `${t().pruefseite} · Schmelz`;
   maleLeiste('ergebnisse'); $('titel').textContent = t().pruefseite;
-  $('text').textContent = T('Füge die Abschlusscodes deiner Klasse ein, zum Beispiel aus Teams kopiert. Text rundherum stört nicht. Alles bleibt in diesem Browser.', 'Paste the completion codes of your class, for example copied from Teams. Other text around them does not matter. Everything stays in this browser.');
+  $('text').textContent = T('Füg die Abschlusscodes deiner Klasse ein, zum Beispiel aus Teams kopiert. Text rundherum stört nicht. Alles bleibt in diesem Browser.', 'Paste the completion codes of your class, for example copied from Teams. Other text around them does not matter. Everything stays in this browser.');
   $('code-eingabe').setAttribute('aria-label', T('Abschlusscodes', 'Completion codes'));
   $('pruefen').textContent = T('Prüfen', 'Check'); $('speichern').textContent = T('Als Tabelle speichern', 'Save as a table');
   $('fuss').textContent = T('Die Prüfsumme erkennt Tippfehler und einfaches Herumbasteln. Ein Fälschungsschutz ist sie nicht, für Noten eignet sich der Code daher nicht.', 'The checksum detects typing errors and simple tampering. It does not protect against forgery, so the code is not suitable for grades.');

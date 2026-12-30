@@ -36,7 +36,8 @@ export function gewohnheiten<T extends Zeilen1>(z: T[]): T[] {
     const v = vor(z, ab), n = nach(z, ab + m.length), l = /^(?:(?:richtige?|korrekte?|correct|right)\s+)?(?:antwort|l(?:ö|oe)sung|answer|solution)\s*:\s*\(?(\d)\b\)?[.)]?\s*(.*)$/i.exec(blank(z[n]?.s ?? ''));
     if (!l || m.length < 2 || m.length > 8 || v < 0 || !m.every((t, k) => +t[1] === k + 1 && !luecken(t[2]) && !/\?$/.test(blank(t[2]))) || !/[?:]$|_{3,}/.test(blank(z[v].s)) || +l[1] < 1 || +l[1] > m.length) continue;
     if (l[2] && blank(m[+l[1] - 1][2]).toLowerCase() !== l[2].toLowerCase()) continue;
-    m.forEach((t, k) => { z[ab + k].s = `${'abcdefgh'[k]}) ${t[2]}`; }); z[n].s = `Lösung: ${'abcdefgh'[+l[1] - 1]}`;
+    const doppelt = !l[2] && m.some((t, k) => blank(t[2]) === l[1] && k !== +l[1] - 1); // die Zahl steht auch als Antwort da
+    m.forEach((t, k) => { z[ab + k].s = `${'abcdefgh'[k]}) ${t[2]}`; }); z[n].s = `Lösung: ${doppelt ? l[1] : 'abcdefgh'[+l[1] - 1]}`;
   }
 
   // „( 3 ) Programm testen“: Die Nummer in der Klammer ist schon die richtige Reihenfolge
@@ -84,6 +85,9 @@ export function gewohnheiten<T extends Zeilen1>(z: T[]): T[] {
     // „Wie viel Prozent …?“, darunter allein „ca. 71 %“
     const nur = x.s.length < 40 && i && !z[i + 1]?.s && /\?$/.test(blank(z[i - 1].s)) ? /^(?:(?:ca\.?|etwa|rund|about)\s+)?(\d[\d.,]*\s?[%°€\p{L}]{0,12})$/u.exec(blank(x.s)) : null;
     if (nur) return [{ ...x, s: `Lösung: ${nur[1]}` }];
+    // „Wann begann der Krieg? 1914“ ohne Nummer davor
+    const zahl = x.s.length < KURZ && !/^(?:[-•*☐□[]|\(?[a-hA-H]\s?[.)])|^l(?:ö|oe)sung|^antwort|^answer/i.test(z[nach(z, i + 1)]?.s ?? '') ? /^([^?_]{8,}\?)\s+(\d[\d.,]*\s?[%°€\p{L}]{0,12})$/u.exec(blank(x.s)) : null;
+    if (zahl && !/^[-•*☐□[]/.test(x.s)) return [{ ...x, s: zahl[1] }, { ...x, s: `Lösung: ${zahl[2]}`, abschnitt: false }];
     // „Wandle um:“ nach einer fertigen Aufgabe mit Lücken beginnt etwas Neues
     if (i && !z[i - 1].s && /^[A-ZÄÖÜ][^?:]{3,60}[:!]$/.test(x.s) && luecken(z[vor(z, i)]?.s ?? '') && luecken(z[nach(z, i + 1)]?.s ?? '')) return [{ ...x, abschnitt: true }];
     return [x];

@@ -434,9 +434,9 @@ body:has(.seitlich) :is(#start, #start-bild) { opacity: 0; visibility: hidden; }
 .figur-vorspann { margin: 0 0 1rem; }
 .figur-erst .hilfe { margin: -.3rem 0 .8rem; }
 .figurwahl:not([data-reiter="figur"]) .figur-koerper { display: none; }
-.figurwahl .reiter { position: sticky; top: 0; z-index: 1; margin: 0 -.2rem 1rem; padding: .2rem; background: var(--papier); box-shadow: 0 -1.2rem 0 var(--papier); flex-wrap: nowrap; gap: .25rem; }
-.grosse-schrift .figurwahl .reiter { flex-wrap: wrap; }
+.figurwahl .reiter { position: sticky; top: 0; z-index: 1; margin: 0 -.2rem 1rem; padding: .2rem; box-shadow: 0 0 0 .35rem var(--papier), 0 -1.2rem 0 var(--papier); flex-wrap: wrap; gap: .25rem; }
 .fenster .figurwahl .reiter button { flex: 1 1 auto; padding: .4em .35em; min-height: 44px; }
+.fenster .figurwahl .reiter[role="tablist"] button:nth-child(n):nth-child(n) { flex: 1 1 auto; }
 .fenster .figurwahl .karten button { min-height: 44px; }
 .figur-drehen { position: fixed; left: calc((100vw - 27rem) / 2); bottom: 1.6rem; display: flex; gap: .7rem; transform: translateX(-50%); }
 .figur-drehen button { width: 48px; height: 48px; border: 0; border-radius: 50%; background: var(--glas); color: #fff; font: 700 24px/1 var(--text); cursor: pointer; transition: transform .14s var(--aus); }

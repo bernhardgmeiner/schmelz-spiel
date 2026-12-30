@@ -22,6 +22,8 @@ export interface Lage {
   /** Fehlversuche, bevor das Fenster geschlossen wurde */
   fehler?: number;
   beiFehler?: (n: number) => void;
+  /** Sofort, nicht erst beim Schließen: Wer nach „Richtig!“ den Tab schließt, behält die Lösung */
+  beiLoesung?: (versuche: number, gezeigt: boolean) => void;
   /** Ergebnis der gelösten Aufgabe */
   loesung?: { punkte: number; versuche: number; gezeigt?: boolean };
 }
@@ -495,7 +497,7 @@ export function zeigeAufgabe(aufgabe: Aufgabe, dialoge: Map<string, DialogSchrit
       let seit = 0;
       const abschliessen = (nachricht: string) => {
         zuEnde = true; seit = performance.now();
-        if (!uebung) { geloest = true; versuche = n; }
+        if (!uebung) { geloest = true; versuche = n; lage.beiLoesung?.(n, gezeigt); }
         melde(text, 'gut', nachricht, uebung ? '' : t().punkteErhalten(punkteFuer(a.punkte, n)));
         weiter.textContent = t().weiter;
         loesung.hidden = true;
@@ -604,7 +606,7 @@ function zeigeDialog(a: Aufgabe, schritte: DialogSchritt[], schonGeloest: boolea
         return;
       }
       const ende = () => {
-        if (!uebung) geloest = true;
+        if (!uebung) { geloest = true; lage.beiLoesung?.(versuche, false); }
         klang.richtig();
         melde(text, 'gut', t().richtig, uebung ? '' : t().punkteErhalten(punkteFuer(a.punkte, versuche)));
         if (a.wissen) wahl.append(wissenKasten(a.wissen));

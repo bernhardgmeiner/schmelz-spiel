@@ -16,9 +16,9 @@ Zum Kennenlernen: „Beispiel ansehen“ öffnet eine fertige Quest zu Wetter un
 
 | | gelesen wird | geht nicht |
 |---|---|---|
-| **Word (.docx)** | Text, Aufzählungen, Tabellen. Antworten, die fett, farbig, unterstrichen oder markiert sind, gelten als richtig. | alte Dateien (.doc): in Word als .docx speichern |
+| **Word (.docx)** | Text, Aufzählungen, Tabellen. Antworten, die fett, farbig, unterstrichen oder markiert sind, gelten als richtig, auch in einer Zeile oder in einer Tabelle mit der Frage links. | alte Dateien (.doc): in Word als .docx speichern |
 | **PDF** | Text, auch in zwei Spalten, und Tabellen zum Ankreuzen, bis 40 Seiten | Scans und PDFs mit Passwort |
-| **Excel (.xlsx), CSV** | das erste Tabellenblatt mit Inhalt | alte Dateien (.xls) |
+| **Excel (.xlsx), CSV** | das erste Tabellenblatt mit Inhalt. Fett oder farbig gesetzte Antworten gelten in Excel als richtig, wenn es keine Spalte „Richtig“ gibt. | alte Dateien (.xls) |
 | **Text** | alles | |
 
 Die Dateien bleiben in deinem Browser, nichts wird hochgeladen. Hochzahlen, Brüche, Datum, Uhrzeit und Prozent bleiben erhalten. Bilder aus der Datei kommen nicht mit; die Werkstatt sagt dir, wie viele fehlen, und markiert Aufgaben, die nach einem Bild fragen. Bei Scans und Fotos hilft „Mit KI umwandeln“.

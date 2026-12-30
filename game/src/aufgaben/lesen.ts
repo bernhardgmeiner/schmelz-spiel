@@ -208,8 +208,9 @@ export function liesText(roh: string, zwei: 'paare' | 'fragen' | '' = '', ohneSc
         // „Fluss  Mündung“ über den Spalten
         reihen.slice(ab).forEach((s, j) => x.text.push({ s, nr: nr + ab + j })); return;
       }
-      if (x && !voll(x) && x.text.every((y) => y.s.length < 160)) b = null; // „Ergänze die Tabelle.“ braucht es nicht mehr
-      else schliesse();
+      // „Ergänze die Tabelle.“ braucht es nicht mehr. Eine Lücke, Frage oder Aussage darüber ist aber eine eigene Aufgabe.
+      const nurAnweisung = !!x && !voll(x) && (!x.typ || (breit && x.text.length === 1)) && x.text.length > 0 && x.text.every((y) => y.s.length < 160 && !/_{3,}|\?/.test(y.s)) && (x.text.length === 1 && !/[.!]$/.test(x.text[0].s) || x.text.every((y) => !y.s || AUFTRAG.test(y.s) || ZUORDNEN.test(y.s) || ORDNEN.test(y.s) || OFFEN.test(y.s) || /:$|\b(?:tabelle|table|liste|spalten?|zeilen?)\b/i.test(y.s)));
+      if (nurAnweisung) { b = null; kopfAb(x!.von); } else schliesse();
       const g = liesTabelle(stueck.tabelle, breit ? 'paare' : zwei), n = aus.zeilen.length;
       g.zeilen.forEach((y, j) => uebernimm(aus, y, g.von[j] + nr - 1, sagt));
       g.gekuerzt.forEach((j) => aus.gekuerzt.add(n + j));
@@ -349,7 +350,10 @@ export function liesText(roh: string, zwei: 'paare' | 'fragen' | '' = '', ohneSc
     }
     // Hinter einer offenen Frage oder einer Aussage ohne Lösung beginnt mit der nächsten Frage etwas Neues
     const davor = b ? (b as Block).text : [], offene = davor.length === 1 && /\?$/.test(z) && /[.!?]$/.test(davor[0].s) && OFFEN.test(davor[0].s), ohneWf = b?.typ === 'wahr_falsch' && nachLeer && davor.length > 0;
-    if (!b || offene || ohneWf || voll(b) || (nachLeer && (paarLauf(b) || /\?$/.test((b as Block).text[(b as Block).text.length - 1]?.s ?? '') || (b.typ === 'zuordnen' && b.text.length > 1) || (b.typ === 'lueckentext' && b.text.length) || (b.typ === 'reihenfolge' && einfach(b).length > 1 && einfach(b).slice(-2).every((t) => t.s))))) {
+    // Über „Ordne … zu“ oder „Hauptstadt von Italien? a) Rom“ steht schon eine ganze Aufgabe mit Lücke oder Paaren: Hier beginnt die nächste
+    const fertig = !!b && davor.some((t) => /_{3,}/.test(t.s)), paareDa = !!b && !voll(b) && ((b.typ === 'zuordnen' && davor.length > 2) || paarLauf(b)), wahlFolgt = /\?$/.test(z) && !!alsOption(naechste(i), 0);
+    const neueAufgabe = (fertig && (anderes && !/_{3,}/.test(z) || wahlFolgt)) || (paareDa && wahlFolgt);
+    if (!b || neueAufgabe || offene || ohneWf || voll(b) || (nachLeer && (paarLauf(b) || /\?$/.test((b as Block).text[(b as Block).text.length - 1]?.s ?? '') || (b.typ === 'zuordnen' && b.text.length > 1) || (b.typ === 'lueckentext' && b.text.length) || (b.typ === 'reihenfolge' && einfach(b).length > 1 && einfach(b).slice(-2).every((t) => t.s))))) {
       const t: AufgabenTyp | '' = nachLeer ? '' : modus; // „Wahr oder falsch:“ gilt für alle Zeilen direkt darunter
       neu(nr, modus === 'wahr_falsch' ? modus : t);
     }
@@ -576,6 +580,8 @@ function werteAus(b: Block, aus: Gelesen, sagt: Sagt, vorgabe: Record<string, st
       if (opt[i] && buchstabe && mitText?.[2] && !gleich(opt[i].text, mitText[2])) zweifelhaft.push(T(`Die Lösung „${kurz(teil)}“ passt nicht zu Antwort ${buchstabe}.`, `The solution “${kurz(teil)}” does not match answer ${buchstabe}.`));
     }
     const ganz = opt.some((o) => gleich(o.text, loes));
+    // „1) 2  2) 3  3) 4“ und „Lösung: 3“: Nummer oder Antwort?
+    const platz3 = /^\d$/.test(loes) ? opt[+loes - 1] : undefined; if (platz3 && ganz && !gleich(platz3.text, loes)) zweifelhaft.push(T(`Als Lösung wurde die Antwort „${loes}“ gelesen, nicht die ${loes}. Antwort. Schau nach, ob das stimmt.`, `The solution was read as the answer “${loes}”, not as answer number ${loes}. Check that this is right.`));
     if (loes && opt.some((o) => o.ok) && ((fehlt.length && !ganz) || mehrereLoesungen(loes))) zweifelhaft.push(T(`Von der Lösung „${kurz(loes)}“ passt nicht alles zu den Antworten.`, `Not all of the solution “${kurz(loes)}” matches the answers.`));
     if (loes && schonOk.length && opt.some((o) => o.ok && !schonOk.includes(o))) zweifelhaft.push(T('Die Kennzeichnung bei den Antworten und die Lösung sagen Verschiedenes.', 'The marked answers and the solution say different things.'));
     const ok = opt.filter((o) => o.ok);
@@ -812,8 +818,22 @@ function ausFrage(frage: string, loesung: string, nr: number, sagt: Sagt): Zeile
 
 /** Mehr als das ergibt nie eine Quest, macht aber den Browser langsam. */
 const ZEICHEN = 200_000, ZEILEN = 4000;
+/** Eine leere Spalte links fällt weg. Stehen darunter Nummern, bekommt sie die Überschrift „Nr“. Sonst verrutscht der Kopf um eine Spalte. */
+function ohneLeereSpalte(text: string): string {
+  if (!/(?:^|\n)\t/.test(text)) return text;
+  const z = text.split('\n');
+  for (let i = 0; i < z.length; i++) {
+    if (!z[i].includes('\t')) continue;
+    let j = i; while (j < z.length && z[j].includes('\t')) j++;
+    while (z.slice(i, j).every((s) => s.startsWith('\t')) && z.slice(i, j).some((s) => s.trim())) for (let k = i; k < j; k++) z[k] = z[k].slice(1);
+    const ab = z.slice(i, j).findIndex((s) => !s.startsWith('\t'));
+    if (ab > 0 && z.slice(i + ab, j).every((s) => /^\d{1,3}[.)]?\t/.test(s)) && z[i + ab - 1].split('\t').filter((s) => s.trim()).length > 1) { z[i + ab - 1] = `Nr${z[i + ab - 1]}`; for (let k = i; k < i + ab - 1; k++) z[k] = z[k].replace(/^\t+/, ''); }
+    i = j;
+  }
+  return z.join('\n');
+}
 export function liesMaterial(eingabe: string, zwei: 'paare' | 'fragen' | '' = ''): Gelesen {
-  const ganz = eingabe.normalize('NFC').replace(/\r\n?/g, '\n');
+  const ganz = ohneLeereSpalte(eingabe.normalize('NFC').replace(/\r\n?/g, '\n'));
   const roh = ganz.slice(0, ZEICHEN).split('\n', ZEILEN).join('\n');
   const g = istTabelle(roh) ? liesTabelle(roh, zwei) : liesText(roh, zwei);
   if (roh.length < ganz.trimEnd().length) { const rest = g.rest; g.rest = (fertig) => `${rest(fertig)}\n${ganz.slice(roh.length)}`.trim(); g.hinweise.unshift({ zeile: roh.split('\n').length, ernst: true, text: T('Der Text ist sehr lang. Ab hier wurde nichts mehr gelesen. Füg ihn in Teilen ein.', 'The text is very long. Nothing was read from here on. Paste it in parts.') }); }

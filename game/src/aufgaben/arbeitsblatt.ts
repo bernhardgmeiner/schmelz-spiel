@@ -267,6 +267,8 @@ export function vorbereite(roh: string, putze: (s: string) => string, ohneSchlue
     if (!gelesen.size && fuersBlatt && nummern.length > 1 && !/^[([]?[a-h][.)]\s/i.test(nackt)) {
       const w = rest.length > 1 ? rest : nackt.split(/\s*[;|]\s*/).length === nummern.length ? nackt.split(/\s*[;|]\s*/) : nackt.split(/\s*,\s+/);
       if (w.length === nummern.length && lueckenDavor !== w.length) { gelesen = new Map(w.map((x, j) => [String(nummern[j]), x.trim()])); geraten = ja = true; }
+      // Zu kurz: Die ersten bekommen ihre Lösung, der Rest bleibt offen. Sonst gälte „b, a“ als zwei richtige Antworten der letzten Frage.
+      else if (luft && w.length > 1 && w.length < nummern.length && w.every((x) => /^[a-hrfwt]$/i.test(x.trim())) && !z.slice(0, i).some((x) => SCHLUESSEL.test(x.s.replace(/\*\*/g, '')))) { gelesen = new Map(w.map((x, j) => [String(nummern[j]), x.trim()])); geraten = ja = true; }
     }
     // „1 b 3 Italien“ in einer Zeile: 2 fehlt, und 3 könnte auch zur Lösung gehören
     if (ja && rest.length === 1 && /^\(?\d{1,2}\s+\S/.test(rest[0]) && nummern.some((n) => !gelesen.has(String(n)) && [...gelesen.keys()].some((k) => +k < n) && [...gelesen.keys()].some((k) => +k > n))) geraten = true;

@@ -97,7 +97,7 @@ export function bearbeite(alt: Zeile, neu: boolean, bilderFrei: number, fertig: 
         inhalt.push(reihen(e, { text: '', ok: false }, 'haken', (x, i) => {
           const h = el('input'); h.type = 'checkbox'; h.checked = x.ok; h.setAttribute('aria-label', T(`Antwort ${i + 1} ist richtig`, `Answer ${i + 1} is correct`));
           h.onchange = () => { x.ok = h.checked; s(); };
-          return [h, feld(x.text, T(`Antwort ${i + 1}`, `Answer ${i + 1}`), (v) => { x.text = v; s(); })];
+          return [el('label', 'haken-feld', h), feld(x.text, T(`Antwort ${i + 1}`, `Answer ${i + 1}`), (v) => { x.text = v; s(); })];
         }, s, T('Antwort dazu', 'Add answer')));
         break;
       }

@@ -67,5 +67,13 @@ export function zeigeAuswahl(o: Auswahl) {
   };
   w.inhalt.append(zeile('frei', l(z('Frei herumgehen', 'Walk around freely')), l(z('Alle Räume sind offen, die Karte bringt dich überallhin. Es gibt Tafeln, Fundstücke und vier Spiele, aber keine Aufgaben.', 'Every room’s open and the map takes you anywhere. There are signs, finds and four games, but no tasks.')), './start/frei.webp', '', l(z('Losgehen', 'Off you go'))),
     ...(['abend', 'seiten'] as const).map((a) => zeile(a, l(ABENTEUER[a].titel), l(ABENTEUER[a].kurz) + '.', ABENTEUER[a].bild, wieWeit(a) || l(ABENTEUER[a].umfang), l(z('Ansehen', 'Take a look')))),
+    werkstattZeile(),
     el('p', 'hilfe', l(z('Dein Stand bleibt überall erhalten, du kannst jederzeit wechseln.', 'Your progress is kept everywhere, so you can switch at any time.'))));
+}
+
+/** Selbst bauen gehört zur Auswahl dazu, auch mitten im Spiel */
+function werkstattZeile() {
+  const bild = el('div', 'abenteuer-bild'), a = el('a', 'knopf-link', l(z('Zur Werkstatt', 'Open the workshop')));
+  bild.style.backgroundImage = 'url("./start/aufgabe.webp")'; a.href = './werkstatt.html';
+  return el('div', 'abenteuer-zeile werkstatt', bild, el('div', '', el('h3', '', l(z('Eigene Quest bauen', 'Build your own quest'))), el('p', '', l(z('Aus deinen Fragen oder einem Arbeitsblatt wird ein Spiel im Schulhaus.', 'Your questions or a worksheet become a game set in the school.'))), a));
 }

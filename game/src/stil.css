@@ -990,7 +990,8 @@ body:is(.im-gespraech, .an-der-kapsel) #meldungen { visibility: hidden; }
 .abenteuer-zeile { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: 1rem; padding: .8rem 0; border-top: 1px solid var(--linie); } .abenteuer-zeile:first-child { border: 0; padding-top: 0; }
 .abenteuer-zeile h3 { margin: 0 0 .15rem; } .abenteuer-zeile p { margin: 0 0 .3rem; } .abenteuer-zeile small { display: block; margin-bottom: .6rem; color: var(--leise); } .abenteuer-zeile .abenteuer-bild { min-height: 6.5rem; }
 .abenteuer-hier { display: inline-block; padding: .35em .8em; border-radius: 99px; background: var(--blau-zart); font: 600 .92rem var(--titel); }
-@media (max-width: 520px) { .abenteuer-zeile { grid-template-columns: minmax(0, 1fr); gap: .6rem; } .abenteuer-zeile .abenteuer-bild { min-height: 0; aspect-ratio: 16 / 6; } }
+.abenteuer-zeile .knopf-link { background: var(--papier2); color: var(--tinte); box-shadow: none; }
+@media (max-width: 520px) { .abenteuer-zeile { grid-template-columns: 5.6rem minmax(0, 1fr); gap: .8rem; padding: .7rem 0; } .abenteuer-zeile .abenteuer-bild { min-height: 0; height: 5.6rem; } }
 /* Hochformat */
 @media (max-width: 760px) and (min-height: 521px), (max-aspect-ratio: 1/1) and (min-height: 521px) {
   #start-abenteuer { max-width: none; margin-top: .3rem; } #start-abenteuer h2 { margin-bottom: .35rem; } #start .abenteuer-kachel { min-height: 5.6rem; padding: .55rem .7rem; } #start-abenteuer > div { gap: .5rem; } .abenteuer-kachel strong { font-size: 1.03rem; }

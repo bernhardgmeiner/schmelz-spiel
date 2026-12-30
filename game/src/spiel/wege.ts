@@ -206,6 +206,8 @@ export class Wegsuche {
     if (bisher && this.frei(pos, ort(NETZ[bisher.n]))) return (this.zuletzt = { ort: NETZ[bisher.n], amZiel: false, lang: bisher.d + this.rest.get(bisher.n)!.lang, art: this.rest.get(bisher.n)!.k?.art ?? '' });
     const stueck = ({ n, d }: { n: string; d: number }): Wegstueck => ({ ort: NETZ[n], amZiel: false, lang: d + this.rest.get(n)!.lang, art: this.rest.get(n)!.k?.art ?? '' });
     const hier = wahl.find((x) => x.d < 0.7), kante = hier && this.rest.get(hier.n)!.k;
+    // Am letzten Punkt des Netzes, aber das Ziel ist knapp verdeckt (Tischkante, Person): trotzdem darauf zeigen und nicht zurück
+    if (hier && !kante && stock === stockwerk(z[1]) && !zwischen(pos.y)) return (this.zuletzt = { ort: z, amZiel: true, lang: direkt, art: '' });
     for (const x of wahl.slice(0, 40)) {
       const s = stueck(x);
       // An der Ecke angekommen: Der nächste Punkt gilt, außer hier geht es hinauf oder hinunter

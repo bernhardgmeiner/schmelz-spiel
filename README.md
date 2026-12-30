@@ -11,9 +11,13 @@ Bis Version 3.40 hieß das Spiel „Schmelz“. Webadresse, Links und Abschlussc
 | [AUFGABEN-ANLEITUNG.md](AUFGABEN-ANLEITUNG.md) | wie Lehrkräfte ihr eigenes Material ins Spiel bringen, dahinter die Tabelle |
 | [HANDOFF.md](HANDOFF.md) | Ausgangslage und 3D-Modell |
 
-## Stand: Version 3.40
+## Stand: Version 3.42
 
-**„Sieben Seiten“** (Start ohne Paket): Auf dem Schuldach steht seit 1973 eine Zeitkapsel, die 1998 geöffnet hätte werden sollen. Aus dem Kapselbuch fehlen sieben Seiten. Wer die Stationen löst und mit den Leuten im Haus redet, setzt das Buch wieder zusammen und erfährt, warum.
+**Freies Herumgehen** ist die Grundeinstellung: Alle Räume sind offen, mit Karte, Fundstücken, Wissenstafeln und Minispielen, aber ohne Aufgaben. Lehrer:innen bauen in der Werkstatt eigene Quests, dazu gibt es zwei fertige Abenteuer:
+
+**„Der offene Abend“** (`?paket=abend`): Um halb acht kommen Gäste, und vier Räume sind finster. Jede der 12 Aufgaben macht Licht und hängt als Tafel an der Wand. Dann fragen die Gäste nach, und irgendwo im Haus fehlt ein Kind.
+
+**„Sieben Seiten“** (`?paket=abenteuer`): Auf dem Schuldach steht seit 1973 eine Zeitkapsel, die 1998 geöffnet hätte werden sollen. Aus dem Kapselbuch fehlen sieben Seiten. Wer die Stationen löst und mit den Leuten im Haus redet, setzt das Buch wieder zusammen und erfährt, warum. Es gibt eine ganze und eine kurze Fassung, und wer in einem Raum alles löst, kann die Rückseite der Seite lesen.
 
 - 14 Orte: Vorplatz, Atrium, Bibliothek, Klassenzimmer, Labor, Musiksaal, Südgang, Turnsaal, Schulgarten, Galerie, Dachgarten, Universität Schmelz, Kleingärten, Hartplatz
 - Drei Stockwerke: Erdgeschoß rund ums Atrium, 1. Stock mit Galerie, Sekretariat, Direktion und Lehrer:innenzimmer, 2. Stock mit Klassen rund ums Dach
@@ -22,7 +26,7 @@ Bis Version 3.40 hieß das Spiel „Schmelz“. Webadresse, Links und Abschlussc
 - Menschen verschiedenen Alters mit Skelett, aufgenommenen Bewegungen und Mimik: Sie lächeln, lachen miteinander, trinken, schreiben, zeigen auf; Geschlecht und Alter der eigenen Figur wählt man vor dem ersten Start, alles Weitere im Figureneditor
 - Figureneditor in fünf Reitern (Figur, Gesicht, Haare, Kleidung, Extras): 15 Frisuren, 7 Oberteile mit Mustern und Motiven, 5 Hosen und Röcke, Kopfbedeckungen, Brillen, Schmuck, Schals, 8 fertige Outfits, Zufall und Rückgängig; die Figur lässt sich dabei drehen
 - Sportplätze neben der Schule nach echten Aufnahmen gestaltet
-- 38 Aufgaben aus vielen Fächern, dazu eigenes Material der Lehrkräfte als Quest: Word, PDF, Excel oder Text einlesen, gestalten, als Link, QR-Code oder Datei weitergeben (ohne Konto, ohne Server)
+- 36 Aufgaben je Schulstufe in „Sieben Seiten“ und 12 im „Offenen Abend“, dazu eigenes Material der Lehrkräfte als Quest: Word, PDF, Excel oder Text einlesen, gestalten, als Link, QR-Code oder Datei weitergeben (ohne Konto, ohne Server)
 - Die Spielfigur kann springen (auch weit), sich ducken und schleichen, rutschen, rollen, auf Tische, Kästen und Mauern steigen, an Boulderwand und Sprossenwand klettern, turnen, tanzen und gestikulieren; dazu ein Ball zum Prellen, Werfen, Zuspielen und Schießen. Übersicht im Spiel mit Taste G oder dem Männchen-Knopf
 - 4 Minispiele: Freiwürfe, Uni-Runde, Klavier-Echo, Turnen im Takt
 - 12 Fundstücke, 12 Wissenstafeln mit Lexikon
@@ -47,7 +51,7 @@ Dann <http://localhost:5173> öffnen. Veröffentlichen: `npm run veroeffentliche
 
 Online: <https://bernhardgmeiner.github.io/schmelz-spiel/>
 
-Ein bestimmtes Paket: `?paket=name`, ohne Angabe läuft das Abenteuer (`abenteuer`), die alten Beispielstationen liegen unter `?paket=demo`. `?paket=abend` ist das Probestück „Der offene Abend“ in der Bibliothek. Weitere Seiten: `werkstatt.html` (Quest aus eigenem Material bauen), `pruefung.html` (Ergebnisse aus den Abschlusscodes).
+Ein bestimmtes Paket: `?paket=name`, ohne Angabe geht man frei herum. `abend` und `abenteuer` sind die beiden Abenteuer, die alten Beispielstationen liegen unter `?paket=demo`. Weitere Seiten: `werkstatt.html` (Quest aus eigenem Material bauen), `pruefung.html` (Ergebnisse aus den Abschlusscodes).
 
 ## Ordner
 

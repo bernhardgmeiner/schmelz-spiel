@@ -344,7 +344,7 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Das Spiel heißt „Gangaufsicht“. Der Name steht nur in `src/name.ts` und in den drei HTML-Dateien. Webadresse, Quest-Links, „SCHMELZ-“ im Abschlusscode, die Speicherschlüssel `schmelz:*` und das Lösungswort der Zeitkapsel bleiben, sonst gehen verteilte Links, Codes und Spielstände verloren.
 - Bei jeder Namensänderung die Kopfzeile der Werkstatt bei 320 und 360 Pixeln ansehen, der Startbildschirm teilt sich die Größe über `--wort` selbst ein.
 - `?paket=abend` startet das Probestück (`kern/stueck.ts`, `spiel/abend.ts`) mit eigenem Spielstand. Alles Dunkle hängt am Schalter `ABEND`: Shader und Lampen des normalen Spiels bleiben unberührt.
-- Licht je gelöster Aufgabe: `uAbend` in `stoffe.ts`, drei Lampen im Raum. Nach einer Änderung `lichtNeu()` aufrufen.
+- (Seit 3.42 vier Räume, siehe unten.) Licht je gelöster Aufgabe: `uAbend` in `stoffe.ts`, drei Lampen im Raum. Nach einer Änderung `lichtNeu()` aufrufen.
 - Beim Reden mit dem Gast rückt man an eine feste Stelle (`ich` in `STUECKE`). Mit frei gewähltem Platz steckte die Kamera zwischen den Regalen im Holz.
 - Der Gast wird schon beim Laden gebaut (`eiltMit`), sonst kommt er in der groben ersten Fassung zur Tür herein.
 - Gesprächszweige, die auf sich selbst zurückführen, brauchen einen Getter (`get folgt()`), sonst endet das Bauen nie.
@@ -358,3 +358,18 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Im gemischten Schlüssel ist eine Zahl ohne Punkt nur dann eine Nummer, wenn sie genau weiterzählt und ein Beistrich davorsteht. „1b 2 cm, 2 Rom“ ist die Gegenprobe. Ohne Beistrich wird gelesen und zum Ansehen gemeldet.
 - Bei Wortkästen gilt die Schreibung im Kasten. Sonst stehen „However“ und „however“ zur Wahl, und der große Buchstabe verrät die Lösung.
 - Nach a), b) unter einer Anweisung endet die Übung mit dem nächsten ganzen Satz (`teil` in `lesen.ts`). Kleingeschriebenes und Umgebrochenes gehört noch zur Zeile davor.
+
+## Freies Herumgehen und zwei Abenteuer (3.42.0)
+- Ohne `?paket=` startet das freie Herumgehen mit eigenem Spielstand (`schmelz:v2:spiel:frei`). „Der offene Abend“ (`?paket=abend`) und „Sieben Seiten“ (`?paket=abenteuer`) wählt man am Startbildschirm oder im Menü (`ui/abenteuer.ts`). Quest-Links führen wie bisher direkt zur Quest.
+- Figuren und Einstellungen gelten überall, Fortschritt gilt je Abenteuer. Wer etwas Neues in `SpielStand` aufnimmt, überlegt für alle drei Speicherplätze, ob es mitwandert.
+- Die Kachelbilder (`public/start/abend.webp`, `seiten.webp`, `frei.webp`) sind Aufnahmen aus dem Spiel, 720 × 450. Nach einem Umbau von Bibliothek, Dachgarten oder Atrium neu aufnehmen.
+- Abend: Texte und Orte stehen in `spiel/abendstoff.ts`, die Tafeln malt `spiel/abendtafel.ts`, der Ablauf steht in `spiel/abend.ts`. `uAbend` hat vier Einträge in der Reihenfolge von `RAEUME`, `ABEND_GLSL` kennt dieselbe Reihenfolge.
+- Jede Nachfrage der Gäste muss sich auf der Tafel nachlesen lassen, denn nach einer falschen Antwort lesen beide dort noch einmal. Beim Ändern von `wissen` also die `nachfrage` mitlesen.
+- Eine Tafel nie dorthin hängen, wo die offene Tür sie verdeckt. Vor dem Festlegen von `gast` und `ich` die Gesprächskamera ansehen.
+- Was eine Figur laut Text trägt, braucht `eigen` in den Optionen (Idas gelber Schal). `opt.schal` allein färbt nur die einfache erste Fassung.
+- Wer erst später gebraucht wird, muss früh bestellt werden (`this.figur(...)`): Der volle Körper lädt am langsamen Gerät mehrere Sekunden.
+- „Sieben Seiten“: Die Rückseiten (`spiel/rueckseiten.ts`) hängen an allen Aufgaben eines Raums und werden aus dem Fortschritt berechnet, nicht gespeichert. In der kurzen Fassung reicht eine Aufgabe je Seite. Beides gilt nie für Quests von Lehrer:innen.
+- Mit abgegebenem Siegel gilt eine Seite immer als ganz. Sonst fehlen nach dem Wechsel von „kurz“ auf „ganz“ plötzlich Teile.
+- Spielstand-Code: `kurz`, `verdacht`, `haltung` und die Gespräche des Abends stehen ganz am Ende (`GEREDET` in `mitnehmen.ts`). Alte Codes lesen sich dort als Nullen.
+- Testen mit `spiel.tick`: Der Gast kommt über echte Zeit (`setTimeout`) und steht erst in `bewohner`, wenn er angekommen ist. Viele Ticks ohne Pausen dazwischen zeigen ihn nie.
+- Wegweiser: Am letzten Punkt des Netzes zeigt er auf das Ziel, auch wenn es knapp verdeckt ist. Vorher sprang er im BIO-Saal zurück zur Tür. `wege-test.mjs ziele` auch mit `?paket=abend` laufen lassen, dort stehen andere Leute. Offen: Ein Weg vom Atrium zum Hartplatz pendelt in der Grube (1 von 180).

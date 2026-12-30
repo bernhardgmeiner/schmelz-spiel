@@ -135,9 +135,8 @@ async function maleLink(box: HTMLElement, q: Quest, geteilt: () => void, vorher:
     nachricht);
   const bild = n <= QR_GEHT ? qr(url) : null, rechts = el('div', 'qr-spalte');
   if (bild) {
-    // Dicht gepackt ist der kleine Code auf der Seite nicht zu scannen. Dann gibt es nur den großen.
-    const klein = n <= QR_GUT, c = maleQr(bild, 900); c.className = 'qr'; c.setAttribute('role', 'img'); c.setAttribute('aria-label', T('QR-Code mit dem Link zur Quest', 'QR code with the link to the quest'));
-    rechts.append(...(klein ? [c] : [el('div', 'qr-gross', symbol('foto'), el('strong', '', T('QR-Code für den Beamer', 'QR code for the projector')))]), el('div', 'reihe', knopf(T('Am Beamer zeigen', 'Show on the projector'), '', () => { geteilt(); zeigeBeamer(q, bild); }), knopf(T('Bild speichern', 'Save image'), 'klein', () => { geteilt(); maleQr(bild, 1600).toBlob((b) => { if (b) speichereDatei(dateiname(q.titel, 'png'), b); }); })),
+    const c = maleQr(bild, 1600); c.className = 'qr'; c.setAttribute('role', 'img'); c.setAttribute('aria-label', T('QR-Code mit dem Link zur Quest', 'QR code with the link to the quest'));
+    rechts.append(c, el('div', 'reihe', knopf(T('Am Beamer zeigen', 'Show on the projector'), '', () => { geteilt(); zeigeBeamer(q, bild); }), knopf(T('Bild speichern', 'Save image'), 'klein', () => { geteilt(); maleQr(bild, 1600).toBlob((b) => { if (b) speichereDatei(dateiname(q.titel, 'png'), b); }); })),
       ...(n <= QR_GUT ? [] : [el('p', 'hinweis-klein', T('Deine Quest ist lang, der Code wird dicht. Probier ihn vorher mit einem Handy oder schick den Link.', 'Your quest is long, so the code is dense. Test it with a phone first or send the link.'))]));
   } else rechts.append(el('p', 'warnkasten', T('Für einen QR-Code ist der Link zu lang. Gib ihn über Teams oder Classroom weiter. Ein verbundenes Google Sheet hält den Link kurz.', 'The link is too long for a QR code. Share it in Teams or Classroom. A connected Google Sheet keeps the link short.')));
   box.replaceChildren(links, rechts);

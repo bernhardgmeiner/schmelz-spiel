@@ -392,7 +392,7 @@ function maleListe(box: HTMLElement, q: Quest, u: Umgebung, neu: () => void) {
     ...(alteFassung(q) ? [el('p', 'warnkasten', `${alteFassungHinweis()} ${T('Den neuen Link gibt es in Schritt 3.', 'You get the new link in step 3.')}`)] : []),
     el('ol', 'aufgaben-karten', ...q.zeilen.map((z, i) => {
       const m = maengel(z), wort = `${T('Aufgabe', 'Task')} ${i + 1}`;
-      const sym = (name: 'hoch' | 'runter' | 'zu', text: string, f: () => void, aus = false) => { const b = knopf('', 'klein nur-symbol', f, name); b.setAttribute('aria-label', `${wort}: ${text}`); b.title = text; b.disabled = aus; return b; };
+      const sym = (name: 'hoch' | 'runter' | 'korb', text: string, f: () => void, aus = false) => { const b = knopf('', 'klein nur-symbol', f, name); b.setAttribute('aria-label', `${wort}: ${text}`); b.title = text; b.disabled = aus; return b; };
       const tausche = (j: number) => { [q.zeilen[i], q.zeilen[j]] = [q.zeilen[j], q.zeilen[i]]; geaendert(j); };
       const bild = z.medien.startsWith('data:') ? el('img', 'bild-klein') : null; if (bild) { bild.src = z.medien; bild.alt = ''; }
       const zeig = knopf(T('Vorschau', 'Preview'), 'klein', () => vorschau(z)); zeig.disabled = m.length > 0;
@@ -406,7 +406,7 @@ function maleListe(box: HTMLElement, q: Quest, u: Umgebung, neu: () => void) {
       if (s) karte.classList.add('zweifel');
       karte.append(el('div', 'aufgabe-text', el('small', '', `${i + 1} · ${namen[z.typ as AufgabenTyp]}${z.fach ? ` · ${z.fach}` : ''}`), el('strong', '', z.titel || z.frage || namen[z.typ as AufgabenTyp]), nach ? nachtragen(z, wort, eingetragen) : kurzLoesung(z, !s), ...mangel, s ? el('div', 'ansehen', el('span', '', el('strong', '', T('Bitte ansehen: ', 'Please check: ')), s), passt) : null), ...(bild ? [bild] : []),
         el('div', 'reihe', fest ? null : knopf(T('Ändern', 'Edit'), 'klein', () => bearbeite(z, false, GRENZEN.bilder - bilder(q, z), (x) => { q.zeilen[i] = x; bestaetige(q, x.id); geaendert(i); })), zeig,
-          ...(fest ? [] : [sym('hoch', T('nach oben', 'move up'), () => tausche(i - 1), i === 0), sym('runter', T('nach unten', 'move down'), () => tausche(i + 1), i === n - 1), sym('zu', T('entfernen', 'remove'), () => { const [weg_] = q.zeilen.splice(i, 1); geaendert(Math.min(i, q.zeilen.length - 1)); rueckgaengig(box, q, weg_, i, geaendert); })])));
+          ...(fest ? [] : [sym('hoch', T('nach oben', 'move up'), () => tausche(i - 1), i === 0), sym('runter', T('nach unten', 'move down'), () => tausche(i + 1), i === n - 1), sym('korb', T('entfernen', 'remove'), () => { const [weg_] = q.zeilen.splice(i, 1); geaendert(Math.min(i, q.zeilen.length - 1)); rueckgaengig(box, q, weg_, i, geaendert); })])));
       return karte;
     })),
     fest || n < 2 ? '' : el('div', 'liste-ende', knopf(T('Alle entfernen', 'Remove all'), 'klein warn', () => frage(T('Alle Aufgaben entfernen?', 'Remove all tasks?'), T('Die Liste ist danach leer. Titel und Begrüßung bleiben.', 'The list will be empty. Title and greeting stay.'), T('Entfernen', 'Remove'), () => { q.zeilen = []; delete q.ansehen; geaendert(); box.querySelector<HTMLElement>('h2')?.focus(); }))));

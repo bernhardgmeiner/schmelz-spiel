@@ -319,3 +319,5 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Die Karte zeigt eine orange Raute (wie das Ziel im Spiel) am Reiter des Stockwerks, in dem das Ziel liegt, und „Weg zeigen“ über der Ortsliste.
 - Hautfarben sind nur in der Anzeige von hell nach dunkel sortiert. Gespeichert wird weiter die Nummer aus `FARBEN`.
 - „I saw / have seen him“: Wie lang die Auswahl ist, sagt der Schlüssel oder das Hilfsverb davor (`schreibweisen.ts`).
+- `.aufgabe-text` gibt es im Spiel und in der Werkstatt. Abstände aus `stil.css` gelten in beiden, darum setzt `werkstatt.css` sie eigens zurück. `pruefung.html` lädt nur `stil.css` und `seite.css`.
+- Ein QR-Code wird immer gezeigt, auch wenn er dicht ist. Ein Platzhalter an seiner Stelle kam in der Bewertung schlechter an als der Code samt Hinweis.

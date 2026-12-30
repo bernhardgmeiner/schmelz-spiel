@@ -24,6 +24,7 @@ const PFADE = {
   journal: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M9 8h6"/>',
   foto: '<path d="M4 8h3.5L9 5.5h6L16.5 8H20v11H4z"/><circle cx="12" cy="13" r="3.4"/>',
   menue: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  korb: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7M10 10.5v5.5M14 10.5v5.5"/>',
   zu: '<path d="m6 6 12 12M18 6 6 18"/>',
   kopie: '<path d="M9 9h10v11H9zM5 15V4h10"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',

@@ -33,18 +33,19 @@ export class Automatik {
   private unten = 0; private oben = 3; private rate: Bildrate = 'auto'; private auto = true;
   private zahl = 0; private summe = 0; private rechnen = 0; private luftig = 0; private schonBis = 0;
   private schlecht = 0; private ruhig = 0; private dichteMax = 1; private nutzlos = false; private probe: { v: number; d: number } | null = null;
+  private lang: boolean[] = [];
   private gescheitert = [0, 0, 0, 0]; private versuche = 0;
 
   /** setze: Einstellung anwenden. neu = die Sprosse hat gewechselt, sonst nur die Auflösung */
-  constructor(private takt: Bildtakt, private setze: (l: Lage, neu: boolean) => void) {}
+  constructor(private takt: Bildtakt, private setze: (l: Lage, neu: boolean) => void, private ueberlastet: () => void = () => {}) {}
 
-  /** Grenzen aus den Einstellungen. höchste: schönste Sprosse, mit der die Automatik auf diesem Gerät beginnt */
-  waehle(qualitaet: 'auto' | 'niedrig' | 'mittel' | 'hoch', rate: Bildrate, hoechste: number) {
+  /** Grenzen aus den Einstellungen. höchste: schönste Sprosse, die die Automatik auf diesem Gerät versucht, beginn: mit welcher sie anfängt */
+  waehle(qualitaet: 'auto' | 'niedrig' | 'mittel' | 'hoch', rate: Bildrate, hoechste: number, beginn = hoechste) {
     this.auto = qualitaet === 'auto'; this.rate = rate; this.gescheitert.fill(0); this.versuche = 0;
     [this.unten, this.oben] = { auto: [0, hoechste], niedrig: [0, 0], mittel: [1, 2], hoch: [3, 3] }[qualitaet];
     const m = this.auto ? this.gemerkt() : null;
     this.takt.ziel = rate === '30' || (rate === 'auto' && m?.z === 30) ? 30 : 60;
-    this.wechsle(Math.min(this.oben, m?.s ?? this.oben));
+    this.lang = []; this.wechsle(Math.min(this.oben, m?.s ?? (this.auto ? beginn : this.oben)));
   }
   private gemerkt(): { s: number; z: number } | null { try { const m = JSON.parse(localStorage.getItem(MERKER) ?? 'null'); return m && m.r === this.rate && m.s >= 0 && m.s <= 3 ? m : null; } catch { return null; } }
   private merke() { if (this.auto) try { localStorage.setItem(MERKER, JSON.stringify({ s: this.sprosse, z: this.takt.ziel, r: this.rate })); } catch { /* ohne Merker */ } }
@@ -56,6 +57,8 @@ export class Automatik {
   /** Nach jedem Spielbild: ms seit dem letzten, und ob die Grafikkarte schon beim nächsten Schirmbild fertig war */
   miss(ms: number, luft: boolean, rechenzeit: number) {
     if (!this.an) return;
+    // Ein einzelnes langes Bild ist eine Ladepause. Fast nur noch lange Bilder heißt: Das Gerät kommt nicht mehr nach, und das duldet keinen Aufschub
+    if (this.wache(ms)) return;
     if (ms > 250) { this.ruhe(2500); return; }
     if (performance.now() < this.schonBis) return;
     this.zahl++; this.summe += ms; this.rechnen += rechenzeit; if (luft) this.luftig++;
@@ -64,6 +67,20 @@ export class Automatik {
     if (v < 0.93) { this.ruhig = 0; if (++this.schlecht >= 2) { this.schlecht = 0; this.spare(v, last > 0.72); } return; }
     this.schlecht = 0; this.probe = null; if (v > 0.97) this.ruhig += dauer; else return;
     this.verschoenere(luftig);
+  }
+  /** Nur der Notfall, ohne Feinabstimmung: gilt auch am Startbildschirm */
+  wache(ms: number): boolean {
+    if (!this.an) return false;
+    this.lang.push(ms > 250); if (this.lang.length > 6) this.lang.shift();
+    if (this.lang.filter(Boolean).length < 5) return false;
+    this.notfall(); return true;
+  }
+  /** Unter etwa 4 Bildern je Sekunde nicht in kleinen Schritten sparen. Ist die Stufe fest gewählt und es geht nicht tiefer, entscheidet das Spiel (ueberlastet) */
+  private notfall() {
+    this.lang = []; if (this.rate !== '60') this.takt.ziel = 30;
+    if (this.sprosse > this.unten) { for (let i = Math.max(1, this.sprosse); i < 4; i++) this.gescheitert[i]++; this.wechsle(this.sprosse > 1 ? Math.max(1, this.unten) : this.unten); this.merke(); return; }
+    if (this.dichte > KLEINSTE + 0.01) this.aufloesung(this.dichteMax = KLEINSTE);
+    this.ueberlastet();
   }
   /** prozessor: Es bremst das Rechnen, nicht die Grafikkarte. Eine kleinere Auflösung hilft dann nicht */
   private spare(v: number, prozessor: boolean) {
@@ -77,6 +94,7 @@ export class Automatik {
     if ((!this.nutzlos || (!ausweg && !prozessor)) && this.dichte > KLEINSTE + 0.01) { this.probe = { v, d: this.dichte }; const d = Math.max(KLEINSTE, this.dichte * Math.min(0.9, Math.max(0.8, Math.sqrt(v)))); this.dichteMax = Math.max(KLEINSTE, this.dichte - 0.04); this.aufloesung(d); return; }
     if (zu30) { this.takt.ziel = 30; this.gescheitert.fill(0); this.wechsle(Math.min(this.oben, Math.max(this.unten, 2))); this.merke(); return; }
     if (this.sprosse > this.unten) { this.gescheitert[this.sprosse]++; this.wechsle(this.sprosse - 1); this.merke(); return; }
+    if (v * this.takt.ziel < 18) this.ueberlastet(); // fest gewählte Stufe, alles versucht und trotzdem kaum spielbar
   }
   private verschoenere(luftig: number) {
     if (this.dichte < this.dichteMax - 0.01) { if (this.ruhig > 5) this.aufloesung(Math.min(this.dichteMax, this.dichte + 0.08)); return; }

@@ -374,3 +374,12 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Testen mit `spiel.tick`: Der Gast kommt über echte Zeit (`setTimeout`) und steht erst in `bewohner`, wenn er angekommen ist. Viele Ticks ohne Pausen dazwischen zeigen ihn nie.
 - Wegweiser: Am letzten Punkt des Netzes zeigt er auf das Ziel, auch wenn es knapp verdeckt ist. Vorher sprang er im BIO-Saal zurück zur Tür. `wege-test.mjs ziele` auch mit `?paket=abend` laufen lassen, dort stehen andere Leute. Offen: Ein Weg vom Atrium zum Hartplatz pendelt in der Grube (1 von 180).
 - Schluss im Atrium: Frau Brandl stand in der Sitzbank, zwei Leute in Truhen, und die Blickwinkel waren seitenverkehrt. Aufstellungen immer ansehen, Blickrichtungen ausrechnen (`zurMitte`). In Testbildern der Gesprächskamera rund 4 Sekunden Spielzeit geben, sonst ist sie noch unterwegs.
+
+## Einfrieren am Surface (3.42.1)
+- Gemeldet: „Hoch“ mit 60 Bildern, nach 10 Sekunden eingefroren. Am echten Gerät nicht nachgestellt, aber vier Lücken gefunden, die zusammen genau das ergeben.
+- Die Automatik hielt jedes Bild über 250 ms für eine Ladepause und tat bei Dauerlast nichts. Jetzt zählen 5 von 6 langen Bildern als Notfall (`notfall`, `wache`).
+- Eine fest gewählte Stufe hatte keinen Ausweg nach unten. Kommt das Gerät nicht nach, stellt das Spiel sie jetzt selbst um und sagt es dazu.
+- Die Staubremse gab ein Bild nach 100 ms verloren und schickte Nachschub. Jetzt wartet sie bis zu 3 s.
+- Die Absturzerkennung lief nur auf Touch-Geräten. Ein Surface mit Tastatur zählt nicht dazu. Sie gilt jetzt überall, auch nach verlorener Grafik; eine Sperre (`navigator.locks`) unterscheidet ein zweites Fenster von einem Absturz.
+- Eingebaute Grafik beginnt in der Automatik bei Mittel und steigert sich.
+- Ein Wechsel auf „Niedrig“ mitten im Spiel übersetzt rund 30 Grafikprogramme und hält kurz auf. Nur als letzter Ausweg.

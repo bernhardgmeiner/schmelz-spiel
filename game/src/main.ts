@@ -63,11 +63,14 @@ const adresse = (p: string) => { const u = new URL(location.href); if (p) u.sear
 
 // ---------- Grafik ----------
 const TOUCH = matchMedia('(pointer: coarse)').matches;
-/** Hat das Handy die Seite beim letzten Mal abgebrochen (meist zu wenig Speicher), geht es eine Stufe niedriger weiter */
+/** Hat das Gerät die Seite beim letzten Mal abgebrochen (zu wenig Speicher, Grafik überlastet), geht es eine Stufe niedriger weiter */
 let nachAbbruch = false, stufe = 1;
+/** Grafikstufe für den nächsten Start nach einem Abbruch. s: Stufe, bei der es passiert ist (0 bis 2) */
+const schone = (s: number) => { stand.einst.qualitaet = s > 1 ? 'mittel' : 'niedrig'; stand.einst.bildrate = 'auto'; speichere(); };
+const stufeJetzt = () => ({ auto: TOUCH ? 1 : 2, niedrig: 0, mittel: 1, hoch: 2 })[stand.einst.qualitaet];
 {
-  const s = TOUCH ? abbruchErkennen(() => ({ auto: 1, niedrig: 0, mittel: 1, hoch: 2 })[stand.einst.qualitaet]) : null;
-  if (s) { nachAbbruch = true; stand.einst.qualitaet = s > 1 ? 'mittel' : 'niedrig'; speichere(); }
+  const { qualitaet, bildrate } = stand.einst, s = abbruchErkennen(stufeJetzt, () => { if (nachAbbruch) { nachAbbruch = false; Object.assign(stand.einst, { qualitaet, bildrate }); speichere(); if (welt) waehleStufe(); } });
+  if (s) { nachAbbruch = true; schone(s); }
 }
 let renderer: THREE.WebGLRenderer;
 try {
@@ -84,6 +87,7 @@ let grafikWeg = false;
   const NEU = 'schmelz-grafik-neu', laden = () => { try { sessionStorage.setItem(NEU, String(Date.now())); } catch { /* ohne Merker */ } location.reload(); };
   renderer.domElement.addEventListener('webglcontextlost', (e) => {
     e.preventDefault(); if (grafikWeg) return; grafikWeg = true;
+    if (!document.hidden) schone(stufeJetzt()); // mit derselben Last käme derselbe Abbruch wieder
     try { if (gestartet) { const p = spieler.position, f = (x: number) => Math.round(x * 100) / 100; stand.ort = [f(p.x), f(p.y + 0.05), f(p.z), f(spieler.gierwinkel)]; speichere(); } } catch { /* Stand bleibt, wie er zuletzt gespeichert wurde */ }
     const d = document.createElement('div'), k = document.createElement('button'), p = document.createElement('p');
     d.setAttribute('role', 'alertdialog'); d.style.cssText = 'position:fixed;inset:0;z-index:999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;background:rgba(16,22,34,.92);color:#fff;font:600 18px/1.45 system-ui,sans-serif;text-align:center';
@@ -123,8 +127,15 @@ function setzeStufe(n: number, detail: number = n) {
   welt?.spiegelung(n > 0); welt?.detail(detail);
   welt?.himmel.schatten(STUFEN[n].schatten);
 }
-const takt = new Bildtakt(), automatik = new Automatik(takt, ({ sprosse, dichte: d }, neu) => { if (neu) setzeStufe(SPROSSEN[sprosse].stufe, SPROSSEN[sprosse].detail); setzeDichte(d); });
-const waehleStufe = () => automatik.waehle(stand.einst.qualitaet, stand.einst.bildrate, eingabe.touch ? 2 : 3);
+const takt = new Bildtakt(), automatik = new Automatik(takt, ({ sprosse, dichte: d }, neu) => { if (neu) setzeStufe(SPROSSEN[sprosse].stufe, SPROSSEN[sprosse].detail); setzeDichte(d); }, () => {
+  // Auch eine fest gewählte Stufe darf das Gerät nicht lahmlegen: einmal hinunter, mit Ansage
+  const q = stand.einst.qualitaet; if (q === 'auto' || (q === 'niedrig' && stand.einst.bildrate !== '60')) return;
+  schone(stufeJetzt()); waehleStufe();
+  meldung(l({ de: 'Grafik vereinfacht', en: 'Graphics simplified' }), l({ de: 'Dein Gerät kam mit dieser Einstellung nicht mehr nach. In den Einstellungen kannst du sie wieder ändern.', en: 'Your device couldn’t keep up with that setting. You can change it back in the settings.' }));
+});
+/** Grafik im Prozessor eingebaut (die meisten Laptops, Surface): Dort fängt die Automatik in der Mitte an und steigert sich, statt mit voller Last zu beginnen */
+const EINGEBAUT = (() => { try { const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'), n = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); return /intel|adreno|qualcomm|radeon\(tm\) graphics|vega|swiftshader|basic render|llvmpipe/i.test(n) && !/\barc\b.*\b[ab]\d{3}/i.test(n); } catch { return false; } })();
+const waehleStufe = () => automatik.waehle(stand.einst.qualitaet, stand.einst.bildrate, eingabe.touch ? 2 : 3, EINGEBAUT ? 1 : undefined);
 /**
  * Mit zeitlicher Glättung ändert die Automatik zuerst nur, wie groß die Szene gerechnet wird: Das Bild selbst behält seine Größe,
  * den Wechsel sieht man nicht. Reicht das nicht (unter 0,8), wird auch die Zeichenfläche in groben Schritten kleiner: Auf schwachen
@@ -1048,6 +1059,7 @@ let angehalten = false, zeit = 0, bildNr = 0;
 /**
  * Bremse: Der Browser nimmt Bilder schneller an, als eine schwache Grafikkarte sie zeichnet. Dann staut es sich, und nach ein paar
  * Sekunden steht das Bild für eine halbe bis mehrere Sekunden. Deshalb geht ein neues Bild erst hinaus, wenn höchstens eines noch in Arbeit ist.
+ * Auf ein Bild wird bis zu 3 Sekunden gewartet. Früher waren es 100 ms: Genau die langsamsten Geräte bekamen dann trotzdem Nachschub, bis nichts mehr ging.
  */
 const zaeune: { z: WebGLSync; t: number }[] = [];
 /** Wartet, bis die Grafikkarte alles Bisherige gezeichnet hat */
@@ -1061,17 +1073,22 @@ function schleife(jetzt: number) {
   requestAnimationFrame(schleife);
   const gl = renderer.capabilities.isWebGL2 ? (renderer.getContext() as WebGL2RenderingContext) : null;
   if (gl && !grafikWeg) {
-    while (zaeune.length && (gl.getSyncParameter(zaeune[0].z, gl.SYNC_STATUS) === gl.SIGNALED || performance.now() - zaeune[0].t > 100)) gl.deleteSync(zaeune.shift()!.z);
+    while (zaeune.length) {
+      const fertig = gl.getSyncParameter(zaeune[0].z, gl.SYNC_STATUS) === gl.SIGNALED; if (fertig) zaunMeldet = true;
+      else if (performance.now() - zaeune[0].t < (zaunMeldet ? 3000 : 400)) break; // meldet ein Browser nie „fertig“, darf er nicht stehen bleiben
+      gl.deleteSync(zaeune.shift()!.z);
+    }
     if (!schirmbilder++) luft = !zaeune.length; // beim ersten Schirmbild danach schon fertig?
   }
   const ms = takt.faellig(jetzt); if (ms === null || zaeune.length >= 2) return;
   takt.gezeichnet(jetzt); schirmbilder = 0;
   if (angehalten || grafikWeg) return;
   if (gestartet && !document.hidden) automatik.miss(ms, luft, rechenzeit);
+  else if (!document.hidden && document.body.classList.contains('geladen')) automatik.wache(ms);
   const start = performance.now(); bild(Math.min(ms / 1000, 1 / 20)); rechenzeit = performance.now() - start;
   if (gl) { const z = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); if (z) { zaeune.push({ z, t: performance.now() }); gl.flush(); } }
 }
-let schirmbilder = 0, luft = false, rechenzeit = 0;
+let schirmbilder = 0, luft = false, rechenzeit = 0, zaunMeldet = false;
 
 function bild(dt: number) {
   zeit += dt;

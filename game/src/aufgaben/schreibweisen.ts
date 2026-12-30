@@ -74,6 +74,26 @@ export function schreibweisen<T extends Zeilen1>(alt: T[], istSchluessel: RegExp
   { const t = s(), da = t.flatMap((x, i) => (x ? [i] : [])), P = /^(\S[^–—]{0,40}?)\s[–—-]\s\S/;
     if (da.length > 3 && /^[A-ZÄÖÜ]\S*\s\S/.test(P.exec(t[da[0]])?.[1] ?? '') && da.slice(1).every((i) => P.test(t[i]) && /^[a-zäöü]/.test(t[i]))) z = z.map((x, i) => (i === da[0] ? dazu(x, `# ${t[i]}`) : x)); }
 
+  // „I. Fill in …“, „II. True or false?“ mit „I. 1. works 2. …“ im Schlüssel: römische Nummern sind Übungen
+  { const t = s(), ROEM = /^(I|II|III|IV|V|VI|VII|VIII)\s?[.):]\s*(\S.*)$/, folge = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'], k = t.findIndex((x) => istSchluessel.test(x)), da = t.flatMap((x, i) => (ROEM.test(x) ? [i] : [])), oben = da.filter((i) => k < 0 || i < k), unten = da.filter((i) => k >= 0 && i > k);
+    if (oben.length > 1 && oben.every((i, j) => ROEM.exec(t[i])![1] === folge[j]) && unten.every((i) => folge.indexOf(ROEM.exec(t[i])![1]) < oben.length)) z = z.map((x, i) => { const m = da.includes(i) ? ROEM.exec(t[i])! : null; return m ? dazu(x, `Exercise ${folge.indexOf(m[1]) + 1}: ${m[2]}`) : x; }); }
+
+  // Schlüssel ohne eine einzige Nummer auf dem Blatt: „Key: am, are, is“, „Key: hot – cold, big – small“, „Key: 2, 1, 3“ unter „___ Satz“
+  { const t = s(), k = t.findIndex((x) => istSchluessel.test(x)), text = k > 0 ? istSchluessel.exec(t[k])![1] : '';
+    if (text && !t.slice(k + 1).some(Boolean) && !t.some((x) => /^\(?(?:\d{1,2}|[a-h])\s?[.)]\s/i.test(x))) {
+      const teile = text.replace(/\.$/, '').split(/\s*[,;]\s*/), luecken = t.slice(0, k).reduce((n, x) => n + (x.match(/_{3,}|\.{5,}|…{2,}/g)?.length ?? 0), 0), paare = teile.map((x) => /^(\S.*?)\s*(?:\s[–—-]\s|=|↔|→)\s*(\S.*)$/.exec(x));
+      const vorne = t.flatMap((x, i) => (i < k && /^_{2,}\s+\S/.test(x) ? [i] : [])), stelle = teile.map(Number);
+      const zeile = t.flatMap((x, i) => { const m = i < k ? /^(\S.*?)(?:\t+|\s{3,})(\S.*)$/.exec(z[i].s) : null; return m ? [{ i, a: m[1], b: m[2] }] : []; });
+      if (vorne.length > 2 && vorne.length === teile.length && [...stelle].sort((a, b) => a - b).every((x, i) => x === i + 1)) { const satz = vorne.map((i) => t[i].replace(/^_{2,}\s+/, '')); z = z.flatMap((x, i) => (i === k ? [] : vorne.includes(i) ? [dazu(x, `- ${satz[stelle.indexOf(vorne.indexOf(i) + 1)]}`)] : [x])).map((x) => (/reihenfolge|\border\b/i.test(x.s) && !/^reihenfolge\s*:/i.test(x.s) ? dazu(x, `Reihenfolge: ${blank(x.s).replace(/:$/, '')}`) : x)); }
+      else if (paare.length > 1 && paare.every(Boolean) && zeile.length === paare.length && zeile.every((q) => paare.some((m) => m![1].toLowerCase() === q.a.toLowerCase()) && paare.some((m) => m![2].toLowerCase() === q.b.toLowerCase()))) z = z.flatMap((x, i) => { const q = zeile.find((y) => y.i === i); return i === k ? [] : q ? [dazu(x, `${q.a} = ${paare.find((m) => m![1].toLowerCase() === q.a.toLowerCase())![2]}`)] : [x]; });
+      else if (luecken > 0 && luecken === teile.length && !/\d/.test(text)) z = z.map((x, i) => (i === k ? dazu(x, `Lösung: ${teile.join('; ')}`) : x));
+    }
+  }
+
+  // „Container: genormter Behälter …“ Zeile für Zeile, höchstens mit einer Überschrift: Begriffe und Erklärungen
+  { const t = s(), da = t.flatMap((x, i) => (x ? [i] : [])), P = /^[^:=\d?_][^:=?_]{1,40}:\s+[^:=?_]{2,120}$/, FREMD = /^(?:l(?:ö|oe)sung|antwort|answer|solution|key|tipp?|hinweis|hint|titel|title|thema|topic|fach|subject|name|klasse|class|wissen|info|quelle|source|bild|w(?:ö|oe)rter|words|punkte|sprache|frage|question|aufgabe|task|reihenfolge|richtig|falsch|true|false|[a-z])\b[^:]*:/i, erste = da.length && P.test(t[da[0]]) ? 0 : 1, liste = da.slice(erste);
+    if (liste.length > 2 && liste.every((i) => P.test(t[i]) && !FREMD.test(t[i])) && new Set(liste.map((i) => t[i].split(':')[0].toLowerCase())).size === liste.length && (!erste || t[da[0]].length < 80)) z = z.map((x, i) => (liste.includes(i) ? dazu(x, x.s.replace(/:\s+/, ' = ')) : x)); }
+
   // Schlüssel: „1 = who; 2 = which“ und „1: 1. … 2. …“ unter „Exercise 1“, „A 1. … 2. …  B 1. …“ in einer Zeile
   const t = s(), k = t.findIndex((x) => istSchluessel.test(x));
   if (k >= 0) {
@@ -102,8 +122,8 @@ export function schreibweisen<T extends Zeilen1>(alt: T[], istSchluessel: RegExp
   return z.flatMap((x) => {
     const m = x.s.length < KURZ ? /^(\(?\d{1,2}\s?[.)]\s+.*(?:_{3,}|\.{5,}|…{2,}).*?[.?!])(?:\s{3,}|\t+)([^\s/_()][^/_()]{0,24}(?:\s*\/\s*[^/_()]{1,25}){1,3})$/.exec(x.s) : null;
     // „1. Hauptstadt der Schweiz? A Zürich B Bern C Genf“
-    const r = x.s.length < KURZ && !m ? /^(\(?\d{1,2}\s?[.)]\s+.*[?:])\s+A\s+(\S.*?)\s+B\s+(\S.*?)(?:\s+C\s+(\S.*?))?(?:\s+D\s+(\S.*?))?$/.exec(x.s) : null;
-    if (r) return [dazu(x, r[1]), ...r.slice(2).filter(Boolean).map((o, i) => dazu(x, `${'abcd'[i]}) ${o}`))];
+    const r = x.s.length < KURZ && !m ? /^(\(?\d{1,2}(?:\s?[.)])?\s+.*[?:])\s+A\s+(\S.*?)\s+B\s+(\S.*?)(?:\s+C\s+(\S.*?))?(?:\s+D\s+(\S.*?))?$/.exec(x.s) : null;
+    if (r) return [dazu(x, r[1].replace(/^(\(?\d{1,2})\s+(?=\S)/, '$1. ')), ...r.slice(2).filter(Boolean).map((o, i) => dazu(x, `${'abcd'[i]}) ${o}`))];
     return m ? [dazu(x, m[1]), ...m[2].split('/').map((o, i) => dazu(x, `${'abcd'[i]}) ${o.trim()}`))] : [x];
   });
 }

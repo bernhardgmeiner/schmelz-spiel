@@ -8,7 +8,7 @@ Zur Werkstatt: im Spiel am Startbildschirm unter „Für Lehrkräfte“ auf „Q
 
 1. **Aufgaben:** Zieh dein Arbeitsblatt auf die Seite oder wähl die Datei aus (Word, PDF, Excel, CSV oder Text). Genauso gut kannst du den Text kopieren und einfügen. Daneben siehst du sofort, welche Aufgaben das Spiel erkennt. Mit dem großen Knopf übernimmst du sie. Fehlt eine Lösung, trägst du sie danach in der Liste ein.
 2. **Gestalten:** Gib einen Titel und eine kurze Begrüßung ein und wähl „Mit Geschichte“ oder „Nur Stationen“. Rechts siehst du den Startbildschirm so, wie ihn deine Klasse sieht.
-3. **Weitergeben:** Sieh alle Aufgaben durch und spiel die Quest einmal selbst („Im Spiel ausprobieren“). Dann kopierst du den Link oder die fertige Nachricht an die Klasse, zeigst den QR-Code am Beamer oder lädst die Datei herunter.
+3. **Weitergeben:** Sieh alle Aufgaben durch und spiel die Quest einmal selbst („Ausprobieren“). Dann kopierst du den Link oder die fertige Nachricht an die Klasse, zeigst den QR-Code am Beamer oder lädst die Datei herunter.
 
 Zum Kennenlernen: „Beispiel ansehen“ öffnet eine fertige Quest zu Wetter und Klima mit fast allen Aufgabenarten.
 
@@ -28,9 +28,11 @@ Die Dateien bleiben in deinem Browser, nichts wird hochgeladen. Hochzahlen, Brü
 Du musst nichts umschreiben. Die Werkstatt kommt mit vielem zurecht, was auf Arbeitsblättern steht:
 
 - **Lücken** aus Unterstrichen oder Punkten, auch mit einem Wortkasten darüber. Teilaufgaben a), b), c) werden einzelne Aufgaben.
-- **Lösungsschlüssel am Ende**, zum Beispiel `Lösungen: 1b, 2c, 3a` oder `1. a) 6,25  b) 4,55`. Beginnt jede Übung wieder bei 1, schreib `Ex 1: 1 in, 2 at` und `Ex 2: 1 F, 2 T`. Die Lösungen kommen zu den richtigen Aufgaben.
+- **Lösungsschlüssel am Ende**, zum Beispiel `Lösungen: 1b, 2c, 3a` oder `1. a) 6,25  b) 4,55`. Steht der Schlüssel gleich unter jeder Übung (`Key: 1. saw 2. bought`), passt das auch. Steht er am Ende und beginnt jede Übung wieder bei 1, schreib `Ex 1: 1 in, 2 at` und `Ex 2: 1 F, 2 T`. Die Lösungen kommen zu den richtigen Aufgaben.
 - **Lösungen gleich dabei:** `1. Wer war …? Karl Renner`, `7 · 8 = 56` oder `2,5 km = ____ m (2500)`. Die Lösung verschwindet aus der Frage.
 - **Tabellen** aus Word mit einer Überschrift über jeder Spalte: Jede Spalte wird mit der ersten zu einer Aufgabe zum Zuordnen.
+- **Zwei Listen zum Verbinden** (1, 2, 3 und A, B, C) mit dem Schlüssel `1B, 2A, 3C`.
+- **Übungen von Sprachblättern:** `She go / goes to school.` unter „Circle the correct form“ und `always / breakfast / has / she` unter „Put the words in the correct order“.
 - **Vokabeln** in der Form `house – Haus`.
 - **Richtig oder falsch** mit Kästchen, mit `R / F` hinter der Aussage oder als Tabelle zum Ankreuzen (Aussage, richtig, falsch). Gesetzte Kreuze gelten als Lösung.
 - **Zahlen** darfst du mit Tausenderzeichen schreiben: 1.000, 1 000 oder 1.000,5. Die Werkstatt zeigt, wie sie eine Zahl wie 1.125 versteht, und du kannst das ändern.

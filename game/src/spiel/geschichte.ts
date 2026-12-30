@@ -726,7 +726,7 @@ function zeigeBrief(quest: boolean) {
 export function kapselbuch(g: Geschichte): HTMLElement {
   const x = t(), kasten = el('div', 'buch');
   if (!g.aktiv) return kasten;
-  if (!stand.gesprochen.includes('brandl')) { kasten.append(el('p', 'hilfe', x.buchFehlt)); return kasten; }
+  if (!stand.gesprochen.includes('brandl')) return kasten; // dafür gibt es in ui/seiten.ts eine eigene Ansicht
   interface Blatt { id: string; kopf: string; name: string; teile: Zweisprachig[]; da: number; siegel?: Seite; info: string }
   const ort = (a: Seite) => `${bereichName(a.id)}, ${figur(a.figur).name}`;
   // Gefundenes zuerst, dann das Nächste: So verrät das Buch die Reihenfolge am Schloss nicht

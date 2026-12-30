@@ -94,7 +94,7 @@ button, select, input, a, summary, [tabindex] { outline-offset: 3px; }
 #start-lehr { grid-area: 2 / 2 / span 2; align-self: end; justify-self: end; width: min(23rem, 100%); padding: 1.25rem 1.35rem 1.35rem; border-radius: var(--r3); background: #fff; color: var(--tinte); box-shadow: var(--schatten); }
 #start-lehr:empty { display: none; }
 #start-lehr h2 { margin: 0 0 .25rem; font-size: 1.25rem; line-height: 1.2; }
-#start-lehr p { margin: 0 0 1rem; color: var(--leise); }
+#start-lehr p { margin: 0 0 1rem; color: var(--leise); } #start-lehr p.kurz { display: none; }
 #start-lehr :focus-visible { outline-color: var(--blau); }
 .lehr-knoepfe { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.1rem; }
 #start-lehr a:not(.knopf-link) { color: var(--blau); padding: .5rem 0; }
@@ -124,7 +124,7 @@ button, select, input, a, summary, [tabindex] { outline-offset: 3px; }
   #start-knoepfe { gap: .5rem; }
   #start button.haupt, #ladebalken { min-height: 3.9rem; height: auto; }
   #start-lehr:not(.nur-links) { width: 100%; padding: .85rem 1rem .9rem; background: rgba(255, 255, 255, .11); color: #fff; box-shadow: none; border-radius: 16px; }
-  #start-lehr h2 { font-size: 1.08rem; } #start-lehr:not(.probe) p { display: none; } #start-lehr p { margin-bottom: .6rem; font-size: .93rem; line-height: 1.38; color: var(--leiser); }
+  #start-lehr h2 { font-size: 1.08rem; } #start-lehr:not(.probe) p { display: none; } #start-lehr p.kurz { display: block !important; margin-bottom: 0 !important; } #start-lehr p { margin-bottom: .6rem; font-size: .93rem; line-height: 1.38; color: var(--leiser); }
   .lehr-knoepfe { margin-top: .5rem; }
   #start-neben button:not(:first-child) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   #start-neben button.still { min-width: 2.75rem; }
@@ -263,6 +263,7 @@ kbd { display: inline-grid; place-items: center; min-width: 1.75em; height: 1.75
 .fehler { color: var(--schlecht); }
 
 /* ---------- Aufgaben ---------- */
+.lesetext { margin: 0 0 .7rem; padding: .7rem .95rem; border-radius: var(--r2); background: var(--papier2); line-height: 1.5; white-space: pre-line; } .lesetext + .frage { font-weight: 700; }
 .frage { font-size: 1.18rem; line-height: 1.45; white-space: pre-line; }
 .medium { display: block; max-width: 100%; max-height: 38vh; margin: 0 auto 1rem; border-radius: var(--r2); }
 audio.medium { width: 100%; }
@@ -355,6 +356,9 @@ audio.medium { width: 100%; }
 .karte-liste { display: grid; align-content: start; gap: .4rem; min-width: 0; }
 .karte-liste button { min-width: 0; hyphens: auto; overflow-wrap: break-word; }
 .fenster button.ort-knopf { justify-content: flex-start; text-align: left; padding: .45em .85em; }
+.ort-knopf .symbol { flex: none; margin-left: auto; width: 1.05rem; height: 1.05rem; } .fenster button.ort-knopf:disabled { opacity: 1; background: none; color: var(--leise); box-shadow: inset 0 0 0 1px var(--linie); }
+.buch-leer { display: grid; justify-items: center; gap: .9rem; padding: 1.4rem 0 1rem; text-align: center; } .buch-leer p { margin: 0; max-width: 24rem; }
+.leere-seiten { display: flex; } .leere-seiten i { width: 2.6rem; height: 3.5rem; margin-inline: -.35rem; border-radius: 4px; background: var(--papier2); box-shadow: inset 0 0 0 2px #b9c4d1, 0 0 0 3px #fff; transform: rotate(calc((var(--n, 0)) * 1deg)); } .leere-seiten i:nth-child(odd) { transform: rotate(-5deg); } .leere-seiten i:nth-child(even) { transform: translateY(.3rem) rotate(4deg); }
 .ort-knopf::before { content: ""; width: 11px; height: 11px; background: var(--farbe); transform: rotate(45deg); flex: none; }
 
 /* ---------- Journal ---------- */
@@ -363,7 +367,8 @@ audio.medium { width: 100%; }
 .lexikon p { margin: .5em 0 0; }
 .lexikon.zu { display: flex; align-items: center; gap: .6rem; background: none; box-shadow: inset 0 0 0 1px var(--linie); color: var(--leise); }
 .zahlen { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: .6rem; margin-bottom: 1rem; }
-.zahlen div { display: grid; padding: .8rem 1rem; background: var(--papier2); border-radius: var(--r2); }
+.grosse-schrift .zahlen :is(b, span) { min-width: 0; overflow-wrap: anywhere; } .grosse-schrift .zahlen { grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); }
+.zahlen div { display: grid; padding: .8rem .85rem; background: var(--papier2); border-radius: var(--r2); }
 .zahlen b { font-size: 1.4rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .zahlen span { font-size: .93rem; color: var(--leise); }
 .bestliste div { display: flex; justify-content: space-between; padding: .45rem 0; border-bottom: 1px solid var(--linie); }
@@ -491,7 +496,7 @@ body:has(.seitlich) :is(#start, #start-bild) { opacity: 0; visibility: hidden; }
   .regler { flex: 0 1 55%; } .zeile:not(.breit) > span { flex-basis: 0; }
   /* Alle Reiter bleiben sichtbar. Passen sie nicht in eine Zeile, werden es zwei gleichmäßige */
   .fenster .reiter[role="tablist"] { gap: 0; } .fenster .reiter[role="tablist"] button { flex: 1 0 auto; padding-inline: .42em; font-size: .87rem; }
-  .fenster .reiter[role="tablist"] button:first-child:nth-last-child(5), .fenster .reiter[role="tablist"] button:first-child:nth-last-child(5) ~ button { flex-basis: 30%; }
+  .grosse-schrift .fenster .reiter[role="tablist"] button:first-child:nth-last-child(5), .grosse-schrift .fenster .reiter[role="tablist"] button:first-child:nth-last-child(5) ~ button { flex-basis: 30%; }
   .grosse-schrift .fenster .reiter[role="tablist"] button:first-child:nth-last-child(4), .grosse-schrift .fenster .reiter[role="tablist"] button:first-child:nth-last-child(4) ~ button { flex-basis: 42%; }
   .paar { grid-template-columns: 1fr; gap: .3rem; }
   .siegelstein { width: 2.1rem; height: 2.1rem; margin: .5rem; }
@@ -829,7 +834,7 @@ body:is(.im-gespraech, .an-der-kapsel) #meldungen { visibility: hidden; }
 @media (max-width: 760px) {
   .fenster-titel { font-size: min(1.35rem, 7.2vw); }
   .fenster-unter { font-size: min(.95rem, 4.6vw); }
-  .reiter { flex-wrap: wrap; overflow: visible; margin-inline: 0; padding-inline: 0; gap: .3rem; }
+  .reiter { flex-wrap: wrap; overflow: visible; margin-inline: 0; gap: .3rem; }
   .fenster .reiter button { flex: 1 1 auto; min-height: 44px; padding-inline: .4rem; font-size: min(.9rem, 4.6vw); }
   .orte-wahl button { font-size: .95rem; padding-inline: .6rem; }
   .orte-wahl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -882,7 +887,7 @@ body:is(.im-gespraech, .an-der-kapsel) #meldungen { visibility: hidden; }
 }
 @media (max-width: 760px) { .figur-drehen { left: auto; right: .8rem; top: calc(.8rem + env(safe-area-inset-top)); bottom: auto; transform: none; flex-direction: column; } }
 @media (max-width: 760px) { .seitlich:has(.figur-drehen) .fenster-fuss { gap: .4rem; } .seitlich:has(.figur-drehen):not(.figur-erst) .fenster-fuss button { flex: 1 1 auto; padding-inline: .5em; font-size: min(1rem, 4.2vw); } }
-@media (max-width: 385px) { .fenster .reiter[role="tablist"] button:first-child:nth-last-child(4), .fenster .reiter[role="tablist"] button:first-child:nth-last-child(4) ~ button { flex-basis: 42%; } }
+@media (max-width: 385px) { .fenster .reiter[role="tablist"] button:first-child:nth-last-child(5), .fenster .reiter[role="tablist"] button:first-child:nth-last-child(5) ~ button { flex-basis: 30%; } .fenster .reiter[role="tablist"] button:first-child:nth-last-child(4), .fenster .reiter[role="tablist"] button:first-child:nth-last-child(4) ~ button { flex-basis: 42%; } }
 .karte-reihe + .hilfe { margin-top: .9rem; }
 /* Große Schrift am Handy: Knöpfe bleiben im Bild, lieber zwei Zeilen als abgeschnitten */
 #start-knoepfe { grid-template-columns: minmax(0, 1fr); min-width: 0; }

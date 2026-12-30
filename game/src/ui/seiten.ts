@@ -50,6 +50,8 @@ export interface Spielsicht {
   /** ersetzt den Spielstand durch einen mitgebrachten und lädt neu */
   uebernimm: (m: Mitgebracht) => void;
   foto: () => void;
+  /** Wegweiser für ein paar Sekunden einschalten */
+  zeigeWeg: () => void;
   /** aus „Nur umschauen“ zurück ins Spiel */
   mitAufgaben: () => void;
 }
@@ -126,7 +128,8 @@ export function zeigeKarte(sp: Spielsicht) {
     // Name im Raum: weicht dem eigenen Standort und dem Ziel aus und fällt weg, wenn er breiter ist als der Raum. In der Liste daneben stehen alle.
     const ziel = sp.geschichte.ziel(ort).ort, zeichen: number[][] = [[ort.x, ort.y, ort.z], ...(ziel ? [ziel] : [])].filter((p) => stockwerk(p[1]) === (sicht === 'og2' ? 2 : sicht === 'og1' ? 1 : 0)).map((p) => [kx(p[0], p[2]), ky(p[0], p[2])]);
     /** Name in einen engen Raum setzen: zwei Zeilen, etwas kleiner oder senkrecht. false: Es passt nicht. */
-    const passeEin = (text: SVGTextElement, breite: number, hoehe: number): boolean => {
+    const passeEin = (text: SVGTextElement, ganzeBreite: number, hoehe: number): boolean => {
+      const breite = ganzeBreite * 0.9; // etwas Luft zum Raumrand
       const ganz = text.textContent ?? '', gr = Number(text.getAttribute('font-size')), x = Number(text.getAttribute('x')), y = Number(text.getAttribute('y')), miss = (s_: string) => { text.textContent = s_; return text.getComputedTextLength(); }, lang = miss(ganz);
       if (lang <= breite * 1.02) return true;
       const w = ganz.split(' '), zeile = Math.max(...w.map(miss)); text.textContent = ganz;
@@ -159,13 +162,13 @@ export function zeigeKarte(sp: Spielsicht) {
       g.append(s('rect', { ...rechteck(ax, az, bx, bz), rx: e * 1.2, fill: b.farbe, 'fill-opacity': b.id === 'dach' ? 0.75 : 0.26, stroke: b.farbe, 'stroke-width': e * 0.5 }));
       const mx = b.id === 'gang' ? (10.4 + bx) / 2 : (ax + bx) / 2, mz = b.id === 'galerie' || b.id === 'stock2' ? 34 : b.id === 'gang' ? (az + bz) / 2 : b.id === 'trakt' ? 66 : (az + bz) / 2;
       const name = s('text', { x: kx(mx, mz), y: ky(mx, mz), class: 'plan-text', 'font-size': schrift, 'text-anchor': 'middle' }, l(b.kurz));
-      g.append(name);
+      if (b.id !== 'stock2') g.append(name); // der Stock steht schon im Reiter
       g.addEventListener('click', () => reise(b));
       svg.append(g);
       const f = rechteck(ax, az, bx, bz), rand = vx + vb / 2 + px / massstab / 2 - e;
       // Neben den Räumen oben und der Bibliothek ist Platz für den Namen
       const neben = (): [number, number, 'start' | 'end'] => (quer ? (b.id === 'bibliothek' ? [f.x - e, f.y + f.height / 2 + e, 'end'] : [f.x + f.width + e, f.y + f.height / 2 + e, 'start']) : b.stock ? (f.x + f.width + e + name.getComputedTextLength() < rand ? [f.x + f.width + e, f.y + f.height / 2 + e, 'start'] : [rand, f.y + f.height / 2 + e, 'end']) : f.x + f.width + e + name.getComputedTextLength() < rand + e ? [f.x + f.width + e * 0.7, f.y + f.height / 2 + e, 'start'] : [rand, f.y - e, 'end']);
-      beschrifte(name, b.id === 'gang' ? (quer ? f.width : bx - 10.4) : f.width, b.id === 'gang' && quer ? bx - 10.4 : b.id === 'trakt' && !quer ? f.height * 0.6 : f.height, b.stock === 1 || b.id === 'bibliothek' ? neben : undefined);
+      if (b.id !== 'stock2') beschrifte(name, b.id === 'gang' ? (quer ? f.width : bx - 10.4) : f.width, b.id === 'gang' && quer ? bx - 10.4 : b.id === 'trakt' && !quer ? f.height * 0.6 : f.height, b.stock === 1 || b.id === 'bibliothek' ? neben : undefined);
     }
     const stockPasst = (y: number) => stockwerk(y) === (sicht === 'og2' ? 2 : sicht === 'og1' ? 1 : 0);
     for (const st of sp.stationen) {
@@ -188,7 +191,7 @@ export function zeigeKarte(sp: Spielsicht) {
     liste.replaceChildren(el('p', 'hilfe', t().karteHilfe), ...BEREICHE.filter((b) => (sicht === 'umgebung' ? !inSichtEg(b) && b.stock === 0 : inSicht(b))).map((b) => {
       const k = knopf(l(b.name).replace('innenzimmer', 'innen\u00adzimmer'), 'ort-knopf', () => reise(b));
       k.style.setProperty('--farbe', b.farbe); k.disabled = !war(b);
-      if (!war(b)) k.title = t().nochNichtDort;
+      if (!war(b)) { k.title = t().nochNichtDort; k.append(symbol('schloss')); }
       return k;
     }));
   };
@@ -208,13 +211,16 @@ export function zeigeJournal(sp: Spielsicht, start: Buchseite = sp.geschichte.ak
   const seiten = (sp.geschichte.aktiv ? ['buch', 'lexikon', 'funde', 'pausen', 'stand'] : imRundgang() ? ['lexikon', 'funde'] : ['lexikon', 'funde', 'pausen', 'stand']) as Buchseite[];
   const zeige = (x: Buchseite, fokus = false) => {
     reiter.replaceChildren(...seiten.map((n) => {
-      const b = knopf(t()[n], n === x ? 'an' : '', () => zeige(n, true));
+      const b = knopf(n === 'buch' ? l({ de: 'Buch', en: 'Book' }) : n === 'stand' ? l({ de: 'Stand', en: 'Status' }) : t()[n], n === x ? 'an' : '', () => zeige(n, true));
       b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(n === x));
       return b;
     }));
     if (fokus) (reiter.querySelector('.an') as HTMLElement).focus();
     seite.replaceChildren();
-    if (x === 'buch') seite.append(kapselbuch(sp.geschichte));
+    if (x === 'buch') {
+      seite.append(kapselbuch(sp.geschichte));
+      if (!stand.gesprochen.includes('brandl')) seite.append(el('div', 'buch-leer', el('div', 'leere-seiten', ...Array.from({ length: 7 }, () => el('i'))), el('p', '', t().buchFehlt), stand.einst.hilfe === 'aus' ? null : knopf(l({ de: 'Weg zu Frau Brandl zeigen', en: 'Show me the way' }), 'betont', () => { w.schliessen(); sp.zeigeWeg(); }, 'karte')));
+    }
     if (x === 'lexikon') {
       seite.append(el('p', 'hilfe', t().tafelnStand(stand.tafeln.length, TAFELN.length)));
       for (const e of LEXIKON) {

@@ -7,7 +7,7 @@ import '@fontsource/atkinson-hyperlegible/700.css';
 import './stil.css';
 import './seite.css';
 import Papa from 'papaparse';
-import { findeCodes, leseCode } from './code';
+import { erzeugeCode, findeCodes, leseCode } from './code';
 import { ladeEinstellungen, ladeAufgaben, type Aufgabe } from './aufgaben/daten';
 import { istQuestPaket, questPaket } from './aufgaben/quest';
 import { spielbar } from './aufgaben/sheet';
@@ -28,6 +28,7 @@ const bereit = Promise.all([
   (async () => { for (const regal of ['gespielt', 'bibliothek'] as const) for (const q of await alle(regal)) quests.set(questPaket(q.id), { titel: q.titel || t().ohneTitel, aufgaben: spielbar(q.zeilen) }); })().catch(() => { /* ohne Speicher: Quests ohne Titel */ }),
 ]);
 
+const kuerze = (s: string) => (s.length <= 70 ? s : `${s.slice(0, 68).replace(/\s+\S*$/, '')} …`);
 const $ = (id: string) => document.getElementById(id)!;
 let export_: Record<string, string | number>[] = [];
 
@@ -36,9 +37,15 @@ function texte() {
   maleLeiste('ergebnisse'); $('titel').textContent = t().pruefseite;
   $('text').textContent = T('Füg die Abschlusscodes deiner Klasse ein, zum Beispiel aus Teams kopiert. Text rundherum stört nicht. Alles bleibt in diesem Browser.', 'Paste the completion codes of your class, for example copied from Teams. Other text around them does not matter. Everything stays in this browser.');
   $('code-eingabe').setAttribute('aria-label', T('Abschlusscodes', 'Completion codes'));
-  $('pruefen').textContent = T('Prüfen', 'Check'); $('speichern').textContent = T('Als Tabelle speichern', 'Save as a table');
-  $('fuss').textContent = T('Die Prüfsumme erkennt Tippfehler und einfaches Herumbasteln. Ein Fälschungsschutz ist sie nicht, für Noten eignet sich der Code daher nicht.', 'The checksum detects typing errors and simple tampering. It does not protect against forgery, so the code is not suitable for grades.');
-  $('tabelle').querySelector('thead tr')!.replaceChildren(...[T('Kürzel', 'Initials'), T('Quest oder Paket', 'Quest or pack'), T('Datum', 'Date'), T('Gelöst', 'Solved'), t().punkte, T('Prüfsumme', 'Checksum'), T('Aufgaben', 'Tasks')].map((x) => el('th', '', x)));
+  $('pruefen').textContent = T('Codes auswerten', 'Evaluate codes'); $('speichern').textContent = T('Als Tabelle speichern', 'Save as a table');
+  $('beispiel').textContent = T('Beispielklasse ansehen', 'See a sample class');
+  $('ablauf').replaceChildren(...[
+    [T('Die Klasse spielt', 'Your class plays'), T('Am Ende bekommt jede Person im Menü ihren Abschlusscode.', 'At the end everyone gets a completion code in the menu.')],
+    [T('Codes einsammeln', 'Collect the codes'), T('Zum Beispiel als Antwort in Teams oder per Mail.', 'For example as replies in Teams or by e-mail.')],
+    [T('Hier einfügen', 'Paste them here'), T('Du siehst, wer was gelöst hat und woran die Klasse hing.', 'You see who solved what and where the class got stuck.')],
+  ].map(([a, b], i) => el('li', '', el('b', '', String(i + 1)), el('span', '', el('strong', '', a), el('small', '', b)))));
+  $('fuss').textContent = T('Beschädigte Codes erkennt die Seite. Vor Fälschung schützt das nicht, für Noten eignet sich der Code daher nicht.', 'This page detects damaged codes. That does not protect against forgery, so the code is not suitable for grades.');
+  $('tabelle').querySelector('thead tr')!.replaceChildren(...[T('Kürzel', 'Initials'), T('Quest oder Paket', 'Quest or pack'), T('Datum', 'Date'), T('Gelöst', 'Solved'), t().punkte, T('Code', 'Code'), T('Aufgaben', 'Tasks')].map((x) => el('th', '', x)));
 }
 
 async function pruefe() {
@@ -70,7 +77,7 @@ async function pruefe() {
     const mitStufe = !quest && i.paket === 'abenteuer' && hatStufen(alleImPaket), geloest = new Set(i.loesungen.map((x) => x[0]));
     const imPaket = mitStufe ? fuerStufe(alleImPaket, i.stufe, (id) => geloest.has(id)) : alleImPaket;
     const stufenName = (s: Stufe) => (s === 'unter' ? t().unterstufe : t().oberstufe), stufe = mitStufe ? stufenName(i.stufe) : '';
-    const name = (id: string) => { const a = alleImPaket.find((x) => x.id === id); return a?.titel || (quest && a?.frage.split('\n')[0].slice(0, 70)) || id; };
+    const name = (id: string) => { const a = alleImPaket.find((x) => x.id === id); return a?.titel || (quest && kuerze(a?.frage.split('\n')[0] ?? '')) || id; };
     // Wer die Stufe gewechselt hat, behält gelöste Aufgaben der anderen. Bei Codes von früher gab es nichts zu wechseln.
     const fremdeStufe = (id: string) => { const s = mitStufe && i.stufe && alleImPaket.find((x) => x.id === id)?.stufe; return s && s !== i.stufe ? ` (${stufenName(s)})` : ''; };
     const angesehen = i.loesungen.filter((x) => x[2] === 0).length, unklar = i.loesungen.filter((x) => x[2] < 0).length, selbst = i.loesungen.length - angesehen - unklar, offen = Math.max(0, imPaket.length - i.loesungen.length);
@@ -80,14 +87,14 @@ async function pruefe() {
     body.append(el('tr', '',
       el('td', '', i.kuerzel || T('ohne', 'none')), el('td', '', stufe ? `${paket} (${stufe})` : paket), el('td', '', i.datum.split('-').reverse().join('.')),
       el('td', '', balken(i.loesungen.length, imPaket.length), imPaket.length ? `${i.loesungen.length}/${imPaket.length}` : String(i.loesungen.length)), el('td', '', String(punkte)),
-      el('td', echt ? 'ok' : 'nein', echt ? stimmt : nicht),
+      el('td', echt ? 'ok' : 'nein', echt ? stimmt : T('Code beschädigt', 'damaged code')),
       el('td', '', el('details', '', el('summary', '', [
         T(`${selbst} selbst gelöst`, `${selbst} solved without help`), ...(angesehen ? [T(`${angesehen} Lösung angesehen`, `${angesehen} looked at the solution`)] : []),
         ...(unklar ? [T(`${unklar} unklar`, `${unklar} unclear`)] : []), ...(imPaket.length ? [T(`${offen} offen`, `${offen} open`)] : [])].join(', ')),
       el('p', '', T(`${i.loesungen.filter((x) => x[2] === 1).length} im ersten Versuch`, `${i.loesungen.filter((x) => x[2] === 1).length} at the first try`)),
       el('ul', '', ...i.loesungen.map(([id, p, v]) => el('li', '', `${name(id)}${fremdeStufe(id)}: ${T(`${p} ${p === 1 ? 'Punkt' : 'Punkte'}`, `${p} ${p === 1 ? 'point' : 'points'}`)}, ${wie(v)}`)),
         ...i.offen.map(([id, n]) => el('li', '', T(`${name(id)}: noch offen, ${n} ${n === 1 ? 'Fehlversuch' : 'Fehlversuche'}`, `${name(id)}: still open, ${n} wrong ${n === 1 ? 'try' : 'tries'}`))))))));
-    export_.push({ [T('Kürzel', 'Initials')]: i.kuerzel, [T('Quest oder Paket', 'Quest or pack')]: paket, [t().stufe]: stufe, [T('Datum', 'Date')]: i.datum, [T('Gelöst', 'Solved')]: i.loesungen.length, [T('Aufgaben', 'Tasks')]: imPaket.length || '', [T('Selbst gelöst', 'Solved without help')]: selbst, [T('Lösung angesehen', 'Looked at the solution')]: angesehen, [T('Unklar (alter Code)', 'Unclear (old code)')]: unklar, [T('Offen mit Fehlversuchen', 'Open with wrong tries')]: i.offen.length, [t().punkte]: punkte, [T('Prüfsumme', 'Checksum')]: echt ? stimmt : nicht });
+    export_.push({ [T('Kürzel', 'Initials')]: i.kuerzel, [T('Quest oder Paket', 'Quest or pack')]: paket, [t().stufe]: stufe, [T('Datum', 'Date')]: i.datum, [T('Gelöst', 'Solved')]: i.loesungen.length, [T('Aufgaben', 'Tasks')]: imPaket.length || '', [T('Selbst gelöst', 'Solved without help')]: selbst, [T('Lösung angesehen', 'Looked at the solution')]: angesehen, [T('Unklar (alter Code)', 'Unclear (old code)')]: unklar, [T('Offen mit Fehlversuchen', 'Open with wrong tries')]: i.offen.length, [t().punkte]: punkte, [T('Code', 'Code')]: echt ? stimmt : nicht });
   }
   const z = (wert: string | number, name: string) => el('div', '', el('b', '', String(wert)), el('span', '', name));
   // Woran die Klasse hing: nicht im ersten Versuch gelöst, angesehen oder offen geblieben
@@ -95,11 +102,11 @@ async function pruefe() {
   kasten.replaceChildren(el('h2', '', T('Daran hing die Klasse', 'Where the class got stuck')), el('p', 'hinweis-klein', T('Nicht im ersten Versuch gelöst, Lösung angesehen oder offen geblieben', 'Not solved at the first try, solution looked at or left open')),
     el('ol', 'schwer-liste', ...schwer.map(([name_, n]) => el('li', '', el('span', '', name_), balken(n, gueltig), el('b', '', T(`${n} von ${gueltig}`, `${n} of ${gueltig}`))))));
   $('uebersicht').replaceChildren(...(codes.length ? [
-    z(codes.length, codes.length === 1 ? T('Code gefunden', 'code found') : T('Codes gefunden', 'codes found')), z(gueltig, T('mit gültiger Prüfsumme', 'with a valid checksum')),
+    z(codes.length, codes.length === 1 ? T('Code gefunden', 'code found') : T('Codes gefunden', 'codes found')), z(gueltig, T('davon unbeschädigt', 'of them undamaged')),
     ...(anteil.length ? [z(`${Math.round((100 * anteil.reduce((s, x) => s + x, 0)) / anteil.length)} %`, T('im Schnitt gelöst', 'solved on average'))] : []),
     ...(fremd ? [el('p', 'hinweis-klein', T('Titel und Aufgaben eigener Quests erscheinen nur in dem Browser, in dem die Quest gespeichert ist. Öffne sie zuerst in der Quest-Werkstatt, über den Link oder die Datei.', 'Titles and tasks of your own quests only appear in the browser where the quest is stored. Open it in the quest workshop first, using the link or the file.'))] : []),
   ] : !($('code-eingabe') as HTMLTextAreaElement).value.trim() ? [] : [el('p', '', T('In diesem Text steckt kein Abschlusscode. Er beginnt mit SCHMELZ-.', 'There is no completion code in this text. It starts with SCHMELZ-.'))]));
-  $('tabelle-wrap').hidden = !codes.length;
+  $('tabelle-wrap').hidden = !codes.length; $('ablauf').hidden = $('beispiel').hidden = codes.length > 0; $('code-eingabe').classList.toggle('voll', codes.length > 0); $('fuss').hidden = !codes.length;
   $('speichern').hidden = !export_.length;
 }
 
@@ -110,8 +117,21 @@ $('pruefen').onclick = async () => {
 };
 // Eingefügt ist geprüft: Der Knopf bleibt für alle, die ihn suchen
 let uhr = 0;
+/** Erfundene Klasse, damit man die Auswertung sieht, bevor es Codes gibt */
+$('beispiel').onclick = async () => {
+  const [{ BEISPIEL }, { liesText }] = await Promise.all([import('./aufgaben/beispiel'), import('./aufgaben/lesen')]);
+  await bereit; const g = liesText(BEISPIEL()), da = spielbar(g.zeilen), paket = questPaket('beispiel'), datum = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Vienna' }).format(new Date());
+  quests.set(paket, { titel: g.titel, aufgaben: da });
+  // je Aufgabe: 1 = im ersten Versuch, 2 und 3 = später, 0 = Lösung angesehen, - = noch offen
+  const codes = [['Ada', '11121111'], ['Emil', '1123111-'], ['Lena', '12101211'], ['Yusuf', '112-1---'], ['Zoe', '11131112']].map(([kuerzel, wie]) => { const v = da.map((x, i) => [x.id, wie[i] ?? '1']);
+    return erzeugeCode({ paket, kuerzel, datum, stufe: '', loesungen: v.filter(([, x]) => x !== '-').map(([id, x]): [string, number, number] => [id, x === '1' ? 10 : x === '0' ? 2 : 6, +x]), offen: v.filter(([, x]) => x === '-').slice(0, 1).map(([id]): [string, number] => [id, 2]) }); });
+  ($('code-eingabe') as HTMLTextAreaElement).value = codes.join('\n\n'); await pruefe();
+  $('uebersicht').prepend(el('p', 'beispiel-hinweis', T('Das ist eine erfundene Klasse.', 'This is an invented class.'), leeren())); $('uebersicht').scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+};
+const leeren = () => { const b = el('button', 'klein', T('Beispiel entfernen', 'Remove the sample')); b.type = 'button'; b.onclick = () => { const f = $('code-eingabe') as HTMLTextAreaElement; f.value = ''; void pruefe(); f.focus(); }; return b; };
 $('code-eingabe').oninput = () => { clearTimeout(uhr); uhr = window.setTimeout(() => void pruefe(), 300); };
 // Strichpunkt und BOM, damit Excel auf Deutsch die Spalten und Umlaute erkennt
 $('speichern').onclick = () => speichereDatei('schmelz-codes.csv', '\uFEFF' + Papa.unparse(export_, { delimiter: ';', escapeFormulae: true }), 'text/csv');
 texte();
-beiSprachwechsel(() => { texte(); if (!$('tabelle-wrap').hidden) void pruefe(); });
+beiSprachwechsel(() => { texte(); if (!$('tabelle-wrap').hidden) void pruefe(); else $('fuss').hidden = true; });
+$('fuss').hidden = true;

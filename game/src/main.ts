@@ -287,7 +287,7 @@ const sicht: Spielsicht = {
   get pakete() { return pakete; }, get aufgaben() { return aufgaben; }, get fortschritt() { return fortschritt; },
   get geschichte() { return geschichte; }, get stationen() { return stationen; },
   get alleAufgaben() { return alleAufgaben; }, get stufen() { return !imRundgang() && !quest && paket === 'abenteuer' && hatStufen(alleAufgaben); },
-  neueStufe: () => wechsleStufe(),
+  neueStufe: () => wechsleStufe(), zeigeWeg: () => zeigeWeg(),
   touch: () => eingabe.touch,
   ort: () => { const p = spieler.position; return { x: p.x, y: p.y, z: p.z, blick: spieler.figur.gruppe.rotation.y }; },
   reise,
@@ -597,7 +597,8 @@ function zielAnzeige(dt: number, pos: THREE.Vector3) {
   stil(w, 'transform', `translate(${halb(px)}px, ${halb(py)}px)`);
   klasse(w, 'tief', py > schirm.h * 0.45);
   stil(w, '--dreh', `${rand ? Math.round((Math.atan2(x, y) * 180) / Math.PI) : 180}deg`);
-  const wegText = (art && d < 14 ? `${art === 'lift' ? l({ de: 'Lift', en: 'Lift' }) : l({ de: 'Treppe', en: 'Stairs' })} · ` : '') + `${Math.round(weg)} m`;
+  // Vor dem Lift ist „Lift · 76 m“ verwirrend: Die Zahl meint den ganzen Weg
+  const stelle = art && d < 14 ? (art === 'lift' ? l({ de: 'Lift', en: 'Lift' }) : l({ de: 'Treppe', en: 'Stairs' })) : '', wegText = stelle && d < 4 ? stelle : `${stelle ? `${stelle} · ` : ''}${Math.round(weg)} m`;
   if (w.lastElementChild!.textContent !== wegText) w.lastElementChild!.textContent = wegText;
   w.classList.toggle('nah', amZiel && d < 3);
   w.classList.toggle('rand', rand);
@@ -986,7 +987,7 @@ function freieKamera(dt: number, zeit: number) {
   } else if (!gestartet) {
     const w = stand.einst.ruhig ? 0 : Math.sin(zeit * 0.06) * 0.35;
     kZiel.set(4 + Math.sin(w) * 9, 2.6 + Math.cos(w) * 0.6, -19.5);
-    kBlick.set(innerWidth > 900 ? -5 : 0, innerWidth > 900 ? 3.6 : innerWidth < innerHeight ? -4.2 : 1.5, 2);
+    kBlick.set(innerWidth > 900 ? -5 : 0, innerWidth > 900 ? 3.6 : innerWidth < innerHeight ? -6.5 : 1.5, 2);
     schnell = 1.2;
   } else return;
   const sprung = ersterBlick || kamera.position.distanceTo(kZiel) > 30; ersterBlick = false;

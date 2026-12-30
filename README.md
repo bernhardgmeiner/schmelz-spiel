@@ -22,7 +22,7 @@
 - Sportplätze neben der Schule nach echten Aufnahmen gestaltet
 - 38 Aufgaben aus vielen Fächern, dazu eigenes Material der Lehrkräfte als Quest: Word, PDF, Excel oder Text einlesen, gestalten, als Link, QR-Code oder Datei weitergeben (ohne Konto, ohne Server)
 - Die Spielfigur kann springen (auch weit), sich ducken und schleichen, rutschen, rollen, auf Tische, Kästen und Mauern steigen, an Boulderwand und Sprossenwand klettern, turnen, tanzen und gestikulieren; dazu ein Ball zum Prellen, Werfen, Zuspielen und Schießen. Übersicht im Spiel mit Taste G oder dem Männchen-Knopf
-- 3 Minispiele: Freiwürfe, Uni-Runde, Klavier-Echo
+- 4 Minispiele: Freiwürfe, Uni-Runde, Klavier-Echo, Turnen im Takt
 - 12 Fundstücke, 12 Wissenstafeln mit Lexikon
 - Karte mit Schnellreise, Kapselbuch, Wegweiser auf Wunsch (Taste H), Figureneditor, Fotomodus, Tages- und Jahreszeiten
 - Deutsch und Englisch, Tastatur, Maus, Controller und Touch (fester Joystick unten rechts oder links), eigene Anordnung für das Handy im Hoch- und Querformat

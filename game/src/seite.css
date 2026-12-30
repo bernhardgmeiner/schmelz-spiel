@@ -50,13 +50,18 @@ summary { cursor: pointer; font: 600 1rem var(--titel); padding: .4rem 0; }
 .balken { display: inline-block; width: 5.5rem; height: 8px; margin-right: .7rem; border-radius: 4px; background: var(--papier3); vertical-align: middle; overflow: hidden; } .balken i { display: block; height: 100%; border-radius: 4px; background: var(--blau); transform: scaleX(var(--w)); transform-origin: left; }
 .schwer-liste { list-style: none; margin: .9rem 0 0; padding: 0; display: grid; gap: .7rem; }
 .schwer-liste li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(6rem, 14rem) 5.5rem; align-items: center; gap: .3rem 1rem; } .schwer-liste span:first-child { overflow-wrap: anywhere; } .schwer-liste .balken { width: 100%; } .schwer-liste .balken i { background: var(--orange); } .schwer-liste b { text-align: right; font-variant-numeric: tabular-nums; }
+.ablauf { list-style: none; margin: 1.6rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem 2rem; } .ablauf[hidden] { display: none; }
+.ablauf li { display: flex; gap: .9rem; } .ablauf b { flex: none; display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: var(--papier3); font: 700 1rem var(--titel); } .ablauf strong, .ablauf small { display: block; } .ablauf strong { font: 700 1.06rem/2rem var(--titel); } .ablauf small { font-size: .96rem; line-height: 1.45; color: var(--leise); }
+.uebersicht .beispiel-hinweis { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; margin: 0; font-weight: 700; }
 #code-eingabe { min-height: 9rem; font-family: ui-monospace, Consolas, monospace; font-size: 1rem; }
+#code-eingabe.voll { height: 4.6rem; min-height: 0; color: var(--leise); }
 #code-eingabe + .reihe { margin-bottom: 0; }
 
 @media (max-width: 760px) {
   .seite main { padding: 1.1rem 1rem 4rem; }
   .leiste { flex-wrap: wrap; padding: .5rem 1rem; } .leiste-marke span { display: none; } .leiste nav { order: 3; flex: 1 1 100%; } .leiste nav a { flex: 1; justify-content: center; }
   .leiste-rechts a, .leiste button.still { padding-inline: .6rem; }
+  .ablauf { grid-template-columns: minmax(0, 1fr); }
   .kasten { padding: 1.1rem 1.1rem 1.2rem; border-radius: 16px; }
   .seite #meldungen { left: 1rem; right: 1rem; bottom: 5.6rem; }
   .uebersicht div { flex: 1 1 8rem; min-width: 0; }

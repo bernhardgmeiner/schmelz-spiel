@@ -105,7 +105,7 @@ function startKarte(g: GeladeneQuest | null, probe: string | null) {
       el('div', 'lehr-knoepfe', weg(x.zurWerkstatt, `werkstatt.html?quest=${g.quest.id}&schritt=3`, 'knopf-link')));
   } else if (g) { box.className = 'nur-links'; box.replaceChildren(weg(x.questVerlassen, location.pathname)); }
   else if (fehler) box.replaceChildren();
-  else box.replaceChildren(el('h2', '', x.lehrkraefte), el('p', '', l({ de: 'Aus deinem Arbeitsblatt wird eine Quest im Schulhaus. Deine Klasse spielt über einen Link, ohne Konto.', en: 'Turn your worksheet into a quest at school. Your class plays through a link, no account needed.' })),
+  else box.replaceChildren(el('h2', '', x.lehrkraefte), el('p', '', l({ de: 'Aus deinem Arbeitsblatt wird eine Quest im Schulhaus. Deine Klasse spielt über einen Link, ohne Konto.', en: 'Turn your worksheet into a quest at school. Your class plays through a link, no account needed.' })), el('p', 'kurz', l({ de: 'Dein Arbeitsblatt wird zum Spiel.', en: 'Your worksheet becomes a game.' })),
     el('div', 'lehr-knoepfe', weg(l({ de: 'Quest bauen', en: 'Build a quest' }), 'werkstatt.html', 'knopf-link'), weg(l({ de: 'Ergebnisse ansehen', en: 'View results' }), 'pruefung.html')));
 }
 

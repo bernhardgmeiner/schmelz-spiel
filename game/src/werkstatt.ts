@@ -174,16 +174,17 @@ async function zeigeStart(fokus: string | number = '') {
   abwurf.nimm = (f) => void beginneMitDatei(f);
   // Einfügen genügt: Der Text öffnet gleich die neue Quest. Wer tippt, drückt den Knopf.
   const feld = el('textarea', 'material'); feld.placeholder = PLATZHALTER(); feld.setAttribute('aria-label', T('Dein Material', 'Your material')); feld.spellcheck = false;
-  const los = knopf(T('Aufgaben erkennen', 'Find the tasks'), 'haupt gross', () => { const s = feld.value; merkeStart(''); beginne(s); });
+  const los = knopf(T('Aufgaben erkennen', 'Find the tasks'), 'haupt gross', () => { const s = feld.value; if (!s.trim()) { feld.focus(); meldung(T('Hier fehlt noch dein Text', 'Your text is still missing'), T('Füg ihn ins Feld ein oder wähl eine Datei.', 'Paste it into the field or choose a file.')); return; } merkeStart(''); beginne(s); });
   // Getipptes bleibt bei Neuladen, Sprachwechsel und Zurück stehen
-  feld.value = gemerkterText(START); los.hidden = !feld.value.trim();
-  feld.oninput = () => { merkeStart(feld.value); los.hidden = !feld.value.trim(); };
+  feld.value = gemerkterText(START);
+  feld.oninput = () => merkeStart(feld.value);
   feld.onpaste = (e) => { const text = eingefuegt(e), teil = linkTeil(text); if (teil && !feld.value.trim()) { e.preventDefault(); void hole_(() => entpacke(teil)); return; } if (!text.trim() || feld.value.trim()) return; e.preventDefault(); beginne(text); };
   const bild = el('img', 'held-bild'); bild.src = './start/aufgabe.webp'; bild.alt = T('So sieht es im Spiel aus: Eine Aufgabe steht im Schulhaus und wird direkt dort gelöst.', 'This is how it looks in the game: a task stands in the school and is solved right there.'); bild.width = 1200; bild.height = 750;
   seite.replaceChildren(
     el('section', 'held', el('div', '', h1, el('p', 'einleitung', T('Deine Aufgaben stehen an Stationen im 3D-Schulhaus. Deine Klasse spielt über einen Link, ohne Konto und ohne Installation.', 'Your tasks stand at stations in the 3D school. Your class plays through a link, without an account or installation.'))), bild),
     el('section', 'kasten start-eingabe', el('div', 'einfuegen leer zweispaltig', el('div', '', feld), ablage((f) => void beginneMitDatei(f))),
-      el('div', 'reihe', los, knopf(T('Leer beginnen', 'Start empty'), 'klein', () => beginne('', 'einzeln')), knopf(T('Mit KI umwandeln', 'Convert with AI'), 'klein', () => beginne('', 'ki')), knopf(T('Beispiel ansehen', 'Look at an example'), 'klein', beispiel), knopf(T('Quest öffnen', 'Open a quest'), 'klein', () => fensterOeffnen(datei)), datei)),
+      el('div', 'reihe start-los', los, el('p', 'hinweis-klein', T('Ein Stern * kennzeichnet die richtige Antwort. Einen Lösungsschlüssel liest die Werkstatt auch.', 'An asterisk * marks the correct answer. The workshop also reads an answer key.')))),
+    el('div', 'andere-wege', el('span', '', T('Andere Wege:', 'Other ways:')), knopf(T('Beispiel ansehen', 'Look at an example'), 'klein', beispiel), knopf(T('Mit KI umwandeln', 'Convert with AI'), 'klein', () => beginne('', 'ki')), knopf(T('Leer beginnen', 'Start empty'), 'klein', () => beginne('', 'einzeln')), knopf(T('Fertige Quest öffnen', 'Open a finished quest'), 'klein', () => fensterOeffnen(datei)), datei),
     liste,
     el('p', 'hinweis-klein', T('Deine Quests liegen nur in diesem Browser. Lade wichtige Quests als Datei herunter, dann hast du sie auch auf anderen Geräten.', 'Your quests are only stored in this browser. Download important quests as a file, then you also have them on other devices.')));
   let quests: Quest[] = [], warnung: HTMLElement | null = null;
@@ -198,10 +199,10 @@ async function zeigeStart(fokus: string | number = '') {
   liste.replaceChildren(...(warnung ? [warnung] : []), el('h2', '', T('Deine Quests', 'Your quests')), el('div', 'karten-gitter', ...quests.map((q) => {
     const titel = knopf(q.titel || t().ohneTitel, 'quest-titel', () => oeffne(q));
     const spiel = el('a', 'knopf-klein', T('Ausprobieren', 'Try it')); spiel.href = `./index.html?probe=${q.id}`; spiel.target = '_blank';
-    const n = q.zeilen.length;
+    const n = q.zeilen.length; let kopiert = false; // ein Doppelklick macht nur eine Kopie
     const karte = el('div', 'quest-karte', el('div', '', titel, el('small', '', `${n === 1 ? T('1 Aufgabe', '1 task') : T(`${n} Aufgaben`, `${n} tasks`)} · ${new Intl.DateTimeFormat(sprache() === 'de' ? 'de-AT' : 'en-GB', { dateStyle: 'medium' }).format(q.geaendert)}${gemerkterText(q.id).trim() ? ` · ${T('Text noch nicht übernommen', 'text not added yet')}` : ''}${nurHier.has(q.id) ? ` · ${T('nicht gespeichert, nur solange diese Seite offen ist', 'not saved, only while this page is open')}` : ''}`)),
       el('div', 'reihe', knopf(T('Bearbeiten', 'Edit'), 'klein', () => oeffne(q)), n ? knopf(T('Weitergeben', 'Share'), 'klein betont', () => oeffne(q, 3)) : null, n && !nurHier.has(q.id) ? spiel : null,
-        knopf(T('Kopie', 'Copy'), 'klein', async () => { const k: Quest = { ...structuredClone(q), geteilt: '', id: neueKennung(), titel: kopieName(q.titel), geaendert: Date.now() }; await lege('bibliothek', k).catch(() => nurHier.set(k.id, k)); void zeigeStart(k.id); }),
+        knopf(T('Kopie', 'Copy'), 'klein', async () => { if (kopiert) return; kopiert = true; const k: Quest = { ...structuredClone(q), geteilt: '', id: neueKennung(), titel: kopieName(q.titel), geaendert: Date.now() }; await lege('bibliothek', k).catch(() => nurHier.set(k.id, k)); void zeigeStart(k.id); }),
         knopf(T('Löschen', 'Delete'), 'klein warn', () => frage(T('Quest löschen?', 'Delete quest?'), T(`„${q.titel || t().ohneTitel}“ verschwindet aus diesem Browser und lässt sich nicht zurückholen. Links und Dateien, die du schon verteilt hast, funktionieren weiter.`, `“${q.titel || t().ohneTitel}” disappears from this browser and cannot be restored. Links and files you have already shared keep working.`), T('Löschen', 'Delete'), async () => { nurHier.delete(q.id); await entferne('bibliothek', q.id).catch(() => {}); vergissText(q.id); void zeigeStart(quests.indexOf(q)); }))));
     karte.dataset.quest = q.id; return karte;
   })));

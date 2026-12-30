@@ -77,8 +77,12 @@ export function uebungen<T extends Zeilen1>(alt: T[], istSchluessel: RegExp): T[
     }
     // „She go / goes to school.“: ein Wort gegen ein anderes
     const wahl = art === 'wahl' && n && s.length < KURZ && !LUECKE.test(s) ? /^(.*?)(?<![\p{L}\p{N}'’-])([\p{L}'’-]+(?:\s?\/\s?[\p{L}'’-]+){1,3})(?![\p{L}'’-])(.*)$/u.exec(n[2]) : null;
+    if (wahl && /\($/.test(wahl[1]) && /^\)/.test(wahl[3])) { wahl[1] = wahl[1].slice(0, -1); wahl[3] = wahl[3].slice(1); }
     if (wahl && !wahl[1].includes('/') && !wahl[3].includes('/') && (wahl[1].trim() || wahl[3].trim())) {
-      const o = wahl[2].split(/\s?\/\s?/); if (new Set(o).size === o.length) { if (zeile) zeile.abschnitt = true; aus.push(neu(x, `${n![1]}. ${wahl[1]}___${wahl[3]}`), ...o.map((w, j) => neu(x, `${'abcd'[j]}) ${w}`))); continue; }
+      const o = wahl[2].split(/\s?\/\s?/); if (new Set(o).size === o.length) { if (zeile) zeile.abschnitt = true; 
+        // Dieselbe Nummer gab es weiter oben schon, und der Schlüssel meint die Aufgabe dort: Die Nummer fällt weg, sonst passt er zu keiner
+        const doppelt = zuletzt && z.slice(0, i).some((y) => NUMMER.exec(blank(y.s))?.[1] === n![1]) && !o.includes(zuletzt.werte[+n![1] - 1] ?? '');
+        aus.push(...(doppelt ? [neu(x, '')] : []), neu(x, `${doppelt ? '' : `${n![1]}. `}${wahl[1]}___${wahl[3]}`), ...o.map((w, j) => neu(x, `${'abcd'[j]}) ${w}`))); continue; }
     }
     // „always / breakfast / has / she“: Der Schlüssel sagt, wie der Satz geht
     const w = art === 'satz' && n && s.length < KURZ ? n[2].replace(/[.?!]$/, '').split(/\s*[/|]\s*/).filter(Boolean) : [];

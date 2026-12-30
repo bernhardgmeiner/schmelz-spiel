@@ -201,6 +201,12 @@ function zusammen(teile: Marke[]): Urteil {
   return { ok, genauer: ok || teile.length < 2 ? '' : t().teilsRichtig(gut, teile.length) };
 }
 
+/** „Read the notice: … Which statement is true?“: Der Lesetext steht für sich, die Frage darunter */
+function fragetext(s: string): HTMLElement[] {
+  const m = /^([\s\S]{90,}?[.!:](?:["“”»'’]\s|\s))\s*([^.!?:\n]{8,}\?)$/.exec(s.trim());
+  return m ? [el('p', 'lesetext', m[1].trim()), el('p', 'frage', m[2])] : [el('p', 'frage', s)];
+}
+
 function lueckentext(a: Aufgabe): Pruefer {
   // Lücken im Fragetext: ___ (drei oder mehr Unterstriche)
   const box = el('div', 'lueckentext');
@@ -460,7 +466,7 @@ export function zeigeAufgabe(aufgabe: Aufgabe, dialoge: Map<string, DialogSchrit
     const baue = (modus: 'neu' | 'geloest' | 'uebung') => {
       stopp();
       const links = el('div', 'aufgabe-text'), rechts = el('div', 'aufgabe-antwort');
-      if (a.typ !== 'lueckentext') links.append(el('p', 'frage', a.frage));
+      if (a.typ !== 'lueckentext') links.append(...fragetext(a.frage));
       const m = a.typ === 'bild_klick' ? null : medium(a.medien);
       if (m) links.append(m);
       const p: Pruefer = {
@@ -550,7 +556,7 @@ export function mitLoesung(a: Aufgabe): HTMLElement {
     if (a.frage) box.append(el('p', 'frage', a.frage));
     box.append(...a.antworten.map((x) => { const ok = x[0] === '*', nein = x[0] === '-'; const z = el('p', ok || nein ? 'option' : 'satz', ok || nein ? el('span', '', x.slice(1).trim()) : x); if (ok) markiere(z, 'richtig'); return z; }));
   } else {
-    if (a.typ !== 'lueckentext') box.append(el('p', 'frage', a.frage));
+    if (a.typ !== 'lueckentext') box.append(...fragetext(a.frage));
     const m = a.typ === 'bild_klick' ? null : medium(a.medien); if (m) box.append(m);
     const pr = { multiple_choice: multipleChoice, wahr_falsch: wahrFalsch, lueckentext, zuordnen, reihenfolge, zahl, bild_klick: bildKlick }[a.typ](a);
     pr.loese(); pr.el.classList.add('geloest'); pr.el.querySelectorAll('input, select, button').forEach((x) => { (x as HTMLInputElement).disabled = true; });

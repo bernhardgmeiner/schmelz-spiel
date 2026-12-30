@@ -289,3 +289,11 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Vor einer Tabelle fällt nur eine reine Anweisung weg. Eine Lücke, Frage oder Aussage darüber ist eine eigene Aufgabe.
 - Nie `trim()` auf Text mit Tabulatoren: Der erste Tabulator ist eine leere Zelle, sonst verrutscht der Kopf um eine Spalte.
 - Regeln für Reiterleisten mit fünf Reitern treffen auch den Figureneditor. Dort nach jeder Änderung bei 390, 360 und 320 px nachsehen.
+
+## Zurück-Taste, Sprachübungen, zweiter Feinschliff (nach 3.38.0)
+- Jedes offene Fenster legt einen Eintrag in den Verlauf (`wache` in `ui/dom.ts`), „Zurück“ schließt es. Wer die Adresse mit `replaceState` ändert, muss `history.state` mitgeben, sonst geht die Zählung verloren. Prüfen: Fenster mit X schließen, schneller Wechsel, Neuladen mit offenem Fenster, Formular mit ungesicherten Änderungen.
+- `aufgaben/uebungen.ts` läuft vor `gewohnheiten.ts` und kennt Übungen von Sprachblättern: zwei Listen mit „1B, 2A“, Schlüssel unter jeder Übung, „go / goes“, Wörter ordnen, Antworten ohne Zeichen davor. Erkennt es mehr Aufgaben, können sich Nummern wiederholen, und ein Schlüssel passt plötzlich zu keiner mehr. Deshalb nach jeder neuen Regel alle Beispieldateien vorher und nachher vergleichen.
+- Leere Seiten erklären sich nicht. „Ergebnisse“ zeigt drei Schritte und eine erfundene Beispielklasse, das Kapselbuch am Anfang den Weg zu Frau Brandl.
+- Ändert sich die Kamera am Startbild (`main.ts`, Zweig `!gestartet`), müssen die vier Bilder `public/start/*-hoch.webp` oder `*-breit.webp` neu gemacht werden.
+- `overflow-wrap: anywhere` nur bei großer Schrift einsetzen. Sonst bricht „Abenteuer“ mitten im Wort um.
+- Lange Aufgabentexte teilt `fragetext` in `ansicht.ts`: Lesetext oben im Kasten, die Frage fett darunter.

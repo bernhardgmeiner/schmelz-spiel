@@ -77,13 +77,13 @@ export function schrittWeitergeben(q: Quest, gespeichert: boolean, u: Umgebung):
       ...(q.zeilen.length || q.titel || q.gruss || q.schluss ? [el('p', '', T('Was du bisher hast, kannst du schon als Sicherung herunterladen.', 'You can already download what you have so far as a backup.')), el('div', 'reihe', knopf(T('Datei herunterladen', 'Download file'), '', () => ladeHerunter(q, geteilt)))] : []), ...(textDa ? [textDa] : [])));
     return box;
   }
-  const spielen = el('a', 'knopf-klein', T('Im Spiel ausprobieren', 'Try it in the game')); spielen.href = `./index.html?probe=${q.id}`; spielen.target = '_blank'; spielen.onclick = () => { gespielt.add(q.id); setTimeout(u.neuZeichnen, 300); };
+  const spielen = el('a', 'knopf-klein', T('Ausprobieren', 'Try it')); spielen.href = `./index.html?probe=${q.id}`; spielen.target = '_blank'; spielen.onclick = () => { gespielt.add(q.id); setTimeout(u.neuZeichnen, 300); };
   const fertig = istDurchgesehen(q), k = zweifelhafte(q).length;
-  const durch = knopf(fertig ? T('Noch einmal durchsehen', 'Review again') : T('Alle Aufgaben durchsehen', 'Review all tasks'), fertig ? 'klein' : 'haupt', () => sieheDurch(q, u.merke, () => { u.neuZeichnen(); document.querySelector<HTMLElement>('.probe button')?.focus({ preventScroll: true }); }, k && !fertig ? Math.max(0, q.zeilen.indexOf(zweifelhafte(q)[0])) : 0));
+  const durch = knopf(fertig ? T('Noch einmal durchsehen', 'Review again') : T('Durchsehen', 'Review'), fertig ? 'klein' : k ? 'haupt' : 'betont', () => sieheDurch(q, u.merke, () => { u.neuZeichnen(); document.querySelector<HTMLElement>('.probe button')?.focus({ preventScroll: true }); }, k && !fertig ? Math.max(0, q.zeilen.indexOf(zweifelhafte(q)[0])) : 0));
   if (alteFassung(q)) box.append(el('p', 'warnkasten alt', `${alteFassungHinweis()} ${T('Gib den Link oder die Datei von hier neu weiter.', 'Share the link or file from here again.')}`));
   // Zwei Dinge vorher, dann der Link. Orange ist immer nur, was als Nächstes dran ist.
   const punkt = (ok: boolean, titel: string, text: (HTMLElement | string | null)[], ...tun: HTMLElement[]) => el('li', ok ? 'ok' : '', el('i', '', symbol('haken')), el('div', '', el('strong', '', titel), ...text.map((x) => (typeof x === 'string' ? el('p', '', x) : x))), el('div', 'reihe', ...tun));
-  box.append(el('section', 'kasten probe', el('h2', '', T('Bevor du sie weitergibst', 'Before you share it')), el('ul', 'vorher',
+  box.append(el('section', 'kasten probe', el('h2', '', T('Bevor du sie weitergibst', 'Before you share it'), el('small', '', T('empfohlen', 'recommended'))), el('ul', 'vorher',
     punkt(fertig, fertig ? T(`${aufgabenZahl(q.zeilen.length)} durchgesehen`, `${aufgabenZahl(q.zeilen.length)} reviewed`) : T('Aufgaben durchsehen', 'Review the tasks'),
       [fertig ? null : q.durchgesehen ? T('Seit dem letzten Durchsehen hat sich etwas geändert.', 'Something has changed since your last review.') : T('Du siehst jede Aufgabe wie deine Klasse, mit eingetragener Lösung.', 'You see every task the way your class does, with the solution filled in.'),
         k ? el('p', 'offen', k === 1 ? T('Eine Aufgabe wurde vielleicht falsch gelesen.', 'One task may have been read incorrectly.') : T(`${k} Aufgaben wurden vielleicht falsch gelesen.`, `${k} tasks may have been read incorrectly.`)) : null,
@@ -93,7 +93,7 @@ export function schrittWeitergeben(q: Quest, gespeichert: boolean, u: Umgebung):
   const mitBild = !q.tabelle && da.some((z) => z.medien.startsWith('data:'));
   const datei = el('section', 'kasten', el('h2', '', T('Als Datei', 'As a file')),
     el('p', '', T('Deine Klasse wählt am Startbildschirm „Quest-Datei öffnen“. Bilder sind dabei. Die Datei ist auch deine Sicherung.', 'Your class chooses “Open quest file” on the start screen. Pictures are included. The file is also your backup.')),
-    el('div', 'reihe', knopf(T('Datei herunterladen', 'Download file'), mitBild && fertig ? 'haupt' : '', () => ladeHerunter(q, geteilt))),
+    el('div', 'reihe', knopf(T('Datei herunterladen', 'Download file'), mitBild && !(k && !fertig) ? 'haupt' : '', () => ladeHerunter(q, geteilt))),
     offen ? el('p', 'hinweis-klein', T('Unfertige Aufgaben sind in der Datei auch dabei, damit nichts verloren geht. Das Spiel lässt sie weg.', 'Unfinished tasks are in the file too, so nothing gets lost. The game leaves them out.')) : null, textDa);
   const zuCodes = el('a', 'knopf-klein', T('Ergebnisse ansehen', 'View results')); zuCodes.href = './pruefung.html';
   const danach = el('section', 'kasten', el('h2', '', T('Nach dem Spielen', 'After the game')),
@@ -102,7 +102,7 @@ export function schrittWeitergeben(q: Quest, gespeichert: boolean, u: Umgebung):
       knopf(T('Tabelle herunterladen', 'Download table'), 'klein', () => speichereDatei(dateiname(q.titel, 'csv'), '\ufeff' + Papa.unparse(mitPaket(q.zeilen, dateiname(q.titel, '').replace(/\.$/, '')).map((z) => ({ ...z, medien: z.medien.startsWith('data:') ? '' : z.medien })), { columns: SPALTEN, escapeFormulae: true }), 'text/csv'))));
   box.append(link, el('div', 'zweispaltig gleich', datei, danach));
   // Ohne Speicher findet das Spiel die Quest nicht. Dann nimmt auch die Probe den Link.
-  void maleLink(link, { ...q, zeilen: da }, geteilt, fertig).then((url) => { if (!gespeichert) { if (url) spielen.href = url; else spielen.hidden = true; } });
+  void maleLink(link, { ...q, zeilen: da }, geteilt, k > 0 && !fertig).then((url) => { if (!gespeichert) { if (url) spielen.href = url; else spielen.hidden = true; } });
   return box;
 }
 
@@ -114,7 +114,7 @@ function kopierKnopf(text: string, klasse: string, inhalt: () => string, feld: H
   }, 'kopie');
   return b;
 }
-async function maleLink(box: HTMLElement, q: Quest, geteilt: () => void, fertig: boolean): Promise<string> {
+async function maleLink(box: HTMLElement, q: Quest, geteilt: () => void, vorher: boolean): Promise<string> {
   const titel = el('h2', '', T('Der Link für deine Klasse', 'The link for your class'));
   if (!q.tabelle && q.zeilen.some((z) => z.medien.startsWith('data:'))) {
     box.replaceChildren(titel, el('p', 'warnkasten', T('Deine Quest enthält eigene Bilder. Die sind für einen Link zu groß. Gib die Datei weiter.', 'Your quest contains your own pictures. They are too large for a link. Share the file instead.')));
@@ -122,7 +122,7 @@ async function maleLink(box: HTMLElement, q: Quest, geteilt: () => void, fertig:
   }
   const url = spielAdresse() + (await packe(q)), n = url.length;
   const feld = el('input'); feld.type = 'text'; feld.readOnly = true; feld.value = url; feld.setAttribute('aria-label', T('Link zur Quest', 'Link to the quest')); feld.onfocus = () => feld.select(); feld.oncopy = geteilt;
-  const kopiere = kopierKnopf(T('Link kopieren', 'Copy link'), fertig ? 'haupt' : 'betont', () => url, feld, geteilt);
+  const kopiere = kopierKnopf(T('Link kopieren', 'Copy link'), vorher ? 'betont' : 'haupt', () => url, feld, geteilt);
   const teilen = typeof navigator.share === 'function' ? knopf(T('Teilen', 'Share'), '', () => { geteilt(); void navigator.share({ title: q.titel || t().ohneTitel, url }).catch(() => {}); }, 'mitnehmen') : null;
   // Eine fertige Nachricht für Teams, Classroom oder WebUntis
   const text = el('textarea', 'nachricht'); text.rows = 7; text.setAttribute('aria-label', T('Nachricht an die Klasse', 'Message to the class'));

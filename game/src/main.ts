@@ -292,6 +292,7 @@ const sicht: Spielsicht = {
   ort: () => { const p = spieler.position; return { x: p.x, y: p.y, z: p.z, blick: spieler.figur.gruppe.rotation.y }; },
   reise,
   neueFigur: () => spieler.neueFigur(),
+  figurLaedt: () => spieler.figurLaedt,
   figurKamera: (an, blick = 'ganz', dreh = 0) => {
     if (an !== figurAnsicht) {
       const g = spieler.figur.gruppe; setzeAnprobe(an);

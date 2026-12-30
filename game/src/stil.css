@@ -960,3 +960,10 @@ body:is(.im-gespraech, .an-der-kapsel) #meldungen { visibility: hidden; }
 .buch-offen small { font: 600 .85rem var(--titel); letter-spacing: .04em; color: #7a5c3a; } .buch-offen strong { font: 700 1.5rem/1.15 Georgia, "Times New Roman", serif; hyphens: none; } .buch-leer .buch-offen p { font: italic 1rem/1.4 Georgia, "Times New Roman", serif; }
 .buch-offen .leere-seiten { display: grid; grid-template-columns: repeat(4, 1fr); width: min(11rem, 100%); gap: .5rem; } .buch-offen .leere-seiten i:nth-child(n) { height: 3.4rem; font-family: Georgia, "Times New Roman", serif; }
 @media (max-width: 760px) { .buch-offen > div { padding: 1rem .7rem; } .buch-offen strong { font-size: 1.15rem; } .buch-offen .leere-seiten { gap: .35rem; } .buch-offen .leere-seiten i:nth-child(n) { height: 2.7rem; font-size: .85rem; } }
+/* Schild neben der Figur, solange die geänderte noch geladen wird */
+.figur-laedt { position: fixed; left: calc((100vw - 27rem) / 2); top: 1.6rem; transform: translateX(-50%); pointer-events: none; }
+.figur-laedt:not(:empty) { display: flex; align-items: center; gap: .6rem; padding: .55rem 1rem; border-radius: 99px; background: var(--glas); color: #fff; font: 600 1rem var(--titel); white-space: nowrap; }
+.figur-laedt i { width: 1.05rem; height: 1.05rem; border: 2.5px solid rgba(255, 255, 255, .35); border-top-color: #fff; border-radius: 50%; animation: figur-laedt .8s linear infinite; }
+@keyframes figur-laedt { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .figur-laedt i { animation-duration: 4s; } }
+@media (max-width: 760px) { .figur-laedt { left: .8rem; top: calc(.8rem + env(safe-area-inset-top)); transform: none; } }

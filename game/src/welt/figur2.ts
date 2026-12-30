@@ -1082,6 +1082,17 @@ export function baueFigur(o: FigurOpt, fein = 1): Figur {
   return f;
 }
 
+/** Diese Figur wird gerade ausgesucht: Ihr Körper kommt vor allen anderen. Lässt er sich nicht laden, bleibt es bei der Baukastenfigur. */
+export async function eiltMit(f: Figur) {
+  if (aus) { f.beiFertig?.(); return; }
+  await lade0(); if (f.weg || f.neu) return;
+  const id = waehle(f.opt); await holeKoerper(id); wartend.add(f); await ruesteAuf(); if (!koerper[id]) f.beiFertig?.();
+}
+/** Das Verzeichnis der Körper, ohne auf alle Körper zu warten */
+async function lade0() { void lade(); while (!verzeichnis) await new Promise((r) => setTimeout(r, 60)); }
+/** Im Figureneditor: die Körper zur Auswahl der Reihe nach holen, damit ein Wechsel nicht wartet */
+export async function holeAuswahl() { if (aus || sparsam) return; await lade0(); for (const x of Object.values(KOERPER)) for (const id of Object.values(x)) await holeKoerper(id); }
+
 export function entsorge(f: Figur) {
   f.weg = true; alle.delete(f); wartend.delete(f); if (spielerFigur === f) spielerFigur = null;
   if (!f.neu) { alt.entsorge(f); return; }

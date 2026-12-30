@@ -17,7 +17,7 @@ import { liesSpielCode, liesSpielDatei, spielCode, spielDatei, type Mitgebracht,
 import { imRundgang, jahreszeit, speichere, stand, type Einstellungen } from '../kern/stand';
 import { lautstaerke, spieleNoten } from '../kern/ton';
 import { beiStimmen, kannVorlesen } from '../kern/vorlesen';
-import { ALTERSSTUFEN, GESCHLECHTER, STARTFRISUR, koerperFuer, koerperWahl, type Altersstufe, type Geschlecht, type Wahl } from '../welt/figur2';
+import { ALTERSSTUFEN, GESCHLECHTER, STARTFRISUR, holeAuswahl, koerperFuer, koerperWahl, type Altersstufe, type Geschlecht, type Wahl } from '../welt/figur2';
 import { kapselbuch, type Geschichte } from '../spiel/geschichte';
 import { LEXIKON } from '../spiel/lexikon';
 import { SPIELNAMEN, wertText } from '../spiel/minispiele';
@@ -42,6 +42,8 @@ export interface Spielsicht {
   ort: () => { x: number; y: number; z: number; blick: number };
   reise: (ziel: P3, blick: number) => void;
   neueFigur: () => void;
+  /** Die geänderte Figur wird noch geholt, zu sehen ist die vorige */
+  figurLaedt: () => boolean;
   /** Kamera vor die eigene Figur: ganz, nur Kopf, Oberkörper oder Beine; dreh = wie weit sich die Figur dabei wegdreht */
   figurKamera: (an: boolean, blick?: Figurblick, dreh?: number) => void;
   figurDrehen: (um: number) => void;
@@ -378,13 +380,16 @@ export function zeigeFigur(sp: Spielsicht, erst?: () => void) {
   sp.figurKamera(true);
   const f = stand.figur as Wahl;
   let weiter = erst;
+  // Dauert das Laden länger als einen Augenblick, sagt es ein Schild neben der Figur
+  const laedt = el('div', 'figur-laedt'); laedt.setAttribute('role', 'status'); let seit = 0; void holeAuswahl();
+  const uhr = window.setInterval(() => { seit = sp.figurLaedt() ? seit + 1 : 0; const da = seit > 3; if (da !== !!laedt.firstChild) laedt.replaceChildren(...(da ? [el('i'), l({ de: 'Figur wird geladen …', en: 'Loading character …' })] : [])); }, 150);
   const mitStufe = !!erst && stufeOffen(sp);
   // Vom Startbild aus: Die Startkarte läge über der Figur
   const startKarte = document.getElementById('start'), startVorher = startKarte?.style.visibility ?? '';
   if (startKarte) startKarte.style.visibility = 'hidden';
   const w = oeffneFenster({
     titel: mitStufe ? t().vorStart : erst ? l({ de: 'Deine Figur', en: 'Your character' }) : t().figur, klasse: erst ? 'seitlich figur-erst' : 'seitlich',
-    beiZu: () => { sp.figurKamera(false); if (startKarte) startKarte.style.visibility = startVorher; if (weiter) { const los = weiter; weiter = undefined; f.gefragt = true; if (mitStufe) stand.stufe ||= 'unter'; speichere(); if (mitStufe) sp.neueStufe(); los(); } },
+    beiZu: () => { clearInterval(uhr); sp.figurKamera(false); if (startKarte) startKarte.style.visibility = startVorher; if (weiter) { const los = weiter; weiter = undefined; f.gefragt = true; if (mitStufe) stand.stufe ||= 'unter'; speichere(); if (mitStufe) sp.neueStufe(); los(); } },
   });
   /** Eine Reihe beschrifteter Knöpfe, von denen höchstens einer gilt. Pfeiltasten wandern durch die Reihe. */
   const karten = <T extends string>(name: string, werte: [T, string][], ist: () => T | null, setze: (id: T) => void, klasse = '') => {
@@ -424,7 +429,7 @@ export function zeigeFigur(sp: Spielsicht, erst?: () => void) {
   const neuMalen = () => { for (const k of koerper) k.male(); auswahl.zeichne(); };
   // Drehen: Knöpfe neben der Figur oder daneben ziehen
   const drehen = (d: number, name: string, bild: string) => { const b = el('button', '', el('span', '', bild)); b.type = 'button'; b.setAttribute('aria-label', name); b.onclick = () => sp.figurDrehen(d); return b; };
-  w.wurzel.append(el('div', 'figur-drehen', drehen(-Math.PI / 4, l({ de: 'Figur nach links drehen', en: 'Turn character left' }), '↺'), drehen(Math.PI / 4, l({ de: 'Figur nach rechts drehen', en: 'Turn character right' }), '↻')));
+  w.wurzel.append(laedt, el('div', 'figur-drehen', drehen(-Math.PI / 4, l({ de: 'Figur nach links drehen', en: 'Turn character left' }), '↺'), drehen(Math.PI / 4, l({ de: 'Figur nach rechts drehen', en: 'Turn character right' }), '↻')));
   let zieht = -1, von = 0;
   w.wurzel.addEventListener('pointerdown', (e) => { if (e.target !== w.wurzel) return; zieht = e.pointerId; von = e.clientX; w.wurzel.setPointerCapture(e.pointerId); });
   w.wurzel.addEventListener('pointermove', (e) => { if (e.pointerId !== zieht) return; sp.figurDrehen((e.clientX - von) * 0.012); von = e.clientX; });

@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { Eingabe } from './eingabe';
-import { sitze, SITZ, alsSpieler, ausWahl, baueFigur, bewege, entsorge, figurenNahe, lande, schritte, spiele, springe, tatInfo, type Bodentreffer, type Figur } from './welt/figur2';
+import { sitze, SITZ, alsSpieler, ausWahl, baueFigur, bewege, eiltMit, entsorge, figurenNahe, lande, schritte, spiele, springe, tatInfo, type Bodentreffer, type Figur } from './welt/figur2';
 import { hinaus } from './welt/hindernis';
 import { FILTER_KAMERA, SCHMAL } from './welt/bauer';
 import { SICHT } from './welt/sicht';
@@ -152,16 +152,20 @@ export class Spieler {
 
   /** Figur vor der letzten Änderung, solange die neue noch gebaut wird */
   private alteFigur: Figur | null = null;
+  /** Die neue Figur wird noch geholt oder gebaut */
+  get figurLaedt() { return !!this.alteFigur; }
   neueFigur() {
     // Die alte Figur bleibt stehen, bis die neue fertig ist, sonst blitzt bei jeder Änderung die Baukastenfigur auf
-    const vorher = this.figur, alt = this.alteFigur ?? (vorher?.neu ? vorher : null); if (vorher && vorher !== alt) entsorge(vorher);
+    const vorher = this.figur, alt = this.alteFigur ?? vorher ?? null; if (vorher && vorher !== alt) entsorge(vorher);
     this.alteFigur = null; const neu = this.figur = baueFigur(ausWahl(stand.figur)); alsSpieler(neu);
     this.figur.boden = this.boden;
-    if (vorher) { neu.gruppe.position.copy(vorher.gruppe.position); neu.gruppe.rotation.copy(vorher.gruppe.rotation); }
+    if (vorher) { neu.freundlich = vorher.freundlich; neu.gruppe.position.copy(vorher.gruppe.position); neu.gruppe.rotation.copy(vorher.gruppe.rotation); }
     if (alt) {
       this.alteFigur = alt; neu.koerper.visible = false; let weg = false;
+      // Erst tauschen, wenn die neue Figur ihre Haltung hat, sonst steht sie ein Bild lang mit ausgestreckten Armen da
+      const wenn = () => { const n = neu.neu; if (!n || n.bild > 3 || neu.weg) tausch(); else { n.gesehen = performance.now(); requestAnimationFrame(wenn); } };
       const tausch = () => { if (weg) return; weg = true; neu.koerper.visible = true; if (this.figur === neu) { this.alteFigur = null; entsorge(alt); } };
-      neu.beiFertig = tausch; setTimeout(tausch, 6000);
+      neu.beiFertig = wenn; void eiltMit(neu); setTimeout(tausch, 60000); // nur falls gar nichts kommt
     }
     this.szene.add(this.figur.gruppe);
   }

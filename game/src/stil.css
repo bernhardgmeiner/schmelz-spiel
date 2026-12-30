@@ -995,3 +995,9 @@ body:is(.im-gespraech, .an-der-kapsel) #meldungen { visibility: hidden; }
   .start-frei #start-tun { min-height: 6.9rem; } .start-frei .start-dritte { justify-content: flex-start; gap: 0 1rem; }
 }
 @media (max-width: 760px) and (min-height: 521px) { .start-frei #start-vorspann { display: none; } }
+/* Handy quer: links Titel und Abenteuer, rechts Losgehen und die Werkstatt */
+@media (max-height: 520px) {
+  .start-frei #start-vorspann { display: none; } .start-frei #start-abenteuer { grid-area: 4 / 1 / 7; align-self: center; max-width: none; margin: .3rem 0 0; } #start-abenteuer h2 { margin-bottom: .3rem; } #start .abenteuer-kachel { min-height: min(8.6rem, 36vh); }
+  .start-frei #start #start-tun, .start-frei #start-tun { grid-area: 1 / 2 / 6; align-self: start; min-height: 0; max-width: none; margin-top: 3.4rem; }
+  .start-frei #start-lehr:not(.nur-links) { grid-area: 6 / 2; justify-self: stretch; display: block; } .start-frei #start-lehr h2 { margin-bottom: .35rem; } .start-frei .lehr-knoepfe { justify-content: space-between; } .start-frei .lehr-knoepfe a { white-space: nowrap; }
+}

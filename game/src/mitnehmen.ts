@@ -20,6 +20,9 @@ const FUND = ['schilling', 'murmel', 'fahrschein', 'lesezeichen', 'zettel', 'kap
 const TAFEL = ['name', 'exerzierplatz', 'friedhof', 'zukunft', 'nibelungen', 'usz', 'schule', 'rapid', 'bezirk', 'wien', 'marcus', 'bienen'];
 /** Reihenfolge wie AUFTRAEGE in spiel/auftraege.ts. Steht ganz hinten im Code, Neues nur ans Ende dieser Liste. */
 const AUFTRAG = ['leute', 'buecher', 'wuzzler', 'instrumente', 'tiere', 'labor', 'rufen', 'kreide', 'turnen', 'uhren', 'welt', 'garten', 'schuss', 'kanzlei', 'raeder', 'bus'];
+/** Seit 3.42: was im offenen Abend und nach den Rückseiten schon geredet ist. Steht am Ende des Codes, Neues nur hinten anfügen. */
+const GEREDET = [...Array.from({ length: 12 }, (_, i) => `gast:abend-${i + 1}`), 'spur:bibliothek', 'spur:klasse', 'spur:labor', 'spur:musik', 'ida-ort', 'ida', 'abschluss', 'rueck'];
+const HALTUNG = ['', 'feig', 'verstehe', 'warum'] as const;
 const SPIELE = ['freiwurf', 'lauf', 'klavier'];
 const WEGE = ['', 'leise', 'alle', 'selbst'] as const;
 const BEITRAG = ['', 'satz1', 'satz2', 'satz3', ...FUND.map((f) => `fund:${f}`)];
@@ -97,6 +100,8 @@ export function spielCode(paket: string, aufgaben: Aufgabe[], f: Fortschritt): s
   s.menge(AUFTRAG, stand.auftraege);
   s.zahl(stand.best.takt ?? 0, 7);
   s.menge(BESUCHT_336, stand.besucht);
+  // Seit 3.42
+  s.zahl(stand.kurz ? 1 : 0, 1); s.zahl(LEUTE.indexOf(stand.verdacht) + 1, 4); s.zahl(HALTUNG.indexOf(stand.haltung), 2); s.menge(GEREDET, stand.gesprochen);
   while (s.bits.length && !s.bits[s.bits.length - 1]) s.bits.pop();
   while (s.bits.length % 5) s.bits.push(0);
   let text = '';
@@ -142,6 +147,7 @@ export function liesSpielCode(eingabe: string, paket: string, aufgaben: Aufgabe[
   s.auftraege = l.menge(AUFTRAG);
   const takt = l.zahl(7); if (takt) { s.best.takt = takt; s.gespielt.push('takt'); }
   s.besucht.push(...l.menge(BESUCHT_336));
+  s.kurz = l.zahl(1) === 1; s.verdacht = LEUTE[l.zahl(4) - 1] ?? ''; s.haltung = HALTUNG[l.zahl(2)]; s.gesprochen.push(...l.menge(GEREDET));
   return m;
 }
 
@@ -149,10 +155,10 @@ export function liesSpielCode(eingabe: string, paket: string, aufgaben: Aufgabe[
 const ART = 'schmelz-spielstand';
 const KOERPER = ['kw', 'km', 'kd', 'ja', 'jm', 'jd'];
 export function spielDatei(paket: string, f: Fortschritt): string {
-  const { siegel, gesprochen, kapsel, tafeln, fund, wende, entscheidung, spuren, beitrag, finale, besucht, best, gespielt, figur, ort, stufe, auftraege } = stand;
+  const { siegel, gesprochen, kapsel, tafeln, fund, wende, entscheidung, spuren, beitrag, finale, besucht, best, gespielt, figur, ort, stufe, auftraege, kurz, verdacht, haltung } = stand;
   const { schrift, ruhig, kontrast, vorlesen, hoertext } = stand.einst;
   return JSON.stringify({ art: ART, version: VERSION, paket, kuerzel: f.kuerzel, geloest: f.geloest, fehler: f.offeneFehler,
-    stand: { siegel, gesprochen, kapsel, tafeln, fund, wende, entscheidung, spuren, beitrag, finale, besucht, best, gespielt, figur, ort, stufe, auftraege }, einst: { schrift, ruhig, kontrast, vorlesen, hoertext } }, null, 1);
+    stand: { siegel, gesprochen, kapsel, tafeln, fund, wende, entscheidung, spuren, beitrag, finale, besucht, best, gespielt, figur, ort, stufe, auftraege, kurz, verdacht, haltung }, einst: { schrift, ruhig, kontrast, vorlesen, hoertext } }, null, 1);
 }
 
 /** Dateien können aus fremder Hand kommen: Übernommen wird nur, was das Spiel kennt. */
@@ -171,9 +177,9 @@ export function liesSpielDatei(text: string, paket: string, aufgaben: Aufgabe[])
     if (Object.hasOwn(g, a.id)) { const v = Math.max(1, ganz(objekt(g[a.id]).versuche)); m.geloest[a.id] = { punkte: punkteFuer(a.punkte, v), versuche: v }; const z = objekt(g[a.id]).gezeigt; if (typeof z === 'boolean') m.geloest[a.id].gezeigt = z; }
     else if (Object.hasOwn(fe, a.id) && ganz(fe[a.id])) m.fehler[a.id] = ganz(fe[a.id]);
   }
-  s.siegel = menge(r.siegel, RAEUME); s.gesprochen = menge(r.gesprochen, LEUTE); s.spuren = menge(r.spuren, RAEUME); s.besucht = menge(r.besucht, [...BESUCHT, ...BESUCHT_NEU, ...BESUCHT_336]);
+  s.siegel = menge(r.siegel, RAEUME); s.gesprochen = menge(r.gesprochen, [...LEUTE, ...GEREDET]); s.spuren = menge(r.spuren, RAEUME); s.besucht = menge(r.besucht, [...BESUCHT, ...BESUCHT_NEU, ...BESUCHT_336]);
   s.fund = menge(r.fund, FUND); s.tafeln = menge(r.tafeln, TAFEL); s.gespielt = menge(r.gespielt, [...SPIELE, 'takt']); s.auftraege = menge(r.auftraege, AUFTRAG);
-  s.stufe = leseStufe(r.stufe); s.kapsel = r.kapsel === true; s.wende = r.wende === true;
+  s.stufe = leseStufe(r.stufe); s.kurz = r.kurz === true; s.verdacht = LEUTE.find((x) => x === r.verdacht) ?? ''; s.haltung = HALTUNG.find((x) => x === r.haltung) ?? ''; s.kapsel = r.kapsel === true; s.wende = r.wende === true;
   s.entscheidung = WEGE.find((w) => w === r.entscheidung) ?? ''; s.beitrag = BEITRAG.find((b) => b === r.beitrag) ?? ''; s.finale = Math.min(9, ganz(r.finale));
   s.best = {};
   for (const k of [...SPIELE, 'takt']) { const w = objekt(r.best)[k]; if (typeof w === 'number' && w > 0 && w < 10000) s.best[k] = w; }
@@ -189,7 +195,7 @@ export function liesSpielDatei(text: string, paket: string, aufgaben: Aufgabe[])
 
 /** Ersetzt den Stand auf diesem Gerät. Figur und Einstellungen bleiben, wenn die Quelle keine enthält. */
 export function uebernimmStand(m: Mitgebracht, f: Fortschritt) {
-  Object.assign(stand, { siegel: [], gesprochen: [], kapsel: false, tafeln: [], fund: [], wende: false, entscheidung: '', spuren: [], beitrag: '', finale: 0, haltung: '', nachher: [], besucht: [], best: {}, tore: [], gespielt: [], klein: [], fundFertig: false, auftraege: [], auftragTeil: {}, stufe: '', ort: null }, m.stand, { einfuehrung: true });
+  Object.assign(stand, { siegel: [], gesprochen: [], kapsel: false, tafeln: [], fund: [], wende: false, entscheidung: '', spuren: [], beitrag: '', finale: 0, haltung: '', nachher: [], besucht: [], best: {}, tore: [], gespielt: [], klein: [], fundFertig: false, auftraege: [], auftragTeil: {}, stufe: '', kurz: false, verdacht: '', ort: null }, m.stand, { einfuehrung: true });
   f.ersetze(m.geloest, m.fehler, m.kuerzel);
   speichere();
 }

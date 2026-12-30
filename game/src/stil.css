@@ -618,6 +618,8 @@ body.schaut-tafel :is(#hud, #aktion, #tipp, #stick, #sprung, #meldungen, .griff)
 .papier-teil.fehlt { font: italic .95rem var(--text); color: var(--leise); padding: .9rem 0; border-top: 1px dashed var(--linie); border-bottom: 1px dashed var(--linie); background: repeating-linear-gradient(135deg, transparent 0 8px, rgba(217,204,180,.3) 8px 9px); text-align: center; }
 .papier.leer { background: var(--papier2); }
 .notizblatt p { font: 1.05rem/1.55 var(--text); }
+.papier-rueck { margin-top: 1rem; padding-top: .8rem; border-top: 1px dashed #c9b98f; } .papier-rueck small { color: var(--leise); font: .88rem var(--text); } .papier-rueck p { margin: .3rem 0 0; font: italic 1.12rem/1.5 Georgia, "Times New Roman", serif; color: #55585c; }
+.verdacht { display: flex; flex-wrap: wrap; gap: .4rem; } .fenster .verdacht button { min-height: 2.75rem; padding: .35em .85em; font-size: .97rem; } .fenster .verdacht button.an { background: var(--tinte); border-color: var(--tinte); color: #fff; } .notizblatt .verdacht-frage { font-weight: 600; margin-top: 1rem; }
 .lexikon.fund p { margin: .2em 0 0; }
 .plan-ort.fremd { cursor: default; opacity: .55; }
 .plan-ort.fremd:hover rect { fill-opacity: .26; }

@@ -9,6 +9,7 @@ import { sagt, sprich, type Antwort, type Schritt } from '../ui/gespraech';
 import { klang } from '../kern/ton';
 import { spieleTakte, type Ding } from './kapsel';
 import { ANTWORTEN, DAZU, DAZU_TEXT, DECKEL, NACHHER, NACH_ALLEN, NACH_ZWEIT, SACHEN, SCHLUSSBILD, VERTEILT, VOR_DER_SEITE, ZEUGNIS, ZU, ZU_ZWEIT, type Weg } from './schluss';
+import { RUECKSEITEN, RUECK_SZENE, VERDACHT } from './rueckseiten';
 import { speichere, stand } from '../kern/stand';
 import { bereich, CHARAKTERE, FUNDE, PUNKTE, type Charakter, type P3, type Zweisprachig } from './orte';
 import type { Station } from './stationen';
@@ -210,6 +211,7 @@ const BRANDL = {
   /** wer schon vor dem ersten Gespräch Stationen gelöst hat */
   introTeil: z('Nimm das Buch. Ein Stück vom Deckblatt hast du schon in der Hand. Der Rest steckt in den Stationen hier am Vorplatz.', 'Take the book. You’re already holding a piece of the cover sheet. The rest is in the stations out here on the forecourt.'),
   introSchonGanz: z('Nimm das Buch. Was du da in der Hand hast, gehört hinein.', 'Take the book. What you’ve got in your hand belongs in it.'),
+  introKurz: z('Nimm das Buch. Das Deckblatt ist zerrissen, die Stücke stecken in der Station mit dem Bildschirm, gleich neben mir. Lös die Aufgabe, dann ist es wieder ganz.', 'Take the book. The cover sheet’s been torn up. The pieces are in the station with the screen, right next to me. Solve the task and it’ll be whole again.'),
   introFrei: z('Nimm das Buch. Das Deckblatt ist zerrissen, es steckt in den Stationen hier am Vorplatz. Lös eine Aufgabe, dann hast du ein Stück.', 'Take the book. The cover sheet’s been torn up. It’s in the stations out here on the forecourt. Solve a task and you’ll get a piece.'),
   introGanz: z('Nimm das Buch. Sieben Leute im Haus haben je ein Siegel für das Schloss. Fang bei Ms Novak in der Bibliothek an. Beim Haupteingang hinein, dann links am Buffet vorbei und durch die Glastüren.', 'Take the book. Seven people in the building each have a seal for the lock. Start with Ms Novak in the library. In through the main entrance, then left past the snack bar and through the glass doors.'),
   erstDeckblatt: z('Zuerst das Deckblatt. Es steckt in den Stationen hier am Vorplatz. Wenn du nicht weißt, wohin: Der Wegweiser zeigt es dir.', 'The cover sheet first. It’s in the stations out here on the forecourt. If you’re not sure where to go, the marker will show you.'),
@@ -288,12 +290,15 @@ export const ENDE_GESEHEN = 9;
 
 export class Geschichte {
   private bekannt = new Map<string, number>();
+  /** Rückseiten, die schon gemeldet sind */
+  private gelesen = new Set<string>();
   /** Blatt, das zuletzt ein Stück dazubekommen hat: Dort geht das Buch auf */
   zuletzt = '';
   /** Wo Frau Brandl zuletzt hingestellt wurde */
   brandlStand: Brandlort = 'vorplatz';
   constructor(public aktiv: boolean, private stationen: () => Station[], private istGeloest: (id: string) => boolean, private nachAenderung: () => void, private regie: Regie, readonly eigenes: Eigenes | null = null) {
     for (const id of this.buchBereiche) this.bekannt.set(id, this.teile(id));
+    for (const a of SEITEN) if (this.rueckseite(a.id)) this.gelesen.add(a.id);
   }
 
   /** Notizen am offenen Abend (abend.ts), sonst null */
@@ -306,10 +311,24 @@ export class Geschichte {
     const s = this.stationen().filter((x) => x.bereich === id);
     // Beim eigenen Material zählt nur das Material, ein Minispiel ersetzt keine Aufgabe
     const spiel = !this.eigenes && SPIEL_SPUR[id] && (stand.best[SPIEL_SPUR[id]] !== undefined || stand.gespielt.includes(SPIEL_SPUR[id])) ? 1 : 0;
-    return { geloest: s.filter((x) => this.istGeloest(x.aufgabe.id)).length + spiel, noetig: Math.min(3, s.length), gesamt: s.length };
+    return { geloest: s.filter((x) => this.istGeloest(x.aufgabe.id)).length + spiel, noetig: Math.min(this.kurz ? 1 : 3, s.length), gesamt: s.length };
   }
+  /** Kurze Fassung: eine Aufgabe je Seite. Bei eigenem Material zählt, was die Lehrkraft gebaut hat. */
+  private get kurz() { return stand.kurz && !this.eigenes; }
+  /** Rückseite lesbar? Dafür braucht es alle Aufgaben im Raum (ein Minispiel darf eine ersetzen) */
+  rueckseite(id: string): boolean {
+    if (!this.aktiv || this.eigenes || !RUECKSEITEN[id] || !stand.gesprochen.includes('brandl')) return false;
+    const { geloest, gesamt } = this.zaehle(id);
+    return gesamt > 0 && geloest >= gesamt;
+  }
+  get rueckseiten() { return SEITEN.filter((a) => this.rueckseite(a.id)).length; }
+  /** Alle sieben gelesen, aber mit Frau Brandl noch nicht darüber geredet */
+  private get rueckOffen() { return this.rueckseiten === SEITEN.length && !stand.gesprochen.includes('rueck'); }
+
   /** Wie viele Drittel einer Seite im Buch sind (0 bis 3). */
   teile(id: string): number {
+    // Wer mittendrin von „kurz“ auf „ganz“ stellt, verliert nichts, was schon abgegeben ist
+    if (stand.siegel.includes(id) || (id === 'vorplatz' && stand.siegel.length) || (id === 'atrium' && stand.kapsel)) return 3;
     const { geloest, noetig } = this.zaehle(id);
     return noetig === 0 ? (this.ohneStation(id) ? 3 : 0) : Math.floor((3 * Math.min(geloest, noetig)) / noetig);
   }
@@ -351,6 +370,7 @@ export class Geschichte {
 
   /** Auftrag für eine Seite, die noch nicht ganz ist */
   private sucheTeile(id: string): string {
+    if (this.kurz) return l(z('Lös hier eine Aufgabe, dann ist die Seite ganz', 'Solve one task here to complete the page'));
     const w = t().teileVon;
     return t().zielTeile(id === 'vorplatz' ? w.vorplatz : id === 'atrium' ? (stand.wende ? w.brandl : w.atrium) : w.seite, this.teile(id));
   }
@@ -389,9 +409,18 @@ export class Geschichte {
 
   /** Nach dem Schluss haben alle acht noch etwas zu sagen. */
   private nachgefragt(pos: { x: number; y: number; z: number }): { text: string; unter: string; ort: P3 | null } {
-    const x = t(), fern = (c: Charakter) => Math.hypot(c.ort[0] - pos.x, c.ort[2] - pos.z) + Math.abs(c.ort[1] - pos.y) * 4;
+    const x = t();
+    if (this.rueckOffen) return { text: x.reden(figur('brandl').name), unter: bereichName(this.brandlOrt), ort: figur('brandl').ort };
+    const fern = (c: Charakter) => Math.hypot(c.ort[0] - pos.x, c.ort[2] - pos.z) + Math.abs(c.ort[1] - pos.y) * 4;
     const c = CHARAKTERE.filter((p) => !stand.nachher.includes(p.id)).sort((p, q) => fern(p) - fern(q))[0];
-    return c ? { text: x.zielNachher, unter: `${c.name}, ${bereichName(c.id === 'brandl' ? this.brandlOrt : c.bereich)}`, ort: c.ort } : { text: x.zielEnde, unter: x.zielEndeUnter, ort: null };
+    return c ? { text: x.zielNachher, unter: `${c.name}, ${bereichName(c.id === 'brandl' ? this.brandlOrt : c.bereich)}`, ort: c.ort } : this.offeneRueckseite(pos) ?? { text: x.zielEnde, unter: x.zielEndeUnter, ort: null };
+  }
+  /** Ganz am Ende, für alle, die noch wollen: die Rückseiten */
+  private offeneRueckseite(pos: { x: number; y: number; z: number }) {
+    const n = this.rueckseiten;
+    if (this.eigenes || n === SEITEN.length) return null;
+    const s = this.offene.filter((o) => RUECKSEITEN[o.bereich]).sort((a, b) => a.pos.distanceTo(pos as never) - b.pos.distanceTo(pos as never))[0];
+    return s ? { text: l(z(`Rückseiten im Kapselbuch lesen: ${n} von 7`, `Read the backs of the pages: ${n} of 7`)), unter: bereichName(s.bereich), ort: s.pos.toArray() as P3 } : null;
   }
 
   seitenTitel(id: string): string {
@@ -403,7 +432,7 @@ export class Geschichte {
   /** Hat diese Figur gerade etwas Neues zu sagen? (heller Punkt) */
   ruft(id: string): boolean {
     if (!this.aktiv) return false;
-    if (this.fertig) return !stand.nachher.includes(id);
+    if (this.fertig) return !stand.nachher.includes(id) || (id === 'brandl' && this.rueckOffen);
     if (id === 'brandl') return !stand.gesprochen.includes('brandl') || (stand.siegel.length >= 4 && !stand.wende) || (stand.kapsel && !this.fertig);
     if (!stand.gesprochen.includes('brandl')) return false;
     const a = SEITEN.find((x) => x.figur === id)!;
@@ -434,7 +463,12 @@ export class Geschichte {
       const dann = a ? t().zielBring(figur(a.figur).name) : id === 'atrium' && this.brandlOrt === 'dach' ? t().brandlAmDach : '';
       papierstreifen(kopf, saetze, `${t().seiteGanz}.${dann && ` ${dann}${dann.endsWith('.') ? '' : '.'}`}`);
     }
-    if (!ganzNeu) return;
+    for (const a of SEITEN) {
+      if (this.gelesen.has(a.id) || !this.rueckseite(a.id)) continue;
+      this.gelesen.add(a.id); this.zuletzt = a.id; klang.spur();
+      papierstreifen(`${l(z('Rückseite', 'On the back'))} · ${a.kind}`, [l(RUECKSEITEN[a.id])], l(z(`Mit Bleistift, Juni 1998. Rückseite ${this.rueckseiten} von 7.`, `In pencil, June 1998. Back ${this.rueckseiten} of 7.`)));
+    }
+    if (!ganzNeu) { if (this.fertig) this.nachAenderung(); return; }
     // Frau Brandl geht erst weiter, wenn man es nicht sieht
     if (this.brandlOrt !== ort) this.regie.blende(() => this.nachAenderung());
     else if (ganzNeu === 'vorplatz' && ort === 'vorplatz') this.regie.zuBrandl(() => sprich(figur('brandl'), this.uebergang(), () => this.nachAenderung()));
@@ -462,7 +496,7 @@ export class Geschichte {
     if (stand.siegel.includes(a.id)) { sprich(c, [sagt(this.fertig ? NACHHER[c.id][stand.entscheidung || 'leise'] : a.danach)], () => this.merkeNachher(c.id)); return; }
     const neu = !stand.gesprochen.includes(c.id);
     if (!this.ganz(a.id)) {
-      sprich(c, neu ? [sagt(a.gruss[0]), sagt(a.gruss[1]), { wahl: a.fragen.map(([frage, antwort]) => ({ text: frage, folgt: [sagt(antwort)] })) }] : [sagt(this.eigenes ? this.wartet(a) : a.warten)], merke);
+      sprich(c, neu ? [sagt(a.gruss[0]), sagt(a.gruss[1]), { wahl: a.fragen.map(([frage, antwort]) => ({ text: frage, folgt: [sagt(antwort)] })) }] : [sagt(this.eigenes || this.kurz ? this.wartet(a) : a.warten)], merke);
       return;
     }
     // Übergabe: vorlesen, sagen, woher das Siegel kam, und auf die nächste Person zeigen
@@ -498,16 +532,27 @@ export class Geschichte {
   private redeBrandl(c: Charakter, merke: () => void) {
     if (!stand.gesprochen.includes('brandl')) {
       const schluss = this.leer('vorplatz') ? [sagt(BRANDL.introGanz)] : this.ganz('vorplatz') ? [sagt(BRANDL.introSchonGanz), ...this.uebergang()]
-        : [sagt(this.teile('vorplatz') ? BRANDL.introTeil : this.eigenes ? BRANDL.introFrei : BRANDL.introStation)];
+        : [sagt(this.teile('vorplatz') ? BRANDL.introTeil : this.eigenes ? BRANDL.introFrei : this.kurz ? BRANDL.introKurz : BRANDL.introStation)];
       sprich(c, [...BRANDL.intro, ...schluss], () => { merke(); meldung(t().buchErhalten, document.body.classList.contains('touch') ? t().buchTouch : t().buchTaste, 'journal'); });
       return;
     }
-    if (stand.kapsel) { if (this.fertig) sprich(c, [sagt(NACHHER.brandl[stand.entscheidung || 'leise'])], () => this.merkeNachher('brandl')); else this.finale(); return; }
+    if (stand.kapsel) { if (this.fertig) sprich(c, this.rueckOffen ? this.rueckSzene() : [sagt(NACHHER.brandl[stand.entscheidung || 'leise'])], () => { this.merkeNachher('brandl'); this.nachAenderung(); }); else this.finale(); return; }
     if (stand.siegel.length >= 4 && !stand.wende) { this.wende(c, merke); return; }
     if (this.brandlOrt === 'dach') { sprich(c, [sagt(BRANDL.dach)]); return; }
     if (this.alleSiegel) { sprich(c, [sagt(BRANDL.fehltNoch)]); return; }
     if (stand.wende) { sprich(c, [sagt(BRANDL.wartet), ...(this.ganz('atrium') ? [] : [sagt(BRANDL.ihreSeite)])]); return; }
     sprich(c, this.ganz('vorplatz') ? [sagt(BRANDL.unterwegs)] : [sagt(BRANDL.erstDeckblatt)]);
+  }
+
+  /** Frau Brandl und die sieben Rückseiten, am Dach oder später */
+  private rueckSzene(satz: (text: Zweisprachig, wer?: Zweisprachig) => Schritt = (text, wer) => (wer ? { text, wer } : sagt(text))): Schritt[] {
+    const post = satz(RUECK_SZENE.post) as { text: Zweisprachig; tu?: () => void };
+    return [
+      satz(RUECK_SZENE.anfang),
+      { wahl: RUECK_SZENE.fragen.map(([frage, antwort]) => ({ text: frage, folgt: [satz(antwort)] })) },
+      satz(RUECK_SZENE.stift), satz(RUECK_SZENE.text, z('Rückseite, Gerti B.', 'On the back, Gerti B.')),
+      { ...post, tu: () => { post.tu?.(); if (!stand.gesprochen.includes('rueck')) stand.gesprochen.push('rueck'); speichere(); } },
+    ];
   }
 
   /** Wendepunkt nach vier Siegeln: Frau Brandl erzählt, was 1998 war. */
@@ -518,13 +563,20 @@ export class Geschichte {
       : seite ? z('Meine Seite liegt in Stücken hier im Atrium. Die gehört auch hinein.', 'My page is in pieces, here in the atrium. That belongs in there too.')
       : fehlt ? z('Meine Seite hast du ja schon gelesen. Die gehört auch hinein.', 'You’ve already read my page. That belongs in there too.')
       : z('Meine Seite hast du auch schon. Wir sehen uns am Dach.', 'You’ve got my page as well. I’ll see you on the roof.');
-    const einstieg: Antwort[] = [
+    const einstieg: Antwort[] = stand.verdacht === 'brandl' ? [
+      ...(['labor', 'musik'].some((r) => stand.siegel.includes(r)) ? [{ text: z('Seit den Schlüsseln.', 'Since I heard about the keys.'), folgt: [sagt(z('Die Schlüssel. Ich habe an alles gedacht, nur daran nicht.', 'The keys. I thought of everything except that.'))] }] : []),
+      ...(stand.siegel.includes('galerie') ? [{ text: z('Seit der Schrift am Ordner.', 'Since I heard about the handwriting on the folder.'), folgt: [sagt(z('Blockschrift. Ich kann keine andere, die man lesen kann.', 'Block capitals. It’s the only writing of mine anyone can read.'))] }] : []),
+      { text: z('Es passt alles zusammen.', 'It all fits together.'), folgt: [sagt(z('Leider.', 'It does, unfortunately.'))] },
+      { text: z('Ich habe geraten.', 'I guessed.'), folgt: [sagt(z('Dann hast du gut geraten.', 'Then you’re a good guesser.'))] },
+    ] : [
       { text: z('Sie waren das. 1998.', 'It was you. In 1998.'), folgt: [sagt(z('Ja.', 'Yes.'))] },
       ...(this.ganz('vorplatz') ? [{ text: z('Im Buch steht G. B. Das sind Sie.', 'The book says G. B. That’s you.'), folgt: [sagt(z('Gerti Brandl. So hat mich lang niemand mehr genannt.', 'Gerti Brandl. Nobody’s called me that for a long time.'))] }] : []),
       { text: z('Ich weiß noch nichts. Erzählen Sie.', 'I don’t know anything yet. Tell me.'), folgt: [sagt(z('Dann sag ich es dir, bevor es ein anderer tut.', 'Then I’d better tell you before someone else does.'))] },
     ];
+    const v = stand.verdacht && VERDACHT[stand.verdacht] ? figur(stand.verdacht) : null;
     sprich(c, [
       sagt(z(`Du hast ${n === 7 ? 'alle sieben' : ZAHL.de[n]}. Dann hast du gehört, was die Leute über ihr Siegel sagen.`, `You’ve got ${n === 7 ? 'all seven' : ZAHL.en[n]}. So you’ve heard what people say about their seals.`)),
+      ...(v ? [sagt(v.id === 'brandl' ? z('Und du hast im Buch aufgeschrieben, wen du verdächtigst.', 'And you’ve written down in the book who you suspect.') : z(`Im Buch hast du aufgeschrieben, wen du verdächtigst: ${v.name}.`, `You’ve written down in the book who you suspect: ${v.name}.`)), sagt(VERDACHT[v.id])] : []),
       { wahl: einstieg },
       sagt(z('Ich war elf, als wir die Kapsel zugemacht haben. Erste Klasse, 1973. Ich habe das Buch geführt.', 'I was eleven when we closed the capsule. First year, 1973. I was in charge of the book.')),
       sagt(z('1998 war ich hier Schulwartin. Am Abend vor dem Fest habe ich das Buch aufgeschlagen und meine Seite gelesen.', 'In 1998 I was the caretaker here. The evening before the celebration I opened the book and read my page.')),
@@ -631,6 +683,7 @@ export class Geschichte {
       zeig(z('„Vielleicht etwas ganz anderes.“ Das haben wir mit elf schon gewusst. Ich habe es nur vergessen.', '“Maybe something quite different.” So we knew that when we were eleven. I’d just forgotten.')),
       ...(stand.haltung ? [zeig(HALTUNG[stand.haltung])] : []),
       zeig(VERTEILT[e]),
+      ...(this.rueckOffen ? this.rueckSzene((text, wer) => zeig(text, { wer, sicht: 'sprecher' })) : []),
     ]);
     const beitrag: Schritt[] = [...abschnitt(3, [zeig(z('Legt etwas dazu, steht da. Was legst du hinein?', 'Add something, it says. What are you putting in?'))]), { wahl: dazu }];
     const zu = (e: Weg): Schritt[] => [
@@ -685,6 +738,7 @@ export class Geschichte {
       if (this.eigenes.schluss) w.inhalt.append(el('blockquote', 'lehrwort', this.eigenes.schluss));
       if (this.offene.length) w.inhalt.append(el('p', '', x.endeOffen(this.offene.length)));
     }
+    if (!this.eigenes && this.rueckseiten < SEITEN.length) w.inhalt.append(el('p', '', l(z(`Auf den Rückseiten der sieben Seiten steht auch etwas. ${this.rueckseiten} von 7 hast du gelesen. Lös in einem Raum alle Aufgaben, dann kannst du seine Rückseite im Kapselbuch lesen.`, `There’s something on the backs of the seven pages, too. You’ve read ${this.rueckseiten} of 7. Solve all the tasks in a room and you can read its back in the capsule book.`))));
     w.inhalt.append(el('p', 'hilfe', l(this.eigenes ? ERFUNDEN_QUEST : ERFUNDEN)));
     const fertig = knopf(x.endeWeiter, 'haupt', w.schliessen);
     w.fuss.append(knopf(x.abschluss, '', () => { w.schliessen(); this.regie.abschlusscode(); }, 'code'), fertig);
@@ -696,6 +750,7 @@ export class Geschichte {
     const n = stand.siegel.length, c = figur(a.figur), x = t();
     klang.siegel(); klang.thema(n, 0.7); klang.nachklang();
     const w = oeffneFenster({ titel: x.siegelTitel(a.buchstabe), unter: bereichName(a.id), klasse: 'schmal siegelkarte', beiZu: () => {
+      if (n === 2 && !stand.wende) meldung(l(z('Wer hat die Seiten versteckt?', 'Who hid the pages?')), l(z('Im Kapselbuch kannst du aufschreiben, wen du verdächtigst', 'You can write down who you suspect in the capsule book')), 'journal');
       if (n === 4 && !stand.wende) { klang.gong(); meldung(x.glocke, x.glockeUnter, 'journal'); }
       else if (this.alleSiegel) meldung(x.alleSiegel, !stand.wende ? x.glockeUnter : this.ganz('atrium') ? x.alleSiegelDach : this.sucheTeile('atrium'), 'journal');
     } });
@@ -745,7 +800,8 @@ export function kapselbuch(g: Geschichte): HTMLElement {
     { id: 'atrium', kopf: stand.wende ? x.seiteBrandl : x.seiteOhneNamen, name: stand.wende ? 'Gerti B.' : '', teile: GERTI, da: g.teile('atrium'),
       info: g.teile('atrium') === 3 ? (stand.wende ? x.buchGanz : x.buchSchrift) : g.teile('atrium') || stand.wende ? x.buchWo(bereichName('atrium')) : x.buchKeineSpur },
   ];
-  const notizen: [string, string][] = [];
+  const notizen: [string, string | (() => HTMLElement[])][] = [];
+  if (stand.siegel.length >= 2 && !stand.wende) notizen.push([l(z('Wer war es?', 'Who was it?')), verdachtblatt]);
   if (stand.wende) notizen.push(['1998', l(NOTIZ_1998)]);
   if (stand.beitrag) notizen.push([x.buchBeitrag, x.endeText(beitragText())]);
   const liste = el('div', 'buch-liste'), blatt = el('div', 'buch-blatt');
@@ -771,14 +827,36 @@ export function kapselbuch(g: Geschichte): HTMLElement {
         return e;
       }));
     if (fokus) (liste.querySelector('.an') as HTMLElement).focus();
+    // Am Handy ist die Liste eine Zeile zum Wischen: Das gewählte Blatt soll zu sehen sein
+    requestAnimationFrame(() => { const an = liste.querySelector<HTMLElement>('.an'); if (an && liste.scrollWidth > liste.clientWidth) liste.scrollLeft = an.offsetLeft - liste.offsetLeft - 20; });
     const b = blaetter[i];
-    if (!b) { const [kopf, text] = notizen[i - blaetter.length]; blatt.replaceChildren(el('div', 'papier notizblatt', el('div', 'papier-kopf', kopf), el('p', '', text))); return; }
+    if (!b) { const [kopf, text] = notizen[i - blaetter.length]; blatt.replaceChildren(el('div', 'papier notizblatt', el('div', 'papier-kopf', kopf), ...(typeof text === 'string' ? [el('p', '', text)] : text()))); return; }
     const papier = el('div', `papier ${b.da ? '' : 'leer'}`, el('div', 'papier-kopf', b.name ? `${b.kopf} · ${b.name}` : b.kopf),
       ...b.teile.map((teil, n) => (n < b.da ? el('p', 'papier-teil', l(teil)) : el('p', 'papier-teil fehlt', x.buchFehltTeil))),
       b.siegel ? (() => { const s = el('div', 'stempel klein', el('span', '', b.siegel!.buchstabe)); s.style.setProperty('--farbe', bereich(b.id).farbe); return s; })() : null);
-    blatt.replaceChildren(papier, el('p', 'hilfe', `${x.buchTeile(b.da)} ${b.info}`));
+    const { geloest, gesamt } = g.zaehle(b.id), hinten = g.rueckseite(b.id) ? l(RUECKSEITEN[b.id]) : '';
+    if (hinten) papier.append(el('div', 'papier-rueck', el('small', '', l(z('Rückseite, mit Bleistift, Juni 1998', 'On the back, in pencil, June 1998'))), el('p', '', hinten)));
+    blatt.replaceChildren(papier, el('p', 'hilfe', `${x.buchTeile(b.da)} ${b.info}`),
+      ...(b.da === 3 && RUECKSEITEN[b.id] && !hinten && !g.eigenes && gesamt ? [el('p', 'hilfe', l(z(`Auf der Rückseite scheint Bleistift durch. Lesen kannst du sie, wenn hier alle Aufgaben gelöst sind: ${geloest} von ${gesamt}.`, `There’s pencil showing through from the back. You can read it once all the tasks here are solved: ${geloest} of ${gesamt}.`)))] : []));
   };
   zeige(wahl);
   kasten.append(el('div', 'buch-stand', el('span', '', x.buchSiegel(stand.siegel.length)), siegelLeiste()), el('div', 'buch-reihe', liste, blatt), el('p', 'hilfe', l(g.eigenes ? ERFUNDEN_QUEST : ERFUNDEN)));
   return kasten;
+}
+
+/** Hinweise der Leute und wen man verdächtigt. Frau Brandl kommt im Atrium darauf zurück. */
+function verdachtblatt(): HTMLElement[] {
+  const leute = [...stand.siegel.map((id) => figur(SEITEN.find((a) => a.id === id)!.figur)), figur('brandl')];
+  const reihe = el('div', 'verdacht'), zeichne = () => {
+    reihe.replaceChildren(...leute.map((c) => {
+      const b = knopf(c.name, stand.verdacht === c.id ? 'an' : '', () => { stand.verdacht = stand.verdacht === c.id ? '' : c.id; speichere(); zeichne(); reihe.querySelectorAll('button')[leute.indexOf(c)].focus(); });
+      b.setAttribute('aria-pressed', String(stand.verdacht === c.id));
+      return b;
+    }));
+  };
+  zeichne();
+  return [
+    ...stand.siegel.map((id) => { const a = SEITEN.find((q) => q.id === id)!; return el('p', '', el('b', '', `${figur(a.figur).name}: `), l(a.woher)); }),
+    el('p', 'verdacht-frage', l(z('Jemand hat 1998 die Seiten herausgerissen und die Siegel verteilt. Wen verdächtigst du?', 'In 1998 someone tore out the pages and hid the seals. Who do you suspect?'))), reihe,
+  ];
 }

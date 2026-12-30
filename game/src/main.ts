@@ -508,6 +508,7 @@ function baueHud() {
   };
   $('hud-knoepfe').replaceChildren(...(imRundgang() ? [rund(t().karte, 'karte', 'M', () => taste('KeyM'))] : eingabe.touch ? [rund(buchName(sicht), 'journal', 'J', () => taste('KeyJ'))] : []), ...(eingabe.touch ? [] : [rund(l({ de: 'Bewegungen', en: 'Moves' }), 'turnen', 'G', () => taste('KeyG'))]), rund(t().menue, 'menue', 'Esc', () => taste('Escape')));
   $('sprung').replaceChildren(symbol('sprung')); koennen?.beschrifte();
+  const wegText = l({ de: 'Weg', en: 'Way' }); $('hud-weg').replaceChildren(...(eingabe.touch ? [symbol('karte')] : [el('kbd', '', 'H')]), el('span', '', wegText));
   $('hud-ziel').onclick = () => { if (spielBereit()) { klang.klick(); zeigeWeg(); } };
 }
 // Meldungen und Tipps stehen am Touchgerät immer unter dem Ziel, egal wie viele Zeilen es hat
@@ -575,6 +576,8 @@ function zielAnzeige(dt: number, pos: THREE.Vector3) {
       $('ansage').textContent = t().neuesZiel(`${ziel.text}. ${ziel.unter}`);
     }
   }
+  // Wie man den Weg bekommt, steht beim Ziel. Das bleibt stehen, damit der Kasten nicht ständig breiter und schmäler wird.
+  $('hud-weg').hidden = !stueck || stand.einst.hilfe !== 'bedarf';
   const w = $('wegweiser');
   const zeigen = !!stueck && spielBereit() && wegAn(dt) && !mini.laeuft;
   klasse(w, 'an', zeigen);

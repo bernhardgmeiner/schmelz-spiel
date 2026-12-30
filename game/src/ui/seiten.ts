@@ -181,7 +181,7 @@ export function zeigeKarte(sp: Spielsicht) {
     // Ziel wie der rote Wegweiser: in einem anderen Stock steht es auf dem Plan dort
     if (ziel && stockPasst(ziel[1]) && (sicht !== 'umgebung' || Math.abs(ziel[0]) > 35 || ziel[2] < 0 || ziel[2] > 84)) {
       const zx = kx(ziel[0], ziel[2]), zy = ky(ziel[0], ziel[2]);
-      svg.append(s('circle', { cx: zx, cy: zy, r: e * 2.1, fill: 'none', stroke: '#e0483b', 'stroke-width': e * 0.7, 'pointer-events': 'none' }), s('circle', { cx: zx, cy: zy, r: e * 0.7, fill: '#e0483b', 'pointer-events': 'none' }));
+      svg.append(s('circle', { cx: zx, cy: zy, r: e * 2.1, fill: 'none', stroke: '#14283d', 'stroke-width': e * 1.15, 'pointer-events': 'none' }), s('circle', { cx: zx, cy: zy, r: e * 2.1, fill: 'none', stroke: '#ffa62b', 'stroke-width': e * 0.7, 'pointer-events': 'none' }), s('circle', { cx: zx, cy: zy, r: e * 0.8, fill: '#ffa62b', stroke: '#14283d', 'stroke-width': e * 0.22, 'pointer-events': 'none' }));
     }
     if (stockPasst(ort.y)) {
       // Figur schaut bei blick 0 nach Norden
@@ -405,7 +405,7 @@ export function zeigeFigur(sp: Spielsicht, erst?: () => void) {
   zurueck.disabled = true;
   const auswahl = figurwahl(f, geaendert, (blick, dreh) => sp.figurKamera(true, blick, dreh));
   const koerper = [
-    karten<Geschlecht>(l({ de: 'Geschlecht', en: 'Gender' }), GESCHLECHTER.map(([id, name]) => [id, l(name)]), () => kw().g, (g) => { f.koerper = koerperFuer(g, kw().a); f.ohne = false; start(); koerper[1].male(); }, 'gross'),
+    karten<Geschlecht>(l({ de: 'Geschlecht (wenn du magst)', en: 'Gender (if you like)' }), GESCHLECHTER.map(([id, name]) => [id, l(name)]), () => kw().g, (g) => { f.koerper = koerperFuer(g, kw().a); f.ohne = false; start(); koerper[1].male(); }, 'gross'),
     karten<Altersstufe>(l({ de: 'Alter', en: 'Age' }), ALTERSSTUFEN.map(([id, name]) => [id, l(name)]), () => (f.koerper ? kw().a : null), (a) => { f.ohne = kw().g === null; f.koerper = koerperFuer(kw().g ?? 'd', a); start(); }, 'gross'),
   ];
   // Wer nur das Alter umstellt, hat damit kein Geschlecht gewählt: Die neutrale Figur gibt es in beiden Größen (f.ohne merkt sich das).
@@ -478,16 +478,25 @@ export function zeigeCode(sp: Spielsicht) {
   };
   feld.oninput = neu;
   neu();
-  const nochNichts = !f.anzahlGeloest && !sp.aufgaben.some((a) => f.fehlversuche(a.id));
-  const kopieren = knopf(t().kopieren, nochNichts ? '' : 'haupt', async () => {
+  // Ohne eine einzige bearbeitete Station gibt es nichts abzugeben. Ein fertiger Code würde nur leer bei der Lehrkraft landen.
+  if (!f.anzahlGeloest && !sp.aufgaben.some((a) => f.fehlversuche(a.id))) {
+    w.inhalt.append(el('p', '', el('strong', '', l({ de: 'Noch kein Code', en: 'No code yet' }))), el('p', '', l({ de: 'Lös zuerst eine Station. Dann steht hier dein Code für die Lehrkraft.', en: 'Solve a station first. Then your code for the teacher appears here.' })));
+    w.fuss.append(knopf(t().weiterspielen, 'haupt', () => w.schliessen()));
+    return;
+  }
+  let gefragt = false;
+  const hilfe = el('small', '', l({ de: 'Ohne Kürzel weiß deine Lehrkraft nicht, von wem der Code ist.', en: 'Without initials your teacher does not know whose code it is.' }));
+  const kopieren = knopf(t().kopieren, 'haupt', async () => {
+    // Einmal nachfragen, dann geht es auch ohne
+    if (!feld.value.trim() && !gefragt) { gefragt = true; hilfe.classList.add('fehlt'); hilfe.textContent = l({ de: 'Hier fehlt dein Kürzel. Ohne Kürzel: noch einmal auf „Code kopieren“.', en: 'Your initials are missing. To go without them, press “Copy code” again.' }); feld.focus(); return; }
     try { await navigator.clipboard.writeText(code.textContent ?? ''); kopieren.lastElementChild!.textContent = t().kopiert; }
     catch { const r = document.createRange(); r.selectNodeContents(code); getSelection()?.removeAllRanges(); getSelection()?.addRange(r); }
   });
+  hilfe.setAttribute('aria-live', 'polite');
   w.inhalt.append(
-    ...(nochNichts ? [el('p', 'warnkasten', l({ de: 'Du hast noch keine Station gelöst. Komm mit dem Code wieder, wenn du fertig bist.', en: 'You have not solved a station yet. Come back for the code when you are done.' }))] : []),
-    el('p', '', t().abschlussText), el('label', 'feld', el('span', '', t().kuerzel), feld, el('small', '', l({ de: 'Damit deine Lehrkraft weiß, von wem der Code ist. Du kannst es auch leer lassen.', en: 'So your teacher knows whose code it is. You can also leave it empty.' }))), code,
-    el('div', 'zahlen', ...(sp.geschichte.eigenes ? [] : [zahl(paketName(sp.paket), t().paket), ...(sp.stufen ? [zahl(stand.stufe === 'unter' ? t().unterstufe : t().oberstufe, t().stufe)] : [])]), zahl(`${f.anzahlGeloest}/${sp.aufgaben.length}`, t().stationen), zahl(f.punkte, t().punkte)),
-    ...(sp.geschichte.eigenes ? [el('p', 'quest-name', paketName(sp.paket))] : []));
+    el('p', '', t().abschlussText), el('label', 'feld', el('span', '', t().kuerzel), feld, hilfe), code,
+    el('div', 'zahlen', zahl(`${f.anzahlGeloest}/${sp.aufgaben.length}`, t().stationen), zahl(f.punkte, t().punkte)),
+    el('p', 'hilfe', [paketName(sp.paket), !sp.geschichte.eigenes && sp.stufen ? (stand.stufe === 'unter' ? t().unterstufe : t().oberstufe) : ''].filter(Boolean).join(' · ')));
   w.fuss.append(kopieren);
 }
 

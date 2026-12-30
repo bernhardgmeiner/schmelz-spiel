@@ -912,7 +912,7 @@ body:is(.im-gespraech, .an-der-kapsel) #meldungen { visibility: hidden; }
 .menue-stand span, .zahlen, .fenster output, .bestliste b { font-family: var(--titel); }
 
 /* ---------- Karte: Ziel ---------- */
-.fenster .reiter button.mit-ziel::before, .karte-ziel::before { content: ""; flex: none; width: 10px; height: 10px; background: #e0483b; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(15, 32, 48, .25); transform: rotate(45deg); }
+.fenster .reiter button.mit-ziel::before, .karte-ziel::before { content: ""; flex: none; width: 10px; height: 10px; background: var(--orange); border: 1.5px solid var(--tinte); transform: rotate(45deg); }
 .karte-ziel { position: relative; display: grid; gap: .1rem; padding: .7rem .85rem .8rem 2.3rem; margin-bottom: .35rem; background: var(--papier2); border-radius: var(--r2); }
 .karte-ziel::before { position: absolute; left: .95rem; top: 1rem; }
 .karte-ziel small, .karte-ziel > span { color: var(--leise); font-size: .93rem; } .karte-ziel button { margin-top: .5rem; justify-self: start; }
@@ -944,3 +944,11 @@ body:is(.im-gespraech, .an-der-kapsel) #meldungen { visibility: hidden; }
   /* Das Ziel steht neben den Knöpfen, nicht mitten im Bild */
   html:not(.grosse-schrift) body:not(.grosse-schrift) #hud-ziel { top: calc(10px + var(--oben)); max-width: calc(100vw - 134px); }
 }
+
+.ort-knopf::before { border-radius: 50%; }
+.feld small.fehlt { color: var(--schlecht) !important; font-weight: 700; }
+.leere-seiten { gap: .4rem; } .leere-seiten i:nth-child(n) { width: 2.1rem; height: 2.9rem; margin: 0; transform: none; background: none; border: 1.5px dashed #b39a6b; box-shadow: none; }
+.ziel-weg { display: inline-flex; align-items: center; gap: .4em; margin-left: .2rem; padding-left: .85rem; border-left: 1px solid rgba(255, 255, 255, .25); font: 600 .9rem var(--titel); white-space: nowrap; }
+.ziel-weg kbd { min-width: 1.55em; padding: .1em .35em; border-radius: 6px; background: #fff; color: var(--tinte); font: 700 .85em/1.35 var(--titel); text-align: center; }
+.touch .ziel-weg { padding-left: .7rem; } .touch .ziel-weg span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (max-width: 760px) { .touch #hud-ziel { gap: .6rem; padding-inline: .75rem .7rem; } .touch .ziel-weg { margin-left: 0; padding-left: .55rem; } .touch .ziel-weg .symbol { width: 1.2rem; height: 1.2rem; } }

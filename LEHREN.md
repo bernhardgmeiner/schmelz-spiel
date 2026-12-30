@@ -316,6 +316,6 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Klassen an `html` oder `body` nie so nennen wie ein Bauteil. `.tasten` ist die Klaviertastatur im Minispiel; als Merkmal „bedient mit Tastatur“ an `html` machte sie die ganze Seite zum Raster, Klicks gingen daneben. Das Merkmal heißt `mit-tastatur`. Vorher mit `grep "\.name\b" src/*.css` nachsehen.
 - „Prüfen“ ist erst orange, wenn eine Antwort dasteht (`wartet` in `ansicht.ts`). Der Knopf bleibt trotzdem bedienbar und sagt, was fehlt.
 - Der Hinweis „E …“ rückt über den Kopf der eigenen Figur, wenn sie davorsteht (`anker` in `main.ts`).
-- Die Karte zeigt eine rote Raute am Reiter des Stockwerks, in dem das Ziel liegt, und „Weg zeigen“ über der Ortsliste.
+- Die Karte zeigt eine orange Raute (wie das Ziel im Spiel) am Reiter des Stockwerks, in dem das Ziel liegt, und „Weg zeigen“ über der Ortsliste.
 - Hautfarben sind nur in der Anzeige von hell nach dunkel sortiert. Gespeichert wird weiter die Nummer aus `FARBEN`.
 - „I saw / have seen him“: Wie lang die Auswahl ist, sagt der Schlüssel oder das Hilfsverb davor (`schreibweisen.ts`).

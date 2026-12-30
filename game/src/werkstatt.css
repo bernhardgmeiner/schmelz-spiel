@@ -244,3 +244,5 @@ canvas.qr { display: block; width: 100%; height: auto; border-radius: var(--r1);
   .seite main .aufgabe button.nur-symbol:last-child:hover:not(:disabled) { color: var(--schlecht); }
 }
 .liste-ende { display: flex; justify-content: flex-end; margin-top: .8rem; } .liste-ende:empty { display: none; }
+@media (max-width: 620px) { .aufgaben-karten { grid-template-columns: minmax(0, 1fr); } .seite main .aufgabe .reihe { gap: .15rem; } .seite main .aufgabe .reihe button:not(.nur-symbol) { padding-inline: .75em; margin-right: .15rem; } .seite main .aufgabe button.nur-symbol:last-child { margin-left: auto; } }
+.qr-gross { display: grid; justify-items: center; gap: .5rem; padding: 1.8rem 1rem; margin-bottom: .8rem; background: var(--papier2); border-radius: var(--r2); } .qr-gross .symbol { width: 2.4rem; height: 2.4rem; color: var(--blau); }

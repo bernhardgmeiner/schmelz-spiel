@@ -109,7 +109,8 @@
 .aufgaben-karten { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
 .aufgabe { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; padding: 1rem 1.2rem; background: #fff; border-radius: 14px; box-shadow: var(--schatten1); }
 .aufgabe-text { flex: 1 1 20rem; min-width: 0; display: grid; gap: .1rem; }
-.aufgabe .reihe { margin: 0; gap: .3rem; }
+.aufgabe .reihe { margin: 0; gap: .3rem; } .aufgabe-text > :empty { display: none; }
+@media (min-width: 621px) { .aufgabe { padding: .7rem .8rem .75rem 1.2rem; } .schritt:has(> .mehr-material:not([hidden])) { position: relative; } .schritt > .mehr-material { justify-self: start; } }
 .bild-klein { width: 5.5rem; height: 3.7rem; object-fit: cover; border-radius: 8px; background: #fff; }
 .rueckgaengig { display: flex; align-items: center; gap: 1rem; padding: .5rem 1rem; margin-bottom: .5rem; background: var(--orange-zart); border-radius: var(--r2); }
 summary { cursor: pointer; font: 600 1rem var(--titel); padding: .35rem 0; }
@@ -165,7 +166,7 @@ div.ansehen > span { flex: 1 1 14rem; min-width: 0; }
 .teilen { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 17rem); gap: 1.4rem 2.4rem; align-items: start; }
 .link-zeile { display: flex; gap: .6rem; } .link-zeile input { flex: 1; min-width: 0; text-overflow: ellipsis; } .link-zeile button { flex: none; }
 .seite main button.kopiert { background: var(--gut); color: #fff; box-shadow: none; }
-.nachricht-box { margin-top: 1rem; }
+.nachricht-box { margin-top: .4rem; } .teilen .nachricht-los { margin-top: 1rem; }
 .qr-spalte { text-align: center; } .qr-spalte .reihe { justify-content: center; }
 canvas.qr { display: block; width: 100%; height: auto; image-rendering: pixelated; border-radius: var(--r1); }
 .fenster-hintergrund.qr-fenster { padding: 0; } .qr-fenster .fenster { width: 100%; height: 100%; max-height: none; border-radius: 0; } .qr-fenster .fenster-titel { font-size: clamp(1.6rem, 4vw, 3.2rem); }
@@ -217,9 +218,11 @@ canvas.qr { display: block; width: 100%; height: auto; image-rendering: pixelate
   .schreibweise dl { grid-template-columns: minmax(0, 1fr); gap: .1rem; } .schreibweise dd { margin-bottom: .6rem; }
   .schritt-fuss { flex-wrap: nowrap; } .schritt-fuss .weiter { flex: 1; justify-content: center; padding-inline: .8em; }
   .wege { display: grid; grid-template-columns: 1fr 1fr; }
-  .held { gap: 1rem; } .held-bild { height: 8.5rem; object-fit: cover; object-position: 50% 42%; }
-  .vorher li:not(:has(.offen)) p { display: none; } .vorher li { padding: .55rem 0; } .vorher li:not(:has(.offen)) { flex-wrap: nowrap; } .vorher li > div:not(.reihe) { flex: 1 1 8rem; } .vorher .reihe { flex: none; } .vorher .reihe :is(button, a) { padding-inline: .8rem; }
-  .link-zeile { flex-wrap: wrap; } .link-zeile > * { flex: 1 1 100%; }
+  .held { gap: 1rem; } .held { margin-bottom: 1rem; } .held-bild { height: 6.2rem; object-fit: cover; object-position: 50% 42%; } .held h1 { font-size: 1.85rem; } .held .einleitung { font-size: 1.04rem; }
+  .seite main .start-eingabe button.ablage { display: grid; grid-template-columns: auto auto; justify-content: center; align-items: center; column-gap: .9rem; min-height: 4.6rem; } .start-eingabe .ablage .symbol { grid-row: 1 / 3; width: 2rem; height: 2rem; margin: 0; } .start-eingabe .ablage :is(strong, small) { text-align: left; }
+  .start-eingabe textarea.material { height: 8.6rem; } .start-los button { width: 100%; justify-content: center; }
+  .vorher li:not(:has(.offen)) p { display: none; } .vorher li { padding: .55rem 0; column-gap: .7rem; } .vorher strong { font-size: 1rem; } .vorher li:not(:has(.offen)) { flex-wrap: nowrap; } .vorher li > div:not(.reihe) { flex: 1 1 8rem; } .vorher .reihe { flex: none; } .vorher .reihe :is(button, a) { padding-inline: .8rem; }
+  .link-zeile { flex-wrap: wrap; } .link-zeile > * { flex: 1 1 100%; } .link-zeile button { order: -1; justify-content: center; }
 }
 .lesart { flex: 1 1 100%; }
 .lesart-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .8rem; margin: .3rem 0 0; }

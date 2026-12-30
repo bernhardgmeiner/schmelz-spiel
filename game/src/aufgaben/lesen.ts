@@ -177,7 +177,7 @@ export function liesText(roh: string, zwei: 'paare' | 'fragen' | '' = '', ohneSc
   /** Neuer Fragetext: „Ordne zu“ oder „richtige Reihenfolge“ sagt, was es wird */
   const deute = (x: Block) => {
     if (x.typ || x.text.length !== 1) return;
-    const s = x.text[0].s, w = /^(.*?\S)(?:\s*[-–—]\s*|(?<=[.!:“”"»«])\s+)\(?(?:ist das |is this |is that )?(?:wahr|richtig|true|right|stimmt(?: das)?)\s*(?:oder|or|\/)\s*(?:falsch|false|wrong|nicht)\s*\??\)?$/i.exec(s);
+    const s = x.text[0].s, w = /^(.*?(?:\S(?=\s*[-–—])|[.!:“”"»«](?=\s)))(?:\s*[-–—]\s*|\s+)\(?(?:ist das |is this |is that )?(?:wahr|richtig|true|right|stimmt(?: das)?)\s*(?:oder|or|\/)\s*(?:falsch|false|wrong|nicht)\s*\??\)?$/i.exec(s);
     const davor = /^(?:(?:wahr|richtig|stimmt(?: es)?)\s*(?:oder|\/)\s*(?:falsch|nicht)|true\s*(?:or|\/)\s*false)\s*[?:]\s*(\S.*[^?])$/i.exec(s);
     if (davor) { x.typ = 'wahr_falsch'; x.text[0].s = davor[1]; }
     else if (w) { x.typ = 'wahr_falsch'; x.text[0].s = w[1].replace(/^[„“"»](.*)[“”"«]$/, '$1'); }
@@ -450,6 +450,8 @@ function istEinheit(e: string, abstand: boolean, frage: string): boolean {
 /** „1.344,5“, „3,14 m“ oder „12 000“ als Zahl. sprache entscheidet, ob 1.125 tausend und etwas ist. */
 export function alsZahl(s: string, sp = sprache() as string, frage = ''): { wert: string; einheit: string; zahl: Zahlloesung } | null {
   const m = /^(?:ca\.?|etwa|rund|≈|~)?\s*([-−–]?\s?[.,]?\d[\d.,'’\s]*?)\s*(?:(?:±|\+\s?\/?\s?-)\s*(\d[\d.,]*))?\s*([^\d\s,;/–-][^\d,;]{0,14})?$/i.exec(s.trim());
+  // „26. Oktober“, „18. Jahrhundert“, „3. Platz“, „25 December“ und „26th“ sind keine Mengen
+  if (m && (/^\.\s*\p{L}/u.test(m[3] ?? '') || /^(?:st|nd|rd|th)\b/i.test(m[3] ?? '') || MONATSNAME.test(m[3] ?? '') || /^(?:jan|feb|mar|m(?:ä|ae)r|apr|jun|jul|aug|sept?|o[ck]t|nov|de[cz])\b/i.test(m[3] ?? ''))) return null;
   if (!m || /^[⁰¹²³⁴-⁹⁻]/.test(m[3] ?? '') || !istEinheit((m[3] ?? '').trim(), /\d\s+[^\d\s]*$/.test(s.trim()), frage)) return null; // 10² ist nicht 10
   const zahl = leseLoesung(m[2] ? `${m[1]}±${m[2]}` : m[1], sp);
   return zahl && { wert: alsLoesung(zahl), einheit: (m[3] ?? '').trim(), zahl };
@@ -571,7 +573,11 @@ function werteAus(b: Block, aus: Gelesen, sagt: Sagt, vorgabe: Record<string, st
     if (b.woerter.length) z.antworten = verbinde([...new Set([...r.map((x) => x.split('/')[0].trim()), ...b.woerter.map((w) => w.trim())])]);
   } else if (opt.length) {
     const w = opt.map((o) => o.text), fehlt: string[] = [], gleich = (x: string, y: string) => x.toLowerCase().replace(/[.\s]+$/, '') === y.toLowerCase().replace(/[.\s]+$/, '');
-    if (loes) for (const teil of loes.split(/\s*[;,]\s*|\s+(?:und|and|&)\s+/).concat(loes)) {
+    // „a“ kann der Buchstabe sein oder der Artikel. Stehen im Schlüssel sonst Wörter, ist es der Artikel.
+    const nurWort = /^[a-h]$/i.test(loes) && opt.some((o) => gleich(o.text, loes)) && [...schluessel.values()].some((v) => opt.some((o) => o.text.length > 1 && gleich(o.text, v)));
+    if (/^[a-h]$/i.test(loes)) { const nachZeichen = opt.find((o) => o.zeichen === loes.toLowerCase()), nachWort = opt.find((o) => gleich(o.text, loes)); if (nachZeichen && nachWort && nachZeichen !== nachWort) zweifelhaft.push(T(`Die Lösung „${loes}“ kann Antwort ${loes}) oder das Wort „${nachWort.text}“ meinen. Schau nach, ob das stimmt.`, `The solution “${loes}” can mean answer ${loes}) or the word “${nachWort.text}”. Check that this is right.`)); }
+    if (nurWort) opt.find((o) => gleich(o.text, loes))!.ok = true;
+    else if (loes) for (const teil of loes.split(/\s*[;,]\s*|\s+(?:und|and|&)\s+/).concat(loes)) {
       const s = teil.replace(/^\(|[).]+$/g, '').trim(), mitText = /^\(?([a-h])\s?(?:[.):]\s*|\s*(?=\())\(?(.*?)\)?$/i.exec(teil.trim()), buchstabe = /^[a-hA-H]$/.test(s) ? s.toLowerCase() : mitText?.[2] ? mitText[1].toLowerCase() : '';
       const i = buchstabe ? (opt.some((o) => o.zeichen === buchstabe) ? opt.findIndex((o) => o.zeichen === buchstabe) : buchstabe.charCodeAt(0) - 97)
         : opt.findIndex((o) => gleich(o.text, s) || o.zeichen === s || `${o.zeichen}) ${o.text}`.toLowerCase() === teil.trim().toLowerCase());
@@ -618,7 +624,8 @@ function werteAus(b: Block, aus: Gelesen, sagt: Sagt, vorgabe: Record<string, st
 
   z.typ = typ; z.frage = text;
   if (z.medien) { const m = z.medien; z.medien = erlaubtesMedium(m); if (!z.medien) sagt(b.von, T(`„${kurz(m)}“ ist keine erlaubte Bildadresse. Erlaubt sind Adressen mit https. Eigene Bilder fügst du nach dem Übernehmen bei der Aufgabe ein.`, `“${kurz(m)}” is not an allowed picture address. Only https addresses work. You can add your own pictures to the task after adding it.`), false); }
-  if (b.pruefen) sagt(b.von, T(`Bitte prüfen: ${b.pruefen}`, `Please check: ${b.pruefen}`), false);
+  if (b.pruefen && !/^Hinter der Frage stehen mehrere/.test(b.pruefen)) sagt(b.von, T(`Bitte prüfen: ${b.pruefen}`, `Please check: ${b.pruefen}`), false);
+  if (/^Hinter der Frage stehen mehrere/.test(b.pruefen)) zweifelhaft.push(T('Hinter der Frage stehen mehrere Wörter, und alle gelten als richtig. Ist nur eines richtig, ändere die Lösung.', 'There are several words after the question, and all of them count as correct. If only one is right, change the solution.'));
   if (ausSchluessel && blatt.geraten) zweifelhaft.push(T('Der Lösungsschlüssel ist nicht eindeutig nummeriert. Die Lösung wurde der Reihe nach zugeteilt.', 'The answer key is not clearly numbered. The solution was assigned by position.'));
   if (uebernimm(aus, z, b.von, sagt)) {
     const i = aus.zeilen.length - 1; zweifelhaft.forEach((s) => zweifle(aus, i, s));

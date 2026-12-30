@@ -48,7 +48,7 @@ export function erzeugeCode(i: CodeInhalt): string {
 
 /** Findet alle Codes in einem eingefügten Text. Mails und Chats brechen lange Codes um, setzen „> “ davor oder
  *  streuen unsichtbare Zeichen ein: Ab jedem Anfang wird so lange angehängt, bis die Prüfsumme stimmt. */
-export function findeCodes(roh: string): string[] {
+export function findeCodes(roh: string, oft = new Map<string, number>()): string[] {
   const text = roh.replace(/[\u00AD\u200B-\u200F\u2060\uFEFF]/g, '').replace(/^[ \t]*(?:>[ \t]*)+/gm, '');
   const anfang = new RegExp(`${[...'SCHMELZ'].join('\\s*')}\\s*-\\s*((?:[0-9A-Z]\\s*){6})-`, 'g');
   const treffer = [...text.matchAll(anfang)], codes: string[] = [];
@@ -65,6 +65,7 @@ export function findeCodes(roh: string): string[] {
     // Nichts Lesbares: Das erste Stück genügt, um den Code in der Tabelle wiederzuerkennen
     codes.push(bester || kopf + (/^[A-Za-z0-9_-]*/.exec(stuecke[0] ?? '')![0]));
   });
+  codes.forEach((c) => oft.set(c, (oft.get(c) ?? 0) + 1));
   return [...new Set(codes)];
 }
 

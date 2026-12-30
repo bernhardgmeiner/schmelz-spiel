@@ -148,6 +148,7 @@ function zeigeSchritte(q: Quest) {
     questDatei: (f: File) => questDatei(f),
     weiter: (haupt: boolean, n: number) => { weiter?.classList.toggle('haupt', haupt); if (weiter) weiter.lastElementChild!.textContent = n ? T(`${aufgabenZahl(n)} übernehmen`, `Add ${aufgabenZahl(n)}`) : name(); } };
   const inhalt = schritt === 1 ? schrittMaterial(q, umgebung) : schritt === 2 ? schrittQuest(q, umgebung) : schrittWeitergeben(q, speicherGeht, umgebung);
+  if (anzeige.textContent) anzeige.textContent = speicherGeht ? T('In diesem Browser gespeichert', 'Saved in this browser') : T('Nicht gespeichert', 'Not saved');
   seite.classList.remove('laedt'); seite.replaceChildren(el('div', 'quest-kopf', h1, anzeige), el('div', 'schritt-leiste', leiste), inhalt,
     el('div', weiter ? 'schritt-fuss' : 'schritt-fuss ende', zurueck, weiter));
 }
@@ -155,7 +156,10 @@ function zeigeSchritte(q: Quest) {
 // ---------- Startansicht ----------
 const questDatei = (f: File) => void hole_(() => leseDatei(f, (n) => meldung(n === 1 ? T('Eine Aufgabe fehlt', 'One task is missing') : T(`${n} Aufgaben fehlen`, `${n} tasks are missing`), T(`Eine Quest hat höchstens ${GRENZEN.aufgaben} Aufgaben, und unbekannte Aufgabenarten kommen nicht mit. Heb die Datei auf.`, `A quest has at most ${GRENZEN.aufgaben} tasks, and unknown task types are left out. Keep the file.`))));
 /** Neue Quest, deren Material schon im Feld steht */
-function beginne(text: string, weg: Weg = 'text', hinweis = '') { const q = leereQuest(); bereiteVor(q.id, text, weg, hinweis); oeffne(q); if (text) merke(); }
+function beginne(text: string, weg: Weg = 'text', hinweis = '') {
+  // Der zweite Tipp eines Doppeltipps soll nicht treffen, was jetzt an derselben Stelle liegt
+  seite.style.pointerEvents = 'none'; setTimeout(() => { seite.style.pointerEvents = ''; }, 350);
+  const q = leereQuest(); bereiteVor(q.id, text, weg, hinweis); oeffne(q); if (text) merke(); }
 async function beginneMitDatei(f: File) {
   if (/\.(?:json|schmelz)$/i.test(f.name)) { questDatei(f); return; }
   const g = await liesMitMeldung(f, () => beginne('', 'ki')); if (!g || quest) return;

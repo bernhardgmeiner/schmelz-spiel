@@ -33,6 +33,8 @@ Du musst nichts umschreiben. Die Werkstatt kommt mit vielem zurecht, was auf Arb
 - **Tabellen** aus Word mit einer Überschrift über jeder Spalte: Jede Spalte wird mit der ersten zu einer Aufgabe zum Zuordnen.
 - **Zwei Listen zum Verbinden** (1, 2, 3 und A, B, C) mit dem Schlüssel `1B, 2A, 3C`.
 - **Übungen von Sprachblättern:** `She go / goes to school.` unter „Circle the correct form“ und `always / breakfast / has / she` unter „Put the words in the correct order“.
+- **Auswahl hinter der Frage:** `Liegt Wien an der Donau? Ja / Nein`. Andere Wörter, etwa `Donau / Mur`, brauchen einen Lösungsschlüssel; ohne ihn bittet dich die Werkstatt, nachzusehen.
+- **Was passt nicht dazu?** `apple – pear – carrot – banana` unter „Find the odd one out“ oder „Welches Wort passt nicht dazu?“.
 - **Vokabeln** in der Form `house – Haus`.
 - **Richtig oder falsch** mit Kästchen, mit `R / F` hinter der Aussage oder als Tabelle zum Ankreuzen (Aussage, richtig, falsch). Gesetzte Kreuze gelten als Lösung.
 - **Zahlen** darfst du mit Tausenderzeichen schreiben: 1.000, 1 000 oder 1.000,5. Die Werkstatt zeigt, wie sie eine Zahl wie 1.125 versteht, und du kannst das ändern.

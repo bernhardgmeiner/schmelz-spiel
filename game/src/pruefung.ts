@@ -50,7 +50,7 @@ function texte() {
 
 async function pruefe() {
   await bereit;
-  const codes = findeCodes(($('code-eingabe') as HTMLTextAreaElement).value);
+  const oft = new Map<string, number>(), codes = findeCodes(($('code-eingabe') as HTMLTextAreaElement).value, oft), gleiche = [...oft.values()].filter((n) => n > 1);
   const body = $('tabelle').querySelector('tbody')!;
   body.replaceChildren();
   export_ = [];
@@ -104,9 +104,11 @@ async function pruefe() {
   $('uebersicht').replaceChildren(...(codes.length ? [
     z(codes.length, codes.length === 1 ? T('Code gefunden', 'code found') : T('Codes gefunden', 'codes found')), z(gueltig, T('davon unbeschädigt', 'of them undamaged')),
     ...(anteil.length ? [z(`${Math.round((100 * anteil.reduce((s, x) => s + x, 0)) / anteil.length)} %`, T('im Schnitt gelöst', 'solved on average'))] : []),
+    // Ohne Kürzel sieht der Code zweier Personen mit demselben Ergebnis gleich aus
+    ...(gleiche.length ? [el('p', 'hinweis-klein doppelt', T(`${gleiche.length === 1 ? `Ein Code kommt ${gleiche[0]}-mal vor und zählt` : `${gleiche.length} Codes kommen mehrmals vor und zählen`} nur einmal. Haben zwei Personen am selben Tag dasselbe Ergebnis und kein Kürzel eingetragen, ist ihr Code gleich. Mit Kürzel zählt jede Person.`, `${gleiche.length === 1 ? `One code appears ${gleiche[0]} times and counts` : `${gleiche.length} codes appear more than once and count`} only once. If two people have the same result on the same day and entered no initials, their codes are identical. With initials, everyone counts.`))] : []),
     ...(fremd ? [el('p', 'hinweis-klein', T('Titel und Aufgaben eigener Quests erscheinen nur in dem Browser, in dem die Quest gespeichert ist. Öffne sie zuerst in der Quest-Werkstatt, über den Link oder die Datei.', 'Titles and tasks of your own quests only appear in the browser where the quest is stored. Open it in the quest workshop first, using the link or the file.'))] : []),
   ] : !($('code-eingabe') as HTMLTextAreaElement).value.trim() ? [] : [el('p', '', T('In diesem Text steckt kein Abschlusscode. Er beginnt mit SCHMELZ-.', 'There is no completion code in this text. It starts with SCHMELZ-.'))]));
-  $('tabelle-wrap').hidden = !codes.length; $('ablauf').hidden = $('beispiel').hidden = codes.length > 0; $('code-eingabe').classList.toggle('voll', codes.length > 0); $('fuss').hidden = !codes.length;
+  $('tabelle-wrap').hidden = !codes.length; $('ablauf').hidden = $('beispiel').hidden = codes.length > 0; $('code-eingabe').classList.toggle('voll', codes.length > 0);
   $('speichern').hidden = !export_.length;
 }
 
@@ -133,5 +135,4 @@ $('code-eingabe').oninput = () => { clearTimeout(uhr); uhr = window.setTimeout((
 // Strichpunkt und BOM, damit Excel auf Deutsch die Spalten und Umlaute erkennt
 $('speichern').onclick = () => speichereDatei('schmelz-codes.csv', '\uFEFF' + Papa.unparse(export_, { delimiter: ';', escapeFormulae: true }), 'text/csv');
 texte();
-beiSprachwechsel(() => { texte(); if (!$('tabelle-wrap').hidden) void pruefe(); else $('fuss').hidden = true; });
-$('fuss').hidden = true;
+beiSprachwechsel(() => { texte(); if (!$('tabelle-wrap').hidden) void pruefe(); });

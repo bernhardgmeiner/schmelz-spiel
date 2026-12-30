@@ -73,7 +73,7 @@ export const questStart = {
     const { quest: q } = g, server = fremdeServer(q.zeilen), titel = q.titel || x.ohneTitel;
     document.title = `${titel} · Schmelz`;
     document.querySelector('.start-marke')!.textContent = l({ de: 'Schmelz · Quest im Schulhaus', en: 'Schmelz · Quest at school' });
-    $('start-titel').textContent = titel; $('start-titel').dataset.lang = titel.length > 44 ? 'sehr' : titel.length > 22 ? 'ja' : '';
+    $('start-titel').textContent = titel; $('start-titel').style.setProperty('--wort', String(Math.max(7, ...titel.split(/[\s-]+/).map((w) => w.length)))); $('start-titel').dataset.lang = titel.length > 44 ? 'sehr' : titel.length > 22 ? 'ja' : '';
     $('start-unter').textContent = x.questUmfang(g.aufgaben.length, q.art === 'geschichte');
     $('start-vorspann').textContent = q.gruss || (q.art === 'geschichte' ? x.vorspann : x.vorspannFrei);
     kasten.append(el('p', 'quest-hinweis', [x.questVon, q.tabelle && x.questSheet, server.length && x.questBilder(serverListe(server))].filter(Boolean).join(' ')));

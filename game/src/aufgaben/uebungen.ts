@@ -1,6 +1,7 @@
 // Übungen, wie sie vor allem auf Sprachblättern stehen: eigener Schlüssel je Übung, zwei Listen zum Verbinden,
 // „go / goes“ im Satz, durcheinandergeworfene Wörter, Antworten ohne Buchstaben. Jede wird in die übliche Form gebracht.
 import type { Zeilen1 } from './gewohnheiten';
+import { MONATSNAME } from './arbeitsblatt';
 
 const LUECKE = /_{3,}|\.{5,}|…{2,}/, KURZ = 240;
 const blank = (s: string) => s.replace(/\*\*/g, '').trim();
@@ -25,6 +26,47 @@ export function uebungen<T extends Zeilen1>(alt: T[], istSchluessel: RegExp): T[
     let ende = i + 1; while (ende < z.length && z[ende].s && !KOPF.test(blank(z[ende].s))) ende++;
     const werte = eintraege([m[1], ...z.slice(i + 1, ende).map((y) => blank(y.s))].filter(Boolean).join(' ')); return werte ? [{ i, ende, werte }] : [];
   });
+
+  // „☐ Krakau ☒ Warschau ☐ Danzig“ in einer Zeile
+  z = z.flatMap((x) => { const t = x.s.length < KURZ && /^[☐☑☒□]/.test(x.s) ? x.s.split(/\s+(?=[☐☑☒□]\s*\S)/) : []; return t.length > 1 ? t.map((s) => neu(x, s)) : [x]; });
+  // „Lösung: 1a“ oder „Lösung: 1. Budapest“ ganz am Ende gehört zu Aufgabe 1 und nicht zur letzten. „Richtig: 1b, 2a“ ist ein Schlüssel.
+  let schluss = z.length - 1; while (schluss > 0 && !z[schluss].s) schluss--;
+  const wort = /^(l(?:ö|oe)sung|antwort|answer|solution|key|richtig|correct)\s*:\s*(\S.*)$/i.exec(blank(z[schluss]?.s.slice(0, 1000) ?? '')), nummern = z.slice(0, schluss).flatMap((x) => { const t = NUMMER.exec(blank(x.s)); return t ? [+t[1]] : []; });
+  if (wort && nummern.length > 1 && new Set(nummern).size === nummern.length && !z.slice(0, schluss).some((x) => /^(?:l(?:ö|oe)sung|antwort|answer|solution|key|richtig|correct)\s*:/i.test(blank(x.s)))) {
+    const e = /^\(?(\d{1,2})(?:\s?[a-h]\)?\s*$|\s?[.)]\s+(\S.*)$)/i.exec(wort[2]), reihe = /^(?:\(?\d{1,2}\s?[.):]?\s?\(?[a-h]\)?[\s,;]*){2,}$/i.test(wort[2]);
+    // „Lösung: 8. Mai“ und „Lösung: 3. Platz“ bei der letzten Aufgabe sind keine Nummern
+    if (reihe || (e && nummern.includes(+e[1]) && !MONATSNAME.test(e[2] ?? '') && !/^(?:platz|klasse|stock|jahrhundert|weltkrieg|bezirk|jh)\b/i.test(e[2] ?? ''))) z[schluss].s = `Lösungen: ${wort[2]}`;
+  }
+
+  // „2b, 1a“ und „1ab, 2ac“: der Reihe nach und mit Beistrichen
+  const letzte = istSchluessel.exec(blank(z[schluss]?.s.slice(0, 1000) ?? ''))?.[1] ?? '';
+  if (/^(?:\d{1,2}[a-h]{1,4}[\s,;]*){2,}$/i.test(letzte)) {
+    const e = [...letzte.matchAll(/(\d{1,2})([a-h]+)/gi)].map((t) => [+t[1], t[2].toLowerCase()] as const);
+    if (new Set(e.map(([n]) => n)).size === e.length && e.every(([n, b]) => nummern.includes(n) && [...b].every((c, i) => !i || c > b[i - 1]))) z[schluss].s = `Lösungen: ${[...e].sort((a, b) => a[0] - b[0]).map(([n, b]) => (e.some((x) => x[1].length > 1) ? `${n}. ${[...b].join(', ')}` : `${n}${b}`)).join(e.some((x) => x[1].length > 1) ? '  ' : ', ')}`;
+  }
+
+  // „Find the odd one out.“ mit „1. apple – pear – carrot“: Auswahl und keine Paare
+  const fremdes = /odd (?:one|word) out|passt nicht|geh(?:ö|oe)rt nicht|(?:doesn['’]t|does not|doesn) (?:belong|fit)/i;
+  z = z.flatMap((x, i) => {
+    let k = i; while (k > 0 && (NUMMER.test(blank(z[k].s)) || !z[k].s)) k--;
+    const n = k < i && fremdes.test(z[k].s) && z[k].s.length < 160 && x.s.length < KURZ ? NUMMER.exec(blank(x.s)) : null, w = n ? n[2].replace(/\.$/, '').split(/\s+[–—-]\s+|\s*[/|,;]\s*|\t+|\s{3,}/).map((s) => s.trim()).filter(Boolean) : [];
+    if (w.length > 2 && w.length < 9 && w.every((s) => s.length < 40) && new Set(w).size === w.length) return [neu(x, `${n![1]}. ${blank(z[k].s).replace(/:$/, '')}`), ...w.map((s, j) => neu(x, `${'abcdefgh'[j]}) ${s}`))];
+    return [x];
+  });
+  z.forEach((x, i) => { if (fremdes.test(x.s) && !NUMMER.test(blank(x.s)) && blank(z[weiter(i + 1)]?.s ?? '').startsWith('1. ') && fremdes.test(z[weiter(i + 1)].s)) x.s = ''; });
+
+  // „1. Liegt Wien an der Donau? Ja / Nein“: Dahinter steht die Auswahl und nicht die Lösung. Ohne Schlüssel gilt das nur für Ja und Nein.
+  const abSchluessel = z.map((x) => x.s.length < 1000 && istSchluessel.test(blank(x.s))).lastIndexOf(true), glatt = (s: string) => ` ${s.toLowerCase().replace(/[.):,;\s]+/g, ' ').trim()} `;
+  const alleWerte = abSchluessel < 0 ? '' : glatt(z.slice(abSchluessel).map((x) => blank(x.s)).join(' ')), klein = (s: string) => s.toLowerCase().replace(/[.\s]+$/, '');
+  z = z.flatMap((x) => {
+    const m = x.s.length < KURZ ? /^(\(?(\d{1,2})\s?[.)]\s+[^?]*\?)\s+\(?([^?_()=]{1,120}?)\)?$/.exec(blank(x.s)) : null, o = m ? m[3].split(/\s*\/\s*/).map((s) => s.trim()) : [];
+    if (!m || o.length < 2 || o.length > 6 || o.some((s) => !s || s.length > 40) || new Set(o.map(klein)).size < o.length) return [x];
+    const jaNein = o.every((s) => /^(?:ja|nein|yes|no|vielleicht|maybe)$/i.test(s)), wert = o.some((s) => alleWerte.includes(` ${m[2]}${glatt(s)}`));
+    return jaNein || wert ? [neu(x, m[1], x.abschnitt), ...o.map((s, i) => neu(x, `${'abcdef'[i]}) ${s}`))] : [x];
+  });
+
+  // „Articles: a, an or the?“ über „1. She is ___ teacher.“ ist eine Überschrift und keine Frage
+  z.forEach((x, i) => { const s = blank(x.s), t = NUMMER.exec(blank(z[weiter(i + 1)]?.s ?? '')); if (s && s.length < 80 && /\?$/.test(s) && !NUMMER.test(s) && !/^[-•*]/.test(s) && t && +t[1] === 1 && (LUECKE.test(t[2]) || /\?$/.test(t[2]))) x.s = s.replace(/\s*\?$/, ''); });
 
   // Zwei Listen und „1B, 2A, 3C“ darunter: Der Schlüssel macht daraus Paare
   for (let i = 0; i < z.length; i++) {
@@ -76,7 +118,7 @@ export function uebungen<T extends Zeilen1>(alt: T[], istSchluessel: RegExp): T[
       if (da !== null) { auftrag = s; zeile = x; art = /\b(?:words?|sentences?|w(?:ö|oe)rter|s(?:ä|ae)tze?)\b/i.test(s) && /\border\b|unscramble|scrambled|reihenfolge|bilde|ordne/i.test(s) ? 'satz' : /\b(?:circle|underline|choose|tick|cross out|delete|kreise|unterstreiche|markiere|w(?:ä|ae)hle|streiche)\b/i.test(s) ? 'wahl' : ''; }
     }
     // „She go / goes to school.“: ein Wort gegen ein anderes
-    const wahl = art === 'wahl' && n && s.length < KURZ && !LUECKE.test(s) ? /^(.*?)(?<![\p{L}\p{N}'’-])([\p{L}'’-]+(?:\s?\/\s?[\p{L}'’-]+){1,3})(?![\p{L}'’-])(.*)$/u.exec(n[2]) : null;
+    const wahl = art === 'wahl' && n && s.length < KURZ && !LUECKE.test(s) ? /^((?:.*?[^\p{L}\p{N}'’-])?)([\p{L}'’-]+(?:\s?\/\s?[\p{L}'’-]+){1,3})(?![\p{L}'’-])(.*)$/u.exec(n[2]) : null;
     if (wahl && /\($/.test(wahl[1]) && /^\)/.test(wahl[3])) { wahl[1] = wahl[1].slice(0, -1); wahl[3] = wahl[3].slice(1); }
     if (wahl && !wahl[1].includes('/') && !wahl[3].includes('/') && (wahl[1].trim() || wahl[3].trim())) {
       const o = wahl[2].split(/\s?\/\s?/); if (new Set(o).size === o.length) { if (zeile) zeile.abschnitt = true; 

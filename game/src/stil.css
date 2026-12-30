@@ -59,11 +59,14 @@ button, select, input, a, summary, [tabindex] { outline-offset: 3px; }
 }
 #start > * { pointer-events: auto; }
 #start :focus-visible { outline-color: #fff; }
-.start-karte { grid-area: 2 / 1; align-self: center; min-width: 0; }
+.start-karte { grid-area: 2 / 1; align-self: center; min-width: 0; container-type: inline-size; }
+/* Das längste Wort im Titel passt immer in eine Zeile. Ohne cqi (Safari vor 16) bleibt es beim Trennen. */
+#start-titel { font-size: var(--tg); }
+@supports (width: 1cqi) { #start-titel { font-size: min(var(--tg), calc(100cqi / (var(--wort, 7) * .6))); } }
 .start-marke { margin: 0 0 .9rem; font: 600 1rem var(--titel); color: var(--leiser); }
-#start-titel { margin: 0 0 0 -.04em; font-size: clamp(4rem, 9.6vw, 8.2rem); line-height: .86; font-weight: 800; letter-spacing: -.045em; overflow-wrap: anywhere; hyphens: auto; hyphenate-limit-chars: 13 5 5; }
-#start-titel[data-lang="ja"] { font-size: clamp(2.6rem, 5.4vw, 4.4rem); line-height: .98; letter-spacing: -.035em; }
-#start-titel[data-lang="sehr"] { font-size: clamp(2rem, 3.6vw, 3rem); line-height: 1.04; letter-spacing: -.025em; }
+#start-titel { margin: 0 0 0 -.04em; --tg: clamp(4rem, 9.6vw, 8.2rem); line-height: .86; font-weight: 800; letter-spacing: -.045em; overflow-wrap: anywhere; hyphens: auto; hyphenate-limit-chars: 13 5 5; }
+#start-titel[data-lang="ja"] { --tg: clamp(2.6rem, 5.4vw, 4.4rem); line-height: .98; letter-spacing: -.035em; }
+#start-titel[data-lang="sehr"] { --tg: clamp(2rem, 3.6vw, 3rem); line-height: 1.04; letter-spacing: -.025em; }
 #start-unter { margin: 1rem 0 .6rem; font: 600 1.35rem/1.25 var(--titel); }
 #start-unter:empty, #start-vorspann:empty, #start-meldung:empty { display: none; }
 #start-vorspann { max-width: 29rem; margin: 0; font-size: 1.08rem; color: var(--leiser); white-space: pre-line; overflow-wrap: anywhere; }
@@ -76,7 +79,7 @@ button, select, input, a, summary, [tabindex] { outline-offset: 3px; }
 #start-tun { grid-template-columns: minmax(0, 1fr); } #start-tun > * { grid-area: 1 / 1; min-width: 0; } #start-tun > #start-meldung { grid-area: 2 / 1; }
 #ladebalken { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 1rem; height: 4.1rem; padding: 0 1.35rem; border-radius: 16px; background: rgba(255, 255, 255, .16); overflow: hidden; font: 600 1.08rem var(--titel); transition: opacity .2s, visibility 0s .2s; }
 #ladebalken div { position: absolute; inset: 0; background: rgba(255, 166, 43, .5); transform: scaleX(0); transform-origin: left; transition: transform .5s var(--aus); }
-#ladebalken :is(span, b) { position: relative; } #ladebalken b { font-variant-numeric: tabular-nums; }
+#ladebalken :is(span, b) { position: relative; } #ladebalken b { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .geladen #ladebalken, .lade-fehler #ladebalken { opacity: 0; visibility: hidden; }
 #start-knoepfe { display: grid; gap: .65rem; }
 .geladen #start-knoepfe { animation: da .45s var(--aus); }
@@ -110,15 +113,15 @@ button, select, input, a, summary, [tabindex] { outline-offset: 3px; }
   #start-lehr .knopf-link:hover { background: #22405e; }
 }
 @media (max-height: 780px) and (min-width: 761px) {
-  #start-titel:not([data-lang="ja"], [data-lang="sehr"]) { font-size: clamp(3.4rem, 13vh, 6rem); }
+  #start-titel:not([data-lang="ja"], [data-lang="sehr"]) { --tg: clamp(3.4rem, 13vh, 6rem); }
   #start-tun { margin-top: 1.1rem; } .start-marke { margin-bottom: .5rem; } #start-unter { margin: .6rem 0 .3rem; }
 }
 /* Hochformat: oben das Haus, unten alles, was man antippt */
 @media (max-width: 760px) and (min-height: 521px), (max-aspect-ratio: 1/1) and (min-height: 521px) {
-  #start { grid-template: auto minmax(6rem, 1fr) auto auto auto / minmax(0, 1fr); gap: .7rem; padding: calc(.7rem + var(--oben)) 1.15rem calc(.5rem + var(--unten)); background: linear-gradient(0deg, rgba(10, 23, 37, .96) 0, rgba(10, 23, 37, .88) 52%, rgba(10, 23, 37, .3) 76%, rgba(10, 23, 37, 0) 90%); }
+  #start { grid-template: auto minmax(6rem, 1fr) auto auto auto / minmax(0, 1fr); gap: .7rem; padding: calc(.7rem + var(--oben)) 1.15rem calc(.5rem + var(--unten)); background: linear-gradient(0deg, rgb(10, 23, 37) 0, rgba(10, 23, 37, .985) 46%, rgba(10, 23, 37, .9) 60%, rgba(10, 23, 37, .62) 70%, rgba(10, 23, 37, .1) 80%, rgba(10, 23, 37, 0) 88%); }
   .start-karte { grid-area: 3 / 1; } #start-neben { grid-area: 1 / 1; } #start-lehr { grid-area: 4 / 1; justify-self: stretch; } .credits { grid-area: 5 / 1; }
   .start-marke { margin-bottom: .4rem; font-size: .95rem; }
-  #start-titel { font-size: min(4.9rem, 22vw, 13vh); } #start-unter { margin: .6rem 0 .3rem; font-size: 1.2rem; } #start-vorspann { font-size: 1rem; line-height: 1.42; }
+  #start-titel { --tg: min(4.9rem, 22vw, 13vh); } #start-unter { margin: .6rem 0 .3rem; font-size: 1.2rem; } #start-vorspann { font-size: 1rem; line-height: 1.42; }
   .mit-quest #start-vorspann { max-height: 9rem; }
   #start-tun { max-width: none; margin-top: 1rem; min-height: 10.6rem; }
   #start-knoepfe { gap: .5rem; }
@@ -139,7 +142,7 @@ button, select, input, a, summary, [tabindex] { outline-offset: 3px; }
   .grosse-schrift #start { grid-template-rows: auto minmax(0, 1fr) auto auto auto; background: rgba(10, 23, 37, .86); } .grosse-schrift .start-marke { display: none; } .grosse-schrift #start-neben { flex-wrap: nowrap; }
   .grosse-schrift #start-vorspann { font-size: .9rem; } .grosse-schrift #start-tun { margin-top: .6rem; }
 }
-@media (min-width: 761px) and (max-aspect-ratio: 1/1) and (min-height: 521px) { #start { padding: 1.4rem 3.2rem 2rem; } #start-titel { font-size: 8.4rem; } #start-unter { font-size: 1.6rem; } #start-vorspann { font-size: 1.2rem; max-width: 34rem; } #start-tun { max-width: 32rem; margin-top: 1.8rem; } #start-lehr:not(.nur-links) { display: flex; align-items: center; justify-content: space-between; padding: 1.2rem 1.4rem; } .lehr-knoepfe { margin: 0; } }
+@media (min-width: 761px) and (max-aspect-ratio: 1/1) and (min-height: 521px) { #start { padding: 1.4rem 3.2rem 2rem; } #start-titel { --tg: 8.4rem; } #start-unter { font-size: 1.6rem; } #start-vorspann { font-size: 1.2rem; max-width: 34rem; } #start-tun { max-width: 32rem; margin-top: 1.8rem; } #start-lehr:not(.nur-links) { display: flex; align-items: center; justify-content: space-between; padding: 1.2rem 1.4rem; } .lehr-knoepfe { margin: 0; } }
 /* Handy quer: Titel links, Knöpfe rechts */
 @media (max-height: 520px) {
   #start { grid-template: 1fr auto / minmax(0, 1fr) minmax(0, min(20rem, 48vw)); gap: .3rem 1.4rem; padding: calc(.6rem + var(--oben)) calc(1rem + var(--rechts)) calc(.4rem + var(--unten)) calc(1.4rem + var(--links)); background: rgba(10, 23, 37, .8); }
@@ -147,7 +150,7 @@ button, select, input, a, summary, [tabindex] { outline-offset: 3px; }
   .start-marke { display: none; }
   #start-titel, #start-unter, #start-vorspann, #start-quest, #start-warnung { grid-column: 1; }
   #start { grid-template-rows: auto auto auto auto auto 1fr auto; }
-  #start-titel { grid-row: 1; } #start-titel, #start-titel[data-lang], .grosse-schrift #start-titel { font-size: min(3.4rem, 7vw); } #start-titel[data-lang="ja"] { font-size: 2rem; } #start-titel[data-lang="sehr"] { font-size: 1.5rem; }
+  #start-titel { grid-row: 1; } #start-titel, #start-titel[data-lang], .grosse-schrift #start-titel { --tg: min(3.4rem, 7vw); } #start-titel[data-lang="ja"] { --tg: 2rem; } #start-titel[data-lang="sehr"] { --tg: 1.5rem; }
   #start-unter { grid-row: 2; margin: .1rem 0; font-size: 1.05rem; } #start-vorspann { grid-row: 3; font-size: .92rem; line-height: 1.35; } .mit-quest #start-vorspann { max-height: 5.5rem; } #start-quest { grid-row: 4; } #start-warnung { grid-row: 5; margin-top: .3rem; padding: .4rem .8rem; font-size: .85rem; }
   .quest-hinweis { margin-top: .2rem; font-size: .8rem; }
   #start-neben { grid-area: 1 / 2; align-self: start; padding: .1rem; } #start-neben button.still { padding: .3em .5em; }
@@ -160,7 +163,7 @@ button, select, input, a, summary, [tabindex] { outline-offset: 3px; }
   #start-lehr .knopf-link { background: rgba(255, 255, 255, .16); color: #fff; box-shadow: none; } #start-lehr a:not(.knopf-link) { color: #fff; } #start-lehr.nur-links { grid-area: 6 / 1; justify-self: start; }
   .credits { grid-area: 7 / 1; } .credits summary { padding: 0; }
 }
-@media (min-height: 521px) { .grosse-schrift #start-titel { font-size: min(5rem, 20vw); } } .grosse-schrift .start-zweite { grid-auto-flow: row; }
+@media (min-height: 521px) { .grosse-schrift #start-titel { --tg: min(5rem, 20vw); } } .grosse-schrift .start-zweite { grid-auto-flow: row; }
 
 /* ---------- HUD ---------- */
 #hud { position: fixed; inset: 0; pointer-events: none; transition: opacity .2s; }
@@ -273,7 +276,7 @@ audio.medium { width: 100%; }
 .optionen.reihe { grid-template-columns: 1fr 1fr; }
 .option { display: flex; align-items: center; gap: .85rem; padding: .85rem 1.05rem; background: #fff; border: 2px solid var(--feldrand); border-radius: 14px; cursor: pointer; transition: border-color .14s, background-color .14s, transform .14s var(--aus); }
 .option:active { transform: scale(.99); }
-@media (hover: hover) and (pointer: fine) { .option:hover { border-color: var(--blau); background: var(--blau-zart); } }
+@media (hover: hover) and (pointer: fine) { .option:not(:has(:checked)):hover { background: var(--papier2); } }
 .option:has(input:checked) { border-color: var(--blau); background: var(--blau-zart); }
 .option:has(input:focus-visible) { outline: 3px solid var(--blau); }
 .option input { width: 1.2em; height: 1.2em; margin: 0; accent-color: var(--blau); flex: none; }
@@ -531,7 +534,7 @@ body:has(.seitlich) :is(#start, #start-bild) { opacity: 0; visibility: hidden; }
 #tipp { bottom: calc(9vh + var(--unten)); background: var(--glas); border-radius: var(--r2); font-size: 1rem; font-weight: 500; }
 #meldungen { right: auto; left: calc(20px + var(--links)); top: auto; bottom: calc(72px + var(--unten)); }
 .meldung-karte { background: var(--glas2); border-radius: 14px; box-shadow: none; padding: .7rem 1.1rem .75rem .95rem; }
-.touch #aktion { background: var(--glas); color: #fff; border: 0; border-radius: 999px; }
+.touch #aktion { background: var(--orange); color: var(--tinte); border: 0; border-radius: 999px; }
 #aktion:not(.welt):active { transform: scale(.97); }
 .touch:not(.im-start) #sprung { background: rgba(12,20,30,.5); color: #fff; box-shadow: none; }
 .im-gespraech #sprung, .fenster-offen #sprung { display: none !important; }
@@ -858,6 +861,8 @@ body:is(.im-gespraech, .an-der-kapsel) #meldungen { visibility: hidden; }
 
 /* ---------- Können: Knöpfe und Tafel ---------- */
 .griff { display: none; place-items: center; position: fixed; z-index: 5; width: 54px; height: 54px; padding: 0; border: 0; border-radius: 50%; background: rgba(12, 20, 30, .5); color: #fff; touch-action: none; cursor: pointer; }
+/* Kleines Wort unter dem Zeichen, sonst muss man raten */
+.touch #sprung::after, .griff::after { content: attr(data-wort); font: 600 10.5px/1 var(--titel); letter-spacing: 0; } .touch:not(.im-start) :is(#sprung, .griff) { align-content: center; gap: 3px; } .touch :is(#sprung, .griff) .symbol { width: 20px; height: 20px; }
 .griff.aktiv { background: var(--orange); color: var(--tinte); }
 .touch:not(.im-start) .griff { display: grid; }
 .touch:not(.im-start) #ballknopf:not(.an) { display: none; }

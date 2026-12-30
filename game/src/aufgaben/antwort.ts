@@ -5,7 +5,7 @@ import { lesarten, leseLoesung } from './zahl';
 /** Gleich aussehende Zeichen werden gleich: Umlaute aus PDF und vom Mac bestehen aus zwei Zeichen, dazu ﬁ, Gedankenstrich und tiefgestellte Ziffern. */
 export function norm(s: string): string {
   // 10^4 und „10 hoch 4“ sind 10⁴
-  return s.normalize('NFC').replace(/(?:\s*\^\s*|(?<=\d)\s+hoch\s+)\(?([-−]?\d+)\)?/gi, (_, x: string) => [...x].map((c) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+c] ?? '⁻').join('')).replace(/[\u00ad\u200b-\u200d\u2060\ufeff]/g, '').replace(/[ﬀ-ﬆ₀-₉]|[a-zA-Z][²³¹⁰⁴-⁹]/g, (c) => c.normalize('NFKC')).replace(/[‐‑‒–−]/g, '-')
+  return s.normalize('NFC').replace(/(?:\s*\^\s*|(\d)\s+hoch\s+)\(?([-−]?\d+)\)?/gi, (_, vor: string | undefined, x: string) => (vor ?? '') + [...x].map((c) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+c] ?? '⁻').join('')).replace(/[\u00ad\u200b-\u200d\u2060\ufeff]/g, '').replace(/[ﬀ-ﬆ₀-₉]|[a-zA-Z][²³¹⁰⁴-⁹]/g, (c) => c.normalize('NFKC')).replace(/[‐‑‒–−]/g, '-')
     .trim().toLowerCase().replace(/\s+/g, ' ').replace(/[’‘`´]/g, "'").replace(/∣/g, '|').replace(/[¼½¾⅓⅔⅛]/g, (c) => c.normalize('NFKC')).replace(/\s*[⁄/]\s*/g, '/');
 }
 /** Satzzeichen und Anführungszeichen am Rand zählen nicht (Handytastaturen setzen Punkte selbst), außer sie sind die ganze Antwort. */

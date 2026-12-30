@@ -297,3 +297,8 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Ändert sich die Kamera am Startbild (`main.ts`, Zweig `!gestartet`), müssen die vier Bilder `public/start/*-hoch.webp` oder `*-breit.webp` neu gemacht werden.
 - `overflow-wrap: anywhere` nur bei großer Schrift einsetzen. Sonst bricht „Abenteuer“ mitten im Wort um.
 - Lange Aufgabentexte teilt `fragetext` in `ansicht.ts`: Lesetext oben im Kasten, die Frage fett darunter.
+- **Falsche Lösung ohne Warnung ist der schlimmste Fehler der Werkstatt.** Die Abnahme fand fünf Arten: „Ja / Nein“ hinter der Frage (beides galt als richtig), der Artikel „a“ als Buchstabe a), „26. Oktober“ als Zahl 26, „Lösung: 1a“ bei der letzten statt bei der ersten Aufgabe, „odd one out“ als Paare. Jede neue Leseregel deshalb auch mit mehrdeutigen Blättern prüfen. Lieber „Bitte ansehen“ als still geraten.
+- Überschriften im Schlüssel: Heißt es dort „Ex 1“, dürfen nur Zeilen mit Nummer als Übung gelten. Sonst ist „a) much“ plötzlich die Übung A.
+- In Suchmustern kein Rückblick (`(?<=` oder `(?<!`): Safari vor 16.4 lädt dann die ganze Seite nicht. Prüfen mit `grep -rn "(?<[=!]" game/src`.
+- Titel einer Quest: Die Schriftgröße richtet sich nach dem längsten Wort (`--wort` in `quest.ts`, `cqi` in `stil.css`). Trennen allein reicht nicht, viele Browser kennen das Wörterbuch nicht.
+- Zwei Personen ohne Kürzel können denselben Abschlusscode haben. „Ergebnisse“ sagt es dazu.

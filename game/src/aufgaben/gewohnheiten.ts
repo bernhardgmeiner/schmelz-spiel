@@ -67,7 +67,7 @@ export function gewohnheiten<T extends Zeilen1>(z: T[]): T[] {
 
   return z.flatMap((x, i) => {
     const h = hinterDa.get(i), r = rechnung.size > 1 ? rechnung.get(i) : undefined, k = klammerDa.get(i);
-    if (h) return [{ ...x, s: h[1] }, { ...x, s: `Lösung: ${h[2].replace(/^(?:ca\.?|etwa|rund|about)\s+(?=\d)/i, '')}`, abschnitt: false }];
+    if (h) return [{ ...x, s: h[1] }, { ...x, s: `Lösung: ${h[2].replace(/^(?:ca\.?|etwa|rund|about)\s+(?=\d)/i, '')}`, abschnitt: false }, ...(/\p{L} \/ \p{L}/u.test(h[2]) ? [{ ...x, s: 'Prüfen: Hinter der Frage stehen mehrere Wörter, und alle gelten als richtig', abschnitt: false }] : [])];
     if (r || reihe.has(i)) {
       const ohne = (s: string) => (reihe.has(i) ? s.replace(/^\(?[a-h]\s?[.)]\s+/, '') : s).trim(), ende = reihe.has(i) ? [{ ...x, s: '', abschnitt: false }] : [];
       return r ? [{ ...x, s: `${ohne(r[1])} = ___` }, { ...x, s: `Lösung: ${r[2]}`, abschnitt: false }, ...ende] : [{ ...x, s: ohne(x.s).replace(/=\s*$/, '= ___') }, ...ende];
@@ -96,17 +96,19 @@ export function gewohnheiten<T extends Zeilen1>(z: T[]): T[] {
 
 /** „Ex 1: 1 in, 2 at / Ex 2: 1 F, 2 T“: Jede Übung zählt neu von 1. Durchnummeriert ist der Schlüssel eindeutig. */
 export function zaehleDurch<T extends Zeilen1>(z: T[], istSchluessel: RegExp): T[] {
-  const NAME = /^(?:#{1,4}\s*)?(?:exercise|ex\.?|(?:ü|ue)bung|aufgabe|task|teil|part|section|abschnitt|nr\.?)?\s*(\d{1,2}|[A-H])\s*(?:[:.)–-]|\s{2,}|$)\s*(.*)$/i, wort = /^(?:#{1,4}\s*)?(?:exercise|ex|(?:ü|ue)bung|aufgabe|task|teil|part|section|abschnitt|[A-H]\b)/i;
+  const NAME = /^(?:#{1,4}\s*)?(?:exercise|ex\.?|(?:ü|ue)bung|aufgabe|task|teil|part|section|abschnitt|nr\.?)?\s*(\d{1,2}(?=\s\p{L})|\d{1,2}(?=\s*(?:[:.)–-]|\s{2,}|$))|[A-H](?=\s*(?:[:.)–-]|\s{2,}|$)))\s*[:.)–-]?\s*(.*)$/iu, wort = /^(?:#{1,4}\s*)?(?:exercise|ex|(?:ü|ue)bung|aufgabe|task|teil|part|section|abschnitt|[A-H]\b)/i;
   const k = z.map((x) => istSchluessel.test(blank(x.s))).lastIndexOf(true); if (k < 1) return z;
-  const kopf = z.flatMap((x, i) => { const t = i < k && wort.test(blank(x.s)) ? NAME.exec(blank(x.s)) : null; return t ? [{ i, name: t[1].toUpperCase() }] : []; });
+  // Heißen die Übungen im Schlüssel „Ex 1“, ist „a) much“ keine Überschrift
+  const nurZahl = z.slice(k + 1).filter((x) => x.s).every((x) => /\d/.test(NAME.exec(blank(x.s))?.[1] ?? '') && wort.test(blank(x.s)));
+  const kopf = z.flatMap((x, i) => { const t = i < k && wort.test(blank(x.s)) ? NAME.exec(blank(x.s)) : null; return t && !(nurZahl && !/\d/.test(t[1])) ? [{ i, name: t[1].toUpperCase() }] : []; });
   const zeilen = z.slice(k + 1).filter((x) => x.s), erste = istSchluessel.exec(blank(z[k].s))?.[1]; if (kopf.length < 2 || !zeilen.length || erste || new Set(kopf.map((x) => x.name)).size < kopf.length) return z;
   const keys = zeilen.map((x) => ({ x, t: wort.test(blank(x.s)) ? NAME.exec(blank(x.s)) : null })); if (!keys.every(({ t }) => t && kopf.some((h) => h.name === t[1].toUpperCase()))) return z;
-  const ITEM = /^\(?(\d{1,2})(?:\s?[.)]\s+|\s+)(\S.*)$/, neu = new Map<T, string>(); let versatz = 0;
+  const ITEM = /^\(?(\d{1,2})(?:\s?[.)]\s+|\s+)(\S.*)$/, neu = new Map<T, string>(), auftraege: T[] = []; let versatz = 0;
   for (const [j, h] of kopf.entries()) {
     const teil = z.slice(h.i + 1, kopf[j + 1]?.i ?? k), punkte = teil.flatMap((x) => { const t = ITEM.exec(x.s); return t ? [{ x, t }] : []; }), folge = punkte.length > 0 && punkte.every(({ t }, n) => +t[1] === n + 1), key = keys.find(({ t }) => t![1].toUpperCase() === h.name);
     if (!folge) return z;
     punkte.forEach(({ x, t }) => neu.set(x, `${+t[1] + versatz}. ${t[2]}`));
-    const uebrig = NAME.exec(blank(z[h.i].s))![2]; if (uebrig) neu.set(z[h.i], uebrig);
+    const uebrig = NAME.exec(blank(z[h.i].s))![2], darunter = z[nach(z, h.i + 1)]; neu.set(z[h.i], uebrig); if (!uebrig && darunter && !ITEM.test(darunter.s)) auftraege.push(darunter);
     if (key) {
       const s = key.t![2], da = [...s.matchAll(/(?:^|[\s,;])\(?(\d{1,2})\s?[.):]?\s*(?=[^\d\s.,)])/g)]; if (!da.length || !da.every((t, n) => +t[1] === n + 1) || da.length > punkte.length) return z;
       neu.set(key.x, da.map((t, n) => `${+t[1] + versatz}. ${s.slice(t.index! + t[0].length, da[n + 1]?.index).replace(/[\s,;]+$/, '').trim()}`).join('\n'));
@@ -114,6 +116,6 @@ export function zaehleDurch<T extends Zeilen1>(z: T[], istSchluessel: RegExp): T
     versatz += punkte.length;
   }
   if (versatz > 60) return z;
-  kopf.forEach((h) => { if (neu.has(z[h.i])) z[h.i].abschnitt = true; });
+  kopf.forEach((h) => { if (neu.get(z[h.i])) z[h.i].abschnitt = true; }); auftraege.forEach((x) => { x.abschnitt = true; });
   return z.flatMap((x) => (neu.has(x) ? neu.get(x)!.split('\n').map((s) => ({ ...x, s })) : [x]));
 }

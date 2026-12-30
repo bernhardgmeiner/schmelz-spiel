@@ -57,6 +57,7 @@ export class Koennen {
     })))), el('ul', '', ...VONSELBST[this.eingabe.touch ? 'touch' : 'pc'].map((z) => el('li', '', l(z)))));
     this.tafel.setAttribute('aria-label', l({ de: 'Bewegungen und Gesten', en: 'Moves and gestures' }));
     for (const [id, z] of [['mehr', { de: 'Bewegungen und Gesten', en: 'Moves and gestures' }], ['hocke', { de: 'Ducken', en: 'Crouch' }], ['ballknopf', { de: 'Ball', en: 'Ball' }]] as [string, Z][]) document.getElementById(id)!.setAttribute('aria-label', l(z));
+    for (const [id, z] of [['mehr', { de: 'Gesten', en: 'Moves' }], ['hocke', { de: 'Ducken', en: 'Crouch' }], ['ballknopf', { de: 'Ball', en: 'Ball' }], ['sprung', { de: 'Springen', en: 'Jump' }]] as [string, Z][]) document.getElementById(id)!.dataset.wort = l(z);
     document.getElementById('mehr')!.replaceChildren(symbol('turnen')); document.getElementById('hocke')!.replaceChildren(symbol('ducken')); document.getElementById('ballknopf')!.replaceChildren(symbol('ball'));
   }
   schalte(an = !this.offen) {

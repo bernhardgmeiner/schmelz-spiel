@@ -107,7 +107,7 @@ let figurenStufe = 2;
 const massstabVon = (k: Koerper) => k.leib.raum.getMaxScaleOnAxis() || 1;
 const FERN_AB = 13;
 /** Je Grafikstufe: ab hier die Fernfassung, und ab hier auch von ihr nur mehr die Mittelfassung. Zwölf Leute im Atrium kosteten sonst mehr Dreiecke als das Atrium */
-const FERN_JE = [9, FERN_AB, FERN_AB], GANZ_FERN = [11, 17, 22];
+const FERN_JE = [4.5, FERN_AB, FERN_AB], GANZ_FERN = [11, 17, 22];
 
 let verzeichnis: { koerper: Record<string, KoerperInfo> } | null = null;
 let bewegung: { becken: [number, number, number]; clips: Record<string, { dauer: number; schleife: boolean; tempo: number }> } | null = null;
@@ -119,23 +119,24 @@ const alle = new Set<Figur>();
 // ?figuren=alt in der Adresse lässt die Baukastenfiguren stehen (zum Vergleichen und Messen)
 let geladen: Promise<void> | null = null, aus = new URLSearchParams(location.search).get('figuren') === 'alt', geplant = false;
 let spielerFigur: Figur | null = null;
-/** Niedrige Stufe: Nur die Spielfigur bekommt den neuen Körper, denn ohne ihn gäbe es die meisten Bewegungen nicht */
+/** Niedrige Stufe auf einem Gerät mit wenig Speicher: Nur die Spielfigur bekommt den neuen Körper, denn ohne ihn gäbe es die meisten Bewegungen nicht.
+ *  Sonst bekommen ihn auch dort alle: Seine Fernfassung hat 2.400 Dreiecke, die Baukastenfigur 12.000, und das Rechnen kostet nur eine halbe Millisekunde mehr. */
 let sparsam = false;
 const dran = (f: Figur) => !sparsam || f === spielerFigur;
 
-/** Stufe 0 = niedrig: Baukastenfiguren behalten, außer der Spielfigur. Darf jederzeit gerufen werden. */
-export function setzeFigurenStufe(n: number) {
-  sparsam = n <= 0; figurenStufe = n; if (aus || sparsam || !wartend.size) return;
+/** Stufe 0 = niedrig; arm: dann Baukastenfiguren behalten, außer der Spielfigur. Darf jederzeit gerufen werden. */
+export function setzeFigurenStufe(n: number, arm = false) {
+  sparsam = n <= 0 && arm; figurenStufe = n; if (aus || sparsam || !wartend.size) return;
   void lade().then(async () => { for (const id of new Set([...wartend].map((f) => waehle(f.opt)))) { if (sparsam) return; await holeKoerper(id); await ruesteAuf(); } });
 }
 /** Dateien schon holen, während die Welt gebaut wird */
-export function figurenVorladen() { if (!aus && stand.einst.qualitaet !== 'niedrig') { mitStart = true; void lade(); } }
+export function figurenVorladen(arm = false) { sparsam = arm && stand.einst.qualitaet === 'niedrig'; if (!aus && !sparsam) { mitStart = true; void lade(); } }
 /** Beim Start: Vor dem ersten Bild kommen nur die Körper, die man dort sieht. Alle anderen folgen, wenn das Spiel läuft, die nächsten zuerst. */
 let mitStart = false, weltSteht = () => {};
 const weltDa = new Promise<void>((r) => { weltSteht = r; });
 const ortA = new THREE.Vector3(), ortB = new THREE.Vector3();
 const abstandZu = (f: Figur) => (!spielerFigur || f === spielerFigur ? 0 : f.gruppe.getWorldPosition(ortA).distanceTo(spielerFigur.gruppe.getWorldPosition(ortB)));
-const zumStart = (f: Figur) => { const id = waehle(f.opt); return f === spielerFigur || id === 'brandl' || (!spaeter(id) && abstandZu(f) <= 11); };
+const zumStart = (f: Figur) => { const id = waehle(f.opt); return f === spielerFigur || (figurenStufe > 0 && (id === 'brandl' || (!spaeter(id) && abstandZu(f) <= 11))); };
 /** Die eigenen Köpfe der Lehrkräfte sind im Haus und kommen erst nach dem Start; nur Frau Brandl steht gleich da */
 const spaeter = (id: string) => id !== 'brandl' && !!verzeichnis?.koerper[id]?.eigen;
 /** Wartet, bis alle Figuren vom Anfang eingesetzt sind, höchstens ms. So werden ihre Grafikprogramme mit den übrigen gebündelt übersetzt. */
@@ -192,12 +193,12 @@ function tuchStoff(k: Koerper) {
   m = material((haarAussen as THREE.MeshLambertMaterial).map!, false); m.userData.raum = k.leib.raum; m.userData.hoch = k.info.groesse / 1.75; m.userData.oben = 3; tuecher.set(k, m); return m;
 }
 /** Materialien wie bei den fertigen Figuren, mit leerer Karte (siehe vorab.ts) */
-export const figurVorab = (leer: THREE.Texture) => (aus || stand.einst.qualitaet === 'niedrig' ? [] : [material(leer.clone(), false), material(leer.clone(), true, THREE.BackSide), material(leer.clone(), true, THREE.FrontSide), material(leer.clone(), true)]);
+export const figurVorab = (leer: THREE.Texture) => (aus ? [] : [material(leer.clone(), false), material(leer.clone(), true, THREE.BackSide), material(leer.clone(), true, THREE.FrontSide), material(leer.clone(), true)]);
 const HANDY = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 /** Handys und Tablets laden Gesichter und Kleidung halb so groß (werkzeuge/figuren/klein.cjs): 18 Köpfe brauchten sonst rund 200 MB Grafikspeicher und beim Auspacken noch einmal so viel */
 /** Auspacken abseits des Hauptfadens: Sonst tut es der Browser beim ersten Zeichnen, und das Spiel steht so lange (40 ms am PC, am Handy ein Vielfaches) */
 async function bild(name: string): Promise<THREE.Texture> {
-  for (const adr of HANDY && name !== 'haare.webp' ? [`${BASIS}klein/${name}`, BASIS + name] : [BASIS + name]) try {
+  for (const adr of (HANDY || stand.einst.qualitaet === 'niedrig') && name !== 'haare.webp' ? [`${BASIS}klein/${name}`, BASIS + name] : [BASIS + name]) try {
     const a = await fetch(adr); if (!a.ok) continue;
     const t = new THREE.Texture(await createImageBitmap(await a.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }) as unknown as HTMLImageElement); t.flipY = false; t.needsUpdate = true; return t;
   } catch { /* älterer Browser: unten der gewöhnliche Weg */ }
@@ -1078,7 +1079,7 @@ async function ruesteAuf() {
 export function baueFigur(o: FigurOpt, fein = 1): Figur {
   const f = alt.baueFigur({ ...o, hut: o.hut && ['haube', 'kappe', 'brille'].includes(o.hut) ? o.hut : 'keiner' }, fein) as Figur;
   f.opt = { ...o }; f.fein = fein; alle.add(f);
-  if (!aus && stand.einst.qualitaet !== 'niedrig') {
+  if (!aus && !sparsam) {
     wartend.add(f);
     if (verzeichnis) { if (!fertig) void ruesteAuf(); else void holeKoerper(waehle(f.opt)).then(ruesteAuf); } else if (!geladen && !geplant) { geplant = true; if ('requestIdleCallback' in window) requestIdleCallback(() => void lade(), { timeout: 2500 }); else setTimeout(() => void lade(), 400); }
   }

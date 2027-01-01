@@ -77,10 +77,13 @@ const TOUCH = matchMedia('(pointer: coarse)').matches;
 let nachAbbruch = false, stufe = 1;
 /** Grafikstufe für den nächsten Start nach einem Abbruch. s: Stufe, bei der es passiert ist (0 bis 2) */
 const schone = (s: number) => { stand.einst.qualitaet = s > 1 ? 'mittel' : 'niedrig'; stand.einst.bildrate = 'auto'; speichere(); };
+/** Nach einem Abbruch oder auf Geräten mit sehr wenig Speicher bleiben auf „Niedrig“ alle außer der Spielfigur beim einfachen Baukasten. Gilt, bis jemand die Grafik selbst umstellt */
+const SPARSAM = 'schmelz:sparsam', sparsamMerken = (an: boolean) => { try { if (an) localStorage.setItem(SPARSAM, '1'); else localStorage.removeItem(SPARSAM); } catch { /* ohne Merker */ } };
+const geraetArm = () => { let m = false; try { m = localStorage.getItem(SPARSAM) === '1'; } catch { /* ohne Merker */ } return m || ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 2; };
 const stufeJetzt = () => ({ auto: TOUCH ? 1 : 2, niedrig: 0, mittel: 1, hoch: 2 })[stand.einst.qualitaet];
 {
-  const { qualitaet, bildrate } = stand.einst, s = abbruchErkennen(stufeJetzt, () => { if (nachAbbruch) { nachAbbruch = false; Object.assign(stand.einst, { qualitaet, bildrate }); speichere(); if (welt) waehleStufe(); } });
-  if (s) { nachAbbruch = true; schone(s); }
+  const { qualitaet, bildrate } = stand.einst, s = abbruchErkennen(stufeJetzt, () => { if (nachAbbruch) { nachAbbruch = false; sparsamMerken(false); Object.assign(stand.einst, { qualitaet, bildrate }); speichere(); if (welt) waehleStufe(); } });
+  if (s) { nachAbbruch = true; schone(s); sparsamMerken(true); }
 }
 let renderer: THREE.WebGLRenderer;
 try {
@@ -97,7 +100,7 @@ let grafikWeg = false;
   const NEU = 'schmelz-grafik-neu', laden = () => { try { sessionStorage.setItem(NEU, String(Date.now())); } catch { /* ohne Merker */ } location.reload(); };
   renderer.domElement.addEventListener('webglcontextlost', (e) => {
     e.preventDefault(); if (grafikWeg) return; grafikWeg = true;
-    if (!document.hidden) schone(stufeJetzt()); // mit derselben Last käme derselbe Abbruch wieder
+    if (!document.hidden) { schone(stufeJetzt()); sparsamMerken(true); } // mit derselben Last käme derselbe Abbruch wieder
     try { if (gestartet) { const p = spieler.position, f = (x: number) => Math.round(x * 100) / 100; stand.ort = [f(p.x), f(p.y + 0.05), f(p.z), f(spieler.gierwinkel)]; speichere(); } } catch { /* Stand bleibt, wie er zuletzt gespeichert wurde */ }
     const d = document.createElement('div'), k = document.createElement('button'), p = document.createElement('p');
     d.setAttribute('role', 'alertdialog'); d.style.cssText = 'position:fixed;inset:0;z-index:999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;background:rgba(16,22,34,.92);color:#fff;font:600 18px/1.45 system-ui,sans-serif;text-align:center';
@@ -134,7 +137,7 @@ if (TOUCH) { STUFEN[0].px = 1.25; STUFEN[1].px = 2; STUFEN[2].px = 2.5; }
 /** Automatik: Anteil der Auflösung, passt sich laufend der Bildrate an */
 let dichte = 1;
 function setzeStufe(n: number, detail: number = n) {
-  stufe = n; setzeFigurenStufe(n); nach.stufe = n;
+  stufe = n; setzeFigurenStufe(n, geraetArm()); nach.stufe = n;
   welt?.spiegelung(n > 0); welt?.detail(detail);
   welt?.himmel.schatten(STUFEN[n].schatten, n < 1);
   if (welt) oberflaechenSchaerfe(renderer, n);
@@ -236,7 +239,7 @@ function startBlick() {
   if (spieler) { ersterBlick = true; freieKamera(0, 0); schau(kamera.position.clone(), kBlick.clone()); }
 }
 async function laden() {
-  figurenVorladen();
+  figurenVorladen(geraetArm());
   const questDa = questLaden().then((q) => { quest = q; if (q) paket = q.paket; questGeprueft = true; freiStart &&= !q && !questKaputt(); startTexte(); });
   await Promise.all([RAPIER.init(), document.fonts.load('700 20px "Bricolage Grotesque Variable"').catch(() => {})]);
   balken(0.1);
@@ -350,7 +353,7 @@ const sicht: Spielsicht = {
   },
   figurDrehen: (um) => { fSoll += um; },
   einstellungGeaendert: (k) => {
-    if (k === 'qualitaet' || k === 'bildrate') waehleStufe();
+    if (k === 'qualitaet') sparsamMerken(false); if (k === 'qualitaet' || k === 'bildrate') waehleStufe();
     if (k === 'zeit') welt!.himmel.setze();
     if (k === 'schrift' || k === 'ruhig' || k === 'kontrast' || k === 'stick') lesbarkeit();
   },
@@ -1241,7 +1244,7 @@ function bild(dt: number) {
   bildNr++; SICHT.uSichtPh.value = nach.moeglich && stufe > 0 ? 1 + (bildNr % 16) : 0; renderer.shadowMap.needsUpdate = welt!.schatten;
   welt!.licht();
   // Grundbelichtung: drinnen etwas offener als im Sonnenlicht, nachts weit offen. Den Rest führt die Bildkette nach.
-  const bel = innen ? 1.1 + 0.5 * welt!.himmel.nacht : 0.8 + 0.25 * welt!.himmel.nacht;
+  const bel = innen ? 1.1 + 0.5 * welt!.himmel.nacht : (stufe > 0 ? 0.8 : 1) + 0.25 * welt!.himmel.nacht; // „Niedrig“ hat keine nachgeführte Belichtung
   nach.hoechstens = innen ? 2.1 : 2.1 - 1.1 * welt!.himmel.nacht;
   nach.belichtung += (bel - nach.belichtung) * Math.min(1, dt * 2.5);
   renderer.render(szene, kamera);

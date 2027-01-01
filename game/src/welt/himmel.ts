@@ -23,9 +23,9 @@ const TABELLE: Stimmung[] = [
   { h: 0, oben: 0x050b20, horizont: 0x141f3e, sonne: 0x9db7ff, staerke: 0.34, hemiOben: 0x55689c, hemiUnten: 0x23283c, hemi: 0.5, nacht: 1 },
   { h: 5.2, oben: 0x101d42, horizont: 0x4c527c, sonne: 0xa9b8f0, staerke: 0.34, hemiOben: 0x6176b2, hemiUnten: 0x2c3149, hemi: 0.55, nacht: 0.9, dunst: [16, 460] },
   // Morgen: kühl und klar, blasse Sonne aus dem Osten, leichter Dunst über den Wiesen
-  { h: 7, oben: 0x5288bf, horizont: 0xdde2e4, sonne: 0xffe0bc, staerke: 3.7, hemiOben: 0xa9c6f2, hemiUnten: 0x99907f, hemi: 1.1, nacht: 0.15, dunst: [6, 330] },
-  { h: 9.5, oben: 0x2c70be, horizont: 0xc3dcec, sonne: 0xfff1da, staerke: 5.6, hemiOben: 0xaecaf4, hemiUnten: 0xbfa886, hemi: 1.15, nacht: 0 },
-  { h: 16, oben: 0x2b6cba, horizont: 0xc8deea, sonne: 0xffedcf, staerke: 5.5, hemiOben: 0xaecaf4, hemiUnten: 0xbfa886, hemi: 1.15, nacht: 0 },
+  { h: 7, oben: 0x5288bf, horizont: 0xdde2e4, sonne: 0xffe0bc, staerke: 3.7, hemiOben: 0xa9c6f2, hemiUnten: 0xb09f88, hemi: 1.1, nacht: 0.15, dunst: [6, 330] },
+  { h: 9.5, oben: 0x2c70be, horizont: 0xc3dcec, sonne: 0xfff1da, staerke: 5.6, hemiOben: 0xb6cdf2, hemiUnten: 0xdcbf95, hemi: 1.15, nacht: 0 },
+  { h: 16, oben: 0x2b6cba, horizont: 0xc8deea, sonne: 0xffedcf, staerke: 5.5, hemiOben: 0xb6cdf2, hemiUnten: 0xdcbf95, hemi: 1.15, nacht: 0 },
   // Abend: goldenes Licht aus dem Westen, erst nach Sonnenuntergang wird es violett
   { h: 18.6, oben: 0x4a72a8, horizont: 0xf6bc72, sonne: 0xffa04a, staerke: 4.6, hemiOben: 0xbab8cc, hemiUnten: 0x927256, hemi: 1.1, nacht: 0.4 },
   { h: 19.4, oben: 0x3a588f, horizont: 0xf0a052, sonne: 0xff8a34, staerke: 3.6, hemiOben: 0xa8a2c0, hemiUnten: 0x80604a, hemi: 0.95, nacht: 0.62 },

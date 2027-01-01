@@ -126,7 +126,7 @@ const pforte = new Pforte(renderer, szene, kamera, () => nach.szenenziel);
 szene.matrixWorldAutoUpdate = false; // siehe matrizen.ts
 renderer.render = (s, k) => (s === szene && matrizen(szene), s === szene && renderer.getRenderTarget() === null ? nach.render(s, k) : zeichne(s, k));
 
-const STUFEN = [{ px: 0.75, schatten: 0 }, { px: 1, schatten: 1024 }, { px: 1.6, schatten: 2048 }];
+const STUFEN = [{ px: 0.75, schatten: 1024 }, { px: 1, schatten: 1024 }, { px: 1.6, schatten: 2048 }];
 /** Anteil der Auflösung, mit dem die Bildkette die Szene rechnet (je Kante). Die zeitliche Glättung rechnet daraus über mehrere Bilder ein volles Bild hoch. */
 const MASSSTAB = TOUCH ? [1, 0.75, 0.75] : [1, 0.75, 0.7], FLAECHE_MAX = [Infinity, 1.33e6, 1.7e6];
 /** Handys haben kleine, sehr dichte Schirme: Dort zählt die Zahl der Bildpunkte (FLAECHE_MAX), nicht das Vielfache der Seitengröße. Sonst wird ein winziges Bild auf das Dreifache gezogen und die Kanten werden zu Treppen */
@@ -136,7 +136,7 @@ let dichte = 1;
 function setzeStufe(n: number, detail: number = n) {
   stufe = n; setzeFigurenStufe(n); nach.stufe = n;
   welt?.spiegelung(n > 0); welt?.detail(detail);
-  welt?.himmel.schatten(STUFEN[n].schatten);
+  welt?.himmel.schatten(STUFEN[n].schatten, n < 1);
   if (welt) oberflaechenSchaerfe(renderer, n);
 }
 const takt = new Bildtakt(), automatik = new Automatik(takt, ({ sprosse, dichte: d }, neu) => { if (neu) setzeStufe(SPROSSEN[sprosse].stufe, SPROSSEN[sprosse].detail); setzeDichte(d); }, () => {
@@ -243,7 +243,7 @@ async function laden() {
   physik = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
   const [w, daten] = await Promise.all([
     baueWelt(szene, physik, renderer, (a) => balken(0.1 + a * 0.6), (himmel, gruppe) => {
-      waehleStufe(); himmel.schatten(STUFEN[stufe].schatten); vorab = gruppe;
+      waehleStufe(); himmel.schatten(STUFEN[stufe].schatten, stufe < 1); vorab = gruppe;
       szene.add(gruppe); nach.bereite(szene, kamera); szene.remove(gruppe);
     }),
     (async () => {

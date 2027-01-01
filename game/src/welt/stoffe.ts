@@ -233,6 +233,10 @@ export function schattenFilter() {
   // Schilder, Plakate, Gesichter: Die Szene wird kleiner gerechnet als gezeigt, die Bilder wählen ihre Verkleinerung aber nach der kleinen Größe. Etwas schärfer lesen gleicht das aus.
   C.map_fragment = C.map_fragment.replace('texture2D( map, vMapUv )', 'texture2D( map, vMapUv, - 0.7 )');
   const neu = /* glsl */ `
+			if ( shadowRadius < 1.0 ) { // niedrige Stufe: vier Proben, dazwischen gemischt. Ohne zeitliche Glättung gäbe die gedrehte Scheibe nur Körner
+				vec2 t = vec2( 1.0 ) / shadowMapSize, q = shadowCoord.xy * shadowMapSize - 0.5, f = smoothstep( 0.0, 1.0, fract( q ) ), g = ( floor( q ) + 0.5 ) * t;
+				shadow = mix( mix( texture2DCompare( shadowMap, g, shadowCoord.z ), texture2DCompare( shadowMap, g + vec2( t.x, 0.0 ), shadowCoord.z ), f.x ), mix( texture2DCompare( shadowMap, g + vec2( 0.0, t.y ), shadowCoord.z ), texture2DCompare( shadowMap, g + t, shadowCoord.z ), f.x ), f.y );
+			} else {
 			vec2 texelSize = vec2( 1.0 ) / shadowMapSize; vec2 uv = shadowCoord.xy; vec2 e = texelSize * floor( shadowRadius );
 			float w = fract( 52.9829189 * fract( dot( gl_FragCoord.xy + fract( shadowRadius ) * 16.0 * vec2( 5.588, 3.167 ), vec2( 0.06711056, 0.00583715 ) ) ) ) * 6.2832;
 			vec2 e1 = vec2( cos( w ), sin( w ) ) * e * 1.2, e2 = vec2( -e1.y, e1.x ); // auch die Vorprobe dreht sich mit, sonst entstehen Klötzchen im Raster des Schattenbilds
@@ -241,7 +245,8 @@ export function schattenFilter() {
 				shadow = 0.0; w += 0.6;
 				for ( int i = 0; i < 6; i ++ ) { float a = w + float( i ) * 2.39996; shadow += texture2DCompare( shadowMap, uv + vec2( cos( a ), sin( a ) ) * sqrt( ( float( i ) + 0.5 ) / 6.0 ) * e * 1.25, shadowCoord.z ); }
 				shadow = ( shadow + ecken * 0.4 ) / 8.0; }
-			vec2 zumRand = abs( uv - 0.5 ) * 2.0; shadow = mix( shadow, 1.0, smoothstep( 0.9, 1.0, max( zumRand.x, zumRand.y ) ) );
+			}
+			vec2 zumRand = abs( shadowCoord.xy - 0.5 ) * 2.0; shadow = mix( shadow, 1.0, smoothstep( 0.9, 1.0, max( zumRand.x, zumRand.y ) ) );
 `;
   // Ohne Ableitungen lesen (das Schattenbild hat keine Verkleinerungen): Mit texture2D darf Direct3D die Verzweigungen nicht überspringen
   // und liest für jeden Bildpunkt immer alle 22 Proben. Das war fast die halbe Zeit der Szene.
@@ -259,7 +264,7 @@ export function schattenFilter() {
 		if ( directLight.visible && receiveShadow && directionalLightShadow.shadowIntensity > 0.0 && schFern < 1.0 && dot( geometryNormal, directLight.direction ) > 0.0 ) {
 			float sch = getShadow( directionalShadowMap[ 0 ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ 0 ] );
 			#if NUM_DIR_LIGHT_SHADOWS > 1
-			sch = min( sch, getShadow( directionalShadowMap[ 1 ], directionalLightShadows[ 1 ].shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ 1 ] ) );
+			if ( directionalLightShadows[ 1 ].shadowIntensity > 0.0 ) sch = min( sch, getShadow( directionalShadowMap[ 1 ], directionalLightShadows[ 1 ].shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ 1 ] ) );
 			#endif
 			directLight.color *= mix( sch, 1.0, schFern );
 		}
@@ -619,10 +624,10 @@ export function scheibenMaterial(): THREE.MeshBasicMaterial {
           float moebel=smoothstep(.02,-.02,Y-(.72+.38*step(.6,hz(vec2(floor(U/1.7),z.x))))); c=mix(c,vec3(.34,.27,.20)*hell*(.7+.5*hz(vec2(floor(U/1.7),2.))),moebel*.85); }
         c*=mix(uHimmelF,vec3(1.04,1.,.92)*dot(uHimmelF,vec3(.333)),.72)*1.6*(1.-uNacht); float an=step(hz(z+3.1),.4)*uNacht; c+=an*wandf*vec3(1.,.78,.48)*(1.25-tief*.1)*(ruck?1.:V.y>0.?1.4:.6);
         float r0=1.3+1.6*hz(z+1.7); float roll=step(.62,hz(z+vec2(floor(u/1.45),4.)))*smoothstep(-.01,.01,y-r0); c=mix(c,vec3(.80,.78,.72)*(uHimmelF*.62*(1.-uNacht)+an*vec3(.75,.6,.4)+.015),roll*.92);
-        vec3 R=reflect(V,N); float az=atan(R.x,R.z)*9., ho=R.y*9.+.1+vWP.y*.06; float kr=.5+1.1*rz(vec2(az*.8,1.))+.5*rz(vec2(az*2.6,4.))+.2*rz(vec2(az*9.,7.)); vec3 sp=uHimmelF*mix(1.05,.62,clamp(R.y*1.6,0.,1.)); sp+=vec3(.22)*smoothstep(.45,.75,rz(R.xz/(R.y+.25)*2.))*(1.-uNacht);
+        vec3 R=reflect(V,N); float az=atan(R.x,R.z)*9., ho=R.y*9.+.1+vWP.y*.06; float kr=.5+1.1*rz(vec2(az*.8,1.))+.5*rz(vec2(az*2.6,4.))+.2*rz(vec2(az*9.,7.)); vec3 sp=uHimmelF*mix(vec3(1.05),mix(vec3(.50,.70,.98),vec3(.62),uNacht),clamp(R.y*1.8,0.,1.)); sp+=vec3(.22)*smoothstep(.45,.75,rz(R.xz/(R.y+.25)*2.))*(1.-uNacht);
         
         { float hk=floor(az*.42), hh=.42+.5*hz(vec2(hk,6.)), wf=smoothstep(.30,.24,abs(fract(az*3.2)-.5))*smoothstep(.33,.27,abs(fract(ho*5.)-.5)); vec3 hf=mix(vec3(.60,.54,.44),vec3(.55,.56,.55),hz(vec2(hk,8.)))*(1.-.42*wf); sp=mix(sp,uHimmelF*hf*.85,smoothstep(hh+.02,hh-.02,ho)*.9); }
-        float kk=${jz === 'winter' ? 'smoothstep(kr*1.05,kr*.35,ho+(rz(vec2(az*16.,ho*9.))-.5)*.5)*(.30+.38*smoothstep(.62,.38,abs(rz(vec2(az*21.+ho*3.,ho*6.))-.5)*2.))' : 'smoothstep(kr+.05,kr-.10,ho+(rz(vec2(az*9.,ho*9.))-.5)*.35)'}; sp=mix(sp,uHimmelF*vec3(${laub})*(.7+.6*rz(vec2(az*7.,ho*7.))),kk); float F=.14+.86*pow(1.-vn,4.); sp+=uSonneF*pow(max(dot(R,uSonneR),0.),900.)*9.;
+        float kk=${jz === 'winter' ? 'smoothstep(kr*1.05,kr*.35,ho+(rz(vec2(az*16.,ho*9.))-.5)*.5)*(.30+.38*smoothstep(.62,.38,abs(rz(vec2(az*21.+ho*3.,ho*6.))-.5)*2.))' : 'smoothstep(kr+.05,kr-.10,ho+(rz(vec2(az*9.,ho*9.))-.5)*.35)'}; sp=mix(sp,uHimmelF*vec3(${laub})*(.7+.6*rz(vec2(az*7.,ho*7.))),kk); float F=mix(.30,.14,uNacht); F+=(1.-F)*pow(1.-vn,4.); sp+=uSonneF*pow(max(dot(R,uSonneR),0.),900.)*9.;
         outgoingLight=mix(c,sp,clamp(F,0.,1.)); }
       #include <opaque_fragment>`);
   };

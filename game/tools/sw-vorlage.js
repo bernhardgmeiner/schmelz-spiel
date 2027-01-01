@@ -45,7 +45,8 @@ self.addEventListener('fetch', (e) => {
 });
 async function seiteHolen(e, p) {
   const id = e.resultingClientId, alt = await holen(p);
-  const netz = fetch(e.request).then(async (a) => { if (a.status === 200) { const b = await a.clone().arrayBuffer(); if ((await abdruck(b)) === LISTE[p]) { if (id) await merkeGast(id); e.waitUntil(ablegen(p, new Response(b, { headers: a.headers }))); } } return a; });
+  // Immer beim Server nachfragen (GitHub erlaubt sonst zehn Minuten lang die alte Seite): So kommt eine neue Fassung beim nächsten Öffnen an
+  const netz = fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' }).then(async (a) => { if (a.status === 200) { const b = await a.clone().arrayBuffer(); if ((await abdruck(b)) === LISTE[p]) { if (id) await merkeGast(id); e.waitUntil(ablegen(p, new Response(b, { headers: a.headers }))); } } return a; });
   if (!alt) return netz;
   // Kommt aus dem Netz vier Sekunden lang nichts, gilt die gespeicherte Seite
   const notfalls = async () => { if (id) await merkeGast(id); return alt; };

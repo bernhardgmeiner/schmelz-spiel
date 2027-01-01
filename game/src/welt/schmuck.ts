@@ -143,21 +143,21 @@ export function oesterreichkarte(b = 2.1, h = 1.2): THREE.Mesh {
 /** Winterbeet: Die Erde ist mit Tannenreisig abgedeckt, dazwischen liegt Schnee. */
 export function reisig(b: Bauer, x: number, y: number, z: number, br: number, t: number, n: number, saat: number) {
   const r = pseudoZufall(saat * 53 + 11), o: BauOpt = { kollision: false, verlauf: false, schatten: false }, m = new THREE.Matrix4(), q = new THREE.Quaternion();
-  // Ein Zweig: Mittelrippe mit Nadeln zu beiden Seiten, flach, die Spitze hängt etwas
-  const zweig = (nadeln: number) => {
-    const p: number[] = [], dreieck = (a: number[], c: number[], d: number[]) => p.push(...a, ...c, ...d, ...a, ...d, ...c);
-    const rippe = (u: number) => 0.05 * Math.sin(u * 2.6) - 0.03 * u;
-    for (let i = 0; i < nadeln; i++) { const u = i / nadeln, l = 0.085 * (1 - u * 0.62), px = u * 0.5; for (const s of [-1, 1]) { const y0 = rippe(u); dreieck([px, y0, 0], [px + 0.02, y0, 0], [px + 0.045 + l * 0.35, y0 + 0.012 * ((i % 3) - 1), s * l]); } }
-    dreieck([0, rippe(0) + 0.002, -0.005], [0, rippe(0) + 0.002, 0.005], [0.52, rippe(1), 0]);
+  // Ein Zweig: Mittelrippe mit Nadeln zu beiden Seiten, flach, die Spitze hängt etwas. Man sieht ihn nur von oben: Jede Nadel hat eine Seite,
+  // sonst kosten ein paar Blumentröge am Eingang mehr Dreiecke als das halbe Haus. Für die Entfernung genügen wenige breite Nadeln
+  const zweig = (nadeln: number, breit: number) => {
+    const p: number[] = [], rippe = (u: number) => 0.05 * Math.sin(u * 2.6) - 0.03 * u;
+    for (let i = 0; i < nadeln; i++) { const u = i / nadeln, l = 0.085 * (1 - u * 0.62), px = u * 0.5, y0 = rippe(u), spitze = (s: number) => [px + 0.045 + l * 0.35, y0 + 0.012 * ((i % 3) - 1), s * l]; p.push(px, y0, 0, ...spitze(1), px + breit, y0, 0, px, y0, 0, px + breit, y0, 0, ...spitze(-1)); }
+    p.push(0, rippe(0) + 0.002, -0.005, 0, rippe(0) + 0.002, 0.005, 0.52, rippe(1), 0);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals();
     // Nadeln fangen das Licht von oben: überall dieselbe Richtung, sonst wird die Hälfte schwarz
     const k = g.getAttribute('normal'); for (let i = 0; i < k.count; i++) k.setXYZ(i, 0, 1, 0); return g;
-  }, Z = [zweig(26), zweig(22)];
+  }, Z = [zweig(20, 0.026), zweig(17, 0.03)], FERN = zweig(6, 0.085);
   for (let i = 0; i < n; i++) {
     const w = r() * 6.283, gr = 0.75 + r() * 0.6, px = x + (r() - 0.5) * (br - 0.3), pz = z + (r() - 0.5) * (t - 0.25), l = 0.26 * gr;
     q.setFromEuler(new THREE.Euler((r() - 0.5) * 0.5, w, (r() - 0.35) * 0.35, 'YXZ'));
     m.compose(new THREE.Vector3(THREE.MathUtils.clamp(px - Math.cos(w) * l, x - br / 2 + 0.05, x + br / 2 - 0.05), y + 0.02 + r() * 0.07, THREE.MathUtils.clamp(pz + Math.sin(w) * l, z - t / 2 + 0.05, z + t / 2 - 0.05)), q, new THREE.Vector3(gr, gr, gr));
-    b.form(Z[i % 2], m, [0x3c5a3a, 0x4a6b42, 0x2f4d36, 0x55744a, 0xb9c8c4][Math.floor(r() * 5)], o); // die letzte Farbe: angeschneit
+    const f = [0x3c5a3a, 0x4a6b42, 0x2f4d36, 0x55744a, 0xb9c8c4][Math.floor(r() * 5)]; if (b.zone !== 'aussen') b.form(Z[i % 2], m, f, o); else { b.form(Z[i % 2], m, f, o, 'nah'); b.form(FERN, m, f, o, 'fern'); } // die letzte Farbe: angeschneit
   }
 }
 /** Bepflanzung: Blätter und Blüten statt Kugeln, im Winter Reisig. Mitte, Breite, Tiefe, Anzahl */

@@ -208,6 +208,18 @@ export function naechsteLampen(p: THREE.Vector3) {
   const grenze = l.length > ziel.length ? ab(l[ziel.length]) : 1e9; // die fernste blendet weich aus
   ziel.forEach((z, i) => { if (l[i]) z.copy(l[i]).setW(l[i].w * THREE.MathUtils.clamp((grenze - ab(l[i])) / 9, 0, 1)); else z.set(0, -99, 0, 0); });
 }
+/**
+ * Schräge Flächen (Boden, Gang) lesen die Oberflächen mehrfach, damit sie nicht verschwimmen. Auf schwachen Grafikkarten kostet das
+ * ein Sechstel der Bildzeit: niedrige Stufe einfach, mittlere doppelt, hohe vierfach. Ohne neue Programme und ohne neues Hochladen umstellbar.
+ */
+export function oberflaechenSchaerfe(renderer: THREE.WebGLRenderer, stufe: number) {
+  const gl = renderer.getContext() as WebGL2RenderingContext, ext = gl.getExtension('EXT_texture_filter_anisotropic'); if (!ext) return;
+  for (const t of [gemeinsam.uFarbe.value, gemeinsam.uStapel.value]) {
+    const roh = t && (renderer.properties.get(t) as { __webglTexture?: WebGLTexture }).__webglTexture; if (!roh) continue;
+    renderer.state.bindTexture(gl.TEXTURE_2D_ARRAY, roh); gl.texParameterf(gl.TEXTURE_2D_ARRAY, ext.TEXTURE_MAX_ANISOTROPY_EXT, Math.min([1, 2, 4][stufe] ?? 4, renderer.capabilities.getMaxAnisotropy()));
+  }
+  renderer.state.unbindTexture();
+}
 /** melde: geladener Anteil von 0 bis 1 */
 export async function ladeStoffe(renderer: THREE.WebGLRenderer, melde: (a: number) => void = () => {}) { [gemeinsam.uFarbe.value, gemeinsam.uStapel.value] = await baueStapel(renderer, melde); }
 

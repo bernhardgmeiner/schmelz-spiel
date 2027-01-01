@@ -144,7 +144,7 @@ export function reagenzglaeser(b: Bauer, x: number, y: number, z: number, farben
 
 /** Rundlicher Bachstein, im Winter mit Haube */
 export function stein(b: Bauer, x: number, z: number, r: number, nr: number, winter: boolean) {
-  const form = (haube: boolean) => { const g = mergeVertices(new THREE.IcosahedronGeometry(1, 6).deleteAttribute('uv').deleteAttribute('normal')), p = g.getAttribute('position'); for (let i = 0; i < p.count; i++) { const a = p.getX(i), h = p.getY(i), c = p.getZ(i), k = 1 + 0.16 * Math.sin(a * 2.1 + nr) * Math.cos(c * 2.4 - nr * 1.7) + 0.07 * Math.sin(h * 5 + c * 3 + nr * 2.3), oben = haube ? 0.035 + Math.max(-0.12, (h - 0.3) * 0.2) : 0; p.setXYZ(i, a * k, h * k + oben, c * k); } g.computeVertexNormals(); return g; };
+  const form = (haube: boolean) => { const g = mergeVertices(new THREE.IcosahedronGeometry(1, 3).deleteAttribute('uv').deleteAttribute('normal')), p = g.getAttribute('position'); for (let i = 0; i < p.count; i++) { const a = p.getX(i), h = p.getY(i), c = p.getZ(i), k = 1 + 0.16 * Math.sin(a * 2.1 + nr) * Math.cos(c * 2.4 - nr * 1.7) + 0.07 * Math.sin(h * 5 + c * 3 + nr * 2.3), oben = haube ? 0.035 + Math.max(-0.12, (h - 0.3) * 0.2) : 0; p.setXYZ(i, a * k, h * k + oben, c * k); } g.computeVertexNormals(); return g; };
   const d = new Ding(), m: P = [r * 1.15, r * 0.72, r * 0.92]; d.teil(form(false), [0x8f8b84, 0x9c968b, 0x7f7f7d, 0xa39a8a][nr % 4], [0, r * 0.3, 0], [0, nr * 1.3, 0], m); if (winter) d.teil(form(true), 0xeef2f6, [0, r * 0.3, 0], [0, nr * 1.3, 0], m);
   setze(b, d.fertig(), x, 0, z, 0, { stoff: 'beton' });
 }

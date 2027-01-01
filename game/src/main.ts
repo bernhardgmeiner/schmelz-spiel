@@ -56,7 +56,7 @@ import { Automatik, Bildtakt, SPROSSEN } from './kern/bildtakt';
 import { Pforte } from './kern/pforte';
 import { speicherAnmelden } from './kern/zweitbesuch';
 import { abbruchErkennen, setzeLader } from './kern/speicher';
-import { programmeFertig, schattenFilter } from './welt/stoffe';
+import { oberflaechenSchaerfe, programmeFertig, schattenFilter } from './welt/stoffe';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 /** Wo ein neues Spiel beginnt */
@@ -132,6 +132,7 @@ function setzeStufe(n: number, detail: number = n) {
   stufe = n; setzeFigurenStufe(n); nach.stufe = n;
   welt?.spiegelung(n > 0); welt?.detail(detail);
   welt?.himmel.schatten(STUFEN[n].schatten);
+  if (welt) oberflaechenSchaerfe(renderer, n);
 }
 const takt = new Bildtakt(), automatik = new Automatik(takt, ({ sprosse, dichte: d }, neu) => { if (neu) setzeStufe(SPROSSEN[sprosse].stufe, SPROSSEN[sprosse].detail); setzeDichte(d); }, () => {
   // Auch eine fest gewählte Stufe darf das Gerät nicht lahmlegen: einmal hinunter, mit Ansage

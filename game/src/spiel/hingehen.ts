@@ -12,6 +12,7 @@ export class Hingehen {
   private uhr = 0; private weg: P3 | null = null; private amZiel = false; private nah = Infinity; private steht = 0; private seit = 0;
   private ring: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>; private puls = 0;
   /** -1 bis 1 in der Welt, 0 = nicht unterwegs */
+  private vorher = new THREE.Vector3();
   readonly richtung = new THREE.Vector3(); staerke = 0;
 
   constructor(szene: THREE.Scene, private suche: Wegsuche) {
@@ -28,7 +29,8 @@ export class Hingehen {
     const r = this.ring, z = this.ziel; this.puls += dt;
     const soll = z ? 0.85 : 0; r.material.opacity += (soll - r.material.opacity) * (1 - Math.exp(-dt * (z ? 14 : 7))); if (!z && r.material.opacity < 0.02) r.visible = false;
     if (r.visible) { const g = ruhig ? 1 : 1 + Math.max(0, 0.9 * Math.exp(-this.puls * 7)) + 0.06 * Math.sin(this.puls * 4); r.scale.setScalar(g); r.updateMatrix(); r.updateMatrixWorld(true); }
-    if (!z) return null;
+    const sprang = this.vorher.distanceToSquared(pos) > 9; this.vorher.copy(pos); if (!z) return null;
+    if (sprang) { this.ab(); return null; } // versetzt (Karte, Lift, Blende): Der alte Weg gilt nicht mehr
     this.seit += dt; this.uhr -= dt;
     const d = Math.hypot(z.ort[0] - pos.x, z.ort[2] - pos.z), gleich = Math.abs(z.ort[1] - pos.y) < 1.2;
     if (z.id && naheId === z.id && gleich && d < 1.5) { this.ab(); return z.id; }

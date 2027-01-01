@@ -119,7 +119,7 @@ export class Eingabe {
       this.stick = { id: e.pointerId, x: mitte.x, y: mitte.y, dx: 0, dy: 0, weit: false };
       this.stickEl.classList.add('an');
       this.lenke(e);
-    } else if (!this.ziehen) { this.ziehen = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, seit: performance.now() }; this.rechts = e.pointerType === 'mouse' && e.button === 2; this.proPunkt = e.pointerType === 'mouse' ? 0.005 : 0.0065; this.schwungX = this.schwungY = 0; this.spur = []; }
+    } else if (!this.ziehen) { this.ziehen = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, seit: e.timeStamp }; this.rechts = e.pointerType === 'mouse' && e.button === 2; this.proPunkt = e.pointerType === 'mouse' ? 0.005 : 0.0065; this.schwungX = this.schwungY = 0; this.spur = []; }
     else if (!this.zweiter && e.pointerType !== 'mouse') this.zweiter = { id: e.pointerId, x: e.clientX, y: e.clientY };
     try { this.flaeche.setPointerCapture(e.pointerId); } catch { /* Zeiger schon weg */ }
   }
@@ -157,7 +157,7 @@ export class Eingabe {
       // Ein Tipp wackelt immer ein wenig: Erst ab ein paar Punkten dreht sich der Blick, dann aber ohne Ruck
       if (!z.zieht) { if (Math.hypot(e.clientX - (z.x0 ?? z.x), e.clientY - (z.y0 ?? z.y)) < (maus ? 4 : 8)) return; z.zieht = true; z.x = e.clientX; z.y = e.clientY; this.flaeche.classList.add('zieht'); }
       this.sX += (e.clientX - z.x) * f; this.sY += (e.clientY - z.y) * f; z.x = e.clientX; z.y = e.clientY;
-      this.spur.push({ t: performance.now(), x: e.clientX * f, y: e.clientY * f }); if (this.spur.length > 12) this.spur.shift();
+      this.spur.push({ t: e.timeStamp, x: e.clientX * f, y: e.clientY * f }); if (this.spur.length > 12) this.spur.shift();
     }
   }
 
@@ -166,7 +166,8 @@ export class Eingabe {
     if (this.stick && e.pointerId === this.stick.id) this.stickWeg();
     if (this.zweiter && e.pointerId === this.zweiter.id) this.zweiter = null;
     else if (this.ziehen && e.pointerId === this.ziehen.id) {
-      const z = this.ziehen, jetzt = performance.now(), maus = e.pointerType === 'mouse'; this.ziehen = this.zweiter && { ...this.zweiter, zieht: true }; const allein = !this.zweiter; this.zweiter = null; this.flaeche.classList.remove('zieht');
+      // Gezählt wird, wann der Finger wirklich aufkam, nicht wann ein langsames Gerät dazu kommt, es zu melden
+      const z = this.ziehen, jetzt = e.timeStamp, maus = e.pointerType === 'mouse'; this.ziehen = this.zweiter && { ...this.zweiter, zieht: true }; const allein = !this.zweiter; this.zweiter = null; this.flaeche.classList.remove('zieht');
       if (!allein || e.type !== 'pointerup' || !this.aktiv) return;
       if (z.zieht) { // Schwung aus den letzten 90 ms; wer vor dem Loslassen stillhält, will genau dort bleiben
         const s = this.spur.filter((p) => jetzt - p.t < 90), a = s[0], b = s[s.length - 1];

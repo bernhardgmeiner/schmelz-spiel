@@ -99,7 +99,7 @@ export function sichtVon(raum: string, k: THREE.Vector3): string[] {
   if (raum.startsWith('e2')) return [...ECK2, 'stock2', 'dachhof', 'stiege'];
   if (raum === 'sekretariat') return [raum, 'e1no', 'galerie'];
   const flur = RAUM.get(raum)?.tuer?.flur;
-  if (!flur || flur === 'atrium') return [raum, 'atrium', 'galerie', 'stiege', 'halle'];
+  if (!flur || flur === 'atrium') return [raum, 'atrium', 'galerie', 'stiege', 'halle', ...(k.z > 22 ? ['gang'] : [])]; // durch die offene Klassentür sieht man bis in den Südgang, sonst stand dort Himmel
   if (flur === 'galerie') return [raum, 'galerie', 'atrium', 'stiege'];
   if (flur === 'stock2') return [raum, 'stock2', 'dachhof', 'stiege'];
   if (flur === 'gang') return [raum, 'gang', 'atrium', 'galerie', 'aussen'];

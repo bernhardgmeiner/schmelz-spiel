@@ -3,5 +3,5 @@
 const geladen = () => [location.href.split(/[?#]/)[0], ...performance.getEntriesByType('resource').map((e) => e.name.split(/[?#]/)[0])].filter((u) => u.startsWith(location.origin));
 export function speicherAnmelden() {
   if (!import.meta.env.PROD || !('serviceWorker' in navigator) || !isSecureContext) return;
-  navigator.serviceWorker.register('./sw.js').then(() => navigator.serviceWorker.ready).then((r) => { const nenne = () => r.active?.postMessage({ ablegen: [...new Set(geladen())] }); nenne(); setTimeout(nenne, 30000); }).catch(() => { /* ohne Speicher geht es auch */ });
+  navigator.serviceWorker.register('./sw.js').then((r) => { void r.update().catch(() => {}); /* von selbst fragt der Browser oft lange nicht nach einer neuen Fassung */ return navigator.serviceWorker.ready; }).then((r) => { const nenne = () => r.active?.postMessage({ ablegen: [...new Set(geladen())] }); nenne(); setTimeout(nenne, 30000); }).catch(() => { /* ohne Speicher geht es auch */ });
 }

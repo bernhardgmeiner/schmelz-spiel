@@ -127,6 +127,7 @@ export class Himmel {
     sm.render = (lichter, szene, kamera) => {
       const s = this.sonne.shadow;
       if (szene !== this.szene || !sm.enabled || (!sm.autoUpdate && !sm.needsUpdate) || !this.sonne.castShadow) { roh(lichter, szene, kamera); return; }
+      if (!s.intensity) { sm.needsUpdate = false; return; }
       const voll = this.schattenNeu || !s.map || groesse !== s.mapSize.x;
       if (voll || ++alter > 90) { // wer wirft Schatten? Fest ist, was der Baukasten und die Umgebung gebaut haben
         alter = 0; festes = []; bewegtes = [];
@@ -142,11 +143,15 @@ export class Himmel {
   }
   /** Zweites Schattenbild nur für Bewegliches: ein Licht ohne Helligkeit an derselben Stelle wie die Sonne (siehe schattenFilter in stoffe.ts) */
   private sonne2 = new THREE.DirectionalLight(0xffffff, 0);
-  /** Schatten an/aus und Größe des Schattenbilds (0 = aus) */
+  /**
+   * Schatten an/aus und Größe des Schattenbilds (0 = aus). Ausgeschaltet wird nur die Stärke, nicht das Licht: Ohne castShadow bekäme jede
+   * Oberfläche ein anderes Grafikprogramm. Schaltete die Automatik herunter, entstanden so 29 Programme in einem einzigen Bild, und das
+   * ausgerechnet auf Geräten, die ohnehin nicht nachkamen.
+   */
   schatten(groesse: number) {
     for (const s of [this.sonne, this.sonne2]) {
-      s.castShadow = groesse > 0; const g = s === this.sonne ? groesse : groesse / 2;
-      if (groesse && s.shadow.mapSize.x !== g) { s.shadow.mapSize.setScalar(g); s.shadow.map?.dispose(); s.shadow.map = null; }
+      s.castShadow = true; s.shadow.intensity = groesse > 0 ? 1 : 0; const g = s === this.sonne ? groesse : groesse / 2;
+      if (!groesse || s.shadow.mapSize.x !== g) { if (groesse) s.shadow.mapSize.setScalar(g); s.shadow.map?.dispose(); s.shadow.map = null; }
     }
     this.schattenNeu = true;
   }

@@ -209,6 +209,19 @@ export class Spieler {
     const unten = y + 0.6 - boden.timeOfImpact;
     return !this.physik.intersectionWithShape({ x, y: unten + 0.4 + HALBE_HOEHE + RADIUS * 0.8, z }, { x: 0, y: 0, z: 0, w: 1 }, new RAPIER.Capsule(HALBE_HOEHE - 0.2, RADIUS * 0.8), undefined, undefined, undefined, this.koerper);
   }
+  /** Wohin zeigt dieser Strahl? Auf freien Boden direkt, sonst auf den nächsten Platz davor, an dem man stehen kann (vor der Wand, neben dem Tisch) */
+  bodenBei(von: THREE.Vector3, hin: THREE.Vector3, weit = 70): P3 | null {
+    const t = this.physik.castRayAndGetNormal(new RAPIER.Ray(von, hin), weit, true, undefined, undefined, undefined, this.koerper); if (!t) return null;
+    const moebel = (c: RAPIER.Collider) => c.collisionGroups() >>> 16 === 2, x = von.x + hin.x * t.timeOfImpact, y = von.y + hin.y * t.timeOfImpact, z = von.z + hin.z * t.timeOfImpact;
+    if (t.normal.y > 0.7 && !moebel(t.collider) && this.passt([x, y, z])) return [x, y, z];
+    // zurück in Richtung Kamera tasten und dort den Boden suchen
+    const l = Math.hypot(hin.x, hin.z) || 1, rx = -hin.x / l, rz = -hin.z / l;
+    for (let d = 0.2; d < 2.9; d += 0.3) {
+      const qx = x + rx * d, qz = z + rz * d, b = this.physik.castRay(new RAPIER.Ray({ x: qx, y: y + 0.4, z: qz }, { x: 0, y: -1, z: 0 }), 5, true, undefined, undefined, undefined, this.koerper);
+      if (!b || moebel(b.collider)) continue; const o: P3 = [qx, y + 0.4 - b.timeOfImpact, qz]; if (this.passt(o)) return o;
+    }
+    return null;
+  }
   versetze([x, y, z]: P3, blick?: number) {
     this.nimmSack(); this.steig = null; this.sitz = null; this.fahrt = null; this.wand = null; this.hinauf = null; this.aktion = null; this.pose = null; if (this.figur) this.figur.tat = undefined; this.hocke = false; this.kapselHoehe(false);
     const m = { x, y: y + HALBE_HOEHE + RADIUS + 0.03, z };

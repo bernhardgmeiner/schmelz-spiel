@@ -140,6 +140,8 @@ export class Kleinigkeiten {
     if (!best) return null;
     const k = best; return { id: k.id, p: k.p, h: k.h, d: bd, wert, text: this.text(k), f: () => this.tu(k) };
   }
+  /** Genau dieses Ding benutzen, falls es in Reichweite ist (nach einem Tipp darauf) */
+  tuEs(id: string): boolean { const k = this.kand.find((x) => x.id === id && Math.hypot(x.p.x - this.pos.x, x.p.z - this.pos.z) < x.r + 0.5); if (k) this.tu(k); return !!k; }
   /** Kleine Punkte in der Nähe, die nächsten zuerst */
   punkte(): Kandidat[] { return this.spieler.sitz ? [] : this.kand.filter((k) => Math.hypot(k.p.x - this.pos.x, k.p.z - this.pos.z) < k.r + 1.6).slice(0, 8); }
 

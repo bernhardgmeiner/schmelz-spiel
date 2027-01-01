@@ -20,6 +20,8 @@ import { ABEND, GEWAEHLT } from './kern/stueck';
 import { Abend, ABEND_AUFGABEN, ABEND_START } from './spiel/abend';
 import { Nachlass } from './spiel/nachlass';
 import { auftragHier, auftragStand, auftragTat } from './spiel/auftraege';
+import { Hingehen } from './spiel/hingehen';
+import { Kamerafahrt } from './kern/fahrt';
 import { Kleinigkeiten } from './spiel/kleinigkeiten';
 import { Koennen } from './spiel/koennen';
 import { Geschichte, SEITEN, type Kapselsicht } from './spiel/geschichte';
@@ -50,6 +52,8 @@ import { aufWiese } from './welt/umgebung';
 import { matrizen } from './welt/matrizen';
 import { halb, klasse, schirm, stil } from './kern/schirm';
 import { Automatik, Bildtakt, SPROSSEN } from './kern/bildtakt';
+import { Pforte } from './kern/pforte';
+import { speicherAnmelden } from './kern/zweitbesuch';
 import { abbruchErkennen, setzeLader } from './kern/speicher';
 import { programmeFertig, schattenFilter } from './welt/stoffe';
 
@@ -112,6 +116,7 @@ const kamera = new THREE.PerspectiveCamera(56, 1, 0.1, 1000);
 // Alles, was die Szene auf den Bildschirm zeichnet (auch der Fotomodus), läuft durch die Bildkette
 const zeichne = renderer.render.bind(renderer);
 const nach = new Nach(renderer, zeichne);
+const pforte = new Pforte(renderer, szene, kamera, () => nach.szenenziel);
 szene.matrixWorldAutoUpdate = false; // siehe matrizen.ts
 renderer.render = (s, k) => (s === szene && matrizen(szene), s === szene && renderer.getRenderTarget() === null ? nach.render(s, k) : zeichne(s, k));
 
@@ -212,6 +217,17 @@ function probe() {
 }
 
 let vorab: THREE.Group | null = null; // hält die früh angemeldeten Programme am Leben
+/** Ab welcher Größe im Bild (Halbmesser durch Entfernung) ein Ding beim Start nicht fehlen darf */
+const NOETIG = 0.05;
+/** Meldet an, was vom Startbild aus und beim Losgehen zu sehen ist */
+function startBlick() {
+  const schau = (ort: THREE.Vector3, zu: THREE.Vector3) => { kamera.position.copy(ort); kamera.lookAt(zu); kamera.updateMatrixWorld(true); welt!.sichtbarkeit(ort); matrizen(szene); const z = renderer.getRenderTarget(); renderer.setRenderTarget(nach.szenenziel); const sch = renderer.shadowMap.needsUpdate; renderer.shadowMap.needsUpdate = false; pforte.sammle(() => zeichne(szene, kamera)); renderer.shadowMap.needsUpdate = sch; renderer.setRenderTarget(z); };
+  const o = new THREE.Vector3(...ANFANG.ort), v = new THREE.Vector3(Math.sin(ANFANG.blick), 0, Math.cos(ANFANG.blick));
+  const letzter = stand.ort && stand.einfuehrung ? stand.ort : null;
+  if (letzter) { o.set(letzter[0], letzter[1], letzter[2]); v.set(Math.sin(letzter[3]), 0, Math.cos(letzter[3])); }
+  schau(o.clone().addScaledVector(v, 3.4).setY(o.y + 2), o.clone().addScaledVector(v, -6).setY(o.y + 1.5));
+  if (spieler) { ersterBlick = true; freieKamera(0, 0); schau(kamera.position.clone(), kBlick.clone()); }
+}
 async function laden() {
   figurenVorladen();
   const questDa = questLaden().then((q) => { quest = q; if (q) paket = q.paket; questGeprueft = true; freiStart &&= !q && !questKaputt(); startTexte(); });
@@ -233,8 +249,9 @@ async function laden() {
   if (quest) standFuerQuest(quest.paket); else if (ABEND) standFuerQuest('abend');
   uebernimmTab();
   welt = w;
-  // Programme der Welt schon jetzt anmelden: Die Grafikkarte übersetzt sie, während Figuren und Stationen entstehen
-  waehleStufe(); nach.bereite(szene, kamera);
+  welt.pforte = pforte; waehleStufe();
+  // Programme für das erste Bild schon jetzt anmelden: Die Grafikkarte übersetzt sie, während Figuren und Stationen entstehen
+  startBlick(); pforte.pflege(); const pumpe = window.setInterval(() => pforte.pflege(0, NOETIG), 30);
   balken(0.8);
   let ladetext = '';
   if (quest) aufgaben = quest.aufgaben;
@@ -285,20 +302,18 @@ async function laden() {
   waehleStufe();
   await figurenEingesetzt(6000);
   physik.step();
-  welt.sichtbarkeit(kamera.position);
-  // Alle Grafikprogramme auf einmal anmelden, die Grafikkarte übersetzt sie gleichzeitig
-  nach.bereite(szene, kamera);
-  await programmeFertig(renderer, (a) => balken(0.8 + a * 0.19));
-  if (stand.einst.qualitaet !== 'niedrig') { const o = new THREE.Vector3(0, 2, 13); welt.sichtbarkeit(o); welt.licht(true); welt.sichtbarkeit(kamera.position); } // ins Atrium gehen alle zuerst
-  welt.licht(true); // Spiegelbilder der sichtbaren Räume: Das schickt sie zum ersten Mal zur Grafikkarte und würde im Spiel stocken
+  // Nur was vom Startbild und vom ersten Schritt aus groß zu sehen ist, muss fertig sein. Alles andere kommt nach, während man schon spielt (kern/pforte.ts)
+  startBlick(); await pforte.warte(NOETIG, (a) => balken(0.8 + a * 0.19)); await programmeFertig(renderer); clearInterval(pumpe);
   balken(1); vorab?.clear(); vorab = null;
   // Die ersten Bilder laden alles in den Grafikspeicher und dauern lange: noch hinter dem Ladebalken zeichnen, sonst steht der Startbildschirm still
-  for (let i = 0; i < 2; i++) { bild(1 / 60); await grafikDa(); }
+  for (let i = 0; i < 2; i++) { pforte.pflege(0, NOETIG); bild(1 / 60); await grafikDa(); }
+  pforte.imSpiel = true; setTimeout(() => pforte.vorrat(szene), 9000); setTimeout(speicherAnmelden, 12000);
   startFehler = ladetext;
   document.body.classList.add('geladen');
   baueStart(true);
   baueHud();
   requestAnimationFrame(schleife);
+  if (willLos && !ladetext && aufgaben.length + (freiStart ? 1 : 0)) { willLos = false; losTun(); }
 }
 
 // ---------- Startbildschirm ----------
@@ -424,7 +439,7 @@ function startTexte() {
   });
   $('mini-ende').textContent = t().abbrechen;
   startNeben();
-  questStart.texte(quest, eines);
+  questStart.texte(quest, eines); baueVorstart();
 }
 /** Rechts oben: Die Sprache lässt sich schon beim Laden wechseln, der Rest braucht die fertige Welt */
 function startNeben() {
@@ -435,7 +450,7 @@ function startNeben() {
   if (vorher >= 0) (box.children[vorher] as HTMLElement | undefined)?.focus({ preventScroll: true });
 }
 let startFehler = '';
-startTexte();
+queueMicrotask(startTexte);
 setTimeout(() => { if (!document.body.classList.contains('geladen') && !startFehler) $('start-meldung').textContent = t().ladenLang; }, 8000);
 
 /** Der große Knopf: oben, was passiert, darunter, wo es weitergeht */
@@ -443,6 +458,15 @@ function startKnopf(text: string, unter: string, sym: Parameters<typeof symbol>[
   const b = knopf(text, 'haupt gross', f, sym);
   if (unter) b.lastElementChild!.replaceChildren(el('strong', '', text), el('small', '', unter));
   return b;
+}
+/** Was der große Knopf tut, sobald alles bereit ist, und ob ihn jemand schon beim Laden gedrückt hat */
+let losTun: () => void = () => {}, willLos = false;
+/** Schon beim Laden steht der große Knopf da. Wer ihn drückt, kommt hinein, sobald das erste Bild steht, und muss nicht auf ihn warten */
+function baueVorstart() {
+  if (document.body.classList.contains('geladen') || document.body.classList.contains('lade-fehler')) return;
+  const neu = freiStart ? (freierOrt() ? t().weitergehen : t().losgehen) : stand.einfuehrung ? t().weiterspielen : t().start;
+  const b = startKnopf(willLos ? t().gleichLos : neu, '', 'los', () => { willLos = true; tonStart(); baueVorstart(); }); b.classList.add('vorab'); b.classList.toggle('wartet', willLos); b.setAttribute('aria-describedby', 'ladebalken');
+  const fokus = $('start-knoepfe').contains(document.activeElement); $('start-knoepfe').replaceChildren(b); if (fokus) b.focus({ preventScroll: true });
 }
 function baueStart(fokus = false) {
   startTexte();
@@ -453,10 +477,10 @@ function baueStart(fokus = false) {
   const b = stand.ort ? bereichBei(stand.ort[0], stand.ort[1], stand.ort[2]) : null;
   const wo = !schon ? '' : geschichte.aktiv ? t().zuletzt(stand.siegel.length, b ? l(b.name) : '') : fortschritt.anzahlGeloest ? t().questStand(fortschritt.anzahlGeloest, aufgaben.length) : '';
   // Vor dem ersten Start einmal nach der Figur fragen (überspringbar); danach steht sie im Menü unter „Figur“
-  const los = ohne ? startKnopf(t().neuLaden, '', 'neu', () => location.reload()) : startKnopf(schon ? t().weiterspielen : t().start, wo, 'los', seitenLos);
+  const los = ohne ? startKnopf(t().neuLaden, '', 'neu', () => location.reload()) : startKnopf(schon ? t().weiterspielen : t().start, wo, 'los', (losTun = seitenLos));
   const figurKnopf = (klasse = '') => knopf(t().figur, klasse, () => zeigeFigur(sicht), 'figur'), datei = () => questStart.datei((s) => { $('start-meldung').textContent = s; });
   if (freiStart && !ohne) {
-    const o = freierOrt(), b = o && bereichBei(o[0], o[1], o[2]), los = startKnopf(o ? t().weitergehen : t().losgehen, b ? t().zuletztIn(l(b.name)) : '', 'los', () => (figurOffen() ? zeigeFigur(sicht, umschauen) : umschauen()));
+    const o = freierOrt(), b = o && bereichBei(o[0], o[1], o[2]), los = startKnopf(o ? t().weitergehen : t().losgehen, b ? t().zuletztIn(l(b.name)) : '', 'los', (losTun = umschauen));
     $('start-knoepfe').replaceChildren(los, el('div', 'start-dritte', figurKnopf('still'), datei())); if (fokus && !eingabe.touch) los.focus({ preventScroll: true });
   } else {
   const zweite = el('div', 'start-zweite', figurKnopf());
@@ -486,6 +510,9 @@ function starte() {
     if (b) spieler.versetze(b.reise, b.blick); else spieler.versetze(wo, stand.ort[3]);
   }
   else spieler.versetze(ANFANG.ort, ANFANG.blick);
+  // Vom Startbild zur Figur: nahe in einem Zug, weit weg oder im Haus mit einer kurzen Blende
+  fahrt.ende(); const nah = kamera.position.distanceTo(spieler.position) < 45 && !istInnen(...spieler.position.toArray() as P3);
+  if (nah && !stand.einst.ruhig) fahrt.starte(kamera, 1.6); else { const b = $('blende'); b.style.transition = 'none'; b.classList.add('an'); setTimeout(() => { b.style.transition = ''; b.classList.remove('an'); }, 120); }
   eingabeRegeln();
   hud();
   if (!stand.einfuehrung) { stand.einfuehrung = true; speichere(); tippNr = 0; }
@@ -528,8 +555,8 @@ function tipps(dt: number) {
   const e = $('tipp');
   if (tippNr < 0 || !spielBereit() || mini.laeuft) { e.hidden = true; return; }
   const T = eingabe.touch
-    ? [{ de: 'Mit dem Joystick gehst du', en: 'Use the joystick to walk' }, { de: 'Zieh am Bildschirm, um dich umzusehen', en: 'Drag on the screen to look around' }, { de: 'Tipp aufs Ziel links oben: Weg zeigen', en: 'Tap the goal at the top left: show the way' }]
-    : [{ de: 'Gehen mit W A S D, laufen mit Umschalt', en: 'Walk with W A S D, run with Shift' }, { de: 'Zieh mit der Maus oder drück Q und R, um dich umzusehen', en: 'Drag the mouse or press Q and R to look around' }, { de: 'H zeigt dir den Weg', en: 'Press H to see the way' }];
+    ? [{ de: 'Tipp auf den Boden oder nimm den Joystick, um zu gehen', en: 'Tap the ground or use the joystick to walk' }, { de: 'Zieh am Bildschirm, um dich umzusehen', en: 'Drag on the screen to look around' }, { de: 'Tipp aufs Ziel links oben: Weg zeigen', en: 'Tap the goal at the top left: show the way' }]
+    : [{ de: 'Klick auf den Boden oder geh mit W A S D', en: 'Click on the ground or walk with W A S D' }, { de: 'Zieh mit der Maus oder drück Q und R, um dich umzusehen', en: 'Drag the mouse or press Q and R to look around' }, { de: 'H zeigt dir den Weg', en: 'Press H to see the way' }];
   if (imRundgang()) T[2] = eingabe.touch ? { de: 'Die Karte rechts oben bringt dich überallhin', en: 'The map at the top right takes you anywhere' } : { de: 'M öffnet die Karte, sie bringt dich überallhin', en: 'Press M for the map, it takes you anywhere' };
   if (tippNr === 2 && tippWeg > 7) { tippNr = -1; return; }
   if (tippNr === 0 && tippWeg === 0) tippStart.copy(spieler.position);
@@ -591,13 +618,42 @@ function freiVonGriffen(px: number, py: number): number {
 
 let ziel: ReturnType<Geschichte['ziel']> | null = null, zielNeu = 0, zielText = '', zielStation: Station | null = null, stueck: Wegstueck | null = null;
 /** Freie Gehstrecke: sechs Strahlen in Körperbreite, von der Bank bis zum Kopf. Vor dem Ziel selbst (Pult, Person) enden sie früher. */
-const wegsuche = new Wegsuche((a, b, zumZiel) => {
+const freieStrecke = (a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }, zumZiel?: boolean) => {
   const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) - (zumZiel ? 1 : 0);
   if (l < 0.3) return true;
   const v = new THREE.Vector3(dx, b.y - a.y, dz).normalize(), q = 0.27 / Math.hypot(dx, dz), unten = Math.abs(b.y - a.y) < 0.25 ? 0.45 : 0.85; // in den Sitzstufen über die Kanten hinweg
   for (const s of [q, -q]) for (const h of [unten, 1.1, 1.55]) if (physik.castRay(new RAPIER.Ray({ x: a.x - dz * s, y: a.y + h, z: a.z + dx * s }, v), l, true, RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC)) return false;
   return true;
-});
+};
+const wegsuche = new Wegsuche(freieStrecke);
+
+// ---------- Hintippen und hingehen ----------
+const gehen = new Hingehen(szene, new Wegsuche(freieStrecke)), fahrt = new Kamerafahrt();
+/** Was sich antippen lässt, mit seiner Stelle am Schirm (füllt anker() in jedem Bild) */
+let tippbar: { x: number; y: number; id: string; p: THREE.Vector3; d: number }[] = [];
+const darfTippen = () => spielBereit() && !mini.laeuft && !spieler.kameraFrei && !kapselSicht && !gespraech;
+const tippDing = (x: number, y: number, r: number) => { let b: (typeof tippbar)[number] | null = null, n = r; for (const t of tippbar) { const d = Math.hypot(t.x - x, t.y - y) / (t.d < 4 ? 1.5 : 1); if (d < n) { n = d; b = t; } } return b; };
+const tippStrahl = new THREE.Raycaster();
+eingabe.beiTipp = (x, y, doppelt) => {
+  if (!darfTippen()) return;
+  if (doppelt && gehen.ziel) { gehen.ziel.schnell = true; return; }
+  const ding = tippDing(x, y, eingabe.touch ? 40 : 30);
+  if (ding) { if (!tuMit(ding.id)) gehen.los({ ort: [ding.p.x, ding.p.y, ding.p.z], schnell: false, id: ding.id }); tippNr = tippNr === 0 ? 1 : tippNr; return; }
+  tippStrahl.setFromCamera(new THREE.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), kamera);
+  const o = spieler.bodenBei(tippStrahl.ray.origin, tippStrahl.ray.direction); if (o) gehen.los({ ort: o, schnell: false });
+};
+/** Ding in Reichweite gleich benutzen */
+function tuMit(id: string): boolean { const n = nahe?.id === id ? nahe : inReichweite(spieler.position, id); if (n) { n.f(); return true; } return !!klein?.tuEs(id); }
+/** Vor dem Lesen der Eingabe: den Weg zum angetippten Ziel in einen Ausschlag übersetzen */
+function gehWeiter(dt: number) {
+  if (gehen.ziel && !darfTippen()) gehen.ab();
+  const da = gehen.update(dt, spieler.position, nahe?.id ?? null, stand.einst.ruhig), g = spieler.gierwinkel, r = gehen.richtung;
+  eingabe.lenkung = gehen.ziel ? { vor: (-Math.sin(g) * r.x - Math.cos(g) * r.z) * gehen.staerke, seite: (Math.cos(g) * r.x - Math.sin(g) * r.z) * gehen.staerke, laufen: gehen.ziel.schnell } : null;
+  if (da) tuMit(da);
+}
+{ // Mit der Maus: Über allem, was sich benutzen lässt, wird der Zeiger zur Hand
+  let zuletzt = 0; $('welt').addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || e.buttons || e.timeStamp - zuletzt < 60) return; zuletzt = e.timeStamp; klasse($('welt'), 'greifbar', darfTippen() && !!tippDing(e.clientX, e.clientY, 30)); });
+}
 function zielAnzeige(dt: number, pos: THREE.Vector3) {
   zielNeu -= dt;
   if (zielNeu <= 0) {
@@ -767,11 +823,11 @@ function hebeAuf(id: string) {
 
 // ---------- Was ist in Reichweite? ----------
 interface Nah { d: number; text: string; f: () => void; id: string; p: THREE.Vector3; h: number; wert: number }
-function inReichweite(pos: THREE.Vector3): Nah | null {
+function inReichweite(pos: THREE.Vector3, nur = ''): Nah | null {
   let best: Nah | null = null;
   const vx = -Math.sin(spieler.gierwinkel), vz = -Math.cos(spieler.gierwinkel);
   const pruefe = (p: THREE.Vector3, r: number, id: string, text: () => string, f: () => void, h = 1.2) => {
-    if (Math.abs(p.y - pos.y) > 1.6) return;
+    if (Math.abs(p.y - pos.y) > 1.6 || (nur && nur !== id)) return;
     const d = Math.hypot(p.x - pos.x, p.z - pos.z);
     if (d >= r) return;
     // Was die Kamera ansieht, gewinnt gegen das bloß Nähere
@@ -789,6 +845,7 @@ function inReichweite(pos: THREE.Vector3): Nah | null {
     else pruefe(p.pos, 1.7, p.id, () => t().spielen(l(SPIELNAMEN[p.id])), () => mini.oeffne(p.id));
   }
   // Die vielen kleinen Dinge treten hinter allem zurück, was zur Geschichte oder zu Aufgaben gehört
+  if (nur) return best;
   return best ?? klein?.suche(vx, vz, nahe?.id ?? '') ?? null;
 }
 let klein: Kleinigkeiten | null = null;
@@ -811,7 +868,7 @@ const vAnker = new THREE.Vector3(), vKopf = new THREE.Vector3();
 let vorDemDing = false;
 function anker(an: boolean, pos: THREE.Vector3) {
   const k = $('aktion');
-  let n = 0, amDing = false;
+  let n = 0, amDing = false; tippbar = [];
   const zeige = (p: THREE.Vector3, h: number, art: string, id: string, weit = 11) => {
     if (Math.abs(p.y - pos.y) > 1.6) return;
     const d = Math.hypot(p.x - pos.x, p.z - pos.z);
@@ -820,7 +877,7 @@ function anker(an: boolean, pos: THREE.Vector3) {
     if (vAnker.z > -0.3) return;
     vAnker.applyMatrix4(kamera.projectionMatrix);
     if (Math.abs(vAnker.x) > 1 || Math.abs(vAnker.y) > 1) return;
-    const x = halb(((vAnker.x + 1) / 2) * schirm.b), y = halb(((1 - vAnker.y) / 2) * schirm.h);
+    const x = halb(((vAnker.x + 1) / 2) * schirm.b), y = halb(((1 - vAnker.y) / 2) * schirm.h); tippbar.push({ x, y, id, p, d });
     if (nahe?.id === id && !eingabe.touch) {
       // Steht die eigene Figur davor, rückt der Knopf über ihren Kopf. Er springt nicht hin und her, weil er erst bei deutlichem Abstand wieder ans Ding geht.
       amDing = true; vKopf.set(pos.x, pos.y + 1.95, pos.z).applyMatrix4(kamera.matrixWorldInverse).applyMatrix4(kamera.projectionMatrix);
@@ -1085,20 +1142,25 @@ function schleife(jetzt: number) {
   if (angehalten || grafikWeg) return;
   if (gestartet && !document.hidden) automatik.miss(ms, luft, rechenzeit);
   else if (!document.hidden && document.body.classList.contains('geladen')) automatik.wache(ms);
-  const start = performance.now(); bild(Math.min(ms / 1000, 1 / 20)); rechenzeit = performance.now() - start;
+  const start = performance.now(); pforte.pflege(ms); bild(Math.min(ms / 1000, 1 / 20)); rechenzeit = performance.now() - start;
   if (gl) { const z = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); if (z) { zaeune.push({ z, t: performance.now() }); gl.flush(); } }
 }
 let schirmbilder = 0, luft = false, rechenzeit = 0, zaunMeldet = false;
 
+/** Wo die Kamera im letzten Bild stand */
+const letzteLage = new THREE.PerspectiveCamera();
 function bild(dt: number) {
-  zeit += dt;
-  eingabe.lesen();
+  zeit += dt; fahrt.vor(kamera);
+  const fuehrte = spieler.kameraFrei; gehWeiter(dt); eingabe.lesen(); if (gehen.ziel && (eingabe.selbst || eingabe.springen)) { gehen.ab(); eingabe.lenkung = null; }
   if (tafelBlick && !(geschichte as Abend).blick) { tafelBlick = false; document.body.classList.remove('schaut-tafel'); spieler.kameraFrei = !!gespraech || !!inspekt; spieler.figur.gruppe.visible = !inspekt; }
   if (!gestartet || figurAnsicht || gespraech || inspekt || kapselSicht || (geschichte instanceof Abend && geschichte.blick)) spieler.kameraFrei = true;
   mini.update(dt, zeit);
   spieler.update(dt, eingabe, zeit);
   const pos = spieler.position;
+  // Gibt ein Gespräch oder eine Aufgabe die Kamera frei, gleitet sie hinter die Figur zurück
+  if (fuehrte && !spieler.kameraFrei && gestartet && !foto.an && !warten && !fahrt.laeuft && !stand.einst.ruhig && kamera.position.distanceTo(letzteLage.position) > 0.3 && kamera.position.distanceTo(letzteLage.position) < 9) fahrt.starte(letzteLage, 0.7);
   if (!foto.an) freieKamera(dt, zeit); else foto.update(dt, zeit);
+  fahrt.nach(kamera, dt); letzteLage.position.copy(kamera.position); letzteLage.quaternion.copy(kamera.quaternion); letzteLage.fov = kamera.fov;
   const innen = istInnen(kamera.position.x, kamera.position.y, kamera.position.z);
   spieler.innen = istInnen(pos.x, pos.y, pos.z);
   setzeInnen(spieler.innen);
@@ -1158,5 +1220,7 @@ laden().catch((e) => {
   weg: (p: THREE.Vector3, z: P3) => wegsuche.suche(p, z),
   automatik,
   anhalten: (a: boolean) => { angehalten = a; },
-  tick: (n: number, dt = 1 / 60) => { for (let i = 0; i < n; i++) bild(dt); },
+  // Prüfungen wollen das vollständige Bild, auch wenn sie dafür warten
+  tick: (n: number, dt = 1 / 60) => { const an = pforte.an; pforte.an = false; for (let i = 0; i < n; i++) bild(dt); pforte.an = an; },
+  pforte,
 };

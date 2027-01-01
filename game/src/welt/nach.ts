@@ -350,6 +350,8 @@ export class Nach {
   private lauf(mat: THREE.ShaderMaterial, ziel: Ziel | null) { this.netz.material = mat; this.r.setRenderTarget(ziel); this.zeichne(this.s, this.k); }
 
   /** Meldet alle Programme an (Szene in der Fassung fürs Zwischenbild und die Schritte der Bildkette), damit sie beim Laden gemeinsam übersetzt werden. */
+  /** Wohin die Szene gezeichnet wird. Davon hängt ab, welches Programm ein Material bekommt (Farbraum, Tonwerte) */
+  get szenenziel(): THREE.WebGLRenderTarget | null { return this.an ? this.ziel : null; }
   bereite(szene: THREE.Object3D, kamera: THREE.Camera) {
     const r = this.r;
     if (!this.an) { r.compile(szene, kamera); return; }

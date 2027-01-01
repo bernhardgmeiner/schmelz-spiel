@@ -244,7 +244,7 @@ export function schattenFilter() {
 		// wandert beim Gehen mit. Gemessen quer zur Sonne (so weit reicht das Bild, siehe WEITE in himmel.ts) und in gerader Linie
 		vec3 schQuer = geometryPosition - directLight.direction * dot( geometryPosition, directLight.direction );
 		float schFern = max( smoothstep( 30.0, 41.0, length( schQuer ) ), smoothstep( 48.0, 66.0, length( geometryPosition ) ) );
-		if ( directLight.visible && receiveShadow && schFern < 1.0 && dot( geometryNormal, directLight.direction ) > 0.0 ) {
+		if ( directLight.visible && receiveShadow && directionalLightShadow.shadowIntensity > 0.0 && schFern < 1.0 && dot( geometryNormal, directLight.direction ) > 0.0 ) {
 			float sch = getShadow( directionalShadowMap[ 0 ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ 0 ] );
 			#if NUM_DIR_LIGHT_SHADOWS > 1
 			sch = min( sch, getShadow( directionalShadowMap[ 1 ], directionalLightShadows[ 1 ].shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ 1 ] ) );

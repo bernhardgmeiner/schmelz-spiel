@@ -23,6 +23,11 @@ async function liesMit(a: Response, melde: (a: number) => void): Promise<Uint8Ar
   return roh;
 }
 
+/** Auspacken neben der Seite her, wo der Browser das kann */
+async function entpacke(d: Uint8Array): Promise<Uint8Array> {
+  if (typeof DecompressionStream === 'undefined') return gunzipSync(d);
+  try { return new Uint8Array(await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); } catch { return gunzipSync(d); }
+}
 export class Raumlicht {
   private d: Uint8Array | null = null;
   private l0 = new Uint8Array(N * 4);
@@ -42,7 +47,7 @@ export class Raumlicht {
     try {
       const a = await fetch(new URL('licht/raumlicht.bin', document.baseURI).href);
       if (!a.ok) throw new Error(String(a.status));
-      const roh = gunzipSync(await liesMit(a, melde));
+      const roh = await entpacke(await liesMit(a, melde));
       // Je Ebene stehen Unterschiede zum Nachbarn, das packt besser
       for (let e = 0; e < 12; e++) { let v = 0; for (let i = e * N, z = i + N; i < z; i++) roh[i] = v = (v + roh[i]) & 255; }
       this.d = roh;

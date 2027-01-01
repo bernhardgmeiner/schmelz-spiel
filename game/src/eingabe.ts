@@ -24,9 +24,21 @@ export class Eingabe {
   touch = false;
   beiAktion: () => void = () => {};
   beiTaste: (code: string) => void = () => {};
+  /** Kurzer Tipp oder Klick auf die Welt, ohne zu ziehen. doppelt: der zweite kurz darauf an derselben Stelle */
+  beiTipp: (x: number, y: number, doppelt: boolean) => void = () => {};
+  /** Von außen gelenkt (Hingehen nach einem Tipp): Ausschlag nach vorn und zur Seite, aus Sicht der Kamera */
+  lenkung: { vor: number; seite: number; laufen: boolean } | null = null;
+  /** Bewegt sich gerade jemand selbst: Tasten, Joystick oder Gamepad? */
+  selbst = false;
 
   private tasten = new Set<string>();
-  private ziehen: { id: number; x: number; y: number } | null = null;
+  /** x0, y0, seit: wo und wann der Finger aufkam. zieht: Er ist weit genug gewandert, um den Blick zu drehen */
+  private ziehen: { id: number; x: number; y: number; x0?: number; y0?: number; seit?: number; zieht?: boolean } | null = null;
+  /** Wo der Zeiger zuletzt war, für das Tempo beim Loslassen */
+  private spur: { t: number; x: number; y: number }[] = [];
+  /** Nachgleiten nach dem Loslassen: Winkel je Sekunde */
+  private schwungX = 0; private schwungY = 0; private schwungAb = 0;
+  private zoomRest = 0; private letzterTipp = { t: 0, x: 0, y: 0 };
   /** Zweiter Finger neben dem Joystick: zusammen mit ziehen ändert er den Abstand der Kamera */
   private zweiter: { id: number; x: number; y: number } | null = null;
   private stick: { id: number; x: number; y: number; dx: number; dy: number; weit: boolean } | null = null;
@@ -70,7 +82,8 @@ export class Eingabe {
     addEventListener('pointermove', (e) => this.bewegt(e));
     addEventListener('pointerup', (e) => this.hoch(e));
     addEventListener('pointercancel', (e) => this.hoch(e));
-    flaeche.addEventListener('wheel', (e) => { this.sZoom += Math.sign(e.deltaY) * 0.5; e.preventDefault(); }, { passive: false });
+    // Mausrad und Trackpad: nach der Menge, nicht nach der Zahl der Ereignisse. Ein Rasterschritt am Rad sind rund 100, ein Trackpad schickt viele kleine Werte
+    flaeche.addEventListener('wheel', (e) => { const d = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 300 : 1); this.zoomRest = Math.max(-3, Math.min(3, this.zoomRest + Math.max(-160, Math.min(160, d)) * (e.ctrlKey ? 0.022 : 0.0058))); e.preventDefault(); }, { passive: false });
     flaeche.addEventListener('contextmenu', (e) => e.preventDefault());
     const knopf = (id: string, f: (an: boolean) => void) => {
       const k = document.getElementById(id)!;
@@ -97,7 +110,7 @@ export class Eingabe {
       this.stick = { id: e.pointerId, x: mitte.x, y: mitte.y, dx: 0, dy: 0, weit: false };
       this.stickEl.classList.add('an');
       this.lenke(e);
-    } else if (!this.ziehen) this.ziehen = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    } else if (!this.ziehen) { this.ziehen = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, seit: performance.now() }; this.schwungX = this.schwungY = 0; this.spur = []; }
     else if (!this.zweiter && e.pointerType !== 'mouse') this.zweiter = { id: e.pointerId, x: e.clientX, y: e.clientY };
     try { this.flaeche.setPointerCapture(e.pointerId); } catch { /* Zeiger schon weg */ }
   }
@@ -131,9 +144,11 @@ export class Eingabe {
       p.x = e.clientX; p.y = e.clientY;
       this.sZoom += (vorher - Math.hypot(p.x - q.x, p.y - q.y)) * 0.016;
     } else if (this.ziehen && e.pointerId === this.ziehen.id) {
-      const f = e.pointerType === 'mouse' ? 0.005 : 0.0065;
-      this.sX += (e.clientX - this.ziehen.x) * f; this.sY += (e.clientY - this.ziehen.y) * f;
-      this.ziehen.x = e.clientX; this.ziehen.y = e.clientY;
+      const z = this.ziehen, maus = e.pointerType === 'mouse', f = maus ? 0.005 : 0.0065;
+      // Ein Tipp wackelt immer ein wenig: Erst ab ein paar Punkten dreht sich der Blick, dann aber ohne Ruck
+      if (!z.zieht) { if (Math.hypot(e.clientX - (z.x0 ?? z.x), e.clientY - (z.y0 ?? z.y)) < (maus ? 4 : 8)) return; z.zieht = true; z.x = e.clientX; z.y = e.clientY; this.flaeche.classList.add('zieht'); }
+      this.sX += (e.clientX - z.x) * f; this.sY += (e.clientY - z.y) * f; z.x = e.clientX; z.y = e.clientY;
+      this.spur.push({ t: performance.now(), x: e.clientX * f, y: e.clientY * f }); if (this.spur.length > 12) this.spur.shift();
     }
   }
 
@@ -141,7 +156,16 @@ export class Eingabe {
     if (e.pointerType === 'mouse') this.zeiger = false;
     if (this.stick && e.pointerId === this.stick.id) this.stickWeg();
     if (this.zweiter && e.pointerId === this.zweiter.id) this.zweiter = null;
-    else if (this.ziehen && e.pointerId === this.ziehen.id) { this.ziehen = this.zweiter; this.zweiter = null; }
+    else if (this.ziehen && e.pointerId === this.ziehen.id) {
+      const z = this.ziehen, jetzt = performance.now(), maus = e.pointerType === 'mouse'; this.ziehen = this.zweiter && { ...this.zweiter, zieht: true }; const allein = !this.zweiter; this.zweiter = null; this.flaeche.classList.remove('zieht');
+      if (!allein || e.type !== 'pointerup' || !this.aktiv) return;
+      if (z.zieht) { // Schwung aus den letzten 90 ms; wer vor dem Loslassen stillhält, will genau dort bleiben
+        const s = this.spur.filter((p) => jetzt - p.t < 90), a = s[0], b = s[s.length - 1];
+        if (a && b && b.t - a.t > 12 && jetzt - b.t < 50 && !stand.einst.ruhig) { const g = 1000 / (b.t - a.t), m = (v: number, h: number) => Math.max(-h, Math.min(h, v)); this.schwungX = m((b.x - a.x) * g, 7); this.schwungY = m((b.y - a.y) * g, 3) * 0.6; this.schwungAb = maus ? 9 : 5.5; }
+      } else if (z.seit && jetzt - z.seit < 350 && (e.button === 0 || !maus)) {
+        const l = this.letzterTipp, doppelt = jetzt - l.t < 380 && Math.hypot(l.x - e.clientX, l.y - e.clientY) < 40; this.letzterTipp = { t: doppelt ? 0 : jetzt, x: e.clientX, y: e.clientY }; this.beiTipp(e.clientX, e.clientY, doppelt);
+      }
+    }
   }
 
   private stickWeg() {
@@ -153,7 +177,7 @@ export class Eingabe {
   loslassen() {
     this.tasten.clear();
     this.stickWeg();
-    this.ziehen = this.zweiter = null; this.zeiger = this.knopfHalten = this.sprungWunsch = this.sprungKnopf = this.ballKnopf = this.padLaufFest = false;
+    this.ziehen = this.zweiter = null; this.schwungX = this.schwungY = this.zoomRest = 0; this.lenkung = null; this.flaeche.classList.remove('zieht'); this.zeiger = this.knopfHalten = this.sprungWunsch = this.sprungKnopf = this.ballKnopf = this.padLaufFest = false;
     if (document.pointerLockElement) document.exitPointerLock();
   }
 
@@ -195,7 +219,8 @@ export class Eingabe {
     let seite = (k('KeyD', 'ArrowRight') ? 1 : 0) - (k('KeyA', 'ArrowLeft') ? 1 : 0) + pad.x;
     let laufen = k('ShiftLeft', 'ShiftRight') || pad.lauf;
     if (this.stick) { vor = -this.stick.dy; seite = this.stick.dx; laufen = this.stick.weit; }
-    const an = this.aktiv;
+    const an = this.aktiv; this.selbst = Math.abs(vor) + Math.abs(seite) > 0.05;
+    if (!this.selbst && this.lenkung) { vor = this.lenkung.vor; seite = this.lenkung.seite; laufen = this.lenkung.laufen; }
     this.vor = an ? begrenzt(vor) : 0;
     this.seite = an ? begrenzt(seite) : 0;
     this.laufen = laufen;
@@ -208,6 +233,8 @@ export class Eingabe {
     // Umsehen nur mit Tastatur: Q und R drehen, Bild auf und Bild ab neigen
     const jetzt = performance.now(), dt = Math.min(0.05, (jetzt - (this.blickZeit || jetzt)) / 1000); this.blickZeit = jetzt;
     this.sX += ((k('KeyR') ? 1 : 0) - (k('KeyQ') ? 1 : 0)) * 2.2 * dt; this.sY += ((k('PageDown') ? 1 : 0) - (k('PageUp') ? 1 : 0)) * 1.3 * dt;
+    if (this.schwungX || this.schwungY) { const k = Math.exp(-dt * this.schwungAb); this.sX += this.schwungX * dt; this.sY += this.schwungY * dt; this.schwungX *= k; this.schwungY *= k; if (Math.abs(this.schwungX) + Math.abs(this.schwungY) < 0.03) this.schwungX = this.schwungY = 0; }
+    if (this.zoomRest) { const z = this.zoomRest * (1 - Math.exp(-dt * 13)); this.zoomRest -= z; this.sZoom += z; if (Math.abs(this.zoomRest) < 0.004) this.zoomRest = 0; }
     this.blickX = an ? this.sX : 0; this.blickY = an ? this.sY : 0; this.zoom = an ? this.sZoom : 0;
     this.sX = this.sY = this.sZoom = 0;
     this.sprungWunsch = this.ballWunsch = false;

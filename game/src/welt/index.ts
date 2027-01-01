@@ -160,6 +160,24 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
     }
   };
   let letzter = 0, schatten = true, drinnen = false, feinheit = 1;
+  /**
+   * Vom Vorplatz aus verdeckt das Haus den Garten, den Teich und die halbe Umgebung dahinter. Weg bleibt, was ganz im Sichtschatten der
+   * Vorderseite liegt und niedriger ist als das Dach. 4,8 m Spielraum an den Ecken, weil nur alle 4 m neu gerechnet wird. Über die Ebenen (layers),
+   * damit sich das nicht mit den anderen Schaltern für visible in die Quere kommt.
+   */
+  const verdeckbar: [THREE.Object3D, THREE.Box3][] = [], ECKE = new THREE.Vector2(29, 6);
+  zonen.get('aussen')!.updateMatrixWorld(true);
+  zonen.get('aussen')!.traverse((o) => {
+    const m = o as THREE.Mesh; if (!m.isMesh || (m as unknown as THREE.InstancedMesh).isInstancedMesh || (m as unknown as THREE.SkinnedMesh).isSkinnedMesh || !m.geometry) return;
+    if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); const bb = m.geometry.boundingBox!.clone().applyMatrix4(m.matrixWorld);
+    if (bb.min.z > 12 && bb.max.y < 12 && Number.isFinite(bb.min.x + bb.max.z)) verdeckbar.push([m, bb]);
+  });
+  const verdecke = (k: THREE.Vector3 | null) => {
+    for (const [m, bb] of verdeckbar) {
+      let weg = !!k; if (k) for (const x of [bb.min.x, bb.max.x]) for (const z of [bb.min.z, bb.max.z]) { const t = (z - k.z) / (ECKE.y - k.z); if (x < k.x + (-ECKE.x - k.x) * t || x > k.x + (ECKE.x - k.x) * t) weg = false; }
+      if (weg) m.layers.disable(0); else m.layers.enable(0);
+    }
+  };
   const weiteOrt = new THREE.Vector3(1e6, 0, 0), nahDran = new Map<number, boolean>();
   /** Welche Kacheln im Freien sind sichtbar, und in welcher Fassung (nah mit allen Einzelheiten, fern einfach)? */
   const stelle = () => {
@@ -181,6 +199,7 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
       }
       if (m.visible !== an) { m.visible = an; anders = true; }
     }
+    verdecke(letzter === 3 ? weiteOrt : null);
     if (anders) himmel.schattenNeu = true;
   };
 

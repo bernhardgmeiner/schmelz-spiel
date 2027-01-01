@@ -106,6 +106,8 @@ const MITTEL_AB = [2, 2.6, 4.5];
 let figurenStufe = 2;
 const massstabVon = (k: Koerper) => k.leib.raum.getMaxScaleOnAxis() || 1;
 const FERN_AB = 13;
+/** Je Grafikstufe: ab hier die Fernfassung, und ab hier auch von ihr nur mehr die Mittelfassung. Zwölf Leute im Atrium kosteten sonst mehr Dreiecke als das Atrium */
+const FERN_JE = [9, FERN_AB, FERN_AB], GANZ_FERN = [11, 17, 22];
 
 let verzeichnis: { koerper: Record<string, KoerperInfo> } | null = null;
 let bewegung: { becken: [number, number, number]; clips: Record<string, { dauer: number; schleife: boolean; tempo: number }> } | null = null;
@@ -724,7 +726,7 @@ function* mache(f: Figur, k: Koerper): Generator<void, void> {
     const s = new THREE.SkinnedMesh(g, m); s.bind(skelett, new THREE.Matrix4()); s.castShadow = true; s.receiveShadow = false; s.visible = sichtbar; s.frustumCulled = true;
     s.boundingSphere = g.boundingSphere!.clone(); s.boundingBox = g.boundingBox!.clone();
     s.onBeforeShadow = () => zeigeFassung(s.geometry, false); // im Schatten sieht man keine Einzelheiten
-    s.onBeforeRender = (_r, _s, kamera) => { n.gesehen = performance.now(); n.abstand = kamera.position.distanceTo(tmpW.setFromMatrixPosition(f.gruppe.matrixWorld)); zeigeFassung(s.geometry, n.abstand < MITTEL_AB[figurenStufe]); };
+    s.onBeforeRender = (_r, _s, kamera) => { n.gesehen = performance.now(); n.abstand = kamera.position.distanceTo(tmpW.setFromMatrixPosition(f.gruppe.matrixWorld)); zeigeFassung(s.geometry, n.abstand < (sichtbar ? MITTEL_AB : GANZ_FERN)[figurenStufe]); };
     modell.add(s); return s;
   };
   const sack = o.rucksack !== undefined, vorlage = VORLAGE[f.opt.frisur], frisur = f.opt.frisur in FRISUR ? (vorlage && f.opt.eigen ? f.opt.frisur : FRISUR[f.opt.frisur]) : 'short02';
@@ -754,6 +756,7 @@ function* mache(f: Figur, k: Koerper): Generator<void, void> {
   };
   n.kleid = yield* naehe(false); yield; if (WINTER && !mitKittel) n.warmesKleid = yield* naehe(true); yield;
   for (const g of [n.kleid[0], n.warmesKleid?.[0]]) if (g) { mitMittelfassung(g, 0.3, 0.004 / massstabVon(k)); yield; }
+  for (const g of [n.kleid[1], n.warmesKleid?.[1]]) if (g) { mitMittelfassung(g, 0.28, 0.012 / massstabVon(k)); yield; }
   if (f.weg) { for (const g of [...n.kleid, ...(n.warmesKleid ?? [])]) g?.dispose(); return; } // inzwischen weggeräumt
   n.nah.push(netz(n.kleid[0]!, stoff, true)); n.fern.push(netz(n.kleid[1]!, stoff, false));
   if (h) { // aus der Nähe erst die Innenseite der Haare, dann die Außenseite; in der Ferne genügt ein Durchgang
@@ -787,7 +790,7 @@ function sackNachHinten(g: THREE.BufferGeometry, koerper: number, mitSack: numbe
 export function legeSackAb(f: Figur, an = false): THREE.Mesh | null {
   const n = f.neu; if (!n || f.opt.rucksack === undefined) return null;
   const bis = (g: THREE.BufferGeometry, sonst: number) => (g.userData.ohneSack as number | undefined) ?? sonst, nah = bis(n.kleid[0]!, n.k.nah.index!.count);
-  for (const k of [n.kleid, n.warmesKleid]) if (k) { k[0]!.setDrawRange(0, an ? (k[0]!.userData.fassungen as Fassungen | undefined)?.fein ?? Infinity : bis(k[0]!, n.k.nah.index!.count)); k[1]!.setDrawRange(0, an ? Infinity : bis(k[1]!, n.k.fern.index!.count)); }
+  for (const k of [n.kleid, n.warmesKleid]) if (k) { k[0]!.setDrawRange(0, an ? (k[0]!.userData.fassungen as Fassungen | undefined)?.fein ?? Infinity : bis(k[0]!, n.k.nah.index!.count)); k[1]!.setDrawRange(0, an ? (k[1]!.userData.fassungen as Fassungen | undefined)?.fein ?? Infinity : bis(k[1]!, n.k.fern.index!.count)); }
   if (an) return null;
   const g = n.kleid[0]!, i = g.index!, ende = (g.userData.fassungen as Fassungen | undefined)?.fein ?? i.count, eigen = new THREE.BufferGeometry(), kiste = new THREE.Box3(), v = new THREE.Vector3(), p = g.getAttribute('position');
   for (const name of Object.keys(g.attributes)) if (!name.startsWith('skin')) eigen.setAttribute(name, g.attributes[name]);
@@ -1357,7 +1360,7 @@ function schritt(f: Figur, zeit: number, modus: number) {
   // Gangwechsel (Antritt, Bremsen): die Mischung der Bewegungen verschiebt die Füße, der Stand darf dann weiter halten
   if (dt > 0) n.wechsel += (Math.min(1, Math.abs(n.tempo - tempoVor) / dt / 5) - n.wechsel) * Math.min(1, dt * 8);
   // Ferne oder verdeckte Figuren: seltener rechnen
-  const ungesehen = performance.now() - n.gesehen > 300, fern = n.abstand > FERN_AB * (f.spieler ? 3 : 1) + (n.istFern ? -1 : 1);
+  const ungesehen = performance.now() - n.gesehen > 300, fern = n.abstand > (f.spieler ? FERN_AB * 3 : FERN_JE[figurenStufe]) + (n.istFern ? -1 : 1);
   if (fern !== n.istFern) { n.istFern = fern; n.nah.forEach((s) => (s.visible = !fern)); n.fern.forEach((s) => (s.visible = fern)); }
   if (!gehende.has(f.gruppe)) gehende.set(f.gruppe, f.gruppe.position.clone());
   if (n.bild++ % 10 === 0) kleide(n, !imHaus(ort.x, ort.y + 0.5, ort.z));

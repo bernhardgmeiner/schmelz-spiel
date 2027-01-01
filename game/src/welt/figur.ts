@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import type { FigurWahl } from '../kern/stand';
 import { belege, stoffNr, type Stoff } from './stoffe';
+import { mitMittelfassung, zeigeFassung } from '../kern/vereinfache';
 
 export const HAUT = [0xf0c8aa, 0xdba27c, 0xb87b52, 0x8a5636, 0x5c3824, 0xf5d8c4];
 export const HAAR = [0x1d1512, 0x46291a, 0x86532a, 0xc99a4c, 0x9a3a22, 0x85898f, 0x345f98, 0xb04a7c];
@@ -262,6 +263,13 @@ function beiwerk(l: Leib, o: FigurOpt) {
   }
 }
 
+/** Auf der niedrigen Stufe bleiben diese Figuren stehen. Zwölf Leute im Atrium hatten zusammen mehr Dreiecke als das Atrium, auch in 38 m Entfernung.
+ *  Ab hier zeigt jede eine gröbere Fassung. Gerechnet wird sie erst, wenn eine Figur wirklich so weit weg im Bild war, eine nach der anderen. */
+const KURZ_AB = 7, kuerzen = new Set<THREE.SkinnedMesh>(), ort = new THREE.Vector3();
+export function kuerzeNaechste() {
+  const [n] = kuerzen; if (!n) return; kuerzen.delete(n); n.geometry.userData.kurz = true; if (n.parent) mitMittelfassung(n.geometry, 0.25, 0.01);
+}
+
 export function baueFigur(o: FigurOpt, fein = 1): Figur {
   feinheit = fein;
   const gruppe = new THREE.Group(), koerper = new THREE.Group(), l = new Leib();
@@ -273,6 +281,7 @@ export function baueFigur(o: FigurOpt, fein = 1): Figur {
   const netz = new THREE.SkinnedMesh(l.netz(), material);
   netz.bind(new THREE.Skeleton(kn), new THREE.Matrix4());
   netz.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.35); netz.castShadow = true; netz.receiveShadow = true; netz.name = 'leib';
+  netz.onBeforeRender = (_r, _s, k) => { const d = k.position.distanceTo(ort.setFromMatrixPosition(netz.matrixWorld)); if (d > KURZ_AB && !netz.geometry.userData.kurz) kuerzen.add(netz); zeigeFassung(netz.geometry, d < KURZ_AB); };
   const sch = new THREE.Mesh(schattenGeo, schattenMat); sch.position.y = 0.012; sch.renderOrder = 1;
   gruppe.add(netz, sch); gruppe.scale.setScalar(o.groesse ?? 1);
   const k = (n: K) => kn[nr(n)];

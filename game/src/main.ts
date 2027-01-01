@@ -48,6 +48,7 @@ import { DACH_Y, stockwerk } from './welt/masse';
 import { bildketteMoeglich, bildtonEinrichten, Nach } from './welt/nach';
 import { SICHT } from './welt/sicht';
 import { aufsetzer, augenhoehe, blickZu, figurenEingesetzt, figurenVorladen, raeumeSicht, setzeAnprobe, setzeFigurenStufe, winke } from './welt/figur2';
+import { kuerzeNaechste } from './welt/figur';
 import { Winterspur } from './welt/winterspur';
 import { aufWiese } from './welt/umgebung';
 import { matrizen } from './welt/matrizen';
@@ -313,7 +314,7 @@ async function laden() {
   balken(1); vorab?.clear(); vorab = null;
   // Die ersten Bilder laden alles in den Grafikspeicher und dauern lange: noch hinter dem Ladebalken zeichnen, sonst steht der Startbildschirm still
   for (let i = 0; i < 2; i++) { pforte.pflege(0, NOETIG); bild(1 / 60); await grafikDa(); }
-  pforte.imSpiel = true; setTimeout(() => pforte.vorrat(szene), 9000); setTimeout(speicherAnmelden, 12000);
+  pforte.imSpiel = true; setTimeout(() => pforte.vorrat(szene), 4000); setTimeout(speicherAnmelden, 12000);
   startFehler = ladetext;
   document.body.classList.add('geladen');
   baueStart(true);
@@ -1187,6 +1188,7 @@ for (const n of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchmove'])
 
 /** Wo die Kamera im letzten Bild stand */
 const letzteLage = new THREE.PerspectiveCamera();
+let kurzNr = 0;
 function bild(dt: number) {
   zeit += dt; fahrt.vor(kamera);
   const fuehrte = spieler.kameraFrei; gehWeiter(dt); eingabe.lesen(); if (gehen.ziel && (eingabe.selbst || eingabe.springen)) { gehen.ab(); eingabe.lenkung = null; }
@@ -1206,6 +1208,7 @@ function bild(dt: number) {
   const mitte = oben.an ? oben.mitte : gestartet && !mini.laeuft ? pos : kamera.position;
   welt!.himmel.update(dt, zeit, mitte, innen);
   welt!.leben.update(dt, zeit, mitte, welt!.zeigt);
+  if (gestartet && ++kurzNr % 8 === 0) kuerzeNaechste();
   if (gestartet) welt!.leben.takt.update(dt, zeit, mitte, kamera, stufe, spielBereit() && !mini.laeuft && !gespraech && !kapselSicht, warten, welt!.zeigt);
   klein ??= new Kleinigkeiten(szene, welt!, spieler, kamera, $('hud'), () => [...welt!.leben.personen.map((p) => p.f.gruppe.position), ...bewohner.map((b) => b.pos)], (art, ding, neu) => { auftragTat(art, ding, ortId, neu); zielNeu = 0; hud(); });
   if (gestartet && !koennen) koennen = new Koennen(szene, physik, spieler, eingabe, welt!, (s) => klein!.blase(s, () => spieler.position.setY(spieler.position.y + 2.05), spieler.figur));

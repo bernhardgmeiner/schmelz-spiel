@@ -10,9 +10,11 @@ export class Bildtakt {
   /** Abstand zweier Bilder des Schirms in ms (60 Hz: 16,7) */
   schirm = 1000 / 60;
   ziel: 60 | 30 = 60;
+  /** Seit einer Weile rührt sich nichts: halb so viele Bilder, das schont Akku und Lüfter. Die nächste Berührung stellt sofort zurück */
+  rast = false;
   private letzter = 0; private bild = 0; private proben: number[] = []; private gemessen = false;
   /** So viele Schirmbilder kommt ein Spielbild zu stehen */
-  get je() { return Math.max(1, Math.round(1000 / this.ziel / this.schirm)); }
+  get je() { return Math.max(1, Math.round(1000 / (this.rast ? 30 : this.ziel) / this.schirm)); }
   get soll() { return this.je * this.schirm; }
   /** Bei jedem Schirmbild aufrufen. Liefert die Zeit seit dem letzten Spielbild in ms, oder null, wenn noch keines fällig ist */
   faellig(jetzt: number): number | null {

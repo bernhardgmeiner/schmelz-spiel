@@ -1164,15 +1164,19 @@ function schleife(jetzt: number) {
     }
     if (!schirmbilder++) luft = !zaeune.length; // beim ersten Schirmbild danach schon fertig?
   }
+  const rast = gestartet && !!spieler && !mini.laeuft && !fahrt.laeuft && performance.now() - regung > 20000; if (rast !== takt.rast) { takt.rast = rast; automatik.ruhe(600); }
   const ms = takt.faellig(jetzt); if (ms === null || zaeune.length >= 2) return;
   takt.gezeichnet(jetzt); schirmbilder = 0;
   if (angehalten || grafikWeg) return;
-  if (gestartet && !document.hidden) automatik.miss(ms, luft, rechenzeit);
+  if (gestartet && !document.hidden) { if (!rast || ms > 250) automatik.miss(ms, luft, rechenzeit); }
   else if (!document.hidden && document.body.classList.contains('geladen')) automatik.wache(ms);
   const start = performance.now(); pforte.pflege(ms); bild(Math.min(ms / 1000, 1 / 20)); rechenzeit = performance.now() - start;
   if (gl) { const z = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); if (z) { zaeune.push({ z, t: performance.now() }); gl.flush(); } }
 }
 let schirmbilder = 0, luft = false, rechenzeit = 0, zaunMeldet = false;
+/** Wann zuletzt jemand etwas getan hat oder die Kamera sich bewegt hat (siehe Bildtakt.rast) */
+let regung = performance.now();
+for (const n of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchmove']) addEventListener(n, () => { regung = performance.now(); }, { passive: true, capture: true });
 
 /** Wo die Kamera im letzten Bild stand */
 const letzteLage = new THREE.PerspectiveCamera();
@@ -1188,7 +1192,7 @@ function bild(dt: number) {
   // Gibt ein Gespräch oder eine Aufgabe die Kamera frei, gleitet sie hinter die Figur zurück
   if (fuehrte && !spieler.kameraFrei && gestartet && !foto.an && !warten && !fahrt.laeuft && !stand.einst.ruhig && kamera.position.distanceTo(letzteLage.position) > 0.3 && kamera.position.distanceTo(letzteLage.position) < 9) fahrt.starte(letzteLage, 0.7);
   if (!foto.an) freieKamera(dt, zeit); else foto.update(dt, zeit);
-  fahrt.nach(kamera, dt); letzteLage.position.copy(kamera.position); letzteLage.quaternion.copy(kamera.quaternion); letzteLage.fov = kamera.fov;
+  fahrt.nach(kamera, dt); if (kamera.position.distanceToSquared(letzteLage.position) > 4e-6) regung = performance.now(); letzteLage.position.copy(kamera.position); letzteLage.quaternion.copy(kamera.quaternion); letzteLage.fov = kamera.fov;
   const innen = istInnen(kamera.position.x, kamera.position.y, kamera.position.z);
   spieler.innen = istInnen(pos.x, pos.y, pos.z);
   setzeInnen(spieler.innen);
@@ -1240,6 +1244,7 @@ laden().catch((e) => {
 
 // Zugriff für automatische Tests und die Fehlersuche in der Konsole
 (window as unknown as { spiel: unknown }).spiel = {
+  get rast() { return takt.rast; },
   get spieler() { return spieler; }, get stationen() { return stationen; }, get fortschritt() { return fortschritt; }, get geschichte() { return geschichte; },
   get mini() { return mini; }, get stufe() { return stufe; }, get nahe() { return nahe?.id ?? null; }, get physik() { return physik; }, get info() { return renderer.info.render; },
   get welt() { return welt; }, get nach() { return nach; }, renderer, szene, kamera,

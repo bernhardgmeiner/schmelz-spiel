@@ -32,6 +32,7 @@ const PFADE = {
   los: '<path d="M8 5.500v13l10.500-6.500z" fill="currentColor"/>',
   schloss: '<path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>',
   haken: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  link: '<path d="M10 13.6a4 4 0 0 0 6 .4l2.6-2.6a4 4 0 0 0-5.7-5.7l-1.2 1.2M14 10.4a4 4 0 0 0-6-.4l-2.6 2.6a4 4 0 0 0 5.7 5.7l1.2-1.2"/>',
   hoch: '<path d="m6 14.5 6-6 6 6"/>',
   runter: '<path d="m6 9.5 6 6 6-6"/>',
   ton: '<path d="M4 9.5v5h3.5L12 18V6L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>',

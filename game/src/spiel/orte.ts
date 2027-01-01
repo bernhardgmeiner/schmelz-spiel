@@ -56,6 +56,9 @@ export const BEREICHE: Bereich[] = [
   { id: 'physik', name: { de: 'Physiksaal', en: 'Physics room' }, kurz: { de: 'Physik', en: 'Physics' }, farbe: '#4f7cab', flaeche: [-21.6, -12, -14.8, -2.7], stock: 2, reise: [-18.2, OG2, -3.6], blick: N, innen: true },
   { id: 'hartplatz', name: { de: 'Hartplatz', en: 'Hard court' }, kurz: { de: 'Hartplatz', en: 'Court' }, farbe: '#b5553f', flaeche: [-98.5, 1, -63.3, 66], stock: 0, reise: [-68, 0.1, 40], blick: W, innen: false },
 ];
+/** Link zu einem Ort: „…#ort=bibliothek“ beginnt das freie Herumgehen gleich dort */
+export const ortImLink = (hash: string): Bereich | null => { const m = /[#&]ort=([a-z0-9]+)/i.exec(hash); return m ? BEREICHE.find((b) => b.id === m[1].toLowerCase()) ?? null : null; };
+export const linkZumOrt = (id: string, seite: string) => { const u = new URL(seite); u.search = ''; u.hash = `ort=${id}`; return u.href; };
 export const bereich = (id: string) => BEREICHE.find((b) => b.id === id)!;
 
 export function bereichBei(x: number, y: number, z: number): Bereich | null {

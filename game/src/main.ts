@@ -31,7 +31,7 @@ import { NAME } from './name';
 import { paketName } from './paketname';
 import { questFertig, questKaputt, questStart, questLaden, type GeladeneQuest } from './spiel/quest';
 import { Minispiele, SPIELNAMEN } from './spiel/minispiele';
-import { BEREICHE, bereichBei, BRANDL_ORTE, istInnen, PUNKTE, type Charakter, type P3 } from './spiel/orte';
+import { BEREICHE, bereichBei, BRANDL_ORTE, istInnen, ortImLink, PUNKTE, type Charakter, type P3 } from './spiel/orte';
 import { animiere, animiereCharaktere, baueCharaktere, bauePunkte, baueStationen, baueTafeln, DACHRUNDE, Funde, Kapsel, setzeStatus, stelleFigur, tauscheAufgaben, verteile, type Bewohner, type Punkt, type Station } from './spiel/stationen';
 import { verteileQuest } from './spiel/verteilen';
 import { Wegsuche, type Wegstueck } from './spiel/wege';
@@ -64,6 +64,10 @@ const ANFANG: { ort: P3; blick: number } = ABEND ? ABEND_START : { ort: BEREICHE
 let paket = GEWAEHLT || 'abenteuer';
 /** Grundeinstellung: Der Startbildschirm lädt zum freien Herumgehen ein, die Abenteuer stehen daneben. Quests und Adressen mit ?paket= haben ihren eigenen. */
 let freiStart = !GEWAEHLT, questGeprueft = false;
+/** Ort aus dem Link („#ort=bibliothek“): Dort beginnt das freie Herumgehen. Läuft das Spiel schon, führt ein neuer Link gleich hin */
+let linkOrt = GEWAEHLT ? null : ortImLink(location.hash);
+addEventListener('hashchange', () => { const b = GEWAEHLT ? null : ortImLink(location.hash); if (!b) return; if (gestartet && imRundgang() && spielBereit() && !mini.laeuft) { reise(b.reise, b.blick); ohneOrtLink(); } else if (!gestartet) { linkOrt = b; if (spieler) baueStart(); } });
+const ohneOrtLink = () => { linkOrt = null; if (ortImLink(location.hash)) history.replaceState(history.state, '', location.href.replace(/#.*$/, '')); };
 const adresse = (p: string) => { const u = new URL(location.href); if (p) u.searchParams.set('paket', p); else u.searchParams.delete('paket'); return u.href; };
 
 // ---------- Grafik ----------
@@ -467,7 +471,7 @@ let losTun: () => void = () => {}, willLos = false;
 /** Schon beim Laden steht der große Knopf da. Wer ihn drückt, kommt hinein, sobald das erste Bild steht, und muss nicht auf ihn warten */
 function baueVorstart() {
   if (document.body.classList.contains('geladen') || document.body.classList.contains('lade-fehler')) return;
-  const neu = freiStart ? (freierOrt() ? t().weitergehen : t().losgehen) : stand.einfuehrung ? t().weiterspielen : t().start;
+  const neu = freiStart ? (!linkOrt && freierOrt() ? t().weitergehen : t().losgehen) : stand.einfuehrung ? t().weiterspielen : t().start;
   const b = startKnopf(willLos ? t().gleichLos : neu, '', 'los', () => { willLos = true; tonStart(); baueVorstart(); }); b.classList.add('vorab'); b.classList.toggle('wartet', willLos); b.setAttribute('aria-describedby', 'ladebalken');
   const fokus = $('start-knoepfe').contains(document.activeElement); $('start-knoepfe').replaceChildren(b); if (fokus) b.focus({ preventScroll: true });
 }
@@ -483,7 +487,7 @@ function baueStart(fokus = false) {
   const los = ohne ? startKnopf(t().neuLaden, '', 'neu', () => location.reload()) : startKnopf(schon ? t().weiterspielen : t().start, wo, 'los', (losTun = seitenLos));
   const figurKnopf = (klasse = '') => knopf(t().figur, klasse, () => zeigeFigur(sicht), 'figur'), datei = () => questStart.datei((s) => { $('start-meldung').textContent = s; });
   if (freiStart && !ohne) {
-    const o = freierOrt(), b = o && bereichBei(o[0], o[1], o[2]), los = startKnopf(o ? t().weitergehen : t().losgehen, b ? t().zuletztIn(l(b.name)) : '', 'los', (losTun = umschauen));
+    const o = linkOrt ? null : freierOrt(), b = o && bereichBei(o[0], o[1], o[2]), los = startKnopf(o ? t().weitergehen : t().losgehen, linkOrt ? `Start: ${l(linkOrt.name)}` : b ? t().zuletztIn(l(b.name)) : '', 'los', (losTun = umschauen));
     $('start-knoepfe').replaceChildren(los, el('div', 'start-dritte', figurKnopf('still'), datei())); if (fokus && !eingabe.touch) los.focus({ preventScroll: true });
   } else {
   const zweite = el('div', 'start-zweite', figurKnopf());
@@ -508,7 +512,8 @@ function starte() {
   $('hud').hidden = false;
   document.body.classList.remove('im-start');
   spieler.kameraFrei = false;
-  if (stand.ort && stand.einfuehrung) {
+  if (linkOrt && freiStart && imRundgang()) { spieler.versetze(linkOrt.reise, linkOrt.blick); ohneOrtLink(); }
+  else if (stand.ort && stand.einfuehrung) {
     const wo: [number, number, number] = [stand.ort[0], stand.ort[1], stand.ort[2]], b = spieler.passt(wo) ? null : bereichBei(...wo) ?? BEREICHE[0];
     if (b) spieler.versetze(b.reise, b.blick); else spieler.versetze(wo, stand.ort[3]);
   }
@@ -772,6 +777,8 @@ function merkeOrt(dt: number, pos: THREE.Vector3) {
   merkUhr = 0; const f = (x: number) => Math.round(x * 100) / 100;
   stand.ort = [f(pos.x), f(pos.y + 0.05), f(pos.z), f(spieler.gierwinkel)]; speichere();
 }
+// Wer die Seite verlässt oder gerade gereist ist, findet sich dort wieder
+addEventListener('pagehide', () => { if (gestartet && spielBereit() && !mini.laeuft && !oben.an) { merkUhr = 9; merkeOrt(0, spieler.position); } });
 const boden = (p: THREE.Vector3) => { const h = physik.castRay(new RAPIER.Ray({ x: p.x, y: p.y + 0.3, z: p.z }, { x: 0, y: -1, z: 0 }), 2, true, RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC); return h ? p.y + 0.3 - h.timeOfImpact : -99; };
 
 let ortId = '', ortTimer = 0;
@@ -975,7 +982,7 @@ function reise(z: P3, blick: number) {
   warten = true; eingabeRegeln();
   $('blende').classList.add('an');
   setTimeout(() => {
-    if (oben.an) oben.aus(); spieler.versetze(z, blick); spieler.neigung = 0.26;
+    if (oben.an) oben.aus(); spieler.versetze(z, blick); spieler.neigung = 0.26; merkUhr = 9;
     setTimeout(() => { $('blende').classList.remove('an'); warten = false; eingabeRegeln(); }, 140);
   }, 260);
 }
@@ -1239,7 +1246,7 @@ function bild(dt: number) {
 
 laden().catch((e) => {
   console.error(e);
-  document.body.classList.add('lade-fehler'); $('start-meldung').textContent = `${l({ de: 'Fehler beim Laden', en: 'Loading error' })}: ${e?.message ?? e}`;
+  (window as unknown as { ladeHinweis: (fehler: boolean, genau: string) => void }).ladeHinweis(true, String(e?.message ?? e).slice(0, 160)); // siehe index.html
 });
 
 // Zugriff für automatische Tests und die Fehlersuche in der Konsole

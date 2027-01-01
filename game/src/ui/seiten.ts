@@ -22,7 +22,7 @@ import { ALTERSSTUFEN, GESCHLECHTER, STARTFRISUR, holeAuswahl, koerperFuer, koer
 import { kapselbuch, type Geschichte } from '../spiel/geschichte';
 import { LEXIKON } from '../spiel/lexikon';
 import { SPIELNAMEN, wertText } from '../spiel/minispiele';
-import { BEREICHE, FUNDE, PUNKTE, TAFELN, type Bereich, type P3, type Zweisprachig } from '../spiel/orte';
+import { BEREICHE, bereichBei, FUNDE, linkZumOrt, PUNKTE, TAFELN, type Bereich, type P3, type Zweisprachig } from '../spiel/orte';
 import type { Station } from '../spiel/stationen';
 import { speichereDatei } from './datei';
 import { el, frage, knopf, oeffneFenster, symbol, type Symbolname } from './dom';
@@ -206,7 +206,7 @@ export function zeigeKarte(sp: Spielsicht) {
     svg.append(s('text', { x: vx + vb - e * 2, y: vy + e * 4.5, class: 'plan-text', 'font-size': schrift, 'text-anchor': 'end' }, l(quer ? { de: '← Norden', en: '← North' } : px < 420 ? { de: '↑ N', en: '↑ N' } : { de: '↑ Norden', en: '↑ North' })));
     // Wohin es geht, steht über den Orten, auch wenn das Ziel in einem anderen Stock liegt
     const zumZiel = was.ort && !imRundgang() ? el('div', 'karte-ziel', el('small', '', l({ de: 'Dein Ziel', en: 'Your goal' })), el('strong', '', was.text), el('span', '', was.unter), stand.einst.hilfe === 'aus' ? null : knopf(l({ de: 'Weg zeigen', en: 'Show the way' }), 'betont', () => { w.schliessen(); sp.zeigeWeg(); }, 'karte')) : null;
-    liste.replaceChildren(...(zumZiel ? [zumZiel] : []), el('p', 'hilfe', t().karteHilfe), ...BEREICHE.filter((b) => (sicht === 'umgebung' ? !inSichtEg(b) && b.stock === 0 : inSicht(b))).map((b) => {
+    liste.replaceChildren(...(zumZiel ? [zumZiel] : []), el('p', 'hilfe', imRundgang() ? l({ de: 'Such dir einen Ort aus, du bist sofort dort.', en: 'Pick a place and you are there.' }) : t().karteHilfe), ...BEREICHE.filter((b) => (sicht === 'umgebung' ? !inSichtEg(b) && b.stock === 0 : inSicht(b))).map((b) => {
       const k = knopf(l(b.name).replace('innenzimmer', 'innen\u00adzimmer'), 'ort-knopf', () => reise(b));
       k.style.setProperty('--farbe', b.farbe); k.disabled = !war(b);
       if (!war(b)) { k.title = t().nochNichtDort; k.append(symbol('schloss')); }
@@ -216,7 +216,16 @@ export function zeigeKarte(sp: Spielsicht) {
   const groesse = (b: Bereich) => (b.flaeche[2] - b.flaeche[0]) * (b.flaeche[3] - b.flaeche[1]);
   const inSichtEg = (b: Bereich) => b.stock === 0 && b.flaeche[0] > -35 && b.flaeche[2] < 35 && b.flaeche[3] - b.flaeche[1] < 60;
   const hinauf = knopf(l({ de: 'Von oben ansehen', en: 'See it from above' }), 'karte-oben', () => { w.schliessen(); sp.vonOben(); }, 'hoch');
-  w.inhalt.append(reiter, el('div', 'karte-reihe', el('div', 'karte-links', bild, hinauf), liste), el('p', 'hilfe', l({ de: 'Lage und Nummern der Räume stimmen mit dem Haus überein. Die Einrichtung ist nachempfunden.', en: 'The rooms are where they are in the real building. The furniture is only modelled loosely.' })));
+  // Beim freien Herumgehen: Link, der andere gleich an diesen Ort bringt
+  const da = imRundgang() ? bereichBei(ort.x, ort.y, ort.z) : null, unten = el('div', 'karte-tun', hinauf);
+  if (da) {
+    const name = l({ de: 'Link zu diesem Ort', en: 'Link to this place' }), link = knopf(name, '', async () => {
+      const url = linkZumOrt(da.id, location.href), sag = (s: string) => { link.lastElementChild!.textContent = s; setTimeout(() => { link.lastElementChild!.textContent = name; }, 2400); };
+      if (matchMedia('(pointer: coarse)').matches && typeof navigator.share === 'function') { await navigator.share({ title: l(da.name), url }).catch(() => {}); return; }
+      try { await navigator.clipboard.writeText(url); sag(t().kopiert); } catch { const f = el('input'); f.readOnly = true; f.value = url; f.setAttribute('aria-label', name); link.replaceWith(f); f.focus(); f.select(); }
+    }, 'link'); link.title = l(da.name); unten.append(link);
+  }
+  w.inhalt.append(reiter, el('div', 'karte-reihe', el('div', 'karte-links', bild, unten), liste), el('p', 'hilfe', l({ de: 'Lage und Nummern der Räume stimmen mit dem Haus überein. Die Einrichtung ist nachempfunden.', en: 'The rooms are where they are in the real building. The furniture is only modelled loosely.' })));
   zeichne();
 }
 

@@ -80,6 +80,27 @@
   <div id="blende"></div>
 
   <noscript>Dieses Spiel braucht JavaScript. / This game needs JavaScript.</noscript>
+  <!-- Passt beim Laden auf: Kommt eine Datei nicht an oder steht der Balken lange still, sagt das Spiel in klaren Worten, was los ist, und bietet einen neuen Versuch an -->
+  <script>
+    (function () {
+      var $ = function (i) { return document.getElementById(i); }, stand = '', seit = Date.now(), da = false;
+      function hinweis(fehler, genau) {
+        if (document.body.classList.contains('geladen') || (da && !fehler)) return;
+        var de = !/^en/.test(document.documentElement.lang), weg = navigator.onLine === false, m = $('start-meldung'), k = document.createElement('button'); da = true;
+        if (fehler) document.body.classList.add('lade-fehler');
+        m.textContent = weg ? (de ? 'Du bist gerade offline. ' : 'You are offline right now. ') : fehler ? (de ? 'Das Laden hat nicht geklappt. ' : 'Loading didn’t work. ') : (de ? 'Das Laden dauert ungewöhnlich lange. ' : 'Loading is taking unusually long. ');
+        if (genau) { var g = document.createElement('small'); g.textContent = genau; m.appendChild(g); }
+        k.type = 'button'; k.id = 'nochmal'; k.textContent = de ? 'Noch einmal versuchen' : 'Try again'; k.onclick = function () { location.reload(); }; m.appendChild(k);
+      }
+      window.ladeHinweis = hinweis;
+      addEventListener('error', function (e) { var q = e.target; if (q && (q.tagName === 'SCRIPT' || (q.tagName === 'LINK' && q.rel === 'stylesheet'))) hinweis(true); }, true);
+      addEventListener('online', function () { if (da && !document.body.classList.contains('geladen')) location.reload(); });
+      var uhr = setInterval(function () {
+        if (document.body.classList.contains('geladen')) { clearInterval(uhr); if (da) $('start-meldung').textContent = ''; return; }
+        var b = $('ladebalken').getAttribute('aria-valuenow') || ''; if (b !== stand || document.hidden) { stand = b; seit = Date.now(); } else if (Date.now() - seit > 40000) hinweis(false);
+      }, 1000);
+    })();
+  </script>
   <script type="module" src="./src/main.ts"></script>
 </body>
 </html>

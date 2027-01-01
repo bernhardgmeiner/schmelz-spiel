@@ -5,7 +5,7 @@ import * as THREE from 'three';
 
 interface Programm { program: WebGLProgram; isReady?: () => boolean }
 interface Wunsch { m: THREE.Material; o: THREE.Object3D; flaeche: number; nr: number }
-type Gemerkt = THREE.Material & { __pforte?: number };
+type Gemerkt = THREE.Material & { __pforte?: number; __bilder?: boolean };
 
 /** Welche Fassung eines Materials braucht dieses Ding? Je Fassung ein Bit: Instanzen, eigene Farben je Instanz, Gelenke */
 const fassung = (o: THREE.Object3D) => 1 << (((o as THREE.InstancedMesh).isInstancedMesh ? 1 : 0) | ((o as THREE.InstancedMesh).instanceColor ? 2 : 0) | ((o as THREE.SkinnedMesh).isSkinnedMesh ? 4 : 0));
@@ -38,6 +38,7 @@ export class Pforte {
 
   /** Alles zu einem Material neu prüfen, etwa wenn sich sein Programm geändert hat */
   private darf(m: Gemerkt, o: THREE.Object3D): boolean {
+    if (this.imSpiel && !m.__bilder && !this.sammeln && !this.bilderDa(m)) { this.ausgelassen++; this.luecken++; return false; }
     const f = fassung(o); if (((m.__pforte ?? 0) & f) && !this.sammeln) return true;
     const e = this.r.properties.get(m) as { currentProgram?: Programm; __gemeldet?: number }, p = e.currentProgram;
     if (p && ((e.__gemeldet ?? 0) & f) && this.istFertig(p)) {
@@ -74,7 +75,8 @@ export class Pforte {
     const gl = this.gl, jetzt = performance.now();
     // Ohne die Meldung „fertig übersetzt“ hilft ein Zaun: Ist die Grafikkarte daran vorbei, hat sie auch das Übersetzen hinter sich
     this.los = this.los.filter((x) => { const da = jetzt - x.seit > 20000 || (this.parallel ? !x.p.isReady || x.p.isReady() : !x.zaun || gl.getSyncParameter(x.zaun, gl.SYNC_STATUS) === gl.SIGNALED); if (da) { if (x.zaun) gl.deleteSync(x.zaun); this.fertig.add(x.p); } return !da; });
-    if (this.imSpiel && this.ruhig > 4 && !this.los.length) this.textur();
+    if (this.holen.size) { const t0 = performance.now(); let n = 0; for (const t of this.holen) { this.holen.delete(t); this.r.initTexture(t); if (++n >= 2 || performance.now() - t0 > 3) break; } }
+    else if (this.imSpiel && this.ruhig > 4 && !this.los.length) this.textur();
     if (!this.wuensche.size || this.los.length >= this.gleichzeitig) return;
     const l: Wunsch[] = []; for (const x of this.wuensche.values()) for (const w of x.values()) if (w.flaeche >= mindest) l.push(w);
     // Vorrat für später hat Zeit: eines nach dem anderen, und nur wenn es gerade ruhig läuft
@@ -97,6 +99,12 @@ export class Pforte {
     const zaun = () => (this.parallel ? null : this.gl.fenceSync(this.gl.SYNC_GPU_COMMANDS_COMPLETE, 0)); for (const p of neu) this.los.push({ p, zaun: zaun(), seit: performance.now() }); this.gl.flush();
   }
 
+  private holen = new Set<THREE.Texture>();
+  /** Betritt man einen Raum voller Plakate, wären bis zu 26 Bilder auf einmal hochzuladen, ein halber Atemzug Stillstand. Darum fehlt ein Plakat, bis sein Bild oben ist, und je Bild kommen höchstens zwei dran */
+  private bilderDa(m: Gemerkt): boolean {
+    let da = true; for (const n of BILDER) { const t = (m as unknown as Record<string, THREE.Texture | null | undefined>)[n]; if (!t?.isTexture || (t as THREE.DataArrayTexture).isDataArrayTexture || t.isRenderTargetTexture || !t.version) continue; if (!(this.r.properties.get(t) as { __webglTexture?: unknown }).__webglTexture) { this.holen.add(t); da = false; } }
+    if (da) m.__bilder = true; return da;
+  }
   private texte: THREE.Texture[] = []; private texteAb = 0;
   /** Bilder auf Wänden, Tafeln und Böden in der Umgebung schon hochladen, bevor man davorsteht. Eines je ruhigem Bild */
   private textur() {

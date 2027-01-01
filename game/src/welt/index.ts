@@ -76,6 +76,7 @@ export function sichtVon(raum: string, k: THREE.Vector3): string[] {
   switch (raum) {
     case 'aussen': {
       const d = Math.hypot(Math.max(0, Math.abs(k.x) - 24), Math.max(0, -k.z, k.z - 84));
+      if (k.y > 30) return ['aussen', 'dachhof']; // der Blick von oben (spiel/ueberblick.ts)
       if (d > 60) return ['aussen'];
       return ['aussen', ...(k.z < 1 ? ['halle', 'atrium', 'galerie'] : []), ...(k.z < 12 && k.x > 9 ? OSTEN : []), ...(k.z < 12 && k.x < -9 ? WESTEN : []), ...(k.z > 34 && k.z < 60 && Math.abs(k.x) > 13 ? ['gang'] : []), ...(k.z > 82 ? ['trakt'] : []), ...(k.y > 9 ? ['dachhof'] : [])];
     }

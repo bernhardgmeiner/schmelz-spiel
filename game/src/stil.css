@@ -37,13 +37,13 @@ button, select, input, a, summary, [tabindex] { outline-offset: 3px; }
 }
 :where(.fenster, #start, #foto, .seite main, .seite .leiste) button:active:not(:disabled), .knopf-link:active, .knopf-klein:active { transform: scale(.97); }
 :where(.fenster, #start, #foto, .seite main) button:disabled { opacity: .45; cursor: default; }
-:where(.fenster, #start, #foto, .seite main) button.haupt, .knopf-link { background: var(--orange); box-shadow: inset 0 -2px 0 rgba(122, 62, 0, .2), 0 1px 2px rgba(122, 62, 0, .22); }
+:where(.fenster, #start, #foto, #ueberblick, .seite main) button.haupt, .knopf-link { background: var(--orange); box-shadow: inset 0 -2px 0 rgba(122, 62, 0, .2), 0 1px 2px rgba(122, 62, 0, .22); }
 .fenster button.haupt.warn { background: var(--schlecht); color: #fff; box-shadow: none; }
 .fenster button.haupt.gut { background: var(--gut); color: #fff; box-shadow: none; }
 :where(.fenster, #start, .seite main) button.gross, .knopf-link.gross { min-height: 3.5rem; padding-inline: 1.5em; font-size: 1.12rem; border-radius: 14px; }
 @media (hover: hover) and (pointer: fine) {
   :where(.fenster, #start, #foto, .seite main, .seite .leiste) button:hover:not(:disabled), .knopf-klein:hover { background-color: var(--papier3); }
-  :where(.fenster, #start, #foto, .seite main) button.haupt:hover:not(:disabled), .knopf-link:hover { background-color: var(--orange-hell); }
+  :where(.fenster, #start, #foto, #ueberblick, .seite main) button.haupt:hover:not(:disabled), .knopf-link:hover { background-color: var(--orange-hell); }
   .fenster button.haupt.warn:hover, .fenster button.haupt.gut:hover { background-color: var(--gut); filter: brightness(1.1); }
   .fenster button.haupt.warn:hover { background-color: var(--schlecht); }
 }
@@ -1011,3 +1011,18 @@ body:is(.im-gespraech, .an-der-kapsel) #meldungen { visibility: hidden; }
   .start-frei #start #start-tun, .start-frei #start-tun { grid-area: 1 / 2 / 6; align-self: start; min-height: 0; max-width: none; margin-top: 3.4rem; }
   .start-frei #start-lehr:not(.nur-links) { grid-area: 6 / 2; justify-self: stretch; display: block; } .start-frei #start-lehr h2 { margin-bottom: .35rem; } .start-frei .lehr-knoepfe { justify-content: space-between; } .start-frei .lehr-knoepfe a { white-space: nowrap; }
 }
+
+/* ---------- Von oben ---------- */
+#ueberblick { position: fixed; inset: 0; z-index: 12; pointer-events: none; overflow: hidden; animation: hud-da .5s .35s var(--aus) backwards; }
+#ueberblick > * { position: absolute; top: 0; left: 0; }
+.ort-schild { padding: .38rem .7rem; border: 0; border-radius: 99px; background: rgba(15, 30, 45, .88); color: #fff; font: 600 .84rem/1.2 var(--text); white-space: nowrap; opacity: 0; visibility: hidden; transition: opacity .2s, visibility 0s .2s, background .15s; cursor: pointer; }
+.ort-schild::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--ort); box-shadow: 0 0 0 2px #fff; }
+.ort-schild.an { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .2s, background .15s; }
+.ort-schild:hover, .ort-schild:focus-visible { background: #fff; color: var(--tinte); z-index: 2; } .ort-schild:disabled { opacity: .55; cursor: default; background: rgba(15, 30, 45, .7); color: #fff; }
+.ort-schild:not(.an):disabled { opacity: 0; }
+.touch .ort-schild { padding: .6rem .8rem; }
+.ueberblick-du { padding: .3rem .6rem; border-radius: 99px; background: var(--orange); color: var(--tinte); font: 700 .84rem/1.2 var(--text); font-style: normal; z-index: 3; }
+#ueberblick > button.haupt { border: 0; border-radius: 99px; color: var(--tinte); font: 600 1rem/1.2 var(--titel); cursor: pointer; top: auto; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); pointer-events: auto; display: flex; align-items: center; gap: .55rem; padding: .8rem 1.25rem; }
+.von-oben :is(#stick, #sprung, #aktion, #hocke, #mehr, #ballknopf, #minikarte, #wegweiser, #ortsname, #hud-ziel, #tipp, #koennen), .von-oben .ankerpunkt { visibility: hidden !important; pointer-events: none !important; }
+.von-oben #welt { cursor: grab; } .von-oben #welt.zieht { cursor: grabbing; }
+.karte-links { display: grid; align-content: start; gap: .7rem; min-width: 0; } .karte-links .karte-oben { justify-self: start; }

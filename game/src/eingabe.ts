@@ -20,6 +20,14 @@ export class Eingabe {
   blickX = 0;
   blickY = 0;
   zoom = 0;
+  /** So viel dreht ein Bildpunkt: Wer blickX dadurch teilt, hat wieder Bildpunkte */
+  proPunkt = 0.005;
+  /** Gezogen wird mit der rechten Maustaste */
+  rechts = false;
+  /** Zwei Finger drehen sich umeinander (Winkel in diesem Bild) */
+  drehung = 0;
+  /** Die Maus nicht einfangen, auch wenn es eingestellt ist (Blick von oben) */
+  ohneFangen = false;
   aktiv = true; // false, solange ein Fenster offen ist
   touch = false;
   beiAktion: () => void = () => {};
@@ -46,6 +54,7 @@ export class Eingabe {
   private blickZeit = 0;
   private sY = 0;
   private sZoom = 0;
+  private sDreh = 0;
   private sprungWunsch = false;
   private knopfHalten = false;
   private sprungKnopf = false;
@@ -104,13 +113,13 @@ export class Eingabe {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     if (e.pointerType !== 'mouse' && !this.touch) { this.touch = true; document.body.classList.add('touch'); }
     if (e.pointerType === 'mouse' && e.button === 0) this.zeiger = true;
-    if (e.pointerType === 'mouse' && stand.einst.mausFangen && !document.pointerLockElement) { this.flaeche.requestPointerLock?.(); return; }
+    if (e.pointerType === 'mouse' && stand.einst.mausFangen && !this.ohneFangen && !document.pointerLockElement) { this.flaeche.requestPointerLock?.(); return; }
     const mitte = e.pointerType !== 'mouse' && !this.stick ? this.stickMitte(e) : null;
     if (mitte) {
       this.stick = { id: e.pointerId, x: mitte.x, y: mitte.y, dx: 0, dy: 0, weit: false };
       this.stickEl.classList.add('an');
       this.lenke(e);
-    } else if (!this.ziehen) { this.ziehen = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, seit: performance.now() }; this.schwungX = this.schwungY = 0; this.spur = []; }
+    } else if (!this.ziehen) { this.ziehen = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, seit: performance.now() }; this.rechts = e.pointerType === 'mouse' && e.button === 2; this.proPunkt = e.pointerType === 'mouse' ? 0.005 : 0.0065; this.schwungX = this.schwungY = 0; this.spur = []; }
     else if (!this.zweiter && e.pointerType !== 'mouse') this.zweiter = { id: e.pointerId, x: e.clientX, y: e.clientY };
     try { this.flaeche.setPointerCapture(e.pointerId); } catch { /* Zeiger schon weg */ }
   }
@@ -140,8 +149,8 @@ export class Eingabe {
     else if (this.ziehen && this.zweiter && (e.pointerId === this.ziehen.id || e.pointerId === this.zweiter.id)) {
       // Zwei Finger: Abstand der Kamera
       const p = e.pointerId === this.ziehen.id ? this.ziehen : this.zweiter, q = p === this.ziehen ? this.zweiter : this.ziehen;
-      const vorher = Math.hypot(p.x - q.x, p.y - q.y);
-      p.x = e.clientX; p.y = e.clientY;
+      const vorher = Math.hypot(p.x - q.x, p.y - q.y), w = Math.atan2(p.y - q.y, p.x - q.x);
+      p.x = e.clientX; p.y = e.clientY; const w2 = Math.atan2(p.y - q.y, p.x - q.x); if (vorher > 30) this.sDreh += Math.atan2(Math.sin(w2 - w), Math.cos(w2 - w));
       this.sZoom += (vorher - Math.hypot(p.x - q.x, p.y - q.y)) * 0.016;
     } else if (this.ziehen && e.pointerId === this.ziehen.id) {
       const z = this.ziehen, maus = e.pointerType === 'mouse', f = maus ? 0.005 : 0.0065;
@@ -235,6 +244,7 @@ export class Eingabe {
     this.sX += ((k('KeyR') ? 1 : 0) - (k('KeyQ') ? 1 : 0)) * 2.2 * dt; this.sY += ((k('PageDown') ? 1 : 0) - (k('PageUp') ? 1 : 0)) * 1.3 * dt;
     if (this.schwungX || this.schwungY) { const k = Math.exp(-dt * this.schwungAb); this.sX += this.schwungX * dt; this.sY += this.schwungY * dt; this.schwungX *= k; this.schwungY *= k; if (Math.abs(this.schwungX) + Math.abs(this.schwungY) < 0.03) this.schwungX = this.schwungY = 0; }
     if (this.zoomRest) { const z = this.zoomRest * (1 - Math.exp(-dt * 13)); this.zoomRest -= z; this.sZoom += z; if (Math.abs(this.zoomRest) < 0.004) this.zoomRest = 0; }
+    this.drehung = an ? this.sDreh : 0; this.sDreh = 0;
     this.blickX = an ? this.sX : 0; this.blickY = an ? this.sY : 0; this.zoom = an ? this.sZoom : 0;
     this.sX = this.sY = this.sZoom = 0;
     this.sprungWunsch = this.ballWunsch = false;

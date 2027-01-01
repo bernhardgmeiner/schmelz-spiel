@@ -53,6 +53,8 @@ export interface Spielsicht {
   /** ersetzt den Spielstand durch einen mitgebrachten und lädt neu */
   uebernimm: (m: Mitgebracht) => void;
   foto: () => void;
+  /** Hinauf über das Dach: die Schule und die Umgebung von oben */
+  vonOben: () => void;
   /** Wegweiser für ein paar Sekunden einschalten */
   zeigeWeg: () => void;
   /** Frei herumgehen oder ein Abenteuer. null bei Quests: Da bleibt die Klasse bei ihrer Aufgabe. */
@@ -213,7 +215,8 @@ export function zeigeKarte(sp: Spielsicht) {
   };
   const groesse = (b: Bereich) => (b.flaeche[2] - b.flaeche[0]) * (b.flaeche[3] - b.flaeche[1]);
   const inSichtEg = (b: Bereich) => b.stock === 0 && b.flaeche[0] > -35 && b.flaeche[2] < 35 && b.flaeche[3] - b.flaeche[1] < 60;
-  w.inhalt.append(reiter, el('div', 'karte-reihe', bild, liste), el('p', 'hilfe', l({ de: 'Lage und Nummern der Räume stimmen mit dem Haus überein. Die Einrichtung ist nachempfunden.', en: 'The rooms are where they are in the real building. The furniture is only modelled loosely.' })));
+  const hinauf = knopf(l({ de: 'Von oben ansehen', en: 'See it from above' }), 'karte-oben', () => { w.schliessen(); sp.vonOben(); }, 'hoch');
+  w.inhalt.append(reiter, el('div', 'karte-reihe', el('div', 'karte-links', bild, hinauf), liste), el('p', 'hilfe', l({ de: 'Lage und Nummern der Räume stimmen mit dem Haus überein. Die Einrichtung ist nachempfunden.', en: 'The rooms are where they are in the real building. The furniture is only modelled loosely.' })));
   zeichne();
 }
 

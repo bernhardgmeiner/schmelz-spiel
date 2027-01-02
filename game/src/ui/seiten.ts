@@ -487,14 +487,23 @@ export function zeigeVorSeiten(sp: Spielsicht, dann: () => void) {
 const tasten = (a: string) => (/^([A-Z0-9] )+[A-Z0-9]$/.test(a) ? a.split(' ') : [a]).map((k) => (/^(.|Esc|Umschalt|Shift|Leertaste|Space)$/.test(k) ? el('kbd', '', k) : el('span', '', k)));
 export function zeigeHilfe(sp: Spielsicht) {
   const w = oeffneFenster({ titel: t().hilfe });
-  const pc: [string, string][] = sprache() === 'de'
-    ? [['W A S D', 'Bewegen (oder Pfeiltasten)'], ['Umschalt', 'Laufen'], ['C', 'Langsam gehen'], ['Q R', 'Umsehen ohne Maus (Bild auf, Bild ab: neigen)'], ['Leertaste', 'Springen, vor Hindernissen klettern'], ['X', 'Ducken, im Laufen rutschen'], ['V', 'Rolle'], ['G', 'Alle Bewegungen und Gesten'], ['1 bis 7', 'Winken, Klatschen, Tanzen …'], ['F', 'Ball aufheben, werfen, schießen'], ['B', 'Ball holen oder weglegen'], ['Maus ziehen', 'Umsehen'], ['Mausrad', 'Abstand'], ['E', 'Untersuchen, ansprechen, lesen'], ['H', 'Weg zeigen'], ['M', 'Karte'], ['J', 'Kapselbuch'], ['Esc', 'Menü']]
-    : [['W A S D', 'Move (or arrow keys)'], ['Shift', 'Run'], ['C', 'Walk slowly'], ['Q R', 'Look around without a mouse (Page Up, Page Down: tilt)'], ['Space', 'Jump, climb obstacles'], ['X', 'Crouch, slide while running'], ['V', 'Roll'], ['G', 'All moves and gestures'], ['1 to 7', 'Wave, clap, dance …'], ['F', 'Pick up, throw, kick the ball'], ['B', 'Get or put away the ball'], ['Drag mouse', 'Look around'], ['Wheel', 'Distance'], ['E', 'Examine, talk, read'], ['H', 'Show the way'], ['M', 'Map'], ['J', 'Capsule book'], ['Esc', 'Menu']];
-  const touch: [string, string][] = sprache() === 'de'
-    ? [['Joystick', 'Gehen, über den Rand hinaus laufen'], ['Sonst am Bildschirm ziehen', 'Umsehen'], ['Knopf gegenüber vom Joystick', 'Untersuchen, ansprechen, lesen'], ['Pfeil nach oben', 'Springen, vor Hindernissen klettern'], ['Pfeil nach unten', 'Ducken, im Laufen rutschen'], ['Gesten', 'Alle Bewegungen, Winken, Tanzen'], ['Ball', 'Aufheben, werfen, schießen'], ['Tipp aufs Ziel', 'Weg zeigen']]
-    : [['Joystick', 'Walk, pull past the edge to run'], ['Drag anywhere else', 'Look around'], ['Button opposite the joystick', 'Examine, talk, read'], ['Up arrow', 'Jump, climb obstacles'], ['Down arrow', 'Crouch, slide while running'], ['Moves', 'All moves, waving, dancing'], ['Ball', 'Pick up, throw, kick'], ['Tap the goal', 'Show the way']];
+  // Zuerst, was man in der ersten Minute braucht. Der Rest steht zugeklappt darunter.
+  const de = sprache() === 'de', pc: [string, string][] = de
+    ? [['Klick auf den Boden', 'Hingehen, noch ein Klick: laufen'], ['W A S D', 'Gehen (oder Pfeiltasten)'], ['Maus ziehen', 'Umsehen'], ['E', 'Untersuchen, ansprechen, lesen'], ['M', 'Karte'], ['O', 'Die Schule von oben'], ['H', 'Weg zum Ziel zeigen'], ['Esc', 'Menü']]
+    : [['Click the floor', 'Walk there, click again to run'], ['W A S D', 'Walk (or arrow keys)'], ['Drag mouse', 'Look around'], ['E', 'Examine, talk, read'], ['M', 'Map'], ['O', 'The school from above'], ['H', 'Show the way to the goal'], ['Esc', 'Menu']];
+  const pcMehr: [string, string][] = de
+    ? [['Umschalt', 'Laufen'], ['C', 'Langsam gehen'], ['Leertaste', 'Springen, vor Hindernissen klettern'], ['X', 'Ducken, im Laufen rutschen'], ['V', 'Rolle'], ['Mausrad', 'Näher und weiter weg, ganz weit: von oben'], ['Q R', 'Umsehen ohne Maus (Bild auf, Bild ab: neigen)'], ['G', 'Alle Bewegungen und Gesten'], ['1 bis 7', 'Winken, Klatschen, Tanzen …'], ['F', 'Ball aufheben, werfen, schießen'], ['B', 'Ball holen oder weglegen'], ['J', 'Kapselbuch']]
+    : [['Shift', 'Run'], ['C', 'Walk slowly'], ['Space', 'Jump, climb obstacles'], ['X', 'Crouch, slide while running'], ['V', 'Roll'], ['Wheel', 'Closer and further, all the way out: from above'], ['Q R', 'Look around without a mouse (Page Up, Page Down: tilt)'], ['G', 'All moves and gestures'], ['1 to 7', 'Wave, clap, dance …'], ['F', 'Pick up, throw, kick the ball'], ['B', 'Get or put away the ball'], ['J', 'Capsule book']];
+  const touch: [string, string][] = de
+    ? [['Tipp auf den Boden', 'Hingehen, noch ein Tipp: laufen'], ['Joystick', 'Gehen, über den Rand hinaus laufen'], ['Am Bildschirm ziehen', 'Umsehen'], ['Knopf gegenüber vom Joystick', 'Untersuchen, ansprechen, lesen'], ['Zwei Finger zusammen', 'Weiter weg, ganz weit: von oben'], ['Tipp aufs Ziel', 'Weg zeigen']]
+    : [['Tap the floor', 'Walk there, tap again to run'], ['Joystick', 'Walk, pull past the edge to run'], ['Drag the screen', 'Look around'], ['Button opposite the joystick', 'Examine, talk, read'], ['Pinch', 'Further away, all the way out: from above'], ['Tap the goal', 'Show the way']];
+  const touchMehr: [string, string][] = de
+    ? [['Pfeil nach oben', 'Springen, vor Hindernissen klettern'], ['Pfeil nach unten', 'Ducken, im Laufen rutschen'], ['Gesten', 'Alle Bewegungen, Winken, Tanzen'], ['Ball', 'Aufheben, werfen, schießen'], ['Zwei Finger drehen', 'Umsehen']]
+    : [['Up arrow', 'Jump, climb obstacles'], ['Down arrow', 'Crouch, slide while running'], ['Moves', 'All moves, waving, dancing'], ['Ball', 'Pick up, throw, kick'], ['Twist two fingers', 'Look around']];
+  const liste = (x: [string, string][]) => el('dl', 'tasten-liste', ...x.flatMap(([a, b]) => [el('dt', '', ...(sp.touch() ? [a] : tasten(a))), el('dd', '', b)]));
   w.inhalt.append(
-    el('dl', 'tasten-liste', ...(sp.touch() ? touch : pc).flatMap(([a, b]) => [el('dt', '', ...(sp.touch() ? [a] : tasten(a))), el('dd', '', b)])),
+    liste(sp.touch() ? touch : pc),
+    el('details', 'hilfe-mehr', el('summary', '', sp.touch() ? l({ de: 'Mehr Bewegungen', en: 'More moves' }) : l({ de: 'Alle anderen Tasten', en: 'All other keys' })), liste(sp.touch() ? touchMehr : pcMehr)),
     el('h3', '', l({ de: 'So funktioniert es', en: 'How it works' })),
     el('p', '', imRundgang() ? t().hilfeUmschauen : !sp.geschichte.aktiv ? t().hilfeFrei : sp.geschichte.eigenes ? t().hilfeQuest : t().hilfeGeschichte),
     ...(imRundgang() ? [] : [el('p', '', t().hilfePunkte)]),

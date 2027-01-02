@@ -146,7 +146,7 @@ const takt = new Bildtakt(), automatik = new Automatik(takt, ({ sprosse, dichte:
   // Auch eine fest gewählte Stufe darf das Gerät nicht lahmlegen: einmal hinunter, mit Ansage
   const q = stand.einst.qualitaet; if (q === 'auto' || (q === 'niedrig' && stand.einst.bildrate !== '60')) return;
   schone(stufeJetzt()); waehleStufe();
-  meldung(l({ de: 'Grafik vereinfacht', en: 'Graphics simplified' }), l({ de: 'Dein Gerät kam mit dieser Einstellung nicht mehr nach. In den Einstellungen kannst du sie wieder ändern.', en: 'Your device couldn’t keep up with that setting. You can change it back in the settings.' }));
+  meldung(l({ de: 'Grafik angepasst, damit es flüssig läuft', en: 'Graphics adjusted to keep things smooth' }));
 });
 /** Grafik im Prozessor eingebaut (die meisten Laptops, Surface): Dort fängt die Automatik in der Mitte an und steigert sich, statt mit voller Last zu beginnen */
 const EINGEBAUT = (() => { try { const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'), n = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); return /intel|adreno|qualcomm|radeon\(tm\) graphics|vega|swiftshader|basic render|llvmpipe/i.test(n) && !/\barc\b.*\b[ab]\d{3}/i.test(n); } catch { return false; } })();

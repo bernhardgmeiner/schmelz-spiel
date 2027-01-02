@@ -466,6 +466,7 @@ body:has(.seitlich) :is(#start, #start-bild) { opacity: 0; visibility: hidden; }
 .tasten-liste dt { display: flex; gap: .25rem; font: 600 .97rem var(--titel); }
 .tasten-liste kbd { min-width: 2rem; height: 2rem; padding: 0 .5rem; border-radius: var(--r1); background: var(--papier2); color: var(--tinte); box-shadow: inset 0 -2px 0 rgba(13, 27, 42, .16); font: 600 .92rem var(--titel); }
 .tasten-liste dd { margin: 0; }
+.hilfe-mehr { margin-top: 1rem; border-top: 1px solid rgba(13, 27, 42, .1); } .hilfe-mehr summary { min-height: 2.9rem; align-content: center; cursor: pointer; font: 600 1rem var(--titel); } .hilfe-mehr .tasten-liste { padding: .3rem 0 .5rem; }
 .feld { display: grid; gap: .3rem; margin-bottom: 1rem; }
 .code-feld { font: .92rem/1.5 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; max-height: 9.5rem; overflow: auto; padding: .9rem 1.05rem; background: var(--papier2); border-radius: var(--r2); }
 

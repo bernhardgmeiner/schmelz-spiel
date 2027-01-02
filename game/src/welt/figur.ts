@@ -22,7 +22,9 @@ const schattenMat = (() => {
   // reines Schwarz: kann den Boden nie aufhellen (nachts lag sonst ein bläulicher Fleck unter der Figur)
   v.addColorStop(0, 'rgba(0,0,0,.6)'); v.addColorStop(0.45, 'rgba(0,0,0,.32)'); v.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = v; g.fillRect(0, 0, 64, 64);
   const bild = new THREE.CanvasTexture(c); bild.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.MeshBasicMaterial({ map: bild, color: 0x000000, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -60 });
+  const m = new THREE.MeshBasicMaterial({ map: bild, color: 0x000000, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -60 });
+  // Ohne Nachbearbeitung mischt die Karte in Bildschirmwerten (siehe DUENN in baeume.ts): gleiche Dunkelheit, weniger Deckkraft
+  m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <alphatest_fragment>', 'if(linearToOutputTexel(vec4(.5)).r>.6) diffuseColor.a=1.-pow(1.-diffuseColor.a,.4545);'); }; m.customProgramCacheKey = () => 'bodenfleck'; return m;
 })();
 const schattenGeo = new THREE.PlaneGeometry(0.95, 0.95).rotateX(-Math.PI / 2);
 

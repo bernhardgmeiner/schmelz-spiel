@@ -449,7 +449,8 @@ void stoffLesen(){
   if(i==12&&abs(vWN.y)<.75){ // Rinde: angewehter Schnee am Stammfuß und ein Streifen auf der Wetterseite
     vec4 g=texture(uStapel,vec3(vec2(vWP.x+vWP.z,vWP.y)*.9,6.)); float n=gFarbe.g*.35+g.r*.8, wetter=dot(normalize(vWN.xz),vec2(-.8,-.6));
     gSchnee=max(smoothstep(.30,.10,vWP.y+(n-.5)*.24-wetter*.07), smoothstep(.55,.98,wetter+(n-.6)*.9)*smoothstep(7.,1.5,vWP.y)*.75); }
-  if(schnee&&uSpuren.y>.5) schneeLesen(); else
+  if(schnee&&uSpuren.y>.5) schneeLesen(); else if(schnee){ // einfache Stufe: nur die großen Wehen, ein Zugriff statt vier
+    vec4 g=spur(vWP.xz,1.,9.3); gFarbe*=mix(vec3(.86,.905,.97),vec3(1.04,1.035,1.02),smoothstep(.22,.72,g.b)); if(vWN.y>.7) gN=normalize(gN-vec3((g.r-.5)*.8,0.,(g.g-.5)*.8)); } else
   #endif
   {
   #ifdef SPUREN

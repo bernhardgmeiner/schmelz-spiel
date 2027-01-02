@@ -188,7 +188,8 @@ function stamm(art: number): THREE.BufferGeometry {
  * flimmern weiß vor dem hellen Himmel. Darum mischt die Grafikkarte den Anteil, den sie vom Bildpunkt bedecken, selbst: durchscheinend gezeichnet,
  * ohne Tiefe zu schreiben. Weil alle Zweige gleich dunkel sind, fällt die fehlende Reihenfolge nicht auf.
  */
-const DUENN = 'if(diffuseColor.a<.04) discard;';
+// Auf „Niedrig“ zeichnet das Spiel direkt auf den Schirm; dort mischt die Karte in Bildschirmwerten, und Dunkles vor Hellem gerät zu schwarz. Darum weniger Deckkraft.
+const DUENN = 'if(diffuseColor.a<.04) discard; if(linearToOutputTexel(vec4(.5)).r>.6) diffuseColor.a=pow(diffuseColor.a,1.45);';
 const schleier = (m: THREE.Material) => { m.transparent = true; m.depthWrite = false; return m; };
 
 /** Blätter wiegen sich leicht im Wind. */

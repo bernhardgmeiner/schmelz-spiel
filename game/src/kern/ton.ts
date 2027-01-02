@@ -101,6 +101,9 @@ function mischeBetten() {
 /** Was in der Schule gerade los ist; alles = leiser bei offenen Fenstern */
 export function setzeBetrieb(p: 'stunde' | 'pause' | 'aus', alles: number) { if (p !== betrieb || alles !== bettLaut) { betrieb = p; bettLaut = alles; mischeBetten(); } }
 
+/** Fahrtwind im Eulenflug: 0 = aus, 1 = Sturzflug */
+let fahrtwind = 0;
+export function flugwind(k: number) { if (Math.abs(k - fahrtwind) < (k ? 0.03 : 0.001)) return; fahrtwind = k; if (ctx) luftDraussen.gain.setTargetAtTime((innen ? 0.006 : 0.09) + k * k * 0.3, ctx.currentTime, 0.3); }
 export function setzeInnen(i: boolean) { if (i !== innen) { innen = i; mischeRaum(); mischeBetten(); } }
 function mischeRaum() {
   if (!ctx) return;
@@ -270,6 +273,10 @@ export const laut = {
   kraechz: () => { if (FERTIG.has('kraehe')) { einzelnGanz('kraehe', 0.35); return; } void probe('kraehe'); for (const ab of [0, 0.36]) { ton(640, 0.24, { typ: 'sawtooth', laut: 0.045, ab, ende: 420, an: 0.02 }); nachher(ab * 1000, () => rauschen(0.22, 0.05, 1500, 1.2)); } },
   zwitscher: () => { for (let i = 0; i < 9; i++) ton(3000 + Math.random() * 1500, 0.06, { typ: 'sine', laut: 0.03, ab: i * 0.05, ende: 2600 }); },
   fluegel: () => { for (let i = 0; i < 8; i++) nachher(i * 55, () => rauschen(0.05, 0.07, 900, 0.8)); },
+  /** Ein einzelner Schlag der Eulenschwingen: Uhus fliegen fast lautlos, man hört nur die Luft */
+  schwinge: (k = 1) => rauschen(0.17, 0.035 * k, 330, 0.7),
+  /** „U-hu“: zwei tiefe, weiche Töne */
+  uhu: () => { ton(330, 0.42, { typ: 'sine', laut: 0.085, ende: 300, an: 0.07 }); ton(262, 0.62, { typ: 'sine', laut: 0.055, ab: 0.44, ende: 236, an: 0.09 }); },
   metall: () => { ton(523, 0.7, { typ: 'triangle', laut: 0.07 }); ton(1410, 0.4, { typ: 'sine', laut: 0.04 }); },
   tuer: () => { rauschen(0.08, 0.12, 500, 1); ton(95, 0.12, { typ: 'sine', laut: 0.16, ende: 60, an: 0.004 }); },
   schnee: () => rauschen(0.2, 0.12, 2000, 0.4),

@@ -11,7 +11,7 @@ Bis Version 3.40 hieß das Spiel „Schmelz“. Webadresse, Links und Abschlussc
 | [AUFGABEN-ANLEITUNG.md](AUFGABEN-ANLEITUNG.md) | wie Lehrkräfte ihr eigenes Material ins Spiel bringen, dahinter die Tabelle |
 | [HANDOFF.md](HANDOFF.md) | Ausgangslage und 3D-Modell |
 
-## Stand: Version 3.44
+## Stand: Version 3.45
 
 **Freies Herumgehen** ist die Grundeinstellung: Alle Räume sind offen, mit Karte, Fundstücken, Wissenstafeln und Minispielen, aber ohne Aufgaben. Lehrer:innen bauen in der Werkstatt eigene Quests, dazu gibt es zwei fertige Abenteuer:
 
@@ -30,6 +30,7 @@ Bis Version 3.40 hieß das Spiel „Schmelz“. Webadresse, Links und Abschlussc
 - Die Spielfigur kann springen (auch weit), sich ducken und schleichen, rutschen, rollen, auf Tische, Kästen und Mauern steigen, an Boulderwand und Sprossenwand klettern, turnen, tanzen und gestikulieren; dazu ein Ball zum Prellen, Werfen, Zuspielen und Schießen. Übersicht im Spiel mit Taste G oder dem Männchen-Knopf
 - 4 Minispiele: Freiwürfe, Uni-Runde, Klavier-Echo, Turnen im Takt
 - 12 Fundstücke, 12 Wissenstafeln mit Lexikon
+- Die Eule am Dach: antippen oder Taste U drücken und mit ihr über Schule, Sportplatz und Kleingärten fliegen, auf Laternen und Dächern sitzen, anderswo weitergehen
 - Hintippen und hingehen, die ganze Schule von oben (Taste O), Links zu einzelnen Orten (`#ort=bibliothek`)
 - Zweiter Besuch aus dem Zwischenspeicher, auch ohne Netz
 - Karte mit Schnellreise, Kapselbuch, Wegweiser auf Wunsch (Taste H), Figureneditor, Fotomodus, Tages- und Jahreszeiten

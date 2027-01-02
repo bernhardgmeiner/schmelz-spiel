@@ -90,6 +90,8 @@ function material(): THREE.MeshLambertMaterial {
   return m;
 }
 
+/** Umriss, Innenhöfe und Firsthöhe jedes Hauses: Wer fliegt, muss wissen, wo eines steht */
+export const HAUSKOERPER: { g: P2[]; l: P2[][]; h: number; x0: number; x1: number; z0: number; z1: number }[] = [];
 export function baueHaeuser(karte: Karte, physik: RAPIER.World, winter: boolean): THREE.Group {
   const r = pseudoZufall(41), gruppe = new THREE.Group(), PUTZ = [0xd9cdb0, 0xcdb9a2, 0xc9cbbf, 0xd3c2b4, 0xd0c8b8, 0xb9c2c3, 0xdad4c4, 0xcbbd9a, 0xc0b0a4, 0xdfd8ca]; // gedeckte Wiener Putztöne
   const zellen = new Map<string, Netz>();
@@ -104,7 +106,7 @@ export function baueHaeuser(karte: Karte, physik: RAPIER.World, winter: boolean)
     const ziegel = new THREE.Color(winter ? 0xeaf0f4 : wohn ? [0x9a5138, 0xa65c42, 0x8a4a36, 0x7a6a64][Math.floor(r() * 4)] : 0x9b9a94);
     let d = 0; const ein: P2[][] = [];
     if (wohn && !schmal) for (const v of [4.6, 3.2, 2]) { const e = [aussen, ...innen].map((g) => einruecken(g, v)); if (e.every(Boolean)) { d = v; ein.push(...(e as P2[][])); break; } }
-    const DH = d * 0.85;
+    const DH = d * 0.85, xs = g0.map((p) => p[0]), zs = g0.map((p) => p[1]); HAUSKOERPER.push({ g: g0, l: loecher, h: H + DH, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) });
     [aussen, ...innen].forEach((g, ri) => g.forEach((a, i) => {
       const e = g[(i + 1) % g.length], l = Math.hypot(e[0] - a[0], e[1] - a[1]); if (l < 0.05) return;
       const nx = (e[1] - a[1]) / l, nz = -(e[0] - a[0]) / l, z = Math.max(1, Math.round(l / (wohn ? 2.75 : 3))), br = l / z, o = l < 1.6 ? -1 : wohn ? 0 : 1;

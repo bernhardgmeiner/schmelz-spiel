@@ -440,3 +440,13 @@ Maßstab war landakort.com: Es läuft im selben Testbrowser, mit derselben Bibli
 - 3.44.2: Restschnee auf Sportplatz und Laufbahn braucht eine dünne Schicht darunter (`reif` in `boden.ts`, Deckkraft 0,2 bis 0,4). Einzelne weiße Flecken auf Rot wirken sonst wie aufgeklebt, am deutlichsten beim Blick von oben.
 - 3.44.3: Die Warteschlange für fehlende Plakate (`holen` in `pforte.ts`) wird jedes Bild geleert und neu gefüllt, das Größte im Bild zuerst. Vorher kamen zuerst die Bilder vom vorigen Ort.
 - Ohne Wirkung auf die Hänger kurz nach dem Start blieben: nur ein neues Bild je Zeichnen, Packen erst nach 12 Sekunden, Spiegelaufnahme nicht zusammen mit neuen Bildern. Das liegt am Software-Zeichner der Testumgebung, also dort nicht weitersuchen.
+
+## Eule und Eulenflug (3.45.0)
+
+- Die Attrappe sitzt dort, wo Bernhard sie eingezeichnet hat: auf der Blechkante des vorderen Westflügels (`HEIM` in `spiel/eulenflug.ts`, x -14,72, y 13,07, z -10,7). Modell und Gelenke stehen in `welt/eule.ts`: Körperhülle, darauf einzelne Federn als kleine Streifen mit Eckpunktfarben. Attrappe und fliegende Eule teilen sich das Material, das spart Programme.
+- Das fliegende Modell (rund 25 000 Dreiecke) entsteht erst beim ersten Flug, das dauert am Testrechner 22 ms. Beim Heimkommen verschwindet es, die Attrappe ist wieder da.
+- Die Physik kennt von Häusern nur die unteren 9 m und vom Schuldach gar nichts. Der Flug fragt deshalb `dachhoehe(x, z)`. **Wer Dach, Turnsäle oder Dachaufbauten ändert, ändert auch diese Funktion** (`AUFBAU`, `MAST`). Nachbarhäuser kommen von selbst aus `HAUSKOERPER`, Bäume aus `BAUMORTE`, Laternen aus `LATERNENORTE`.
+- Ausweichen in zwei Stufen: Über Niedriges steigt die Eule hinweg, um Hohes lenkt sie herum. Erst wenn das nicht reicht, schiebt `stoss()` sie zur Seite. Geprüft mit Zufallsflügen ohne Bild (`flug.update` in einer Schleife, 24 000 Schritte sind gut 13 Flugminuten).
+- Im Flug fallen die Schatten des Beweglichen um die Eule, die festen um den Punkt am Boden voraus: `Himmel.update` nimmt dafür einen zweiten Ort. `vonOben(höhe, true)` hält die Schattenweite fest, sonst springt sie bei 20 m.
+- Die Zeitglättung sucht Bewegtes im Umkreis von 60 cm. Für 1,7 m Spannweite reicht das nicht, die Flügelspitzen verschmieren. Größe je Objekt: `userData.umkreis` (`welt/nach.ts`).
+- Testbilder bei angehaltenem Spiel: Die Kamerafahrt zum Dach muss zuerst ablaufen (`spiel.tick(20, .1)`), sonst zeigt das Bild noch die Figur.

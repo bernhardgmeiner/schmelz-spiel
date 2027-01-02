@@ -22,6 +22,7 @@ import { Nachlass } from './spiel/nachlass';
 import { auftragHier, auftragStand, auftragTat } from './spiel/auftraege';
 import { Hingehen } from './spiel/hingehen';
 import { Ueberblick } from './spiel/ueberblick';
+import { Eulenflug, HEIM } from './spiel/eulenflug';
 import { Kamerafahrt } from './kern/fahrt';
 import { Kleinigkeiten } from './spiel/kleinigkeiten';
 import { Koennen } from './spiel/koennen';
@@ -267,7 +268,7 @@ async function laden() {
   await questDa;
   if (quest) standFuerQuest(quest.paket); else if (ABEND) standFuerQuest('abend');
   uebernimmTab();
-  welt = w;
+  welt = w; macheEule();
   welt.pforte = pforte; waehleStufe();
   // Programme für das erste Bild schon jetzt anmelden: Die Grafikkarte übersetzt sie, während Figuren und Stationen entstehen
   startBlick(); pforte.pflege(); const pumpe = window.setInterval(() => pforte.pflege(0, NOETIG), 30);
@@ -375,7 +376,8 @@ const sicht: Spielsicht = {
     location.reload();
   },
   foto: () => starteFoto(),
-  vonOben: () => { if (oben.an) return; vonOben(); },
+  vonOben: () => { if (oben.an) return; if (flug?.an) flug.ende(); setTimeout(vonOben, 0); },
+  eulenflug: () => { if (oben.an) oben.ende(); setTimeout(eulenflug, 0); },
   auswahl: () => (quest || paket !== 'abenteuer' && !ABEND ? null : auswahl),
 };
 /** Frei herumgehen oder ein Abenteuer: Am Startbildschirm, im Menü und bei Frau Brandl ist es dieselbe Auswahl */
@@ -574,13 +576,15 @@ let tippNr = -1, tippWeg = 0, tippBlick = 0;
 const tippStart = new THREE.Vector3();
 function tipps(dt: number) {
   const e = $('tipp');
-  if (tippNr < 0 || !spielBereit() || mini.laeuft || oben.an) { e.hidden = true; return; }
+  if (tippNr < 0 || !spielBereit() || mini.laeuft || inDerLuft()) { e.hidden = true; return; }
   const T = eingabe.touch
     ? [{ de: 'Tipp auf den Boden oder nimm den Joystick, um zu gehen', en: 'Tap the ground or use the joystick to walk' }, { de: 'Zieh am Bildschirm, um dich umzusehen', en: 'Drag on the screen to look around' }, { de: 'Tipp aufs Ziel links oben: Weg zeigen', en: 'Tap the goal at the top left: show the way' }]
     : [{ de: 'Klick auf den Boden oder geh mit W A S D', en: 'Click on the ground or walk with W A S D' }, { de: 'Zieh mit der Maus, um dich umzusehen', en: 'Drag the mouse to look around' }, { de: 'H zeigt dir den Weg', en: 'Press H to see the way' }];
   if (imRundgang()) T[2] = eingabe.touch ? { de: 'Die Karte rechts oben bringt dich überallhin', en: 'The map at the top right takes you anywhere' } : { de: 'M öffnet die Karte, sie bringt dich überallhin', en: 'Press M for the map, it takes you anywhere' };
   T.push(eingabe.touch ? { de: 'Zieh zwei Finger zusammen: So siehst du alles von oben', en: 'Pinch to see everything from above' } : { de: 'Zoom mit dem Mausrad weit hinaus: So siehst du alles von oben', en: 'Scroll out far to see everything from above' });
-  if (tippNr === 3 && tippWeg > 8) { tippNr = -1; return; }
+  T.push(eingabe.touch ? { de: 'Oben am Dach sitzt eine Eule. Tipp sie vom Vorplatz aus an und flieg los', en: 'There is an owl up on the roof. Tap it from the forecourt and take off' } : { de: 'Oben am Dach sitzt eine Eule. Mit der Taste U fliegst du los', en: 'There is an owl up on the roof. Press U to take off' });
+  if (tippNr === 4 && tippWeg > 8) { tippNr = -1; return; }
+  if (tippNr === 3 && tippWeg > 8) { tippNr++; tippWeg = 0.001; }
   if (tippNr === 2 && tippWeg > 7) { tippNr++; tippWeg = 0.001; }
   if (tippNr === 0 && tippWeg === 0) tippStart.copy(spieler.position);
   tippWeg += dt;
@@ -667,6 +671,25 @@ function vonOben() {
   if (!darfTippen() || oben.an) return; gehen.ab(); eingabe.lenkung = null; const p = spieler.position, drin = istInnen(p.x, p.y, p.z); spieler.abstand = 4.6; oben.starte(p, spieler.gierwinkel); spieler.kameraFrei = true;
   if (drin || stand.einst.ruhig) blendeKurz(); else fahrt.starte(kamera, 1.5); $('ansage').textContent = l({ de: 'Blick von oben. Tipp auf einen Ort, um dort zu landen. Escape führt zurück.', en: 'View from above. Choose a place to land there. Escape takes you back.' });
 }
+// ---------- Mit der Eule ----------
+let flug: Eulenflug | null = null;
+const inDerLuft = () => oben.an || !!flug?.an;
+const ab = new THREE.Vector3(0, -1, 0), eulenOrt = new THREE.Vector3(HEIM.x, HEIM.y, HEIM.z);
+/** Die Attrappe steht ab dem Start am Dach, das fliegende Modell entsteht erst beim ersten Flug */
+function macheEule() {
+  flug ??= new Eulenflug(szene, {
+    heim: () => { spieler.kameraFrei = false; if (istInnen(...spieler.position.toArray() as P3) || stand.einst.ruhig) blendeKurz(); else fahrt.starte(kamera, 1.6); },
+    hier: (o, blick) => { spieler.versetze(o, blick); spieler.neigung = 0.26; spieler.kameraFrei = false; if (stand.einst.ruhig) blendeKurz(); else fahrt.starte(kamera, 1.5); },
+    boden: (x, y, z) => { const t = physik.castRay(new RAPIER.Ray({ x, y, z }, ab), y + 2, true, undefined, undefined, undefined, spieler.koerper); return t ? y - t.timeOfImpact : null; },
+    frei: (x, z) => spieler.bodenBei(new THREE.Vector3(x, 30, z), ab, 40),
+    wand: (v, h, w) => { const t = physik.castRay(new RAPIER.Ray(v, h), w, true, undefined, FILTER_KAMERA); return t ? t.timeOfImpact : null; },
+    touch: () => eingabe.touch,
+  });
+}
+function eulenflug() {
+  if (!darfTippen() || inDerLuft() || !flug) return; gehen.ab(); eingabe.lenkung = null; const p = spieler.position, weit = istInnen(p.x, p.y, p.z) || p.distanceTo(eulenOrt) > 70; spieler.abstand = 4.6; flug.starte(); spieler.kameraFrei = true;
+  if (weit || stand.einst.ruhig) blendeKurz(); else fahrt.starte(kamera, 1.5); $('ansage').textContent = l({ de: 'Du fliegst mit der Eule vom Dach. Escape führt zurück.', en: 'You are flying with the owl from the roof. Escape takes you back.' });
+}
 let hinaus = 0;
 /** Ganz herausgezoomt und noch weiter: hinauf */
 function pruefeHinaus(dt: number) {
@@ -678,6 +701,7 @@ const darfTippen = () => spielBereit() && !mini.laeuft && !spieler.kameraFrei &&
 const tippDing = (x: number, y: number, r: number) => { let b: (typeof tippbar)[number] | null = null, n = r; for (const t of tippbar) { const d = Math.hypot(t.x - x, t.y - y) / (t.d < 4 ? 1.5 : 1); if (d < n) { n = d; b = t; } } return b; };
 const tippStrahl = new THREE.Raycaster();
 eingabe.beiTipp = (x, y, doppelt) => {
+  if (flug?.an) return;
   if (oben.an) { tippStrahl.setFromCamera(new THREE.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), kamera); oben.tipp(tippStrahl.ray, (v, h, w) => spieler.bodenBei(v, h, w)); return; }
   if (!darfTippen()) return;
   if (doppelt && gehen.ziel) { gehen.ziel.schnell = true; return; }
@@ -687,7 +711,7 @@ eingabe.beiTipp = (x, y, doppelt) => {
   const o = spieler.bodenBei(tippStrahl.ray.origin, tippStrahl.ray.direction); if (o) gehen.los({ ort: o, schnell: false });
 };
 /** Ding in Reichweite gleich benutzen */
-function tuMit(id: string): boolean { const n = nahe?.id === id ? nahe : inReichweite(spieler.position, id); if (n) { n.f(); return true; } return !!klein?.tuEs(id); }
+function tuMit(id: string): boolean { if (id === 'eule') { eulenflug(); return true; } const n = nahe?.id === id ? nahe : inReichweite(spieler.position, id); if (n) { n.f(); return true; } return !!klein?.tuEs(id); }
 /** Vor dem Lesen der Eingabe: den Weg zum angetippten Ziel in einen Ausschlag übersetzen */
 function gehWeiter(dt: number) {
   if (gehen.ziel && !darfTippen()) gehen.ab();
@@ -793,7 +817,7 @@ function merkeOrt(dt: number, pos: THREE.Vector3) {
   stand.ort = [f(pos.x), f(pos.y + 0.05), f(pos.z), f(spieler.gierwinkel)]; speichere();
 }
 // Wer die Seite verlässt oder gerade gereist ist, findet sich dort wieder
-addEventListener('pagehide', () => { if (gestartet && spielBereit() && !mini.laeuft && !oben.an) { merkUhr = 9; merkeOrt(0, spieler.position); } });
+addEventListener('pagehide', () => { if (gestartet && spielBereit() && !mini.laeuft && !inDerLuft()) { merkUhr = 9; merkeOrt(0, spieler.position); } });
 const boden = (p: THREE.Vector3) => { const h = physik.castRay(new RAPIER.Ray({ x: p.x, y: p.y + 0.3, z: p.z }, { x: 0, y: -1, z: 0 }), 2, true, RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC); return h ? p.y + 0.3 - h.timeOfImpact : -99; };
 
 let ortId = '', ortTimer = 0;
@@ -892,8 +916,12 @@ function inReichweite(pos: THREE.Vector3, nur = ''): Nah | null {
   }
   // Die vielen kleinen Dinge treten hinter allem zurück, was zur Geschichte oder zu Aufgaben gehört
   if (nur) return best;
-  return best ?? klein?.suche(vx, vz, nahe?.id ?? '') ?? null;
+  const k = best ?? klein?.suche(vx, vz, nahe?.id ?? ''); if (k) return k;
+  // Am Vorplatz unter der Eule: hinaufschauen genügt
+  const ex = HEIM.x - pos.x, ez = HEIM.z - pos.z, ed = Math.hypot(ex, ez); return ex < -0.5 && ed < 15 && pos.y < 1 && (ex * vx + ez * vz) / ed > 0.55 ? { d: ed, id: 'eule', text: l({ de: 'Mit der Eule fliegen', en: 'Fly with the owl' }), f: eulenflug, p: eulenOrt, h: 0.3, wert: 99 } : null;
 }
+/** Im Flug steht auf dem Aktionsknopf, was die Eule gerade tun kann */
+function flugTat(): Nah | null { const a = flug!.aktion(); return a && { d: 0, id: a.id, text: a.text, f: () => flug!.tu(), p: flug!.pos, h: 0, wert: 0 }; }
 let klein: Kleinigkeiten | null = null;
 let nahe: Nah | null = null, naheId = '';
 function aktionsKnopf(n: Nah | null) {
@@ -916,9 +944,9 @@ function anker(an: boolean, pos: THREE.Vector3) {
   const k = $('aktion');
   let n = 0, amDing = false; tippbar = [];
   const zeige = (p: THREE.Vector3, h: number, art: string, id: string, weit = 11) => {
-    if (Math.abs(p.y - pos.y) > 1.6) return;
+    if (id !== 'eule' && Math.abs(p.y - pos.y) > 1.6) return;
     const d = Math.hypot(p.x - pos.x, p.z - pos.z);
-    if (d > weit || (d > 6 && !welt!.zeigt(p))) return;
+    if (d > weit || (d > 6 && id !== 'eule' && !welt!.zeigt(p))) return;
     vAnker.set(p.x, p.y + h, p.z).applyMatrix4(kamera.matrixWorldInverse);
     if (vAnker.z > -0.3) return;
     vAnker.applyMatrix4(kamera.projectionMatrix);
@@ -946,6 +974,7 @@ function anker(an: boolean, pos: THREE.Vector3) {
     for (const p of punkte) zeige(p.pos, p.id === 'kapsel' ? 1.6 : 1.2, 'spiel', p.id);
     // Fundstücke zeigen sich erst aus der Nähe
     for (const f of funde.offen) zeige(f.pos, 0.3, 'fund', `fund:${f.f.id}`, 3.6);
+    if (pos.x > HEIM.x + 0.5 && pos.y < 1 && pos.z < 0 && !spieler.innen) zeige(eulenOrt, 1, 'spiel', 'eule', 42);
     for (const k of klein?.punkte() ?? []) zeige(k.p, k.h, 'klein', k.id, 5);
   }
   // Ohne Touch behält der Knopf immer sein Aussehen in der Welt, sonst blitzt beim Ausblenden die große Form auf.
@@ -997,7 +1026,7 @@ function reise(z: P3, blick: number) {
   warten = true; eingabeRegeln();
   $('blende').classList.add('an');
   setTimeout(() => {
-    if (oben.an) oben.aus(); spieler.versetze(z, blick); spieler.neigung = 0.26; merkUhr = 9;
+    if (oben.an) oben.aus(); if (flug?.an) { flug.aus(); spieler.kameraFrei = false; } spieler.versetze(z, blick); spieler.neigung = 0.26; merkUhr = 9;
     setTimeout(() => { $('blende').classList.remove('an'); warten = false; eingabeRegeln(); }, 140);
   }, 260);
 }
@@ -1015,13 +1044,15 @@ function lift() {
 
 // ---------- Tasten ----------
 let koennen: Koennen | null = null;
-function starteFoto() { if (!gestartet || mini.laeuft) return; foto.starte(); document.body.classList.add('foto-an'); }
+function starteFoto() { if (!gestartet || mini.laeuft) return; if (flug?.an) { flug.aus(); spieler.kameraFrei = false; } foto.starte(); document.body.classList.add('foto-an'); }
 function taste(c: string) {
   if (foto.an) { if (c === 'Escape' || c === 'KeyP') foto.ende(); else if (c === 'Space') foto.ausloesen(); return; }
   if (mini.laeuft) { if (c === 'Escape') mini.abbrechen(); return; }
   if (!spielBereit()) return;
   if (oben.an) { if (c === 'Escape' || c === 'KeyO') oben.ende(); else if (c === 'KeyM') zeigeKarte(sicht); return; }
+  if (flug?.an) { if (c === 'Escape' || c === 'KeyU') flug.ende(); else if (c === 'KeyM') zeigeKarte(sicht); return; }
   if (c === 'KeyO') { vonOben(); return; }
+  if (c === 'KeyU') { eulenflug(); return; }
   if (koennen?.taste(c)) return;
   if (c === 'KeyM') zeigeKarte(sicht);
   if (c === 'KeyJ') zeigeJournal(sicht);
@@ -1029,9 +1060,9 @@ function taste(c: string) {
   if (c === 'Escape') zeigeMenue(sicht);
 }
 eingabe.beiTaste = taste;
-eingabe.beiAktion = () => { if (!oben.an && spielBereit() && !mini.laeuft && nahe) nahe.f(); };
+eingabe.beiAktion = () => { if (flug?.an) { if (spielBereit()) flug.tu(); return; } if (!oben.an && spielBereit() && !mini.laeuft && nahe) nahe.f(); };
 
-beiSprachwechsel(() => { startTexte(); if (!document.body.classList.contains('geladen')) return; baueStart(); baueHud(); naheId = ''; zielText = ''; ortId = ''; hud(); });
+beiSprachwechsel(() => { startTexte(); if (!document.body.classList.contains('geladen')) return; baueStart(); baueHud(); flug?.beschrifte(); naheId = ''; zielText = ''; ortId = ''; hud(); });
 
 // ---------- Gesprächskamera ----------
 let gespraech: Charakter | null = null;
@@ -1050,6 +1081,7 @@ const kZiel = new THREE.Vector3(), kBlick = new THREE.Vector3(), kBlickAkt = new
 function freieKamera(dt: number, zeit: number) {
   let schnell = 5;
   if (oben.an && !figurAnsicht) { const f = 42; if (Math.abs(kamera.fov - f) > 0.01) { kamera.fov = f; kamera.updateProjectionMatrix(); } kamera.position.copy(oben.ort); kamera.lookAt(oben.blick); kBlickAkt.copy(oben.blick); return; }
+  if (flug?.an && !figurAnsicht) { const f = grundFov() + flug.fov; if (Math.abs(kamera.fov - f) > 0.01) { kamera.fov = f; kamera.updateProjectionMatrix(); } kamera.position.copy(flug.ort); kamera.lookAt(flug.blick); kamera.rotateZ(flug.neigeBild); kBlickAkt.copy(flug.blick); flug.sicht(); return; }
   if (figurAnsicht) {
     fIst += (fSoll - fIst) * Math.min(1, dt * 7); spieler.drehe(fVorn + fIst);
     const g = spieler.figur.gruppe, r = fVorn, auge = augenhoehe(spieler.figur);
@@ -1206,9 +1238,9 @@ let kurzNr = 0;
 function bild(dt: number) {
   zeit += dt; fahrt.vor(kamera);
   const fuehrte = spieler.kameraFrei; gehWeiter(dt); eingabe.lesen(); if (gehen.ziel && (eingabe.selbst || eingabe.springen)) { gehen.ab(); eingabe.lenkung = null; }
-  if (oben.an) oben.update(dt, eingabe, spieler.position, stand.einst.ruhig); else pruefeHinaus(dt); eingabe.ohneFangen = oben.an;
+  if (oben.an) oben.update(dt, eingabe, spieler.position, stand.einst.ruhig); else if (flug?.an) { if (spielBereit()) flug.update(dt, eingabe, stand.einst.ruhig); } else { pruefeHinaus(dt); flug?.nachlauf(dt); } eingabe.ohneFangen = inDerLuft();
   if (tafelBlick && !(geschichte as Abend).blick) { tafelBlick = false; document.body.classList.remove('schaut-tafel'); spieler.kameraFrei = !!gespraech || !!inspekt; spieler.figur.gruppe.visible = !inspekt; }
-  if (!gestartet || figurAnsicht || oben.an || gespraech || inspekt || kapselSicht || (geschichte instanceof Abend && geschichte.blick)) spieler.kameraFrei = true;
+  if (!gestartet || figurAnsicht || inDerLuft() || gespraech || inspekt || kapselSicht || (geschichte instanceof Abend && geschichte.blick)) spieler.kameraFrei = true;
   mini.update(dt, zeit);
   spieler.update(dt, eingabe, zeit);
   const pos = spieler.position;
@@ -1219,8 +1251,8 @@ function bild(dt: number) {
   const innen = istInnen(kamera.position.x, kamera.position.y, kamera.position.z);
   spieler.innen = istInnen(pos.x, pos.y, pos.z);
   setzeInnen(spieler.innen);
-  const mitte = oben.an ? oben.mitte : gestartet && !mini.laeuft ? pos : kamera.position;
-  welt!.himmel.vonOben(oben.an ? kamera.position.y : 0); welt!.himmel.update(dt, zeit, mitte, innen);
+  const mitte = oben.an ? oben.mitte : flug?.an ? flug.mitte : gestartet && !mini.laeuft ? pos : kamera.position;
+  welt!.himmel.vonOben(inDerLuft() ? kamera.position.y : 0, flug?.an); welt!.himmel.update(dt, zeit, mitte, innen, flug?.an ? flug.pos : undefined);
   welt!.leben.update(dt, zeit, mitte, welt!.zeigt);
   if (gestartet && ++kurzNr % 8 === 0) kuerzeNaechste();
   if (gestartet) welt!.leben.takt.update(dt, zeit, mitte, kamera, stufe, spielBereit() && !mini.laeuft && !gespraech && !kapselSicht, warten, welt!.zeigt);
@@ -1229,7 +1261,7 @@ function bild(dt: number) {
   koennen?.update(dt, gestartet && spielBereit() && !mini.laeuft && !foto.an, mini.laeuft);
   winterspur?.update(dt);
   klein.update(dt, pos, gestartet && spielBereit() && !mini.laeuft); klein.zeichne2d(dt, stand.einst.ruhig);
-  welt!.sichtbarkeit(kamera.position, gestartet && !mini.laeuft && !oben.an && kamera.position.y < pos.y + 8 ? pos.y : undefined);
+  welt!.sichtbarkeit(kamera.position, gestartet && !mini.laeuft && !inDerLuft() && kamera.position.y < pos.y + 8 ? pos.y : undefined);
   // Kleine Dinge, die man von hier nicht sieht oder nicht erkennt, kosten sonst je zwei bis zwanzig Zeichenaufrufe
   const nahGenug = (p: THREE.Vector3, w: number) => p.distanceToSquared(kamera.position) < w * w && welt!.offen(p);
   for (const x of tafeln) x.g.visible = nahGenug(x.pos, [32, 45, 60][stufe]);
@@ -1243,10 +1275,10 @@ function bild(dt: number) {
   raeumeSicht(kamera.position, [spieler.figur, inspekt?.figur, gespraech ? bewohner.find((b) => b.c.id === gespraech!.id)?.f : null], inspekt ? 1.5 : 1.1, inspekt?.pos);
   kapsel.update(dt);
   if (gestartet) {
-    const frei = spielBereit() && !mini.laeuft && !tafelBlick && !oben.an;
+    const frei = spielBereit() && !mini.laeuft && !tafelBlick && !inDerLuft(), imFlug = !!flug?.an && spielBereit();
     if (frei) { ortAnzeige(pos); merkeOrt(dt, pos); }
-    aktionsKnopf(frei ? inReichweite(pos) : null);
-    anker(frei, pos);
+    aktionsKnopf(frei ? inReichweite(pos) : imFlug ? flugTat() : null);
+    anker(frei, pos); if (imFlug && nahe && !eingabe.touch) { const k = $('aktion'); klasse(k, 'welt', true); stil(k, 'left', '50%'); stil(k, 'top', '84%'); }
     if (!imRundgang()) zielAnzeige(dt, pos);
     minikarte(dt, pos);
     tipps(dt); if (oben.an) { kamera.updateMatrixWorld(); oben.beschrifte(); }
@@ -1275,7 +1307,7 @@ laden().catch((e) => {
   get takt() { return welt?.leben.takt; }, get klein() { return klein; }, get koennen() { return koennen; }, get kapsel() { return kapsel; }, get bewohner() { return bewohner; },
   stand, eingabe, oeffne, starte, reise,
   weg: (p: THREE.Vector3, z: P3) => wegsuche.suche(p, z),
-  automatik, oben, vonOben,
+  automatik, oben, vonOben, get flug() { return flug; }, eulenflug,
   anhalten: (a: boolean) => { angehalten = a; },
   // Prüfungen wollen das vollständige Bild, auch wenn sie dafür warten
   lager: lagerStand, lagerGrenze,

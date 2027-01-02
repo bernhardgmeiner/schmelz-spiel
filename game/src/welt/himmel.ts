@@ -199,8 +199,8 @@ export class Himmel {
   /** Halbe Kantenlänge des Schattenbilds: am Boden WEITE, beim Blick von oben so groß wie der Ausschnitt */
   private w = WEITE; private dunst: [number, number] = DUNST;
   /** hoch: Höhe der Kamera in Metern beim Blick von oben, sonst 0. Von dort reichen die Schatten weiter, und der Dunst beginnt erst hinter dem, was man ansieht */
-  vonOben(hoch: number) {
-    const w = hoch < 20 ? WEITE : hoch < 75 ? 95 : 150, k = THREE.MathUtils.clamp((hoch - 12) / 70, 0, 1), fog = this.szene.fog as THREE.Fog;
+  vonOben(hoch: number, weit = false) {
+    const w = hoch < 20 && !weit ? WEITE : hoch < 75 ? 95 : 150, k = THREE.MathUtils.clamp((hoch - 12) / 70, 0, 1), fog = this.szene.fog as THREE.Fog;
     fog.near = this.dunst[0] + k * hoch * 1.5; fog.far = this.dunst[1] + k * (hoch * 2 + 500);
     if (w === this.w) return; this.w = w; const a = w / WEITE;
     const s = this.sonne.shadow; Object.assign(s.camera, { left: -w, right: w, top: w, bottom: -w, far: 240 * a }); s.camera.updateProjectionMatrix(); s.normalBias = a > 1 ? 0.08 * a : 0.045; s.bias = a > 1 ? -0.0014 : -0.0004; /* daran erkennt es der Shader */
@@ -208,7 +208,8 @@ export class Himmel {
   }
   beiWeite: (weit: boolean) => void = () => {};
 
-  update(_dt: number, zeit: number, pos: THREE.Vector3, innen: boolean) {
+  /** bewegt: Mitte für die Schatten des Beweglichen und den Schneefall, falls sie nicht am Boden unter pos liegt (Eulenflug) */
+  update(_dt: number, zeit: number, pos: THREE.Vector3, innen: boolean, bewegt = pos) {
     if (Math.abs(stunde() - this.letzteStunde) > 0.05) this.setze();
     if (this.nacht > 0.05 && ++this.lampenUhr % 12 === 0) naechsteLampen(pos);
     // Die Schattenkamera bleibt stehen, bis man sich ein Stück entfernt hat (siehe schattenTeilen), und rastet im Texelraster ein
@@ -221,12 +222,12 @@ export class Himmel {
     }
     { // das kleine Schattenbild fürs Bewegliche geht mit der Figur mit
       const r = this.richtung, q = new THREE.Vector3(0, 1, 0).cross(r).normalize(), o = r.clone().cross(q), T = WEITE / this.sonne2.shadow.mapSize.x;
-      const p = q.multiplyScalar(Math.round(pos.dot(q) / T) * T).addScaledVector(o, Math.round(pos.dot(o) / T) * T).addScaledVector(r, Math.round(pos.dot(r) / 4) * 4);
+      const p = q.multiplyScalar(Math.round(bewegt.dot(q) / T) * T).addScaledVector(o, Math.round(bewegt.dot(o) / T) * T).addScaledVector(r, Math.round(bewegt.dot(r) / 4) * 4);
       this.sonne2.target.position.copy(p); this.sonne2.position.copy(p).addScaledVector(r, 120);
     }
     // Radius des Halbschattens in Texeln (rund 10 cm), dahinter die Bildnummer für das wechselnde Rauschen (siehe schattenFilter)
     this.bildNr = (this.bildNr + 1) % 16; this.sonne2.shadow.radius = this.sonne.shadow.radius = this.nurFestes ? 0.5 : Math.max(1, Math.round(this.sonne.shadow.mapSize.x / 700)) + (this.bildNr + 0.5) / 16;
     this.kuppel.position.set(pos.x, 0, pos.z); this.kuppel.material.uniforms.zeit.value = zeit; gemeinsam.uZeit.value = zeit;
-    if (this.schnee) { this.schnee.visible = !innen; this.schnee.position.set(pos.x, Math.max(0, pos.y - 4), pos.z); }
+    if (this.schnee) { this.schnee.visible = !innen; this.schnee.position.set(bewegt.x, Math.max(0, bewegt.y - 4), bewegt.z); }
   }
 }

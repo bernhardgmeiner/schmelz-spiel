@@ -61,7 +61,7 @@ export class Spieler {
   private beugt = 0;
   private nick = 0;
   private sturz = 0;
-  private koerper: RAPIER.RigidBody;
+  readonly koerper: RAPIER.RigidBody;
   private form: RAPIER.Collider;
   private regler: RAPIER.KinematicCharacterController;
   private kugel = new RAPIER.Ball(KUGEL);

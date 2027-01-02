@@ -26,7 +26,7 @@ export class Eingabe {
   rechts = false;
   /** Zwei Finger drehen sich umeinander (Winkel in diesem Bild) */
   drehung = 0;
-  /** Die Maus nicht einfangen, auch wenn es eingestellt ist (Blick von oben) */
+  /** Die Maus nicht einfangen, auch wenn es eingestellt ist (Blick von oben, Eulenflug) */
   ohneFangen = false;
   aktiv = true; // false, solange ein Fenster offen ist
   touch = false;

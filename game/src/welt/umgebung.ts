@@ -52,6 +52,8 @@ export interface Draussen { gruppe: THREE.Group; update: (p: THREE.Vector3) => v
 /** Karte und Luftbild schon beim Start anfordern. */
 export const ladeDraussen = () => Promise.all([ladeKarte(), ladeBild('daten/boden.jpg')]);
 
+/** Stämme (x, z, Höhe) und Laternen für alle, die fliegen */
+export let BAUMORTE: readonly Baum[] = []; export const LATERNENORTE: [number, number][] = [];
 /** Liegt hier Wiese (im Winter Schnee) und kein Weg oder Platz? */
 export let aufWiese: (x: number, z: number) => boolean = () => false;
 export async function baueUmgebung(b: Bauer, physik: RAPIER.World, himmel: Himmel, renderer: THREE.WebGLRenderer, daten = ladeDraussen()): Promise<Draussen> {
@@ -73,6 +75,7 @@ export async function baueUmgebung(b: Bauer, physik: RAPIER.World, himmel: Himme
   if (winter) for (const g of FUSSSPUREN) lagen.fussspur(g, zufall);
   gruppe.add(lagen.fertig()); await atme();
   const liste = sportplatzBaeume(baumliste(karte), zeit).concat(winter ? [CHRISTBAUM] : []), baeume = new Baeume(renderer, physik, liste, zeit), gras = new Gras(maske, zeit, liste);
+  BAUMORTE = liste;
   for (const [x, z] of liste) if (x > -140 && x < 60 && z > -60 && z < 125) merke('baum', x, 0, z, 1.4);
   gemeinsam.uMaske.value = maske.textur(); aufWiese = (x, z) => maske.frei(x, z);
   if (winter) gruppe.add(schneespuren(aufWiese, liste));
@@ -385,7 +388,7 @@ function huegel(gruppe: THREE.Group, winter: boolean) {
 function laternen(b: Bauer, himmel: Himmel) {
   const kugeln: [number, number, number][] = [];
   for (const [x, z] of [[-5.6, -11], [5.6, -11], [13.4, -10], [-13.4, -10], [5.6, -20.5], [44, 24], [44, 48], [-15, 88.4], [15, 111]]) merke('laterne', x, 0, z, 1.3);
-  const hell: number[] = [], l = (x: number, z: number, staerke = 1) => { laternenmast(b, x, z, x * 0.7 + z); kugeln.push([x, 3.8, z]); hell.push(staerke); };
+  const hell: number[] = [], l = (x: number, z: number, staerke = 1) => { laternenmast(b, x, z, x * 0.7 + z); kugeln.push([x, 3.8, z]); LATERNENORTE.push([x, z]); hell.push(staerke); };
   for (const s of [-1, 1]) { l(s * 5.6, -11); l(s * 13.4, -10); l(s * 5.6, -20.5); }
   for (let x = -120; x <= 130; x += 25) if (Math.abs(x) > 10) l(x, -21.2);
   for (let z = 0; z < 120; z += 24) { l(44, z); if (z < 80) l(-45.6, z); }

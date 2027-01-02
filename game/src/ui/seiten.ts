@@ -55,6 +55,8 @@ export interface Spielsicht {
   foto: () => void;
   /** Hinauf über das Dach: die Schule und die Umgebung von oben */
   vonOben: () => void;
+  /** Mit dem Uhu vom Dach losfliegen */
+  eulenflug: () => void;
   /** Wegweiser für ein paar Sekunden einschalten */
   zeigeWeg: () => void;
   /** Frei herumgehen oder ein Abenteuer. null bei Quests: Da bleibt die Klasse bei ihrer Aufgabe. */
@@ -217,7 +219,7 @@ export function zeigeKarte(sp: Spielsicht) {
   const inSichtEg = (b: Bereich) => b.stock === 0 && b.flaeche[0] > -35 && b.flaeche[2] < 35 && b.flaeche[3] - b.flaeche[1] < 60;
   const hinauf = knopf(l({ de: 'Von oben ansehen', en: 'See it from above' }), 'karte-oben', () => { w.schliessen(); sp.vonOben(); }, 'hoch');
   // Beim freien Herumgehen: Link, der andere gleich an diesen Ort bringt
-  const da = imRundgang() ? bereichBei(ort.x, ort.y, ort.z) : null, unten = el('div', 'karte-tun', hinauf);
+  const da = imRundgang() ? bereichBei(ort.x, ort.y, ort.z) : null, eule = knopf(l({ de: 'Mit der Eule fliegen', en: 'Fly with the owl' }), 'karte-oben', () => { w.schliessen(); sp.eulenflug(); }, 'eule'), unten = el('div', 'karte-tun', hinauf, eule);
   if (da) {
     const name = l({ de: 'Link zu diesem Ort', en: 'Link to this place' }), link = knopf(name, '', async () => {
       const url = linkZumOrt(da.id, location.href), sag = (s: string) => { link.lastElementChild!.textContent = s; setTimeout(() => { link.lastElementChild!.textContent = name; }, 2400); };
@@ -489,14 +491,14 @@ export function zeigeHilfe(sp: Spielsicht) {
   const w = oeffneFenster({ titel: t().hilfe });
   // Zuerst, was man in der ersten Minute braucht. Der Rest steht zugeklappt darunter.
   const de = sprache() === 'de', pc: [string, string][] = de
-    ? [['Klick auf den Boden', 'Hingehen, noch ein Klick: laufen'], ['W A S D', 'Gehen (oder Pfeiltasten)'], ['Maus ziehen', 'Umsehen'], ['E', 'Untersuchen, ansprechen, lesen'], ['M', 'Karte'], ['O', 'Die Schule von oben'], ['H', 'Weg zum Ziel zeigen'], ['Esc', 'Menü']]
-    : [['Click the floor', 'Walk there, click again to run'], ['W A S D', 'Walk (or arrow keys)'], ['Drag mouse', 'Look around'], ['E', 'Examine, talk, read'], ['M', 'Map'], ['O', 'The school from above'], ['H', 'Show the way to the goal'], ['Esc', 'Menu']];
+    ? [['Klick auf den Boden', 'Hingehen, noch ein Klick: laufen'], ['W A S D', 'Gehen (oder Pfeiltasten)'], ['Maus ziehen', 'Umsehen'], ['E', 'Untersuchen, ansprechen, lesen'], ['M', 'Karte'], ['O', 'Die Schule von oben'], ['U', 'Mit der Eule vom Dach fliegen'], ['H', 'Weg zum Ziel zeigen'], ['Esc', 'Menü']]
+    : [['Click the floor', 'Walk there, click again to run'], ['W A S D', 'Walk (or arrow keys)'], ['Drag mouse', 'Look around'], ['E', 'Examine, talk, read'], ['M', 'Map'], ['O', 'The school from above'], ['U', 'Fly with the owl on the roof'], ['H', 'Show the way to the goal'], ['Esc', 'Menu']];
   const pcMehr: [string, string][] = de
     ? [['Umschalt', 'Laufen'], ['C', 'Langsam gehen'], ['Leertaste', 'Springen, vor Hindernissen klettern'], ['X', 'Ducken, im Laufen rutschen'], ['V', 'Rolle'], ['Mausrad', 'Näher und weiter weg, ganz weit: von oben'], ['Q R', 'Umsehen ohne Maus (Bild auf, Bild ab: neigen)'], ['G', 'Alle Bewegungen und Gesten'], ['1 bis 7', 'Winken, Klatschen, Tanzen …'], ['F', 'Ball aufheben, werfen, schießen'], ['B', 'Ball holen oder weglegen'], ['J', 'Kapselbuch']]
     : [['Shift', 'Run'], ['C', 'Walk slowly'], ['Space', 'Jump, climb obstacles'], ['X', 'Crouch, slide while running'], ['V', 'Roll'], ['Wheel', 'Closer and further, all the way out: from above'], ['Q R', 'Look around without a mouse (Page Up, Page Down: tilt)'], ['G', 'All moves and gestures'], ['1 to 7', 'Wave, clap, dance …'], ['F', 'Pick up, throw, kick the ball'], ['B', 'Get or put away the ball'], ['J', 'Capsule book']];
   const touch: [string, string][] = de
-    ? [['Tipp auf den Boden', 'Hingehen, noch ein Tipp: laufen'], ['Joystick', 'Gehen, über den Rand hinaus laufen'], ['Am Bildschirm ziehen', 'Umsehen'], ['Knopf gegenüber vom Joystick', 'Untersuchen, ansprechen, lesen'], ['Zwei Finger zusammen', 'Weiter weg, ganz weit: von oben'], ['Tipp aufs Ziel', 'Weg zeigen']]
-    : [['Tap the floor', 'Walk there, tap again to run'], ['Joystick', 'Walk, pull past the edge to run'], ['Drag the screen', 'Look around'], ['Button opposite the joystick', 'Examine, talk, read'], ['Pinch', 'Further away, all the way out: from above'], ['Tap the goal', 'Show the way']];
+    ? [['Tipp auf den Boden', 'Hingehen, noch ein Tipp: laufen'], ['Joystick', 'Gehen, über den Rand hinaus laufen'], ['Am Bildschirm ziehen', 'Umsehen'], ['Knopf gegenüber vom Joystick', 'Untersuchen, ansprechen, lesen'], ['Zwei Finger zusammen', 'Weiter weg, ganz weit: von oben'], ['Tipp aufs Ziel', 'Weg zeigen'], ['Tipp auf die Eule am Dach', 'Losfliegen (auch auf der Karte)']]
+    : [['Tap the floor', 'Walk there, tap again to run'], ['Joystick', 'Walk, pull past the edge to run'], ['Drag the screen', 'Look around'], ['Button opposite the joystick', 'Examine, talk, read'], ['Pinch', 'Further away, all the way out: from above'], ['Tap the goal', 'Show the way'], ['Tap the owl on the roof', 'Take off (also on the map)']];
   const touchMehr: [string, string][] = de
     ? [['Pfeil nach oben', 'Springen, vor Hindernissen klettern'], ['Pfeil nach unten', 'Ducken, im Laufen rutschen'], ['Gesten', 'Alle Bewegungen, Winken, Tanzen'], ['Ball', 'Aufheben, werfen, schießen'], ['Zwei Finger drehen', 'Umsehen']]
     : [['Up arrow', 'Jump, climb obstacles'], ['Down arrow', 'Crouch, slide while running'], ['Moves', 'All moves, waving, dancing'], ['Ball', 'Pick up, throw, kick'], ['Twist two fingers', 'Look around']];

@@ -2,7 +2,8 @@
 // Was auf der Grafikkarte liegt, braucht im Arbeitsspeicher keine zweite Kopie. Geht die Grafik verloren, lädt das Spiel ohnehin neu.
 import type * as THREE from 'three';
 
-function leere(this: THREE.BufferAttribute) { this.array = new (this.array.constructor as new (n: number) => THREE.TypedArray)(0); }
+/** Für onUpload: Das Feld liegt jetzt auf der Grafikkarte, im Arbeitsspeicher wird es leer */
+export function leere(this: THREE.BufferAttribute) { this.array = new (this.array.constructor as new (n: number) => THREE.TypedArray)(0); }
 /** Eckpunkte nach dem Hochladen vergessen. Nur für Netze, deren Daten danach niemand mehr liest oder ändert */
 export function gibFrei(g: THREE.BufferGeometry) {
   if (new URLSearchParams(location.search).has('behalten')) return; // für Prüfungen, die Flächen nachmessen

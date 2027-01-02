@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import type { FigurWahl } from '../kern/stand';
 import { belege, stoffNr, type Stoff } from './stoffe';
 import { mitMittelfassung, zeigeFassung } from '../kern/vereinfache';
+import { leere } from '../kern/speicher';
 
 export const HAUT = [0xf0c8aa, 0xdba27c, 0xb87b52, 0x8a5636, 0x5c3824, 0xf5d8c4];
 export const HAAR = [0x1d1512, 0x46291a, 0x86532a, 0xc99a4c, 0x9a3a22, 0x85898f, 0x345f98, 0xb04a7c];
@@ -77,10 +78,17 @@ class Leib {
     if (g.index) for (let i = 0; i < g.index.count; i++) this.ix.push(g.index.getX(i) + ab); else for (let i = 0; i < p.count; i++) this.ix.push(i + ab);
     g.dispose();
   }
+  /** Knapp gepackt (40 statt 72 Byte je Punkt): Bis die schönen Figuren da sind, stehen davon rund 40 im Haus. Nach dem Hochladen braucht der Rechner nur Lage und Dreiecke (für die Mittelfassung) */
   netz(): THREE.BufferGeometry {
-    const g = new THREE.BufferGeometry(), F = (a: number[], n: number) => new THREE.Float32BufferAttribute(a, n);
-    g.setAttribute('position', F(this.pos, 3)); g.setAttribute('normal', F(this.nor, 3)); g.setAttribute('uv', F(this.uv, 2)); g.setAttribute('color', F(this.col, 3)); g.setAttribute('stoff', F(this.st, 1));
-    g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(this.si, 4)); g.setAttribute('skinWeight', F(this.sw, 4)); g.setIndex(this.ix);
+    const g = new THREE.BufferGeometry(), n = this.pos.length / 3, nor = new Int8Array(n * 4), fs = new Uint16Array(n * 4), sw = new Uint8Array(n * 4);
+    for (let i = 0; i < n; i++) {
+      for (let k = 0; k < 3; k++) { nor[i * 4 + k] = Math.round(this.nor[i * 3 + k] * 127); fs[i * 4 + k] = Math.round(Math.min(1, Math.max(0, this.col[i * 3 + k])) * 65535); }
+      fs[i * 4 + 3] = this.st[i]; sw[i * 4 + 1] = Math.round(this.sw[i * 4 + 1] * 255); sw[i * 4] = 255 - sw[i * 4 + 1]; // zusammen immer 255
+    }
+    const paar = new THREE.InterleavedBuffer(fs, 4), nurOben = { normal: new THREE.BufferAttribute(nor, 4, true), uv: new THREE.Float32BufferAttribute(this.uv, 2), skinIndex: new THREE.Uint8BufferAttribute(this.si, 4), skinWeight: new THREE.BufferAttribute(sw, 4, true) };
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+    for (const [name, a] of Object.entries(nurOben)) { a.onUpload(leere); g.setAttribute(name, a); }
+    (paar as unknown as THREE.BufferAttribute).onUpload(leere); g.setAttribute('color', new THREE.InterleavedBufferAttribute(paar, 3, 0, true)); g.setAttribute('stoff', new THREE.InterleavedBufferAttribute(paar, 1, 3)); g.setIndex(this.ix);
     return g;
   }
 }

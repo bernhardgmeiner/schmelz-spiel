@@ -30,15 +30,14 @@ async function entpacke(d: Uint8Array): Promise<Uint8Array> {
 }
 export class Raumlicht {
   private d: Uint8Array | null = null;
-  private l0 = new Uint8Array(N * 4);
-  private l1 = new Uint8Array(N * 4);
-  private t0 = this.textur(this.l0);
-  private t1 = this.textur(this.l1);
+  private t0 = this.textur();
+  private t1 = this.textur();
   private stand = -1;
 
-  private textur(a: Uint8Array) {
-    const t = new THREE.Data3DTexture(a, GITTER.nx, GITTER.ny, GITTER.nz);
+  private textur() {
+    const t = new THREE.Data3DTexture(null, GITTER.nx, GITTER.ny, GITTER.nz);
     t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1;
+    t.onUpdate = () => { t.image.data = null as unknown as Uint8Array; }; // liegt auf der Grafikkarte, hier wären es 11 MB doppelt
     return t;
   }
 
@@ -69,7 +68,7 @@ export class Raumlicht {
   setze(tag: number, farbe: THREE.Color): boolean {
     if (!this.d || Math.abs(tag - this.stand) < 0.03) return false;
     this.stand = tag;
-    const d = this.d, l0 = this.l0, l1 = this.l1;
+    const d = this.d, l0 = new Uint8Array(N * 4), l1 = new Uint8Array(N * 4);
     // abends sind die Lampen etwas kräftiger, weil sie allein leuchten
     const la = 1.7 + 0.5 * (1 - tag), tg = [tag * farbe.r, tag * farbe.g, tag * farbe.b];
     for (let i = 0; i < N; i++) {
@@ -82,7 +81,7 @@ export class Raumlicht {
       const s = hd + hl || 1;
       for (let k = 0; k < 3; k++) l1[i * 4 + k] = (d[(6 + k) * N + i] * hd + d[(9 + k) * N + i] * hl) / s;
     }
-    this.t0.needsUpdate = this.t1.needsUpdate = true;
+    this.t0.image.data = l0; this.t1.image.data = l1; this.t0.needsUpdate = this.t1.needsUpdate = true;
     gemeinsam.uL0.value = this.t0; gemeinsam.uL1.value = this.t1;
     return true;
   }

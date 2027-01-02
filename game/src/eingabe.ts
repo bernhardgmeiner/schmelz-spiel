@@ -127,7 +127,7 @@ export class Eingabe {
   /** Der Joystick steht fest in der Ecke. Greifen kann man ihn auch knapp daneben, überall sonst dreht der Finger den Blick. */
   private stickMitte(e: PointerEvent): { x: number; y: number } | null {
     const r = this.stickEl.getBoundingClientRect();
-    if (!r.width) return null; // ausgeblendet
+    if (!r.width || document.body.classList.contains('von-oben')) return null; // ausgeblendet; beim Blick von oben gehört der ganze Schirm der Karte
     const x = r.left + r.width / 2, y = r.top + r.height / 2;
     return Math.hypot(e.clientX - x, e.clientY - y) < r.width / 2 + 30 ? { x, y } : null;
   }

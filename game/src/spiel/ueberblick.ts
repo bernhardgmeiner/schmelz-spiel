@@ -47,9 +47,12 @@ export class Ueberblick {
   }
   /** Ein Tipp irgendwohin: auf dem Boden landen, auf dem Haus beim nächsten Raum darunter */
   tipp(strahl: THREE.Ray, boden: (von: THREE.Vector3, hin: THREE.Vector3, weit: number) => P3 | null) {
-    if (this.landet) return; const o = boden(strahl.origin, strahl.direction, 500); const p = o ? this.v.set(...o) : strahl.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), this.v); if (!p) return;
-    if ((o && o[1] > 2.5) || imHaus(p.x, 1, p.z)) { const s = this.naechster(p, true); if (s) this.fliege(s.b.reise, s.b.blick, s.b.innen); return; }
-    if (o && Math.abs(p.x) < 210 && this.schilder.some((s) => s.b.id === 'vorplatz' && s.frei)) this.fliege(o, this.gier, false);
+    if (this.landet) return; let o = boden(strahl.origin, strahl.direction, 500); const p = o ? this.v.set(...o) : strahl.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), this.v); if (!p) return;
+    if (imHaus(p.x, 1, p.z)) { const s = this.naechster(p, true); if (s) this.fliege(s.b.reise, s.b.blick, s.b.innen); return; }
+    // Auf ein Dach, einen Baum oder ins Gebüsch getippt: am nächsten freien Fleck daneben landen, ein Tipp geht nie ins Leere
+    const { x, z } = p, ab = new THREE.Vector3(0, -1, 0);
+    for (let r = 1; (!o || o[1] > 2.5) && r < 16; r += 1.5) for (let k = 0; k < 8 && (!o || o[1] > 2.5); k++) { const qx = x + Math.cos(k * 0.785) * r, qz = z + Math.sin(k * 0.785) * r; if (!imHaus(qx, 1, qz)) o = boden(new THREE.Vector3(qx, 60, qz), ab, 90); }
+    if (o && o[1] <= 2.5 && Math.abs(o[0]) < 210 && this.schilder.some((s) => s.b.id === 'vorplatz' && s.frei)) this.fliege(o, this.gier, false);
   }
   private naechster(p: THREE.Vector3, haus: boolean) { let b: Schild | null = null, n = 30; for (const s of this.schilder) { if (!s.frei || (haus && !s.b.innen && s.b.id !== 'dach')) continue; const d = Math.hypot(s.p.x - p.x, s.p.z - p.z) * (s.an ? 0.7 : 1); if (d < n) { n = d; b = s; } } return b; }
   private klemme(p: THREE.Vector3) { p.x = Math.max(-KX, Math.min(KX, p.x)); p.z = Math.max(KZ0, Math.min(KZ1, p.z)); }

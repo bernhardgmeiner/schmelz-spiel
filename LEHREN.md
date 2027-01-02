@@ -400,6 +400,7 @@ Maßstab war landakort.com: Es läuft im selben Testbrowser, mit derselben Bibli
 
 **Bedienung**
 - Ein Tipp auf den Boden geht hin (`spiel/hingehen.ts`), der zweite läuft. Ganz herauszoomen, Taste O oder der Knopf auf der Karte zeigen die Schule von oben (`spiel/ueberblick.ts`). Jede Eingabe unterbricht jede Kamerafahrt.
+- Ausgeblendet heißt nicht abgeschaltet: Der unsichtbare Joystick fing beim Blick von oben weiter Finger ab (`stickMitte` in `eingabe.ts`). Ein Tipp von oben landet immer, notfalls am nächsten freien Fleck.
 - Klicken und Ziehen trennt ein Spielraum von 4 Pixeln (Maus) und 8 (Finger). Umsehen gleitet nach, das Mausrad ist geglättet.
 - `#ort=bibliothek` beginnt das freie Herumgehen an einem Ort. Die Karte gibt diese Links aus.
 - Wegweiser: Aus der Grube nie quer über die Sitzstufen zielen (`freieStrecke`). Von hinten sieht man das Ziel, drei Schritte weiter nicht mehr, und der Pfeil schickt einen im Kreis.

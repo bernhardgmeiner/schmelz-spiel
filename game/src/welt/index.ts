@@ -109,7 +109,7 @@ export function sichtVon(raum: string, k: THREE.Vector3): string[] {
 }
 
 /** So viele Rundumbilder bleiben gleichzeitig im Speicher, die ältesten fallen heraus */
-const BILDER_MAX = matchMedia('(pointer: coarse)').matches ? 14 : 26;
+const BILDER_MAX = matchMedia('(pointer: coarse)').matches ? 12 : 16;
 
 export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, renderer: THREE.WebGLRenderer, melde: (a: number) => void, vorab?: (himmel: Himmel, gruppe: THREE.Group) => void): Promise<Welt> {
   // Der Balken zeigt Aufbau und Geladenes zusammen: Sonst steht er bei langsamem Netz, bis das Raumlicht da ist
@@ -137,7 +137,7 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
   const zonen = await bauer.fertig(); await luft();
   zonen.get('dachhof')!.add(oberlicht);
   zonen.get('aussen')!.add(draussen.gruppe);
-  const leben = new Leben(szene); await luft(); const zeiger = uhrZeiger(); let zeigerUhr = 0; szene.add(zeiger.netz);
+  const leben = new Leben(szene); await haeppchen(leben.baue()); const zeiger = uhrZeiger(); let zeigerUhr = 0; szene.add(zeiger.netz);
   himmel.setze();
 
   // Undurchsichtiges im Haus zuerst nur in die Tiefe zeichnen: Verdecktes kostet dann nichts mehr. Nur auf PC-Grafikkarten: Handys, Tablets und

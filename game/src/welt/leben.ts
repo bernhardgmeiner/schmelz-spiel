@@ -40,45 +40,47 @@ export class Leben {
   /** Gehende: x, z = Ort auf dem Weg (ohne Ausweichen), v = Tempo, seite = Ausweichen zur Innenseite der Runde, mitte = Mittelpunkt der Runde */
   private gehende: { f: Figur; weg: Weg; i: number; phase: number; pause: number; x: number; z: number; v: number; seite: number; mitte: [number, number]; platz: number; ox: number; oz: number; dir: number; wartet: number; /** nur in der Pause unterwegs */ zusatz: boolean; da: boolean }[] = [];
   private ruhende: Figur[] = [];
-  readonly verkehr: Busverkehr;
+  verkehr!: Busverkehr;
   /** Krähen am Boden: picken, fliegen auf, wenn man ihnen zu nahe kommt, und kommen später wieder */
   private schwarm: ({ g: THREE.Group; k: Kraehe; blick: number; ziel: number; hx: number; hz: number; x: number; z: number; t: number; art: 'pickt' | 'fliegt' | 'weg' | 'kommt'; ph: number; vx: number; vz: number })[] = [];
   beiSchwarm: (ort: THREE.Vector3) => void = () => {};
   private kraehen: ({ g: THREE.Group; k: Kraehe; r: number; h: number; v: number; x: number; z: number })[] = [];
   private falter: THREE.Group[] = [];
-  private katze: Katze;
+  private katze!: Katze;
 
   readonly gruppe = new THREE.Group();
   /** Unterricht und Pause, siehe takt.ts */
-  readonly takt: Takt;
+  takt!: Takt;
 
-  constructor(eltern: THREE.Scene) {
-    const szene = this.gruppe; eltern.add(szene);
+  constructor(eltern: THREE.Scene) { eltern.add(this.gruppe); }
+  /** Fast vierzig Figuren am Stück dauern am Handy Sekunden. Darum eine nach der anderen, mit Luft dazwischen (kern/luft.ts) */
+  *baue(): Generator<void, void> {
+    const szene = this.gruppe;
     const r = pseudoZufall(88);
     const wahl = <T>(a: T[]) => a[Math.floor(r() * a.length)];
     const person = (o: Partial<Parameters<typeof baueFigur>[0]> = {}) => baueFigur({ haut: wahl(HAUT), haar: wahl(HAAR.slice(0, 6)), frisur: wahl(FRISUREN.slice(0, 7)), jacke: wahl(JACKE), hose: wahl(HOSE), rucksack: r() < 0.6 ? wahl(RUCKSACK) : undefined, groesse: 0.88 + r() * 0.14, hut: jahreszeit() === 'winter' && r() < 0.7 ? 'haube' : 'keiner', ...o }, 0.36);
-    WEGE.forEach((weg, k) => {
+    for (const [k, weg] of WEGE.entries()) {
       // Auf den Gängen im Haus ist in der Pause mehr los als in der Stunde
       const n = k === 1 || k === 3 ? 3 : k === 0 || k === 4 || IM_HAUS.includes(k) ? 2 : 1;
       for (let j = 0; j < n; j++) {
         const f = person(), i = Math.floor((j / n) * weg.punkte.length);
         f.gruppe.position.set(weg.punkte[i][0], weg.y, weg.punkte[i][1]);
-        szene.add(f.gruppe);
+        szene.add(f.gruppe); yield;
         const mitte: [number, number] = [weg.punkte.reduce((s, q) => s + q[0], 0) / weg.punkte.length, weg.punkte.reduce((s, q) => s + q[1], 0) / weg.punkte.length];
         // Platz zur Innenseite: halbe Breite der Runde, höchstens ein guter halber Meter
         const platz = Math.min(0.8, 0.8 * Math.min(...weg.punkte.map((q, a) => { const b = weg.punkte[(a + 1) % weg.punkte.length], l = Math.hypot(b[0] - q[0], b[1] - q[1]) || 1; return Math.abs((b[0] - q[0]) * (mitte[1] - q[1]) - (b[1] - q[1]) * (mitte[0] - q[0])) / l; })));
         const n1 = weg.punkte[(i + 1) % weg.punkte.length]; f.gruppe.rotation.y = Math.atan2(n1[0] - weg.punkte[i][0], n1[1] - weg.punkte[i][1]) + Math.PI;
         this.gehende.push({ f, weg, i: (i + 1) % weg.punkte.length, phase: r() * 6, pause: 0, x: weg.punkte[i][0], z: weg.punkte[i][1], v: weg.tempo, seite: 0, mitte, platz, ox: 0, oz: 0, dir: 1, wartet: 0, zusatz: j > 0 && (k === 3 || IM_HAUS.includes(k)), da: true });
       }
-    });
+    }
     for (const [x, y, z, d, sitzt] of RUHEND) {
       const f = person(x === 9.95 ? { alter: 42, rucksack: undefined, hut: 'keiner', frisur: 'dutt' } : {}); // hinter dem Buffet steht eine Erwachsene
       const vor = sitzt && y > BODEN ? SITZ_VOR : 0; // auf Sesseln und Bänken; auf den Stufen stimmt der Ort schon
       f.gruppe.position.set(x - Math.sin(d) * vor, sitzt ? y - SITZ : y, z - Math.cos(d) * vor); f.gruppe.rotation.y = d;
       if (sitzt) sitze(f, 0, y < BODEN ? 0.35 : 0.47); else if (this.ruhende.length % 3 !== 2) haltung(f, this.ruhende.length % 3 ? (z > 57 && z < 83 ? 'arme' : 'handy') : 'arme'); // nicht alle stehen gleich da
-      szene.add(f.gruppe); this.ruhende.push(f);
+      szene.add(f.gruppe); this.ruhende.push(f); yield;
     }
-    this.verkehr = new Busverkehr([0, 1].map(() => { const g = bus(); szene.add(g); return g; }));
+    yield; this.verkehr = new Busverkehr([0, 1].map(() => { const g = bus(); szene.add(g); return g; }));
     for (const [mx, mz] of SCHWAERME) for (let i = 0; i < 4; i++) {
       const k = kraehe(), hx = mx + (r() - 0.5) * 3.2, hz = mz + (r() - 0.5) * 3.2; k.g.rotation.y = r() * 6; szene.add(k.g);
       this.schwarm.push({ g: k.g, k, blick: 0, ziel: 0, hx, hz, x: hx, z: hz, t: r() * 5, art: 'pickt', ph: r() * 6, vx: 0, vz: 0 });
@@ -94,7 +96,7 @@ export class Leben {
     }
     this.gehende.forEach((g, i) => this.personen.push({ id: `geh${i}`, f: g.f, halt: (s) => { g.pause = s; g.v = 0; g.wartet = -s; }, eilig: true }));
     this.ruhende.forEach((f, i) => this.personen.push({ id: `ruh${i}`, f, halt: () => {}, eilig: false }));
-    this.takt = new Takt(szene, this.personen); for (const s of this.takt.statisten) this.personen.push(this.takt.ansprechbar(s));
+    yield; this.takt = new Takt(szene, this.personen); yield* this.takt.baue(); for (const s of this.takt.statisten) this.personen.push(this.takt.ansprechbar(s));
     this.katze = new Katze(); this.katze.gruppe.position.set(14.05, 0.012, -7.5); this.katze.gruppe.rotation.y = 0.25; szene.add(this.katze.gruppe);
   }
 

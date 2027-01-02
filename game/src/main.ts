@@ -54,6 +54,8 @@ import { aufWiese } from './welt/umgebung';
 import { matrizen } from './welt/matrizen';
 import { halb, klasse, schirm, stil } from './kern/schirm';
 import { Automatik, Bildtakt, SPROSSEN } from './kern/bildtakt';
+import { lagerGrenze, lagerStand } from './kern/bilderlager';
+import { haeppchen, luft as atme } from './kern/luft';
 import { Pforte } from './kern/pforte';
 import { speicherAnmelden } from './kern/zweitbesuch';
 import { abbruchErkennen, setzeLader } from './kern/speicher';
@@ -298,14 +300,14 @@ async function laden() {
   aufgaben = zuteilung.map(([a]) => a);
   fortschritt.setzeAufgaben(aufgaben);
   neueAbzeichen();
-  stationen = baueStationen(szene, zuteilung);
+  await atme(); stationen = baueStationen(szene, zuteilung); await atme();
   stationen.forEach((s) => setzeStatus(s, fortschritt.istGeloest(s.aufgabe.id)));
-  bewohner = baueCharaktere(szene);
+  bewohner = await haeppchen(baueCharaktere(szene));
   tafeln = baueTafeln(szene);
   punkte = bauePunkte();
   funde = new Funde(szene, () => stand.fund);
   kapsel = new Kapsel(szene); nachlass = new Nachlass(szene);
-  spieler = new Spieler(szene, physik, kamera, ANFANG.ort, ANFANG.blick);
+  await atme(); spieler = new Spieler(szene, physik, kamera, ANFANG.ort, ANFANG.blick); await atme();
   winterspur = new Winterspur(); szene.add(winterspur.gruppe); const fussOrt = new THREE.Vector3();
   spieler.beiTritt = (u, tempo) => { if (u !== 'gras' || !winterspur!.an) return; const f = spieler.figur, a = aufsetzer(f, fussOrt); if (a && aufWiese(fussOrt.x, fussOrt.z)) winterspur!.tritt(fussOrt.x, f.gruppe.position.y, fussOrt.z, f.gruppe.rotation.y, a.links, Math.min(1, tempo / 6)); };
   spieler.sichtfeld = kamera.fov;
@@ -442,7 +444,7 @@ function startTexte() {
   document.title = eines ? `${l(x.titel)} · ${NAME}` : NAME; document.body.classList.toggle('start-frei', freiStart);
   $('sprung').setAttribute('aria-label', l({ de: 'Springen', en: 'Jump' }));
   $('welt').setAttribute('aria-label', l({ de: 'Spielwelt', en: 'Game world' }));
-  document.querySelector('.start-marke')!.textContent = l({ de: '3D-Lernspiel · GRG 15 Auf der Schmelz, Wien', en: '“Corridor duty” · 3D learning game · GRG 15, Vienna' });
+  document.querySelector('.start-marke')!.textContent = l({ de: '3D-Lernspiel · GRG\u00a015 Auf der Schmelz, Wien', en: '“Corridor duty” · 3D learning game · GRG\u00a015, Vienna' });
   $('start-titel').textContent = NAME; $('start-titel').style.setProperty('--wort', String(NAME.length));
   $('start-unter').textContent = freiStart ? t().untertitelOffen : t().untertitelFrei;
   $('start-vorspann').textContent = freiStart ? t().vorspannOffen : `${t().paket}: ${paketName(paket)}. ${t().vorspannFrei}`;
@@ -1276,6 +1278,7 @@ laden().catch((e) => {
   automatik, oben, vonOben,
   anhalten: (a: boolean) => { angehalten = a; },
   // Prüfungen wollen das vollständige Bild, auch wenn sie dafür warten
+  lager: lagerStand, lagerGrenze,
   tick: (n: number, dt = 1 / 60) => { const an = pforte.an; pforte.an = false; for (let i = 0; i < n; i++) bild(dt); pforte.an = an; },
   pforte,
 };

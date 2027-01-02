@@ -422,3 +422,14 @@ Maßstab war landakort.com: Es läuft im selben Testbrowser, mit derselben Bibli
 **Messen**
 - Auf einer Rechnung ohne Grafikkarte zählen Vergleiche, keine absoluten Werte. Auf Bedingungen warten, nicht auf Zeiten. Nach dem Start vergehen dort 40 Sekunden, bis alle Figuren umgezogen sind: Wer vorher misst, misst die falschen.
 - `wege-test`, `sitz-pruefung`, `stufen-test` und `werkstatt-test` brauchen den Entwicklungsserver, alles andere läuft gegen den Bau.
+
+## Speicher nach einem langen Rundgang (3.44.0)
+- Nach zehn Runden durchs Haus lagen am PC 1065 MB auf der Grafikkarte, am Handy 580. Beim Start sind es 480 und 300. Gemessen wurde bis dahin immer nur der Start. Jetzt pendelt es sich bei rund 750 und 450 MB ein. Zählen: WebGL-Aufrufe mitschreiben und Runden drehen, bis die Zahl steht.
+- Größter Brocken waren über 400 gezeichnete Plakate, Schilder und Tafeln (gut 300 MB). `kern/bilderlager.ts` packt jedes im Hintergrund als WebP (alle zusammen 10 MB). Was 12 Sekunden niemand gesehen hat, darf von der Karte, sobald das Maß voll ist (110 MB, am Handy 64). Die Pforte packt es wieder aus, wenn es ins Bild kommt. Neue Zeichenflächen, die sich nie mehr ändern: `insLager(new CanvasTexture(c))`. Was sich laufend ändert, gehört nicht hinein.
+- „Zuletzt gesehen“ in Sekunden zählen, nicht in Bildern: Ein langsames Gerät räumt sonst nie auf, und gerade das braucht es.
+- Ein `ImageBitmap` dreht WebGL beim Hochladen nicht mehr um. `flipY` muss schon beim Auspacken passieren (`imageOrientation`).
+- Gesichter und Kleidung kommen für alle halb so groß. Das große Bild (11 MB) holt sich, wer näher als fünf Meter steht, höchstens vier Körper zugleich (`schaerfe` in `figur2.ts`). Getauscht wird das Bild in derselben Textur, so folgen alle Materialien.
+- Der Oberflächenstapel belegt in voller Größe 213 MB. Rechner mit höchstens 4 GB bekommen den halben (53).
+- Baukastenfiguren: 40 statt 72 Byte je Eckpunkt. Raumlicht liegt nach dem Hochladen nicht mehr doppelt im Arbeitsspeicher.
+- Auch die Figuren entstehen jetzt eine nach der anderen (`Leben.baue`, `Takt.baue`, `baueCharaktere` sind Generatoren). Vor dem Startbild steht die Seite nie länger als rund 0,4 s.
+- Hinter dem Lift im 1. Stock fehlten zwei Lampen, dort war es finster. Nach neuen Lampen gehört `npm run licht` dazu: am Testrechner ohne Grafikkarte 20 Minuten.

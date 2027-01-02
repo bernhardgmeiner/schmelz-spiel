@@ -2,7 +2,7 @@
 // Figuren, Fundstücke, Tafeln, die Zeitkapsel und die Punkte für Lift und Minispiele.
 
 import * as THREE from 'three';
-import { gibBildFrei } from '../kern/speicher';
+import { insLager } from '../kern/bilderlager';
 import { inSprache, type Aufgabe } from '../aufgaben/daten';
 import { baueFigur, bewege, FRISUREN, HAAR, HAUT, HOSE, JACKE, PERSONEN, rede, type Figur } from '../welt/figur2';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -85,7 +85,7 @@ function schirmBild(fach: string, titel: string, farbe: string, geloest: boolean
   g.font = `600 28px ${SCHRIFT}`; g.fillStyle = geloest ? '#8fd0a4' : '#aeb9c0';
   if (geloest) { g.strokeStyle = '#8fd0a4'; g.lineWidth = 6; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(65, 283); g.lineTo(74, 292); g.lineTo(92, 270); g.stroke(); }
   g.fillText(geloest ? l({ de: 'Gelöst', en: 'Solved' }) : l({ de: 'Aufgabe', en: 'Task' }), geloest ? 106 : 62, 292);
-  const t = gibBildFrei(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  const t = insLager(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
 
@@ -172,14 +172,16 @@ function wendeDich(f: Figur, von: THREE.Vector3, zu: THREE.Vector3, d: number, z
 // ---------- Charaktere der Geschichte ----------
 export interface Bewohner { c: Charakter; f: Figur; pos: THREE.Vector3; gruss: number; daheim: { ort: P3; blick: number } }
 
-export function baueCharaktere(szene: THREE.Scene): Bewohner[] {
-  return CHARAKTERE.map((c) => {
+export function* baueCharaktere(szene: THREE.Scene): Generator<void, Bewohner[]> {
+  const alle: Bewohner[] = [];
+  for (const c of CHARAKTERE) {
     const f = baueFigur({ ...c.aussehen, ...PERSONEN[c.id] }, 0.75);
     const pos = new THREE.Vector3(...c.ort);
     f.gruppe.position.copy(pos); f.gruppe.rotation.y = c.blick;
     szene.add(f.gruppe);
-    return { c, f, pos, gruss: 0, daheim: { ort: [...c.ort] as P3, blick: c.blick } };
-  });
+    alle.push({ c, f, pos, gruss: 0, daheim: { ort: [...c.ort] as P3, blick: c.blick } }); yield;
+  }
+  return alle;
 }
 
 /** Stellt eine Figur an einen anderen Ort (ohne ort: zurück an ihren Stammplatz). */
@@ -290,7 +292,7 @@ function messingschild(text: string, b: number, h: number, gr: number): THREE.Ca
   g.strokeStyle = 'rgba(60,42,18,.55)'; g.lineWidth = h * 0.03; g.strokeRect(h * 0.07, h * 0.07, b - h * 0.14, h * 0.86);
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `800 ${gr}px ${SCHRIFT}`; const o = Math.max(1.5, gr * 0.025);
   g.fillStyle = 'rgba(255,236,190,.7)'; g.fillText(text, b / 2 + o, h * 0.53 + o); g.fillStyle = '#3a2812'; g.fillText(text, b / 2, h * 0.53);
-  const t = gibBildFrei(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  const t = insLager(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
 /** Die Zeitkapsel: ein genieteter Behälter aus altem Kupfer mit Klappdeckel. In die sieben Fassungen im Band kommen die Siegel. */

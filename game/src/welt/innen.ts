@@ -260,7 +260,8 @@ function galerie(b: Bauer, haenge: Haenge) {
   b.box(0, dy + 1.5, (a0 + a1) / 2, 2 * ox, 0.04, a1 - a0, 0xffffff, { ...deko, art: 'fenster' });
   for (let i = 0; i <= 6; i++) b.box(0, dy + 1.34, 18 + i * 1.708, 2 * ox, 0.16, 0.07, 0xdfe4e5, deko); for (const x of [-ox / 2, 0, ox / 2]) b.box(x, dy + 1.38, (a0 + a1) / 2, 0.07, 0.12, a1 - a0, 0xdfe4e5, deko);
   for (const s of [-1, 1]) { for (let z = 14; z < 31; z += 3.4) if (z < HAUS_O.z0 || z > HAUS_O.z1) b.zylinder(s * 6.3, dy - 0.02, z, 0.13, 0.13, 0.03, LAMPE, { ...licht, seiten: 20 }); for (const z of [13.5, 27.5, 32.5]) rasterleuchte(b, s * 12.2, dy, z, 1.5, 'z'); rasterleuchte(b, s * 12.4, dy, 20, 1.5, 'z'); }
-  for (const z of [10.8, 34.2]) for (const x of [-6.5, 0, 6.5]) if (x || z < 20) rasterleuchte(b, x, dy, z, 1.5, 'x');
+  for (const x of [-6.5, 0, 6.5]) rasterleuchte(b, x, dy, 10.8, 1.5, 'x');
+  for (const x of [-6.5, -2.6, 2.6, 6.5]) rasterleuchte(b, x, dy, 34.2, 1.5, 'x'); // hinter dem Lift war es finster
 }
 
 function plakate(haenge: Haenge) {

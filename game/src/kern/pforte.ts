@@ -2,10 +2,11 @@
 // dessen Programm noch nicht fertig ist, steht die ganze Seite so lange still. Darum gilt hier: Was noch kein fertiges Programm hat, fehlt für
 // einen Moment im Bild. Es kommt auf eine Wunschliste, wird nebenher in kleinen Losen übersetzt und erscheint, sobald es so weit ist.
 import * as THREE from 'three';
+import { auspacken, pflegeLager, platz, zeigtBild } from './bilderlager';
 
 interface Programm { program: WebGLProgram; isReady?: () => boolean }
 interface Wunsch { m: THREE.Material; o: THREE.Object3D; flaeche: number; nr: number }
-type Gemerkt = THREE.Material & { __pforte?: number; __bilder?: boolean };
+type Gemerkt = THREE.Material & { __pforte?: number; __bilder?: number; __gesehen?: number };
 
 /** Welche Fassung eines Materials braucht dieses Ding? Je Fassung ein Bit: Instanzen, eigene Farben je Instanz, Gelenke */
 const fassung = (o: THREE.Object3D) => 1 << (((o as THREE.InstancedMesh).isInstancedMesh ? 1 : 0) | ((o as THREE.InstancedMesh).instanceColor ? 2 : 0) | ((o as THREE.SkinnedMesh).isSkinnedMesh ? 4 : 0));
@@ -33,12 +34,12 @@ export class Pforte {
   constructor(private r: THREE.WebGLRenderer, private szene: THREE.Scene, private kamera: THREE.PerspectiveCamera, private ziel: () => THREE.WebGLRenderTarget | null) {
     this.gl = r.getContext() as WebGL2RenderingContext; this.parallel = !!this.gl.getExtension('KHR_parallel_shader_compile');
     const roh = r.renderBufferDirect.bind(r);
-    r.renderBufferDirect = (k, s, g, m, o, gr) => { if (!this.an || (s as unknown) !== this.szene || this.darf(m, o)) roh(k, s, g, m, o, gr); };
+    r.renderBufferDirect = (k, s, g, m, o, gr) => { if ((s as unknown) !== this.szene || ((m as Gemerkt).__gesehen = this.zeit, this.an ? this.darf(m, o) : this.bilderDa(m))) roh(k, s, g, m, o, gr); };
   }
 
   /** Alles zu einem Material neu prüfen, etwa wenn sich sein Programm geändert hat */
   private darf(m: Gemerkt, o: THREE.Object3D): boolean {
-    if (this.imSpiel && !m.__bilder && !this.sammeln && !this.bilderDa(m)) { this.ausgelassen++; this.luecken++; return false; }
+    if (m.__bilder !== this.runde && !this.sammeln && !this.bilderDa(m)) { this.ausgelassen++; this.luecken++; return false; }
     const f = fassung(o); if (((m.__pforte ?? 0) & f) && !this.sammeln) return true;
     const e = this.r.properties.get(m) as { currentProgram?: Programm; __gemeldet?: number }, p = e.currentProgram;
     if (p && ((e.__gemeldet ?? 0) & f) && this.istFertig(p)) {
@@ -72,7 +73,7 @@ export class Pforte {
   /** Einmal je Bild, außerhalb des Zeichnens: nachsehen, was fertig ist, und das Nächste in Auftrag geben. ms: Abstand zum letzten Bild */
   pflege(ms = 0, mindest = 0): void {
     this.ausgelassen = 0; if (this.neuImBild || ms > 40) this.ruhig = 0; else this.ruhig++; this.neuImBild = 0;
-    const gl = this.gl, jetzt = performance.now();
+    const gl = this.gl, jetzt = performance.now(); this.zeit = jetzt; if (!this.los.length && pflegeLager()) this.runde++;
     // Ohne die Meldung „fertig übersetzt“ hilft ein Zaun: Ist die Grafikkarte daran vorbei, hat sie auch das Übersetzen hinter sich
     this.los = this.los.filter((x) => { const da = jetzt - x.seit > 20000 || (this.parallel ? !x.p.isReady || x.p.isReady() : !x.zaun || gl.getSyncParameter(x.zaun, gl.SYNC_STATUS) === gl.SIGNALED); if (da) { if (x.zaun) gl.deleteSync(x.zaun); this.fertig.add(x.p); } return !da; });
     if (this.holen.size) { const t0 = performance.now(); let n = 0; for (const t of this.holen) { this.holen.delete(t); this.r.initTexture(t); if (++n >= 2 || performance.now() - t0 > 3) break; } }
@@ -100,21 +101,25 @@ export class Pforte {
   }
 
   private holen = new Set<THREE.Texture>();
+  /** Steigt, sobald Bilder aus dem Speicher geflogen sind: Dann prüft jedes Material neu, ob seine noch da sind */
+  private runde = 1; private zeit = 0;
   /** Betritt man einen Raum voller Plakate, wären bis zu 26 Bilder auf einmal hochzuladen, ein halber Atemzug Stillstand. Darum fehlt ein Plakat, bis sein Bild oben ist, und je Bild kommen höchstens zwei dran */
   private bilderDa(m: Gemerkt): boolean {
-    let da = true; for (const n of BILDER) { const t = (m as unknown as Record<string, THREE.Texture | null | undefined>)[n]; if (!t?.isTexture || (t as THREE.DataArrayTexture).isDataArrayTexture || t.isRenderTargetTexture || !t.version) continue; if (!(this.r.properties.get(t) as { __webglTexture?: unknown }).__webglTexture) { this.holen.add(t); da = false; } }
-    if (da) m.__bilder = true; return da;
+    if (m.__bilder === this.runde) return true;
+    let da = true, alle = true; for (const n of BILDER) { const t = (m as unknown as Record<string, THREE.Texture | null | undefined>)[n]; if (!t?.isTexture || (t as THREE.DataArrayTexture).isDataArrayTexture || t.isRenderTargetTexture || !t.version) continue; zeigtBild(t, m); if ((this.r.properties.get(t) as { __webglTexture?: unknown }).__webglTexture) continue; if (!auspacken(t)) da = false; else if (this.an && this.imSpiel) { this.holen.add(t); da = false; } else alle = false; }
+    if (da && alle) m.__bilder = this.runde; return da;
   }
   private texte: THREE.Texture[] = []; private texteAb = 0;
   /** Bilder auf Wänden, Tafeln und Böden in der Umgebung schon hochladen, bevor man davorsteht. Eines je ruhigem Bild */
   private textur() {
     const jetzt = performance.now(), oben = (t: THREE.Texture) => !!(this.r.properties.get(t) as { __webglTexture?: unknown }).__webglTexture;
     if (!this.texte.length) {
-      if (jetzt < this.texteAb) return; this.texteAb = jetzt + 3000; const k = this.kamera.position, S = new Set<THREE.Texture>();
-      this.szene.traverse((o) => { const x = (o as THREE.Mesh).material, g = (o as THREE.Mesh).geometry; if (!x || !g?.boundingSphere) return; const d = this.v.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld).distanceTo(k) - g.boundingSphere.radius; if (!(d < 26)) return; for (const m of Array.isArray(x) ? x : [x]) for (const n of BILDER) { const t = (m as unknown as Record<string, THREE.Texture | null>)[n]; if (t?.isTexture && t.version > 0 && !(t as { isRenderTargetTexture?: boolean }).isRenderTargetTexture && t.image && !S.has(t) && !oben(t)) S.add(t); } });
-      this.texte = [...S]; return;
+      if (jetzt < this.texteAb) return; this.texteAb = jetzt + 3000; const k = this.kamera.position, S = new Map<THREE.Texture, number>();
+      this.szene.traverse((o) => { const x = (o as THREE.Mesh).material, g = (o as THREE.Mesh).geometry; if (!x || !g?.boundingSphere) return; const d = this.v.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld).distanceTo(k) - g.boundingSphere.radius; if (!(d < 26)) return; for (const m of Array.isArray(x) ? x : [x]) for (const n of BILDER) { const t = (m as unknown as Record<string, THREE.Texture | null>)[n]; if (t?.isTexture && t.version > 0 && !(t as { isRenderTargetTexture?: boolean }).isRenderTargetTexture && t.image && !oben(t)) { zeigtBild(t, m); S.set(t, Math.min(d, S.get(t) ?? 99)); } } });
+      this.texte = [...S].sort((a, b) => b[1] - a[1]).map(([t]) => t); return; // das Nächste zuletzt, denn abgeholt wird von hinten
     }
-    const t = this.texte.pop()!; if (!oben(t)) this.r.initTexture(t);
+    if (!platz()) { this.texte.length = 0; return; }
+    const t = this.texte.pop()!; if (!oben(t) && auspacken(t)) this.r.initTexture(t);
   }
 
   /** Alles Sichtbare anmelden, ohne es zu zeichnen. ab: nur was mindestens so groß im Bild steht, gilt als nötig */

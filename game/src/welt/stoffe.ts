@@ -117,8 +117,8 @@ export async function verfeinereStoffe(weiter: () => Promise<void>) { const f = 
 
 /** Zwei Bildstapel im Grafikspeicher: Farbe (Verhältnis zum Mittel, v = sqrt(x / 4)) und Neigung mit Glanz. */
 async function baueStapel(renderer: THREE.WebGLRenderer, melde: (a: number) => void): Promise<[THREE.Texture, THREE.Texture]> {
-  // Handys, Tablets und die niedrige Stufe bekommen die halbe Kantenlänge und laden dafür eigene, kleinere Bilder (werkzeuge/material/klein.cjs)
-  const klein = matchMedia('(pointer: coarse)').matches || stand.einst.qualitaet === 'niedrig', px = klein ? 512 : 1024;
+  // Handys, Tablets, Rechner mit höchstens 4 GB und die niedrige Stufe bekommen die halbe Kantenlänge und laden dafür eigene, kleinere Bilder (werkzeuge/material/klein.cjs). Der Stapel in voller Größe belegt 213 MB, der halbe 53
+  const klein = matchMedia('(pointer: coarse)').matches || stand.einst.qualitaet === 'niedrig' || ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4, px = klein ? 512 : 1024;
   // Bilder abseits des Hauptfadens auspacken (createImageBitmap), sonst hält jedes den Aufbau beim Hochladen auf
   const lader = new THREE.TextureLoader(), wickle = (t: THREE.Texture) => { t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 1; t.needsUpdate = true; return t; };
   let da = 0;

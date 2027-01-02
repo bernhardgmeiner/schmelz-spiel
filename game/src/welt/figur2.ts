@@ -195,14 +195,36 @@ function tuchStoff(k: Koerper) {
 /** Materialien wie bei den fertigen Figuren, mit leerer Karte (siehe vorab.ts) */
 export const figurVorab = (leer: THREE.Texture) => (aus ? [] : [material(leer.clone(), false), material(leer.clone(), true, THREE.BackSide), material(leer.clone(), true, THREE.FrontSide), material(leer.clone(), true)]);
 const HANDY = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
-/** Handys und Tablets laden Gesichter und Kleidung halb so groß (werkzeuge/figuren/klein.cjs): 18 Köpfe brauchten sonst rund 200 MB Grafikspeicher und beim Auspacken noch einmal so viel */
+/** Gesichter und Kleidung liegen halb so groß bereit (werkzeuge/figuren/klein.cjs): 18 Köpfe brauchten sonst rund 200 MB Grafikspeicher. Die großen bekommt am Rechner nur, wer nahe steht (siehe schaerfe) */
 /** Auspacken abseits des Hauptfadens: Sonst tut es der Browser beim ersten Zeichnen, und das Spiel steht so lange (40 ms am PC, am Handy ein Vielfaches) */
-async function bild(name: string): Promise<THREE.Texture> {
-  for (const adr of (HANDY || stand.einst.qualitaet === 'niedrig') && name !== 'haare.webp' ? [`${BASIS}klein/${name}`, BASIS + name] : [BASIS + name]) try {
+async function bild(name: string, fein = false): Promise<THREE.Texture> {
+  for (const adr of !fein && name !== 'haare.webp' ? [`${BASIS}klein/${name}`, BASIS + name] : [BASIS + name]) try {
     const a = await fetch(adr); if (!a.ok) continue;
     const t = new THREE.Texture(await createImageBitmap(await a.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }) as unknown as HTMLImageElement); t.flipY = false; t.needsUpdate = true; return t;
   } catch { /* älterer Browser: unten der gewöhnliche Weg */ }
   return new THREE.TextureLoader().loadAsync(BASIS + name);
+}
+
+/** Das scharfe Gesicht nur für die Nächsten: Wer weiter als fünf Meter weg steht, füllt auch das kleine Bild nicht aus. So liegen höchstens vier große (je 11 MB) auf der Grafikkarte statt achtzehn. */
+const karten = new Map<string, THREE.Texture>(), scharf = new Set<string>();
+let schaerfeUhr = 0, tauscht = false;
+function planeSchaerfe() { if (!schaerfeUhr && !HANDY) schaerfeUhr = window.setInterval(() => void schaerfe(), 700); }
+async function schaerfe() {
+  if (tauscht || document.hidden || !imSpiel()) return;
+  const nah = new Map<string, number>();
+  if (figurenStufe > 0) for (const f of alle) { if (!f.neu || f.weg || !f.gruppe.parent) continue; const d = abstandZu(f), id = f.neu.k.id; if (d < 9) nah.set(id, Math.min(nah.get(id) ?? 99, d)); }
+  const reihe = [...nah].sort((a, b) => a[1] - b[1]).slice(0, 4).map(([id]) => id);
+  // Zuerst Platz machen, dann holen. Zwischen fünf und neun Metern bleibt alles, wie es ist, sonst ginge es an der Grenze hin und her
+  const zurueck = [...scharf].find((id) => !reihe.includes(id)), vor = reihe.find((id) => !scharf.has(id) && nah.get(id)! < 5), id = scharf.size >= 4 || !vor ? zurueck ?? (scharf.size >= 4 ? undefined : vor) : vor;
+  if (!id) return;
+  tauscht = true;
+  try {
+    const t = karten.get(id)!, neu = await bild(`${id}.webp`, !scharf.has(id));
+    // Dieselbe Textur bekommt ein neues Bild, so folgen ihr alle Materialien
+    t.dispose(); t.image = neu.image; gibBildFrei(t); t.needsUpdate = true; sofort(t);
+    if (!scharf.delete(id)) scharf.add(id);
+  } catch { /* dann bleibt es beim alten Bild */ }
+  tauscht = false;
 }
 
 /** Die Reihe beim Laden ist durch. Nach dem Start in „Niedrig“ fehlen Körper: Wer später einen braucht, holt ihn selbst. Vorher nicht, sonst lädt der Start alles auf einmal. */
@@ -220,7 +242,7 @@ function holeKoerper(id: string) { let p = geholt.get(id); if (!p) geholt.set(id
 async function holeJetzt(id: string) {
   try {
     const [datei, karte] = await Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${BASIS}${id}.glb`), bild(`${id}.webp`)]);
-    const fertigGebaut = await inScheiben(baueKoerper(id, verzeichnis!.koerper[id], datei.scene, karte)); koerper[id] ??= fertigGebaut; sofort(gibBildFrei(karte));
+    const fertigGebaut = await inScheiben(baueKoerper(id, verzeichnis!.koerper[id], datei.scene, karte)); koerper[id] ??= fertigGebaut; sofort(gibBildFrei(karte)); karten.set(id, karte); planeSchaerfe();
   } catch (e) { console.warn('Figur', id, 'nicht geladen', e); }
 }
 function lade(): Promise<void> {
@@ -1076,8 +1098,9 @@ async function ruesteAuf() {
 }
 
 // ---------------------------------------------------------------- Schnittstelle
+// Die Wollhaube trägt im Winter der fertige Körper, und nur im Freien. Die Ersatzfigur der ersten Sekunden stünde auch im Gang damit da
 export function baueFigur(o: FigurOpt, fein = 1): Figur {
-  const f = alt.baueFigur({ ...o, hut: o.hut && ['haube', 'kappe', 'brille'].includes(o.hut) ? o.hut : 'keiner' }, fein) as Figur;
+  const f = alt.baueFigur({ ...o, hut: o.hut && ['haube', 'kappe', 'brille'].includes(o.hut) && (o.hut !== 'haube' || sparsam) ? o.hut : 'keiner' }, fein) as Figur;
   f.opt = { ...o }; f.fein = fein; alle.add(f);
   if (!aus && !sparsam) {
     wartend.add(f);

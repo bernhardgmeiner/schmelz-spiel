@@ -109,7 +109,7 @@ button, select, input, a, summary, [tabindex] { outline-offset: 3px; }
 #start-lehr p { margin: 0 0 1rem; color: var(--leise); } #start-lehr p.kurz { display: none; }
 #start-lehr :focus-visible { outline-color: var(--blau); }
 .lehr-knoepfe { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.1rem; }
-#start-lehr a:not(.knopf-link) { color: var(--blau); padding: .5rem 0; }
+#start-lehr a:not(.knopf-link) { color: var(--blau); padding: .65rem 0; }
 #start-lehr .knopf-link { background: var(--tinte); color: #fff; box-shadow: none; }
 #start-lehr.nur-links { width: auto; padding: 0; background: none; box-shadow: none; }
 #start-lehr.nur-links a { display: block; padding: .65rem 1.1rem; border-radius: var(--r2); background: rgba(10, 23, 37, .72); color: #fff; text-decoration: none; font: 600 1rem var(--titel); }

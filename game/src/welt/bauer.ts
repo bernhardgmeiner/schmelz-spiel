@@ -4,7 +4,8 @@
 
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
-import { gibBildFrei, gibFrei, sofort } from '../kern/speicher';
+import { insLager } from '../kern/bilderlager';
+import { gibFrei, sofort } from '../kern/speicher';
 import { grobeFassung, waehleAus } from '../kern/vereinfache';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { durchsichtig } from './sicht';
@@ -413,7 +414,7 @@ export function bildflaeche(b: number, h: number, zeichne: (g: CanvasRenderingCo
   const max = 1024 / Math.max(c.width, c.height);
   if (max < 1) { c.width = Math.round(c.width * max); c.height = Math.round(c.height * max); }
   zeichne(c.getContext('2d')!, c.width, c.height);
-  const tex = gibBildFrei(new THREE.CanvasTexture(c));
+  const tex = insLager(new THREE.CanvasTexture(c));
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
   return new THREE.Mesh(new THREE.PlaneGeometry(b, h), belege(new THREE.MeshLambertMaterial({ map: tex }), { art: 'beide', stoff: null, welt: true }));
@@ -435,7 +436,7 @@ export function bildSpaeter(b: number, h: number, zeichne: (g: CanvasRenderingCo
     const los = () => { wartend.push(() => {
       const c = document.createElement('canvas'), k = Math.min(1, 1024 / (Math.max(b, h) * px));
       c.width = Math.round(b * px * k); c.height = Math.round(h * px * k); zeichne(c.getContext('2d')!, c.width, c.height);
-      const t = gibBildFrei(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; m.map = t; sofort(t);
+      const t = insLager(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; m.map = t; sofort(t);
     });
     if (!malt) { malt = true; setTimeout(maleNaechstes, 0); } };
     if (vorher) void vorher().then(los); else los();

@@ -72,15 +72,15 @@ export class Takt {
   private stimmen: Stimme[] = Array.from({ length: 5 }, () => ({ id: -1, pan: 0, laut: 0, dumpf: false, tief: false })); private tritte = new Map<Figur, number>();
   private gemurmelPan = 0;
 
-  constructor(private eltern: THREE.Group, private andere: { id: string; f: Figur; eilig: boolean }[]) {
-    this.richteEin();
+  constructor(private eltern: THREE.Group, private andere: { id: string; f: Figur; eilig: boolean }[]) { this.richteEin(); }
+  *baue(): Generator<void, void> {
     const r = pseudoZufall(417), wahl = <T>(a: T[]) => a[Math.floor(r() * a.length)], winter = jahreszeit() === 'winter', [kinder, erwachsene] = MENGE[MENGE.length - 1];
     for (let i = 0; i < kinder + erwachsene; i++) {
       const erw = i >= kinder, k = i - kinder;
       const f = erw ? baueFigur({ haut: HAUT[k], haar: [0x46291a, 0x85898f][k], frisur: ['bob', 'kurz'][k], jacke: [0x5f6f63, 0x4f5f78][k], hose: HOSE[k * 3], alter: [38, 50][k], groesse: 1 }, 0.36)
         : baueFigur({ haut: wahl(HAUT), haar: wahl(HAAR.slice(0, 5)), frisur: FRISUREN[i % 7], jacke: JACKE[i % JACKE.length], hose: wahl(HOSE), groesse: 0.88 + r() * 0.12, hut: winter && r() < 0.6 ? 'haube' : 'keiner' }, 0.36);
-      f.gruppe.visible = false; f.gruppe.position.y = -50; eltern.add(f.gruppe);
-      this.statisten.push({ f, erw, nr: i, platz: null, blick: new THREE.Vector3(), uhr: r() * 4, frisch: 0, gang: null, phase: r() * 6, lauf: 0, seit: 0, dauer: 0 });
+      f.gruppe.visible = false; f.gruppe.position.y = -50; this.eltern.add(f.gruppe);
+      this.statisten.push({ f, erw, nr: i, platz: null, blick: new THREE.Vector3(), uhr: r() * 4, frisch: 0, gang: null, phase: r() * 6, lauf: 0, seit: 0, dauer: 0 }); yield;
     }
   }
 

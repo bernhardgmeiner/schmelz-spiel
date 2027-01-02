@@ -136,7 +136,7 @@ renderer.render = (s, k) => (s === szene && matrizen(szene), s === szene && rend
 function feineStoffe() {
   if (!gestartet || stufe < 1) { setTimeout(feineStoffe, 2000); return; }
   if (geraetArm() || (navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
-  void verfeinereStoffe(async () => { do await new Promise((r) => setTimeout(r, 120)); while (document.hidden || fahrt.laeuft || stufe < 1); });
+  void verfeinereStoffe(async () => { do await new Promise((r) => setTimeout(r, 120)); while (document.hidden || fahrt.laeuft || stufe < 1 || pforte.offen || pforte.ausgelassen); }); // eines nach dem anderen: erst die Programme, dann die feinen Bilder
 }
 const STUFEN = [{ px: 0.75, schatten: 1024 }, { px: 1, schatten: 1024 }, { px: 1.6, schatten: 2048 }];
 /** Anteil der Auflösung, mit dem die Bildkette die Szene rechnet (je Kante). Die zeitliche Glättung rechnet daraus über mehrere Bilder ein volles Bild hoch. */

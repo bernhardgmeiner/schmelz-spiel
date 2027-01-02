@@ -31,7 +31,7 @@ export async function ladeHaus({ jahreszeit = 'winter', beiForm, vorher } = {}) 
   const physik = new RAPIER.World({ x: 0, y: -9.81, z: 0 }), szene = new THREE.Scene(), b = new Bauer(szene, physik);
   if (beiForm) { const alt = b.form; b.form = function (geo, m, farbe, opt = {}) { beiForm(b, geo, m, farbe, opt, () => { const e = new Error(); server.ssrFixStacktrace(e); return e.stack; }); alt.call(b, geo, m, farbe, opt); }; }
   (await hol('/src/welt/gebaeude.ts')).baueGebaeude(b);
-  (await hol('/src/welt/innen.ts')).baueInnen(b, szene);
+  for (const _ of (await hol('/src/welt/innen.ts')).baueInnen(b, szene)); // baut in Häppchen, hier ohne Pausen
   const { baueDachhof } = await hol('/src/welt/dachhof.ts');
   b.in('dachhof', 'matt', () => baueDachhof(b, { leuchtend: [] }));
   physik.step();

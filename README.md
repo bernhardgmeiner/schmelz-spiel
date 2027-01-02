@@ -11,7 +11,7 @@ Bis Version 3.40 hieß das Spiel „Schmelz“. Webadresse, Links und Abschlussc
 | [AUFGABEN-ANLEITUNG.md](AUFGABEN-ANLEITUNG.md) | wie Lehrkräfte ihr eigenes Material ins Spiel bringen, dahinter die Tabelle |
 | [HANDOFF.md](HANDOFF.md) | Ausgangslage und 3D-Modell |
 
-## Stand: Version 3.43
+## Stand: Version 3.44
 
 **Freies Herumgehen** ist die Grundeinstellung: Alle Räume sind offen, mit Karte, Fundstücken, Wissenstafeln und Minispielen, aber ohne Aufgaben. Lehrer:innen bauen in der Werkstatt eigene Quests, dazu gibt es zwei fertige Abenteuer:
 

@@ -21,6 +21,11 @@ export class Pforte {
   ausgelassen = 0;
   /** Läuft gerade eine Aufnahme (Spiegelbild eines Raums)? Dann zählt sie mit, damit ein lückenhaftes Bild wiederholt wird */
   luecken = 0;
+  /** Für Nebenaufnahmen: Was sein Bild nicht oben hat, fehlt einfach, ohne es anzufordern oder mitzuzählen. ohneBild sagt, ob das vorkam */
+  genuegsam = false; ohneBild = false;
+  /** Gleitendes Mittel der Bildzeit über 24 ms */
+  get langsam() { return this.mittel > 24; }
+  private mittel = 16;
   private wuensche = new Map<THREE.Material, Map<number, Wunsch>>();
   private bekannt = new WeakSet<Programm>();
   private los: { p: Programm; zaun: WebGLSync | null; seit: number }[] = [];
@@ -34,12 +39,12 @@ export class Pforte {
   constructor(private r: THREE.WebGLRenderer, private szene: THREE.Scene, private kamera: THREE.PerspectiveCamera, private ziel: () => THREE.WebGLRenderTarget | null) {
     this.gl = r.getContext() as WebGL2RenderingContext; this.parallel = !!this.gl.getExtension('KHR_parallel_shader_compile');
     const roh = r.renderBufferDirect.bind(r);
-    r.renderBufferDirect = (k, s, g, m, o, gr) => { if ((s as unknown) !== this.szene || ((m as Gemerkt).__gesehen = this.zeit, this.an ? this.darf(m, o) : this.bilderDa(m))) roh(k, s, g, m, o, gr); };
+    r.renderBufferDirect = (k, s, g, m, o, gr) => { if ((s as unknown) !== this.szene || (this.genuegsam || ((m as Gemerkt).__gesehen = this.zeit), this.an ? this.darf(m, o) : this.bilderDa(m))) roh(k, s, g, m, o, gr); };
   }
 
   /** Alles zu einem Material neu prüfen, etwa wenn sich sein Programm geändert hat */
   private darf(m: Gemerkt, o: THREE.Object3D): boolean {
-    if (m.__bilder !== this.runde && !this.sammeln && !this.bilderDa(m)) { this.ausgelassen++; this.luecken++; return false; }
+    if (m.__bilder !== this.runde && !this.sammeln && !this.bilderDa(m)) { if (this.genuegsam) { this.ohneBild = true; return false; } this.ausgelassen++; this.luecken++; return false; }
     const f = fassung(o); if (((m.__pforte ?? 0) & f) && !this.sammeln) return true;
     const e = this.r.properties.get(m) as { currentProgram?: Programm; __gemeldet?: number }, p = e.currentProgram;
     if (p && ((e.__gemeldet ?? 0) & f) && this.istFertig(p)) {
@@ -72,6 +77,7 @@ export class Pforte {
 
   /** Einmal je Bild, außerhalb des Zeichnens: nachsehen, was fertig ist, und das Nächste in Auftrag geben. ms: Abstand zum letzten Bild */
   pflege(ms = 0, mindest = 0): void {
+    if (ms > 0 && ms < 1000) this.mittel += (ms - this.mittel) * 0.08;
     this.ausgelassen = 0; if (this.neuImBild || ms > 40) this.ruhig = 0; else this.ruhig++; this.neuImBild = 0;
     const gl = this.gl, jetzt = performance.now(); this.zeit = jetzt; if (!this.los.length && pflegeLager()) this.runde++;
     // Ohne die Meldung „fertig übersetzt“ hilft ein Zaun: Ist die Grafikkarte daran vorbei, hat sie auch das Übersetzen hinter sich
@@ -106,6 +112,7 @@ export class Pforte {
   /** Betritt man einen Raum voller Plakate, wären bis zu 26 Bilder auf einmal hochzuladen, ein halber Atemzug Stillstand. Darum fehlt ein Plakat, bis sein Bild oben ist, und je Bild kommen höchstens zwei dran */
   private bilderDa(m: Gemerkt): boolean {
     if (m.__bilder === this.runde) return true;
+    if (this.genuegsam) return BILDER.every((n) => { const t = (m as unknown as Record<string, THREE.Texture | null | undefined>)[n]; return !t?.isTexture || (t as THREE.DataArrayTexture).isDataArrayTexture || t.isRenderTargetTexture || !t.version || !!(this.r.properties.get(t) as { __webglTexture?: unknown }).__webglTexture; });
     let da = true, alle = true; for (const n of BILDER) { const t = (m as unknown as Record<string, THREE.Texture | null | undefined>)[n]; if (!t?.isTexture || (t as THREE.DataArrayTexture).isDataArrayTexture || t.isRenderTargetTexture || !t.version) continue; zeigtBild(t, m); if ((this.r.properties.get(t) as { __webglTexture?: unknown }).__webglTexture) continue; if (!auspacken(t)) da = false; else if (this.an && this.imSpiel) { this.holen.add(t); da = false; } else alle = false; }
     if (da && alle) m.__bilder = this.runde; return da;
   }

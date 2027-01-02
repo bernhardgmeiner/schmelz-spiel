@@ -109,7 +109,7 @@ export function sichtVon(raum: string, k: THREE.Vector3): string[] {
 }
 
 /** So viele Rundumbilder bleiben gleichzeitig im Speicher, die ältesten fallen heraus */
-const BILDER_MAX = matchMedia('(pointer: coarse)').matches ? 12 : 16;
+const BILDER_MAX = matchMedia('(pointer: coarse)').matches ? 14 : 26;
 
 export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, renderer: THREE.WebGLRenderer, melde: (a: number) => void, vorab?: (himmel: Himmel, gruppe: THREE.Group) => void): Promise<Welt> {
   // Der Balken zeigt Aufbau und Geladenes zusammen: Sonst steht er bei langsamem Netz, bis das Raumlicht da ist
@@ -221,19 +221,19 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
 
   // ---------- Spiegelungen ----------
   // Jeder Raum bekommt ein Rundumbild von sich selbst, aufgenommen beim ersten Betreten.
-  const bilder = new Map<string, { ziel: THREE.WebGLCubeRenderTarget; stand: number }>(); // die Reihenfolge ist zugleich das Alter
-  let lichtStand = 1, spiegelAn = true;
+  const bilder = new Map<string, { ziel: THREE.WebGLCubeRenderTarget; stand: number; /** aus der Ferne aufgenommen, Plakate fehlen darauf */ ohne?: boolean }>(); // die Reihenfolge ist zugleich das Alter
+  let lichtStand = 1, spiegelAn = true, spiegelTakt = 0;
   /** Laufende Aufnahme: je Bild eine der sechs Seiten, alle zusammen in einem Bild würden sichtbar stocken */
   let aufnahme: { n: string; ziel: THREE.WebGLCubeRenderTarget; kam: THREE.CubeCamera; seite: number; luecken: number } | null = null;
   const nimmAuf = (n: string) => {
     const zone = `innen-${n}`, sp = bauer.spiegel.get(zone);
     if (!sp || !spiegelAn) return false;
     let e = bilder.get(n);
-    if (e && (e.stand === lichtStand || (e.stand < 0 && welt.pforte?.offen))) return false;
+    if (e && ((e.stand === lichtStand && !(e.ohne && n === raum)) || (e.stand < 0 && welt.pforte?.offen))) return false;
     if (!e && bilder.size >= BILDER_MAX) for (const [alt, q] of bilder) if (!sichtbar.has(alt) && alt !== raum) { bauer.spiegel.get(`innen-${alt}`)!.uWuerfel.value = null; q.ziel.dispose(); bilder.delete(alt); break; }
     const neu = !e;
     if (!e) { e = { ziel: new THREE.WebGLCubeRenderTarget(matchMedia('(pointer: coarse)').matches ? 128 : 192, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), stand: 0 }; bilder.set(n, e); }
-    e.stand = lichtStand;
+    e.stand = lichtStand; e.ohne = false;
     // Beim Lichtwechsel entsteht das neue Bild neben dem alten, das bis zuletzt zu sehen bleibt
     const ziel = neu ? e.ziel : e.ziel.clone(), kam = new THREE.CubeCamera(0.1, 400, ziel); kam.position.copy(sp.uKPos.value);
     kam.coordinateSystem = renderer.coordinateSystem; kam.updateCoordinateSystem(); kam.updateMatrixWorld(true);
@@ -244,7 +244,10 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
     const a = aufnahme!, sp = bauer.spiegel.get(`innen-${a.n}`)!, an = new Set(sichtVon(a.n, sp.uKPos.value)), alt = gemeinsam.uSpiegelAn.value, sch = renderer.shadowMap.needsUpdate, rt = renderer.getRenderTarget(), wuerfel = sp.uWuerfel.value;
     zeige(an); leben.gruppe.visible = false; for (const q of kleine) q.m.visible = q.f !== 'nah'; gemeinsam.uSpiegelAn.value = 0; renderer.shadowMap.needsUpdate = false; sp.uWuerfel.value = null; // sonst läse der Raum aus dem Bild, in das er gerade gezeichnet wird
     a.ziel.texture.generateMipmaps = a.seite === 5; // die kleineren Stufen erst, wenn alle Seiten da sind
+    // Spiegelungen fremder Räume kommen ohne Plakate aus, die gerade nicht oben sind. Sonst holt jede Aufnahme Dutzende Bilder, das Lager räumt sie wieder aus, und es beginnt von vorn
+    if (welt.pforte) { welt.pforte.genuegsam = a.n !== raum; welt.pforte.ohneBild = false; }
     renderer.setRenderTarget(a.ziel, a.seite); renderer.render(szene, a.kam.children[a.seite] as THREE.PerspectiveCamera); renderer.setRenderTarget(rt);
+    if (welt.pforte) { if (welt.pforte.ohneBild) bilder.get(a.n)!.ohne = true; welt.pforte.genuegsam = false; }
     gemeinsam.uSpiegelAn.value = alt; renderer.shadowMap.needsUpdate = sch; leben.gruppe.visible = true; zeige(sichtbar); stelleKleine(); sp.uWuerfel.value = wuerfel;
     if (++a.seite < 6) return;
     a.ziel.texture.needsPMREMUpdate = true; sp.uWuerfel.value = a.ziel.texture; const e = bilder.get(a.n)!; if (e.ziel !== a.ziel) { e.ziel.dispose(); e.ziel = a.ziel; } if (welt.pforte && welt.pforte.luecken !== a.luecken) e.stand = -1; /* etwas fehlte noch: später noch einmal */ aufnahme = null;
@@ -289,6 +292,7 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
       tagFarbe.copy(himmel.tagFarbe);
       if (raumlicht.setze(himmel.tag, tagFarbe)) lichtStand++;
       const p = welt.pforte; if (!sofort && p?.ausgelassen) return; // erst das Bild selbst, dann seine Spiegelungen
+      if (!sofort && p?.langsam && ++spiegelTakt % 3) return; // wo jedes Bild ohnehin lang dauert, nur in jedem dritten eine Seite
       if (aufnahme) { naechsteSeite(); if (!sofort) return; }
       if (sofort) while (aufnahme) naechsteSeite();
       if (nimmAuf(raum) && !sofort) return;

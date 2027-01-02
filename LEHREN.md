@@ -433,3 +433,6 @@ Maßstab war landakort.com: Es läuft im selben Testbrowser, mit derselben Bibli
 - Baukastenfiguren: 40 statt 72 Byte je Eckpunkt. Raumlicht liegt nach dem Hochladen nicht mehr doppelt im Arbeitsspeicher.
 - Auch die Figuren entstehen jetzt eine nach der anderen (`Leben.baue`, `Takt.baue`, `baueCharaktere` sind Generatoren). Vor dem Startbild steht die Seite nie länger als rund 0,4 s.
 - Hinter dem Lift im 1. Stock fehlten zwei Lampen, dort war es finster. Nach neuen Lampen gehört `npm run licht` dazu: am Testrechner ohne Grafikkarte 20 Minuten.
+- Dieser Umbau bremste zuerst Bibliothek und Vorplatz um 45 ms je Bild, und keine Prüfung schlug an. Ursache: Die Spiegelbilder der Nachbarräume forderten alle Plakate an, das Lager räumte sie aus, die Aufnahme galt als lückenhaft und begann von vorn, ohne Ende. Jetzt dürfen fremde Räume dort ohne Plakate erscheinen (`genuegsam` in `pforte.ts`). Nach jedem Eingriff in Speicher oder Nachladen die Bildzeit in Ruhe gegen die alte Fassung messen: 14 s am Ort stehen, dann 24 Bilder.
+- Auf langsamen Geräten (Mittel über 24 ms) entsteht nur in jedem dritten Bild eine Seite eines Spiegelbilds.
+- Prüfwerkzeuge, die das Haus ohne Browser bauen (`haus-lade.mjs`), müssen den Generator `baueInnen` ablaufen lassen. Sonst melden sie an allen 48 Türen fehlenden Boden.

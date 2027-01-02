@@ -39,12 +39,12 @@ export class Pforte {
   constructor(private r: THREE.WebGLRenderer, private szene: THREE.Scene, private kamera: THREE.PerspectiveCamera, private ziel: () => THREE.WebGLRenderTarget | null) {
     this.gl = r.getContext() as WebGL2RenderingContext; this.parallel = !!this.gl.getExtension('KHR_parallel_shader_compile');
     const roh = r.renderBufferDirect.bind(r);
-    r.renderBufferDirect = (k, s, g, m, o, gr) => { if ((s as unknown) !== this.szene || (this.genuegsam || ((m as Gemerkt).__gesehen = this.zeit), this.an ? this.darf(m, o) : this.bilderDa(m))) roh(k, s, g, m, o, gr); };
+    r.renderBufferDirect = (k, s, g, m, o, gr) => { if ((s as unknown) !== this.szene || (this.genuegsam || ((m as Gemerkt).__gesehen = this.zeit), this.an ? this.darf(m, o) : this.bilderDa(m, o))) roh(k, s, g, m, o, gr); };
   }
 
   /** Alles zu einem Material neu prüfen, etwa wenn sich sein Programm geändert hat */
   private darf(m: Gemerkt, o: THREE.Object3D): boolean {
-    if (m.__bilder !== this.runde && !this.sammeln && !this.bilderDa(m)) { if (this.genuegsam) { this.ohneBild = true; return false; } this.ausgelassen++; this.luecken++; return false; }
+    if (m.__bilder !== this.runde && !this.sammeln && !this.bilderDa(m, o)) { if (this.genuegsam) { this.ohneBild = true; return false; } this.ausgelassen++; this.luecken++; return false; }
     const f = fassung(o); if (((m.__pforte ?? 0) & f) && !this.sammeln) return true;
     const e = this.r.properties.get(m) as { currentProgram?: Programm; __gemeldet?: number }, p = e.currentProgram;
     if (p && ((e.__gemeldet ?? 0) & f) && this.istFertig(p)) {
@@ -82,7 +82,10 @@ export class Pforte {
     const gl = this.gl, jetzt = performance.now(); this.zeit = jetzt; if (!this.los.length && pflegeLager()) this.runde++;
     // Ohne die Meldung „fertig übersetzt“ hilft ein Zaun: Ist die Grafikkarte daran vorbei, hat sie auch das Übersetzen hinter sich
     this.los = this.los.filter((x) => { const da = jetzt - x.seit > 20000 || (this.parallel ? !x.p.isReady || x.p.isReady() : !x.zaun || gl.getSyncParameter(x.zaun, gl.SYNC_STATUS) === gl.SIGNALED); if (da) { if (x.zaun) gl.deleteSync(x.zaun); this.fertig.add(x.p); } return !da; });
-    if (this.holen.size) { const t0 = performance.now(); let n = 0; for (const t of this.holen) { this.holen.delete(t); this.r.initTexture(t); if (++n >= 2 || performance.now() - t0 > 3) break; } }
+    if (this.holen.size) {
+      const t0 = performance.now(); let n = 0; for (const [t] of [...this.holen].sort((a, b) => b[1] - a[1])) { this.r.initTexture(t); if (++n >= 2 || performance.now() - t0 > 3) break; }
+      this.holen.clear(); // was noch fehlt und zu sehen ist, meldet sich beim nächsten Zeichnen wieder. Sonst kämen zuerst die Bilder vom vorigen Ort
+    }
     else if (this.imSpiel && this.ruhig > 4 && !this.los.length) this.textur();
     if (!this.wuensche.size || this.los.length >= this.gleichzeitig) return;
     const l: Wunsch[] = []; for (const x of this.wuensche.values()) for (const w of x.values()) if (w.flaeche >= mindest) l.push(w);
@@ -106,14 +109,15 @@ export class Pforte {
     const zaun = () => (this.parallel ? null : this.gl.fenceSync(this.gl.SYNC_GPU_COMMANDS_COMPLETE, 0)); for (const p of neu) this.los.push({ p, zaun: zaun(), seit: performance.now() }); this.gl.flush();
   }
 
-  private holen = new Set<THREE.Texture>();
+  /** Fehlende Bilder auf dem, was gerade gezeichnet wird, mit ihrer Größe am Schirm */
+  private holen = new Map<THREE.Texture, number>();
   /** Steigt, sobald Bilder aus dem Speicher geflogen sind: Dann prüft jedes Material neu, ob seine noch da sind */
   private runde = 1; private zeit = 0;
   /** Betritt man einen Raum voller Plakate, wären bis zu 26 Bilder auf einmal hochzuladen, ein halber Atemzug Stillstand. Darum fehlt ein Plakat, bis sein Bild oben ist, und je Bild kommen höchstens zwei dran */
-  private bilderDa(m: Gemerkt): boolean {
+  private bilderDa(m: Gemerkt, o: THREE.Object3D): boolean {
     if (m.__bilder === this.runde) return true;
     if (this.genuegsam) return BILDER.every((n) => { const t = (m as unknown as Record<string, THREE.Texture | null | undefined>)[n]; return !t?.isTexture || (t as THREE.DataArrayTexture).isDataArrayTexture || t.isRenderTargetTexture || !t.version || !!(this.r.properties.get(t) as { __webglTexture?: unknown }).__webglTexture; });
-    let da = true, alle = true; for (const n of BILDER) { const t = (m as unknown as Record<string, THREE.Texture | null | undefined>)[n]; if (!t?.isTexture || (t as THREE.DataArrayTexture).isDataArrayTexture || t.isRenderTargetTexture || !t.version) continue; zeigtBild(t, m); if ((this.r.properties.get(t) as { __webglTexture?: unknown }).__webglTexture) continue; if (!auspacken(t)) da = false; else if (this.an && this.imSpiel) { this.holen.add(t); da = false; } else alle = false; }
+    let da = true, alle = true; for (const n of BILDER) { const t = (m as unknown as Record<string, THREE.Texture | null | undefined>)[n]; if (!t?.isTexture || (t as THREE.DataArrayTexture).isDataArrayTexture || t.isRenderTargetTexture || !t.version) continue; zeigtBild(t, m); if ((this.r.properties.get(t) as { __webglTexture?: unknown }).__webglTexture) continue; if (!auspacken(t)) da = false; else if (this.an && this.imSpiel) { this.holen.set(t, Math.max(this.holen.get(t) ?? 0, this.groesse(o))); da = false; } else alle = false; }
     if (da && alle) m.__bilder = this.runde; return da;
   }
   private texte: THREE.Texture[] = []; private texteAb = 0;

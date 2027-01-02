@@ -438,3 +438,5 @@ Maßstab war landakort.com: Es läuft im selben Testbrowser, mit derselben Bibli
 - Prüfwerkzeuge, die das Haus ohne Browser bauen (`haus-lade.mjs`), müssen den Generator `baueInnen` ablaufen lassen. Sonst melden sie an allen 48 Türen fehlenden Boden.
 - 3.44.1: Laub blendet im Schlauch von 0,8 bis 1,6 m zwischen Kamera und Figur aus (`sicht.ts`), vorher 0,4 bis 0,85 m. Unter der Fichte am Sportplatz verdeckten die Äste sonst die Figur. Stämme und Masten bleiben beim engen Schlauch.
 - 3.44.2: Restschnee auf Sportplatz und Laufbahn braucht eine dünne Schicht darunter (`reif` in `boden.ts`, Deckkraft 0,2 bis 0,4). Einzelne weiße Flecken auf Rot wirken sonst wie aufgeklebt, am deutlichsten beim Blick von oben.
+- 3.44.3: Die Warteschlange für fehlende Plakate (`holen` in `pforte.ts`) wird jedes Bild geleert und neu gefüllt, das Größte im Bild zuerst. Vorher kamen zuerst die Bilder vom vorigen Ort.
+- Ohne Wirkung auf die Hänger kurz nach dem Start blieben: nur ein neues Bild je Zeichnen, Packen erst nach 12 Sekunden, Spiegelaufnahme nicht zusammen mit neuen Bildern. Das liegt am Software-Zeichner der Testumgebung, also dort nicht weitersuchen.

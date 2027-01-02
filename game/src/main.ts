@@ -57,7 +57,7 @@ import { Automatik, Bildtakt, SPROSSEN } from './kern/bildtakt';
 import { Pforte } from './kern/pforte';
 import { speicherAnmelden } from './kern/zweitbesuch';
 import { abbruchErkennen, setzeLader } from './kern/speicher';
-import { oberflaechenSchaerfe, programmeFertig, schattenFilter } from './welt/stoffe';
+import { oberflaechenSchaerfe, programmeFertig, schattenFilter, verfeinereStoffe } from './welt/stoffe';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 /** Wo ein neues Spiel beginnt */
@@ -130,6 +130,12 @@ const pforte = new Pforte(renderer, szene, kamera, () => nach.szenenziel);
 szene.matrixWorldAutoUpdate = false; // siehe matrizen.ts
 renderer.render = (s, k) => (s === szene && matrizen(szene), s === szene && renderer.getRenderTarget() === null ? nach.render(s, k) : zeichne(s, k));
 
+/** Die feinen Oberflächen kommen erst im Spiel, ein Bild nach dem anderen. Schwache Geräte und Datensparer bleiben bei den kleinen */
+function feineStoffe() {
+  if (!gestartet || stufe < 1) { setTimeout(feineStoffe, 2000); return; }
+  if (geraetArm() || (navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
+  void verfeinereStoffe(async () => { do await new Promise((r) => setTimeout(r, 120)); while (document.hidden || fahrt.laeuft || stufe < 1); });
+}
 const STUFEN = [{ px: 0.75, schatten: 1024 }, { px: 1, schatten: 1024 }, { px: 1.6, schatten: 2048 }];
 /** Anteil der Auflösung, mit dem die Bildkette die Szene rechnet (je Kante). Die zeitliche Glättung rechnet daraus über mehrere Bilder ein volles Bild hoch. */
 const MASSSTAB = TOUCH ? [1, 0.75, 0.75] : [1, 0.75, 0.7], FLAECHE_MAX = [Infinity, 1.33e6, 1.7e6];
@@ -318,7 +324,7 @@ async function laden() {
   balken(1); vorab?.clear(); vorab = null;
   // Die ersten Bilder laden alles in den Grafikspeicher und dauern lange: noch hinter dem Ladebalken zeichnen, sonst steht der Startbildschirm still
   for (let i = 0; i < 2; i++) { pforte.pflege(0, NOETIG); bild(1 / 60); await grafikDa(); }
-  pforte.imSpiel = true; setTimeout(() => pforte.vorrat(szene), 4000); setTimeout(speicherAnmelden, 12000);
+  pforte.imSpiel = true; setTimeout(() => pforte.vorrat(szene), 4000); setTimeout(speicherAnmelden, 12000); setTimeout(feineStoffe, 2500);
   startFehler = ladetext;
   document.body.classList.add('geladen');
   baueStart(true);

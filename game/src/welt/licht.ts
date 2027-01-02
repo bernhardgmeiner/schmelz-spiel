@@ -11,7 +11,7 @@ const N = GITTER.nx * GITTER.ny * GITTER.nz;
 export const BODENKARTE = [KARTE.b, KARTE.t] as const;
 
 /** Größe der Datei, falls der Server sie nicht nennt */
-const GROESSE = 3_236_226;
+const GROESSE = 2_537_586;
 async function liesMit(a: Response, melde: (a: number) => void): Promise<Uint8Array> {
   if (!a.body) return new Uint8Array(await a.arrayBuffer());
   // Gepackt übertragen nennt der Server die gepackte Größe, gelesen wird die entpackte
@@ -45,11 +45,17 @@ export class Raumlicht {
   /** melde: geladener Anteil von 0 bis 1 */
   async lade(melde: (a: number) => void = () => {}) {
     try {
-      const a = await fetch(new URL('licht/raumlicht.bin', document.baseURI).href);
+      const a = await fetch(new URL('licht/raum2.bin', document.baseURI).href);
       if (!a.ok) throw new Error(String(a.status));
       const roh = await entpacke(await liesMit(a, melde));
-      // Je Ebene stehen Unterschiede zum Nachbarn, das packt besser
-      for (let e = 0; e < 12; e++) { let v = 0; for (let i = e * N, z = i + N; i < z; i++) roh[i] = v = (v + roh[i]) & 255; }
+      // Abgelegt ist der Unterschied zur Schicht davor, bei Grün und Blau zusätzlich zum Farbkanal davor
+      const S = GITTER.nx * GITTER.ny;
+      for (let e = 0; e < 12; e++) {
+        const a = e * N, z = a + N, f = e < 6 && e % 3 > 0;
+        if (f) for (let i = a; i < a + S; i++) roh[i] += roh[i - N];
+        if (f) for (let i = a + S; i < z; i++) roh[i] += roh[i - S] + roh[i - N] - roh[i - N - S];
+        else for (let i = a + S; i < z; i++) roh[i] += roh[i - S];
+      }
       this.d = roh;
       const [b, h] = BODENKARTE, bk = new Uint8Array(b * h * 4);
       for (let i = 0; i < b * h; i++) { bk[i * 4] = bk[i * 4 + 1] = bk[i * 4 + 2] = roh[12 * N + i]; bk[i * 4 + 3] = 255; }

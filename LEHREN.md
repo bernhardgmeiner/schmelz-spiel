@@ -400,6 +400,9 @@ Maßstab war landakort.com: Es läuft im selben Testbrowser, mit derselben Bibli
 
 **Bedienung**
 - Ein Tipp auf den Boden geht hin (`spiel/hingehen.ts`), der zweite läuft. Ganz herauszoomen, Taste O oder der Knopf auf der Karte zeigen die Schule von oben (`spiel/ueberblick.ts`). Jede Eingabe unterbricht jede Kamerafahrt.
+- Alle starten mit den 512er-Oberflächen, feine kommen im Spiel nach (`verfeinereStoffe`), nur für die feinste Ebene und nur ab Stufe 1. Die kleinen Bilder packt `tools/klein512.py`: Mit WebP-Güte 80 verloren Putz und Beton ihre Zeichnung, und Handys zeigten Plastik.
+- Raumlicht liegt als Unterschied zur Schicht davor und zum Farbkanal davor (`licht/raum2.bin`). Ändert sich das Format, braucht die Datei einen neuen Namen, sonst trifft frischer Code auf eine alte Datei im Browserspeicher.
+- Das erste Bild nach dem Laden zählt die Ladezeit mit. Die Automatik sieht darum 1,8 s lang nur grobe Aussetzer, sonst landet jedes mittlere Gerät dauerhaft auf „Niedrig“.
 - Ausgeblendet heißt nicht abgeschaltet: Der unsichtbare Joystick fing beim Blick von oben weiter Finger ab (`stickMitte` in `eingabe.ts`). Ein Tipp von oben landet immer, notfalls am nächsten freien Fleck.
 - Klicken und Ziehen trennt ein Spielraum von 4 Pixeln (Maus) und 8 (Finger). Umsehen gleitet nach, das Mausrad ist geglättet.
 - `#ort=bibliothek` beginnt das freie Herumgehen an einem Ort. Die Karte gibt diese Links aus.

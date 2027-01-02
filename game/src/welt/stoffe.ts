@@ -109,6 +109,12 @@ void main(){ vec4 a=texture2D(muster,vUv);
   if(teil==0){ vec3 g=sqrt(vec3(a.r*.5)); if(foto>.5){ vec3 f=texture2D(bild,vUv).rgb; g=f*mix(1.,sqrt(a.r/.47),misch); } gl_FragColor=vec4(g,1.); }
   else { vec4 g=a; if(foto>.5){ vec3 f=texture2D(bild,vUv).rgb; g=vec4(0.,f.rg+(a.gb-.5)*misch,f.b); } gl_FragColor=g; } }`;
 
+/** Reihenfolge beim Nachladen: zuerst, was man am Start vor Augen hat */
+const FEIN_ZUERST: Stoff[] = ['pflaster', 'gras', 'asphalt', 'rinde', 'putz', 'beton', 'parkett', 'holz', 'kies', 'erde', 'ziegel', 'gewebe', 'metall'];
+let feiner: ((weiter: () => Promise<void>) => Promise<void>) | null = null;
+/** Holt die feinen Oberflächen nach. weiter wartet vor jedem Bild auf einen ruhigen Moment */
+export async function verfeinereStoffe(weiter: () => Promise<void>) { const f = feiner; feiner = null; await f?.(weiter); }
+
 /** Zwei Bildstapel im Grafikspeicher: Farbe (Verhältnis zum Mittel, v = sqrt(x / 4)) und Neigung mit Glanz. */
 async function baueStapel(renderer: THREE.WebGLRenderer, melde: (a: number) => void): Promise<[THREE.Texture, THREE.Texture]> {
   // Handys, Tablets und die niedrige Stufe bekommen die halbe Kantenlänge und laden dafür eigene, kleinere Bilder (werkzeuge/material/klein.cjs)
@@ -116,9 +122,10 @@ async function baueStapel(renderer: THREE.WebGLRenderer, melde: (a: number) => v
   // Bilder abseits des Hauptfadens auspacken (createImageBitmap), sonst hält jedes den Aufbau beim Hochladen auf
   const lader = new THREE.TextureLoader(), wickle = (t: THREE.Texture) => { t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 1; t.needsUpdate = true; return t; };
   let da = 0;
-  const hol = (n: string) => holBild(n).finally(() => melde(++da / (FOTOS.length * 2)));
-  const holBild = async (n: string): Promise<THREE.Texture> => {
-    const adr = `${import.meta.env.BASE_URL}stoffe/${klein ? '512/' : ''}${n}.webp`;
+  // Alle fangen mit den kleinen Bildern an (1,2 statt 4,9 MB). Wo der Stapel größer ist, kommen die feinen nach, während man schon geht
+  const hol = (n: string) => holBild(n, '512/').finally(() => melde(++da / (FOTOS.length * 2)));
+  const holBild = async (n: string, ordner: string): Promise<THREE.Texture> => {
+    const adr = `${import.meta.env.BASE_URL}stoffe/${ordner}${n}.webp`;
     try {
       const a = await fetch(adr); if (!a.ok) throw new Error(String(a.status));
       return wickle(new THREE.Texture(await createImageBitmap(await a.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }) as unknown as HTMLImageElement));
@@ -143,21 +150,32 @@ async function baueStapel(renderer: THREE.WebGLRenderer, melde: (a: number) => v
   { const t = spuren.texture, davor = renderer.getRenderTarget(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = false;
     for (let i = 0; i < 2; i++) { uniforms.art.value = i; if (i) t.generateMipmaps = true; renderer.setRenderTarget(spuren, i); renderer.render(vier.s, k); }
     renderer.setRenderTarget(davor); gemeinsam.uSpur.value = t; }
-  for (let i = 0; i < EBENEN; i++) {
-    const f = await fotos.get(i);
+  const lege = (i: number, f: (THREE.Texture | null)[] | null | undefined) => {
     uniforms.art.value = i; uniforms.foto.value = f ? 1 : 0; uniforms.misch.value = i === stoffNr('beton') ? 0.8 : i === stoffNr('pflaster') ? 1 : 0;
     const davor = renderer.getRenderTarget();
     renderer.setRenderTarget(rohZiel); renderer.render(eins.s, k);
     renderer.setRenderTarget(ziel); renderer.render(zwei.s, k);
     stapel.forEach((s, teil) => {
+      if (f && !f[teil]) return;
       uniforms.teil.value = teil; uniforms.bild.value = f ? f[teil] : null;
-      if (i === EBENEN - 1) s.texture.generateMipmaps = true; // erst wenn alle Ebenen liegen
       renderer.setRenderTarget(s, i); renderer.render(drei.s, k);
     });
     renderer.setRenderTarget(davor);
-    f?.forEach((t) => t.dispose());
+    f?.forEach((t) => t?.dispose());
+  };
+  for (let i = 0; i < EBENEN; i++) { const f = await fotos.get(i); if (i === EBENEN - 1) stapel.forEach((s) => { s.texture.generateMipmaps = true; }); /* erst wenn alle Ebenen liegen */ lege(i, f); }
+  vier.mat.dispose();
+  const weg = () => { ziel.dispose(); rohZiel.dispose(); [eins, zwei, drei].forEach((x) => x.mat.dispose()); flaeche.dispose(); };
+  if (klein) weg(); else {
+    // Nur die feinste Ebene wird getauscht, die gröberen stimmen schon. Je Schritt ein Bild, damit kein Ruck entsteht
+    stapel.forEach((s) => { s.texture.generateMipmaps = false; });
+    feiner = async (weiter) => {
+      for (const s of FEIN_ZUERST) for (const teil of [0, 1]) {
+        try { const t = await holBild(`${s}-${teil ? 'n' : 'f'}`, ''); t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; await weiter(); lege(stoffNr(s), teil ? [null, t] : [t, null]); } catch { /* dann bleibt das grobe Bild */ }
+      }
+      weg();
+    };
   }
-  ziel.dispose(); rohZiel.dispose(); [eins, zwei, drei, vier].forEach((x) => x.mat.dispose()); flaeche.dispose();
   return [stapel[0].texture, stapel[1].texture];
 }
 

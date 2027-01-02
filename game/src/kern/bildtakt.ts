@@ -35,7 +35,7 @@ export class Automatik {
   private unten = 0; private oben = 3; private rate: Bildrate = 'auto'; private auto = true;
   private zahl = 0; private summe = 0; private rechnen = 0; private luftig = 0; private schonBis = 0;
   private schlecht = 0; private ruhig = 0; private dichteMax = 1; private nutzlos = false; private probe: { v: number; d: number } | null = null;
-  private lang: boolean[] = [];
+  private lang: boolean[] = []; private warmBis = 0;
   private gescheitert = [0, 0, 0, 0]; private versuche = 0;
 
   /** setze: Einstellung anwenden. neu = die Sprosse hat gewechselt, sonst nur die Auflösung */
@@ -73,7 +73,9 @@ export class Automatik {
   /** Nur der Notfall, ohne Feinabstimmung: gilt auch am Startbildschirm */
   wache(ms: number): boolean {
     if (!this.an) return false;
-    this.lang.push(ms > 250); if (this.lang.length > 6) this.lang.shift();
+    // Die ersten Bilder nach dem Laden wärmen die Grafikkarte auf und sagen nichts über das Gerät; das allererste zählt sogar die Ladezeit mit
+    if (!this.warmBis) { this.warmBis = performance.now() + 1800; return false; }
+    this.lang.push(ms > (performance.now() < this.warmBis ? 700 : 250)); if (this.lang.length > 6) this.lang.shift();
     if (this.lang.filter(Boolean).length < 5) return false;
     this.notfall(); return true;
   }

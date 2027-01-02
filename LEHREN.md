@@ -17,7 +17,7 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 ## Welt und Grafik
 - Abnutzung (Regenfahnen, Sockelschmutz, ungleiche Platten, zertretener Schnee) macht mehr aus als feinere Modelle.
 - Winter muss überall Winter sein: Schnee nur auf der Wiese wirkt falsch.
-- Dünne Zweige mit fester Alphaschwelle werden zu Krümeln oder schwarzem Laub. Bedeckung streuen und zeitlich mitteln, dazu ein Ersatzweg ohne zeitliche Glättung.
+- Dünne Zweige mit fester Alphaschwelle werden zu Krümeln oder schwarzem Laub. Seit 3.43 sind kahle Zweige durchscheinend (`schleier` in `baeume.ts`): kein Tiefeneintrag, gezeichnet vor allem Glas. Streuen und zeitlich mitteln rauschte bei Bewegung.
 - Nach `packe.cjs` immer `klein.cjs` laufen lassen, sonst sind die kleinen Materialbilder veraltet.
 - An schrägen Wänden ragen achsparallele Möbel durch die Mauer. Von außen nachsehen.
 - Weißes Papier verschwindet auf heller Wand, es braucht Schattenrand oder farbigen Karton.
@@ -372,7 +372,7 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Mit abgegebenem Siegel gilt eine Seite immer als ganz. Sonst fehlen nach dem Wechsel von „kurz“ auf „ganz“ plötzlich Teile.
 - Spielstand-Code: `kurz`, `verdacht`, `haltung` und die Gespräche des Abends stehen ganz am Ende (`GEREDET` in `mitnehmen.ts`). Alte Codes lesen sich dort als Nullen.
 - Testen mit `spiel.tick`: Der Gast kommt über echte Zeit (`setTimeout`) und steht erst in `bewohner`, wenn er angekommen ist. Viele Ticks ohne Pausen dazwischen zeigen ihn nie.
-- Wegweiser: Am letzten Punkt des Netzes zeigt er auf das Ziel, auch wenn es knapp verdeckt ist. Vorher sprang er im BIO-Saal zurück zur Tür. `wege-test.mjs ziele` auch mit `?paket=abend` laufen lassen, dort stehen andere Leute. Offen: Ein Weg vom Atrium zum Hartplatz pendelt in der Grube (1 von 180).
+- Wegweiser: Am letzten Punkt des Netzes zeigt er auf das Ziel, auch wenn es knapp verdeckt ist. Vorher sprang er im BIO-Saal zurück zur Tür. `wege-test.mjs ziele` auch mit `?paket=abend` laufen lassen, dort stehen andere Leute. Seit 3.43 kommen alle 180 an.
 - Schluss im Atrium: Frau Brandl stand in der Sitzbank, zwei Leute in Truhen, und die Blickwinkel waren seitenverkehrt. Aufstellungen immer ansehen, Blickrichtungen ausrechnen (`zurMitte`). In Testbildern der Gesprächskamera rund 4 Sekunden Spielzeit geben, sonst ist sie noch unterwegs.
 
 ## Einfrieren am Surface (3.42.1)
@@ -382,4 +382,35 @@ Was beim Weiterbauen Zeit spart. Neues bitte ergänzen, jeweils mit Grund.
 - Die Staubremse gab ein Bild nach 100 ms verloren und schickte Nachschub. Jetzt wartet sie bis zu 3 s.
 - Die Absturzerkennung lief nur auf Touch-Geräten. Ein Surface mit Tastatur zählt nicht dazu. Sie gilt jetzt überall, auch nach verlorener Grafik; eine Sperre (`navigator.locks`) unterscheidet ein zweites Fenster von einem Absturz.
 - Eingebaute Grafik beginnt in der Automatik bei Mittel und steigert sich.
-- Ein Wechsel auf „Niedrig“ mitten im Spiel übersetzt rund 30 Grafikprogramme und hält kurz auf. Nur als letzter Ausweg.
+- Ein Wechsel auf „Niedrig“ mitten im Spiel übersetzte rund 30 Grafikprogramme auf einmal. Seit 3.43 sind es 3 (siehe unten).
+
+## Von landakort gelernt (3.43.0)
+Maßstab war landakort.com: Es läuft im selben Testbrowser, mit derselben Bibliothek, und fühlt sich trotzdem schneller an. Übernommen sind Einsichten, kein Code.
+
+**Start**
+- Der Knopf „Losgehen“ ist ab der ersten Sekunde anklickbar und merkt sich den Klick (`baueVorstart`, `willLos` in `main.ts`). Vor dem ersten Bild wird nur gebaut, was man vom Startpunkt aus sieht, der Rest folgt in Happen.
+- `kern/pforte.ts` steht vor jedem Zeichenaufruf: Was sein Grafikprogramm oder sein Plakat noch nicht hat, fehlt ein paar Bilder lang, statt das ganze Spiel anzuhalten. Höchstens 2 Plakate je Bild hochladen. Wer neue Materialien baut, muss nichts tun, außer ihre Programme gehören zum ersten Bild.
+- Das erste Bild entscheidet. Startpunkt (`ANFANG`) und Kamera am Startbild stehen so weit weg, dass Himmel, Bäume und die ganze Schule zu sehen sind. Davor sah man eine Wand im Schatten. Standbilder danach neu aufnehmen.
+- Meldungen warten, solange das Startbild steht (`im-start` in `ui/dom.ts`).
+
+**Zwischenspeicher** (`tools/sw-vorlage.js`, `kern/zweitbesuch.ts`, entsteht beim Bau als `sw.js`)
+- Die Seite selbst kommt immer zuerst aus dem Netz, und zwar mit `no-cache`, weil GitHub sonst zehn Minuten lang die alte liefert. Alles andere kommt aus dem Speicher, aber nur mit passendem Fingerabdruck.
+- Der Browser fragt von sich aus oft lange nicht nach einer neuen `sw.js`. Deshalb ruft das Spiel bei jedem Besuch `update()` auf. Ohne das startete man ohne Netz die vorletzte Fassung.
+- **Notbremse**, falls der Speicher je Unsinn liefert: eine `sw.js` veröffentlichen, die nur `self.registration.unregister()` aufruft und die Speicher `gangaufsicht-dateien` und `gangaufsicht-gaeste` löscht.
+
+**Bedienung**
+- Ein Tipp auf den Boden geht hin (`spiel/hingehen.ts`), der zweite läuft. Ganz herauszoomen, Taste O oder der Knopf auf der Karte zeigen die Schule von oben (`spiel/ueberblick.ts`). Jede Eingabe unterbricht jede Kamerafahrt.
+- Klicken und Ziehen trennt ein Spielraum von 4 Pixeln (Maus) und 8 (Finger). Umsehen gleitet nach, das Mausrad ist geglättet.
+- `#ort=bibliothek` beginnt das freie Herumgehen an einem Ort. Die Karte gibt diese Links aus.
+- Wegweiser: Aus der Grube nie quer über die Sitzstufen zielen (`freieStrecke`). Von hinten sieht man das Ziel, drei Schritte weiter nicht mehr, und der Pfeil schickt einen im Kreis.
+
+**Bild und Tempo**
+- Schattenseiten waren grau, weil Himmels- und Bodenlicht sich aufhoben: Auf „Niedrig“ kam exakt (139, 139, 139) heraus. Jetzt blauer Himmel, warmer Boden, im Winter heller Schnee (`himmel.ts`). Scheiben spiegeln den Himmel.
+- „Niedrig“ zeigt dieselben Menschen wie „Hoch“, in der groben Fernfassung. Die sind billiger als die alten Baukastenfiguren (rund 2.500 statt 10.000 bis 19.000 Dreiecke). Auch Baukastenfiguren haben ab 7 m eine grobe Fassung (`kuerzeNaechste`). Nur Geräte mit höchstens 2 GB Speicher oder nach einem Absturz behalten die einfachen Figuren (`geraetArm`).
+- „Niedrig“ hat jetzt den festen Gebäudeschatten. Er wird nur beim Ortswechsel neu gerechnet.
+- Nach 20 Sekunden ohne Eingabe reichen 30 Bilder je Sekunde (`Bildtakt.rast`), das schont den Akku.
+- Textur für Zweige am Rand ausblenden, sonst endet der Ast am Himmel an einer geraden Kante.
+
+**Messen**
+- Auf einer Rechnung ohne Grafikkarte zählen Vergleiche, keine absoluten Werte. Auf Bedingungen warten, nicht auf Zeiten. Nach dem Start vergehen dort 40 Sekunden, bis alle Figuren umgezogen sind: Wer vorher misst, misst die falschen.
+- `wege-test`, `sitz-pruefung`, `stufen-test` und `werkstatt-test` brauchen den Entwicklungsserver, alles andere läuft gegen den Bau.

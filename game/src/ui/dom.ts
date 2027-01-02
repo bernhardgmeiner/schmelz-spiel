@@ -202,8 +202,8 @@ function reiheEin(karte: HTMLElement, laenge: number) {
   if (!zeigt) naechsteMeldung();
 }
 function naechsteMeldung() {
-  // Offene Fenster nicht überdecken: Meldungen warten, bis man wieder spielt
-  if (stapel.length && wartend.length) { zeigt = true; setTimeout(naechsteMeldung, 300); return; }
+  // Startbild und offene Fenster nicht überdecken: Meldungen warten, bis man spielt
+  if ((stapel.length || document.body.classList.contains('im-start')) && wartend.length) { zeigt = true; setTimeout(naechsteMeldung, 300); return; }
   const m = wartend.shift();
   zeigt = !!m;
   if (!m) return;

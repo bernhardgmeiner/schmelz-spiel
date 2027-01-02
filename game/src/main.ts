@@ -1143,7 +1143,7 @@ function freieKamera(dt: number, zeit: number) {
     const w = stand.einst.ruhig ? 0 : Math.sin(zeit * 0.06) * 0.35;
     // Hochformat: Eingang und Leute stehen im freien Streifen über dem Titel, die Kamera wandert dort nur wenig
     if (innerWidth < innerHeight) { kZiel.set(3.5 + Math.sin(w) * 2.5, 2.6, -22); kBlick.set(1, -9.8, 2); }
-    else { kZiel.set(4 + Math.sin(w) * 9, 2.6 + Math.cos(w) * 0.6, -19.5); kBlick.set(innerWidth > 900 ? -5 : 0, innerWidth > 900 ? 3.6 : 1.5, 2); }
+    else { kZiel.set(9 + Math.sin(w) * 5, 2 + Math.cos(w) * 0.4, -26); kBlick.set(innerWidth > 900 ? 3.5 : 1, innerWidth > 900 ? 4.2 : 2, 2); } // Eingang, Leute und Himmel rechts neben dem Titel
     schnell = 1.2;
   } else return;
   const sprung = ersterBlick || kamera.position.distanceTo(kZiel) > 30; ersterBlick = false;

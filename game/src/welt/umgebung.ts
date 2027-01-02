@@ -197,7 +197,8 @@ function universitaet(b: Bauer, l: Lagen, gruppe: THREE.Group, winter: boolean) 
   l.band(ring(R + 1.6), 3.2, winter ? 0xd9dfe2 : 0xb0a996, 'beton', 7, 0, true);
   // Im Winter ist die Bahn geräumt und nass, also dunkler, mit Restschnee vor allem an den Rändern
   l.flaeche(ring(R), winter ? 0x87594d : TARTAN, 'tartan', 8);
-  if (winter) { const z = pseudoZufall(77); for (let i = 0; i < 320; i++) { const u = z() < 0.62 ? (z() < 0.5 ? z() * 0.16 : 1 - z() * 0.16) : z(), [x, y] = bahnPunkt(R - 10 * u, z()); l.schnee(x, y, 0.16 + z() ** 3 * 1.2, z, undefined, true); } }
+  if (winter) { const f = pseudoZufall(78); for (let i = 0; i < 170; i++) { const u = f(), [x, y] = bahnPunkt(R - 10 * u, f()); l.reif(x, y, Math.min(1.2 + f() * 1.3, 0.4 + 6 * Math.min(u, 1 - u)), f); } }
+  if (winter) { const z = pseudoZufall(77); for (let i = 0; i < 320; i++) { const u = z() < 0.62 ? (z() < 0.5 ? z() * 0.16 : 1 - z() * 0.16) : z(), [x, y] = bahnPunkt(R - 10 * u, z()); l.schnee(x, y, 0.16 + z() ** 3 * 1.2, z, undefined, true, 0.45 + z() * 0.4); } }
   l.flaeche(ring(R - 10), winter ? 0xe6edf0 : 0x5f8c3c, winter ? 'schnee' : 'gras', 9);
   const fz = (zN + zS) / 2, fl = 100, fb = 58;
   if (!winter) for (let k = 0; k < 10; k += 2) l.rechteck(SX, fz - fl / 2 + (k + 0.5) * 10, fb, 10, 0x6d9a46, 'gras', 10);

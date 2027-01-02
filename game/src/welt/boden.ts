@@ -32,11 +32,13 @@ export class Lagen {
   }
   private flecken: number[][] = [];
   /** Fleck Restschnee auf einer geräumten Fläche: ein Viereck mit einem von vier Bildern, das zum Rand hin körnig ausläuft */
-  schnee(x: number, z: number, r: number, zufall: () => number, y = this.h(13), nass = false) {
-    const f = [x, z, r * 1.6, zufall() * 6.283, 0.8 + zufall() * 0.7, Math.floor(zufall() * 4), 0.9 + zufall() * 0.1, y]; this.flecken.push(f);
+  schnee(x: number, z: number, r: number, zufall: () => number, y = this.h(13), nass = false, dicht = 1) {
+    const f = [x, z, r * 1.6, zufall() * 6.283, 0.8 + zufall() * 0.7, Math.floor(zufall() * 4), 0.9 + zufall() * 0.1, y, dicht]; this.flecken.push(f);
     if (nass) this.nasses.push([f[0], f[1], f[2] * 1.22 + 0.12, f[3], f[4], f[5], 0.05, y - 0.001]); // Schmelzwasser: dunkler Saum in der Form des Flecks
   }
   private nasses: number[][] = [];
+  /** Dünner Schleier aus großen, sehr durchsichtigen Flecken: Er verbindet die einzelnen Reste, sonst wirken sie von oben wie aufgeklebt */
+  reif(x: number, z: number, r: number, zufall: () => number) { this.schnee(x, z, r, zufall, this.h(13) - 0.002, false, 0.2 + zufall() * 0.2); }
   /** Fußspuren im Schnee entlang einer Linie: kleine schattige Abdrücke, abwechselnd links und rechts */
   fussspur(g: P2[], zufall: () => number, y = this.h(13)) {
     const k = new THREE.CatmullRomCurve3(g.map(([x, z]) => new THREE.Vector3(x, 0, z))), n = Math.round(k.getLength() / 0.62), p = new THREE.Vector3(), t = new THREE.Vector3();
@@ -45,9 +47,9 @@ export class Lagen {
   private schneeNetz(): THREE.Mesh {
     const pos: number[] = [], uv: number[] = [], f: number[] = [], nor: number[] = [];
     const nr = this.nasses.length;
-    for (const [j, [x, z, r, w, lang, bild, hell, y]] of [...this.nasses, ...this.flecken].entries()) {
+    for (const [j, [x, z, r, w, lang, bild, hell, y, dicht = 1]] of [...this.nasses, ...this.flecken].entries()) {
       const c = Math.cos(w), s = Math.sin(w), u0 = (bild % 2) / 2, v0 = Math.floor(bild / 2) / 2;
-      for (const [p, q] of [[-1, -1], [-1, 1], [1, 1], [-1, -1], [1, 1], [1, -1]]) { const a = p * r * lang, b = q * r; pos.push(x + a * c + b * s, y, z - a * s + b * c); uv.push(u0 + (p + 1) / 4, v0 + (q + 1) / 4); f.push(hell, hell, hell, j < nr ? 0.42 : 1); nor.push(0, 1, 0); }
+      for (const [p, q] of [[-1, -1], [-1, 1], [1, 1], [-1, -1], [1, 1], [1, -1]]) { const a = p * r * lang, b = q * r; pos.push(x + a * c + b * s, y, z - a * s + b * c); uv.push(u0 + (p + 1) / 4, v0 + (q + 1) / 4); f.push(hell, hell, hell, j < nr ? 0.42 : dicht); nor.push(0, 1, 0); }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(f, 4));
     const m = new THREE.Mesh(g, beleuchte(new THREE.MeshLambertMaterial({ map: schneeBild(), vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6.8, polygonOffsetUnits: -80 })));

@@ -57,8 +57,9 @@ function boden(l: Lagen, zeit: Jahreszeit) {
   const winter = zeit === 'winter';
   l.rechteck(HX, HZ, HB, HL, winter ? 0x76534a : 0x80463a, 'tartan', 8);
   if (winter) { // geräumt, aber mit Restschnee: dichter an den Rändern
-    const z = pseudoZufall(63);
-    for (let i = 0; i < 640; i++) { const x = (z() - 0.5) * HB, y = (z() - 0.5) * HL, rand = Math.min(HB / 2 - Math.abs(x), HL / 2 - Math.abs(y)); if (rand > 4 && z() > 0.3) continue; l.schnee(HX + x, HZ + y, Math.min(rand + 0.15, 0.12 + z() ** 3 * 1.15), z, undefined, true); }
+    const z = pseudoZufall(63), f = pseudoZufall(64);
+    for (let i = 0; i < 130; i++) { const x = (f() - 0.5) * HB, y = (f() - 0.5) * HL, rand = Math.min(HB / 2 - Math.abs(x), HL / 2 - Math.abs(y)); l.reif(HX + x, HZ + y, Math.min(rand * 0.6 + 0.4, 1.2 + f() * 1.6), f); }
+    for (let i = 0; i < 640; i++) { const x = (z() - 0.5) * HB, y = (z() - 0.5) * HL, rand = Math.min(HB / 2 - Math.abs(x), HL / 2 - Math.abs(y)); if (rand > 4 && z() > 0.3) continue; l.schnee(HX + x, HZ + y, Math.min(rand + 0.15, 0.12 + z() ** 3 * 1.15), z, undefined, true, 0.45 + z() * 0.4); }
   }
   const r = pseudoZufall(41), FUGE = winter ? 0x62453d : 0x612c20;
   // Nähte der Bahnen, dunkler nachgeklebt

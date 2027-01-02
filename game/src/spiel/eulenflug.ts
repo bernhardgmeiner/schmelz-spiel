@@ -133,7 +133,7 @@ export class Eulenflug {
   private setzAuf(dt: number, px: number, py: number) {
     const p = this.ziel!, t = Math.min(1, this.uhr / this.dauer), T = this.dauer, t2 = t * t, t3 = t2 * t, h1 = 2 * t3 - 3 * t2 + 1, h2 = t3 - 2 * t2 + t, h3 = 3 * t2 - 2 * t3, h4 = t3 - t2, aus = 0.9; // Hermite: kommt mit dem Schwung des Flugs und setzt fast ohne Tempo auf
     const q = (a: number, va: number, b: number, vb: number) => h1 * a + h2 * va * T + h3 * b + h4 * vb * T, sx = -Math.sin(this.zielG), sz = -Math.cos(this.zielG);
-    this.pos.set(q(this.von.x, this.vonV.x, p.x, sx * aus), q(this.von.y, this.vonV.y, p.y, -0.8), q(this.von.z, this.vonV.z, p.z, sz * aus)); this.gier = this.vonG + mitte(this.zielG - this.vonG) * THREE.MathUtils.smoothstep(t, 0, 0.8); this.v = (1 - t) * 8;
+    this.pos.set(q(this.von.x, this.vonV.x, p.x, sx * aus), q(this.von.y, this.vonV.y, p.y, -0.8), q(this.von.z, this.vonV.z, p.z, sz * aus)); this.pos.y = Math.max(this.pos.y, Math.min(p.y, this.von.y)); this.gier = this.vonG + mitte(this.zielG - this.vonG) * THREE.MathUtils.smoothstep(t, 0, 0.8); this.v = (1 - t) * 8;
     this.neig += (0.15 - this.neig) * Math.min(1, dt * 5); this.roll *= Math.exp(-dt * 5); this.kG += mitte(this.gier - this.kG) * Math.min(1, dt * 2.5) - px; this.kN = klemm(this.kN + py * 0.7 + (0.22 - this.kN) * Math.min(1, dt * 2), -0.25, 1.1);
     if (t >= 1) { this.setz({ ...p, n: this.zielG }); laut.rascheln(); }
   }
@@ -168,7 +168,7 @@ export class Eulenflug {
     const q = this.imPfosten(n.x, n.z, n.y); if (q) { const dx = n.x - q[0], dz = n.z - q[1], d = Math.hypot(dx, dz) || 0.01, r = q[2] + 0.36; n.x = q[0] + (dx / d) * r; n.z = q[1] + (dz / d) * r; this.gSoll += Math.sign(this.vor.x * dz - this.vor.z * dx || 1) * dt * -3; }
     if (!h && n.y < 14) { // Mauern, Zäune, Dächer von Hütten: aus der Physik
       const d = this.a.clone().sub(this.pos), L = d.length(), w = L > 1e-4 ? this.tun.wand(this.pos, d.divideScalar(L), L + 0.45) : null; if (w !== null) { n.copy(this.pos).addScaledVector(d, Math.max(0, w - 0.45)); n.y += dt * 4; this.neig = Math.max(this.neig, 0.5); this.v *= Math.exp(-dt * 2); }
-      const b = this.tun.boden(n.x, n.y + 0.5, n.z) ?? 0, tief = b + 0.5; if (n.y < tief + 0.9) this.neig = Math.max(this.neig, klemm((tief + 0.5 - n.y) * 0.35, -0.3, 0.2)); if (n.y < tief) n.y = tief;
+      const b = this.tun.boden(n.x, n.y + 0.5, n.z) ?? 0, tief = b + 0.5; if (n.y < tief + 0.9) this.neig = Math.max(this.neig, klemm((tief + 0.5 - n.y) * 0.35, -0.3, 0.2)); if (n.y < tief) n.y = Math.min(tief, Math.max(n.y, this.pos.y) + dt * 9);
     }
   }
   /** Flügel, Körperlage, Kopf */

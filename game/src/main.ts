@@ -635,6 +635,8 @@ let ziel: ReturnType<Geschichte['ziel']> | null = null, zielNeu = 0, zielText = 
 const freieStrecke = (a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }, zumZiel?: boolean) => {
   const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) - (zumZiel ? 1 : 0);
   if (l < 0.3) return true;
+  // Aus der Grube nie quer über die Sitzstufen: Von hinten sieht man das Ziel, drei Schritte weiter nicht mehr, und der Pfeil schickte einen im Kreis
+  if (Math.abs(b.y - a.y) > 0.9 && l > 6) return false;
   const v = new THREE.Vector3(dx, b.y - a.y, dz).normalize(), q = 0.27 / Math.hypot(dx, dz), unten = Math.abs(b.y - a.y) < 0.25 ? 0.45 : 0.85; // in den Sitzstufen über die Kanten hinweg
   for (const s of [q, -q]) for (const h of [unten, 1.1, 1.55]) if (physik.castRay(new RAPIER.Ray({ x: a.x - dz * s, y: a.y + h, z: a.z + dx * s }, v), l, true, RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC)) return false;
   return true;

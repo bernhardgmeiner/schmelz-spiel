@@ -43,6 +43,9 @@ function kahlerAst(): THREE.CanvasTexture {
     }
   };
   ast(S / 2, S - 4, -Math.PI / 2, S * 0.8, 6.8, 3);
+  // Zweige laufen über den Rand hinaus: seitlich und oben dünner werden lassen, sonst endet der Ast am Himmel an einer geraden Kante
+  g.globalCompositeOperation = 'destination-out';
+  for (const [x0, y0, x1, y1] of [[0, 0, S * 0.16, 0], [S, 0, S * 0.84, 0], [0, 0, 0, S * 0.14]]) { const v = g.createLinearGradient(x0, y0, x1, y1); v.addColorStop(0, '#000'); v.addColorStop(0.12, '#000'); v.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = v; g.fillRect(0, 0, S, S); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 

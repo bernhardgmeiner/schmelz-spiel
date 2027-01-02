@@ -61,7 +61,8 @@ import { oberflaechenSchaerfe, programmeFertig, schattenFilter } from './welt/st
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 /** Wo ein neues Spiel beginnt */
-const ANFANG: { ort: P3; blick: number } = ABEND ? ABEND_START : { ort: BEREICHE[0].reise, blick: BEREICHE[0].blick };
+/** Das erste Bild: weit genug weg, dass Himmel, Bäume und die ganze Schule zu sehen sind */
+const ANFANG: { ort: P3; blick: number } = ABEND ? ABEND_START : { ort: [5, 0.1, -25], blick: 2.75 };
 let paket = GEWAEHLT || 'abenteuer';
 /** Grundeinstellung: Der Startbildschirm lädt zum freien Herumgehen ein, die Abenteuer stehen daneben. Quests und Adressen mit ?paket= haben ihren eigenen. */
 let freiStart = !GEWAEHLT, questGeprueft = false;
@@ -521,7 +522,7 @@ function starte() {
     const wo: [number, number, number] = [stand.ort[0], stand.ort[1], stand.ort[2]], b = spieler.passt(wo) ? null : bereichBei(...wo) ?? BEREICHE[0];
     if (b) spieler.versetze(b.reise, b.blick); else spieler.versetze(wo, stand.ort[3]);
   }
-  else spieler.versetze(ANFANG.ort, ANFANG.blick);
+  else { spieler.versetze(ANFANG.ort, ANFANG.blick); if (!ABEND) spieler.neigung = eingabe.touch && innerHeight > innerWidth ? 0.1 : 0; }
   // Vom Startbild zur Figur: nahe in einem Zug, weit weg oder im Haus mit einer kurzen Blende
   fahrt.ende(); const nah = kamera.position.distanceTo(spieler.position) < 45 && !istInnen(...spieler.position.toArray() as P3);
   if (nah && !stand.einst.ruhig) fahrt.starte(kamera, 1.6); else blendeKurz();
@@ -568,7 +569,7 @@ function tipps(dt: number) {
   if (tippNr < 0 || !spielBereit() || mini.laeuft || oben.an) { e.hidden = true; return; }
   const T = eingabe.touch
     ? [{ de: 'Tipp auf den Boden oder nimm den Joystick, um zu gehen', en: 'Tap the ground or use the joystick to walk' }, { de: 'Zieh am Bildschirm, um dich umzusehen', en: 'Drag on the screen to look around' }, { de: 'Tipp aufs Ziel links oben: Weg zeigen', en: 'Tap the goal at the top left: show the way' }]
-    : [{ de: 'Klick auf den Boden oder geh mit W A S D', en: 'Click on the ground or walk with W A S D' }, { de: 'Zieh mit der Maus oder drück Q und R, um dich umzusehen', en: 'Drag the mouse or press Q and R to look around' }, { de: 'H zeigt dir den Weg', en: 'Press H to see the way' }];
+    : [{ de: 'Klick auf den Boden oder geh mit W A S D', en: 'Click on the ground or walk with W A S D' }, { de: 'Zieh mit der Maus, um dich umzusehen', en: 'Drag the mouse to look around' }, { de: 'H zeigt dir den Weg', en: 'Press H to see the way' }];
   if (imRundgang()) T[2] = eingabe.touch ? { de: 'Die Karte rechts oben bringt dich überallhin', en: 'The map at the top right takes you anywhere' } : { de: 'M öffnet die Karte, sie bringt dich überallhin', en: 'Press M for the map, it takes you anywhere' };
   T.push(eingabe.touch ? { de: 'Zieh zwei Finger zusammen: So siehst du alles von oben', en: 'Pinch to see everything from above' } : { de: 'Zoom mit dem Mausrad weit hinaus: So siehst du alles von oben', en: 'Scroll out far to see everything from above' });
   if (tippNr === 3 && tippWeg > 8) { tippNr = -1; return; }

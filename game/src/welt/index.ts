@@ -130,6 +130,7 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
   bauer.in('dachhof', 'matt', () => { oberlicht = baueDachhof(bauer, himmel); });
   laden(0.55); await pause();
   const draussen = await baueUmgebung(bauer, physik, himmel, renderer, draussenDa);
+  himmel.beiWeite = draussen.schattenWeit;
   await lichtDa;
   laden(0.85);
   const zonen = await bauer.fertig();

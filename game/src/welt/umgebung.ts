@@ -46,7 +46,7 @@ export function bahnPunkt(r: number, t: number): [number, number] {
 /** Mittellinie der Hauptstraße „Auf der Schmelz“ (für den Bus) */
 export const HAUPTSTRASSE: P2[] = [[-190, -200], [-190.5, -120], [-191, -59], [-190.5, -30], [-186, 4], [-174, 38], [-153, 68], [-124, 88], [-92, 97], [-64, 101], [-26, 111], [10, 125], [30, 141], [44, 168], [44.7, 208]];
 
-export interface Draussen { gruppe: THREE.Group; update: (p: THREE.Vector3) => void }
+export interface Draussen { gruppe: THREE.Group; update: (p: THREE.Vector3) => void; schattenWeit: (an: boolean) => void }
 
 /** Karte und Luftbild schon beim Start anfordern. */
 export const ladeDraussen = () => Promise.all([ladeKarte(), ladeBild('daten/boden.jpg')]);
@@ -72,7 +72,7 @@ export async function baueUmgebung(b: Bauer, physik: RAPIER.World, himmel: Himme
   gemeinsam.uMaske.value = maske.textur(); aufWiese = (x, z) => maske.frei(x, z);
   if (winter) gruppe.add(schneespuren(aufWiese, liste));
   gruppe.add(baeume.gruppe, gras.gruppe); huegel(gruppe, winter);
-  return { gruppe, update: (p) => { baeume.update(p); gras.update(p); } };
+  return { gruppe, update: (p) => { baeume.update(p); gras.update(p); }, schattenWeit: (an) => baeume.schattenWeit(an) };
 }
 
 /** Wo jemand quer durch den Schnee gegangen ist */

@@ -1218,7 +1218,7 @@ function bild(dt: number) {
   spieler.innen = istInnen(pos.x, pos.y, pos.z);
   setzeInnen(spieler.innen);
   const mitte = oben.an ? oben.mitte : gestartet && !mini.laeuft ? pos : kamera.position;
-  welt!.himmel.update(dt, zeit, mitte, innen);
+  welt!.himmel.vonOben(oben.an ? kamera.position.y : 0); welt!.himmel.update(dt, zeit, mitte, innen);
   welt!.leben.update(dt, zeit, mitte, welt!.zeigt);
   if (gestartet && ++kurzNr % 8 === 0) kuerzeNaechste();
   if (gestartet) welt!.leben.takt.update(dt, zeit, mitte, kamera, stufe, spielBereit() && !mini.laeuft && !gespraech && !kapselSicht, warten, welt!.zeigt);

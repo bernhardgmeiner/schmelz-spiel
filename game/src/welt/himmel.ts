@@ -176,7 +176,7 @@ export class Himmel {
     const u = this.kuppel.material.uniforms, hor = mix(a.horizont, b.horizont), oben = mix(a.oben, b.oben), sf = mix(a.sonne, b.sonne);
     u.oben.value.copy(oben); u.horizont.value.copy(hor); u.sonne.value.copy(sf);
     this.nacht = zahl(a.nacht, b.nacht); u.nacht.value = this.nacht;
-    const fog = this.szene.fog as THREE.Fog, da = a.dunst ?? DUNST, db = b.dunst ?? DUNST; fog.color.copy(hor).lerp(oben, 0.2); fog.near = zahl(da[0], db[0]); fog.far = zahl(da[1], db[1]);
+    const fog = this.szene.fog as THREE.Fog, da = a.dunst ?? DUNST, db = b.dunst ?? DUNST; fog.color.copy(hor).lerp(oben, 0.2); this.dunst = [zahl(da[0], db[0]), zahl(da[1], db[1])]; [fog.near, fog.far] = this.dunst;
     // Sonnenbahn: Osten (+x) über Süden (+z) nach Westen (-x); nachts steht der Mond im Süden
     const tag = h > 6 && h < 20, w = tag ? ((h - 6) / 14) * Math.PI : 1.15;
     // Im Herbst und Winter steht die Sonne tiefer: lange Schatten, wärmeres Licht
@@ -196,16 +196,28 @@ export class Himmel {
     gemeinsam.uBaumL.value.copy(sf).multiplyScalar(this.sonne.intensity * 0.12).add(this.hemi.color.clone().lerp(this.hemi.groundColor, 0.3).multiplyScalar(this.hemi.intensity * 0.38));
   }
 
+  /** Halbe Kantenlänge des Schattenbilds: am Boden WEITE, beim Blick von oben so groß wie der Ausschnitt */
+  private w = WEITE; private dunst: [number, number] = DUNST;
+  /** hoch: Höhe der Kamera in Metern beim Blick von oben, sonst 0. Von dort reichen die Schatten weiter, und der Dunst beginnt erst hinter dem, was man ansieht */
+  vonOben(hoch: number) {
+    const w = hoch < 20 ? WEITE : hoch < 75 ? 95 : 150, k = THREE.MathUtils.clamp((hoch - 12) / 70, 0, 1), fog = this.szene.fog as THREE.Fog;
+    fog.near = this.dunst[0] + k * hoch * 1.5; fog.far = this.dunst[1] + k * (hoch * 2 + 500);
+    if (w === this.w) return; this.w = w; const a = w / WEITE;
+    const s = this.sonne.shadow; Object.assign(s.camera, { left: -w, right: w, top: w, bottom: -w, far: 240 * a }); s.camera.updateProjectionMatrix(); s.normalBias = a > 1 ? 0.08 * a : 0.045; s.bias = a > 1 ? -0.0014 : -0.0004; /* daran erkennt es der Shader */
+    this.beiWeite(a > 1); this.schattenNeu = true;
+  }
+  beiWeite: (weit: boolean) => void = () => {};
+
   update(_dt: number, zeit: number, pos: THREE.Vector3, innen: boolean) {
     if (Math.abs(stunde() - this.letzteStunde) > 0.05) this.setze();
     if (this.nacht > 0.05 && ++this.lampenUhr % 12 === 0) naechsteLampen(pos);
     // Die Schattenkamera bleibt stehen, bis man sich ein Stück entfernt hat (siehe schattenTeilen), und rastet im Texelraster ein
-    if (this.schattenNeu || Math.hypot(pos.x - this.schattenMitte.x, pos.z - this.schattenMitte.z) > WEITE - 40 || Math.abs(pos.y - this.schattenMitte.y) > 6) {
+    if (this.schattenNeu || Math.hypot(pos.x - this.schattenMitte.x, pos.z - this.schattenMitte.z) > this.w - 40 * (this.w / WEITE) || Math.abs(pos.y - this.schattenMitte.y) > 6) {
       this.schattenMitte.copy(pos); this.schattenNeu = true;
-      const r = this.richtung, q = new THREE.Vector3(0, 1, 0).cross(r).normalize(), o = r.clone().cross(q), T = (2 * WEITE) / this.sonne.shadow.mapSize.x * 8;
+      const r = this.richtung, q = new THREE.Vector3(0, 1, 0).cross(r).normalize(), o = r.clone().cross(q), T = (2 * this.w) / this.sonne.shadow.mapSize.x * 8;
       const a = Math.round(pos.dot(q) / T) * T, b = Math.round(pos.dot(o) / T) * T, c = Math.round(pos.dot(r) / 4) * 4;
       const p = q.multiplyScalar(a).addScaledVector(o, b).addScaledVector(r, c);
-      this.sonne.target.position.copy(p); this.sonne.position.copy(p).addScaledVector(r, 120);
+      this.sonne.target.position.copy(p); this.sonne.position.copy(p).addScaledVector(r, 120 * (this.w / WEITE));
     }
     { // das kleine Schattenbild fürs Bewegliche geht mit der Figur mit
       const r = this.richtung, q = new THREE.Vector3(0, 1, 0).cross(r).normalize(), o = r.clone().cross(q), T = WEITE / this.sonne2.shadow.mapSize.x;

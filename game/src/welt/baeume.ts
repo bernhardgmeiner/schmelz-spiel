@@ -263,8 +263,20 @@ export class Baeume {
       if (zweige) s.fragmentShader = s.fragmentShader.replace('#include <alphatest_fragment>', DUENN);
     };
     m.customProgramCacheKey = () => `fern${birke}${zweige}`;
-    const F = new THREE.InstancedMesh(g, m, n); F.setColorAt(0, this.farben[0] ?? new THREE.Color()); return F;
+    const F = new THREE.InstancedMesh(g, m, n); F.setColorAt(0, this.farben[0] ?? new THREE.Color());
+    // Beim Blick von oben werfen auch ferne Bäume Schatten (siehe schattenWeit): dieselbe Tafel, aber zur Sonne gedreht statt zur Kamera
+    const sch = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: t, alphaTest: 0.4, side: THREE.DoubleSide });
+    sch.onBeforeCompile = (s) => {
+      s.uniforms.uSonneR = gemeinsam.uSonneR;
+      s.vertexShader = 'uniform vec3 uSonneR;\n' + s.vertexShader.replace('#include <project_vertex>', /* glsl */ `
+        vec4 o=modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.); float hh=length(instanceMatrix[1].xyz), bb=length(instanceMatrix[0].xyz); vec2 q=normalize(uSonneR.xz+vec2(1e-4));
+        vec4 mvPosition=viewMatrix*vec4(o.xyz+vec3(q.y,0.,-q.x)*position.x*bb+vec3(0.,position.y*hh,0.),1.); gl_Position=projectionMatrix*mvPosition;`);
+      s.fragmentShader = s.fragmentShader.replace('#include <alphatest_fragment>', zweige ? 'if(diffuseColor.a<.1+.5*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard;' : 'if(diffuseColor.a<.4) discard;');
+    };
+    sch.customProgramCacheKey = () => `fernschatten${zweige}`; F.customDepthMaterial = sch; m.shadowSide = THREE.DoubleSide; /* sonst zeichnet three nur die Rückseite der Tafel */ return F;
   }
+  /** Werfen auch die fernen Bäume Schatten? Nur beim Blick von oben, am Boden reicht das Schattenbild nicht so weit */
+  schattenWeit(an: boolean) { for (const a of this.nah) a.fern.castShadow = an; }
 
   /** Nach größeren Schritten neu verteilen: wer ist nah, wer fern? */
   update(p: THREE.Vector3, sofort = false) {

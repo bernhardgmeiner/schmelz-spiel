@@ -278,7 +278,8 @@ export function schattenFilter() {
 		// Schatten haben eine Sichtweite um die Kamera und blenden davor weich aus. Sonst steht der Rand des Schattenbilds als scharfe Kante auf Häusern und
 		// wandert beim Gehen mit. Gemessen quer zur Sonne (so weit reicht das Bild, siehe WEITE in himmel.ts) und in gerader Linie
 		vec3 schQuer = geometryPosition - directLight.direction * dot( geometryPosition, directLight.direction );
-		float schFern = max( smoothstep( 30.0, 41.0, length( schQuer ) ), smoothstep( 48.0, 66.0, length( geometryPosition ) ) );
+		// Beim Blick von oben (erkennbar am größeren shadowBias, siehe Himmel.vonOben) deckt das Schattenbild den ganzen Ausschnitt ab
+		float schFern = directionalLightShadow.shadowBias < - 0.0006 ? 0.0 : max( smoothstep( 30.0, 41.0, length( schQuer ) ), smoothstep( 48.0, 66.0, length( geometryPosition ) ) );
 		if ( directLight.visible && receiveShadow && directionalLightShadow.shadowIntensity > 0.0 && schFern < 1.0 && dot( geometryNormal, directLight.direction ) > 0.0 ) {
 			float sch = getShadow( directionalShadowMap[ 0 ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ 0 ] );
 			#if NUM_DIR_LIGHT_SHADOWS > 1

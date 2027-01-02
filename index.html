@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <!-- Bilder, Töne und Videos aus fremden Quests: Ihr Server erfährt nicht, von welcher Seite sie geladen werden -->
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <title>Gangaufsicht</title>
+  <meta name="description" content="Gangaufsicht: Geh in 3D durch das GRG 15 Auf der Schmelz in Wien, spiel eines von zwei Abenteuern oder bau aus deinen Fragen eine eigene Quest. Kostenlos, ohne Konto, im Browser. Die Geschichten sind erfunden.">
+  <meta name="theme-color" content="#17324a">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2317324a'/%3E%3Cpath d='M16 5l9 11-9 11-9-11z' fill='%23ffa62b'/%3E%3C/svg%3E">
+  <link rel="preload" href="./licht/raum2.bin" as="fetch" crossorigin>
+  <script type="module" crossorigin src="./assets/main-BKNgHTfi.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/datei-DhsnYSSl.js">
+  <link rel="modulepreload" crossorigin href="./assets/three-DWLx3CLW.js">
+  <link rel="modulepreload" crossorigin href="./assets/rapier-RyUtP6bT.js">
+  <link rel="modulepreload" crossorigin href="./assets/verteilen-ftBnQEH3.js">
+  <link rel="modulepreload" crossorigin href="./assets/code-Dj1b7_yl.js">
+  <link rel="stylesheet" crossorigin href="./assets/datei-CxWLci2n.css">
+</head>
+<body class="im-start">
+  <canvas id="welt" aria-label="Spielwelt"></canvas>
+
+  <div id="hud" hidden>
+    <button id="hud-ziel" type="button">
+      <span class="ziel-raute"></span>
+      <span class="ziel-text"><strong></strong><small></small><em id="hud-neben"></em></span>
+      <span class="ziel-weg" id="hud-weg"></span>
+    </button>
+    <nav id="hud-knoepfe"></nav>
+    <canvas id="minikarte" width="320" height="320" aria-hidden="true"></canvas>
+    <div id="ortsname" aria-live="polite"></div>
+    <div id="wegweiser" aria-hidden="true"><i></i><span></span></div>
+  </div>
+
+  <div id="mini" aria-live="off">
+    <span id="mini-titel"></span>
+    <strong id="mini-zahl"></strong>
+    <span id="mini-unten"></span>
+    <div id="mini-balken" hidden><b></b><i></i></div>
+  </div>
+  <button id="mini-ende" type="button"></button>
+
+  <p id="ansage" class="nur-ton" aria-live="polite"></p>
+  <div id="tipp" aria-live="polite" hidden></div>
+  <div id="stick"><div></div></div>
+  <button id="aktion" type="button"><kbd>E</kbd><span></span></button>
+  <button id="sprung" type="button" aria-label="Springen"></button>
+  <button id="hocke" class="griff" type="button"></button>
+  <button id="mehr" class="griff" type="button"></button>
+  <button id="ballknopf" class="griff" type="button"></button>
+  <div id="koennen" role="dialog" hidden></div>
+  <div id="meldungen" role="status" aria-live="polite"></div>
+
+  <div id="foto" hidden></div>
+
+  <!-- Standbild fürs Laden: das Spiel selbst, je Jahreszeit und Format eines. Es blendet weg, sobald die Welt steht. -->
+  <picture id="start-bild" aria-hidden="true"></picture>
+  <script>
+    (function () {
+      var j = 'auto', m = new Date().getMonth();
+      try { j = JSON.parse(localStorage.getItem('schmelz:v2:spiel') || '{}').einst.jahreszeit || 'auto'; } catch (e) { /* noch kein Spielstand */ }
+      if (!/^(winter|fruehling|sommer|herbst)$/.test(j)) j = m === 11 || m < 2 ? 'winter' : m < 5 ? 'fruehling' : m < 8 ? 'sommer' : 'herbst';
+      document.getElementById('start-bild').innerHTML = '<source media="(max-aspect-ratio: 1/1)" srcset="./start/' + j + '-hoch.webp"><img alt="" src="./start/' + j + '-breit.webp">';
+    })();
+  </script>
+  <main id="start">
+    <nav id="start-neben"></nav>
+    <div class="start-karte">
+      <p class="start-marke">3D-Lernspiel · GRG&nbsp;15 Auf der Schmelz, Wien</p>
+      <h1 id="start-titel" style="--wort:12">Gangaufsicht</h1>
+      <p id="start-unter">Geh, wohin du willst</p>
+      <p id="start-vorspann">Das GRG 15 Auf der Schmelz in 3D, vom Turnsaal bis zum Dachgarten. Alle Räume sind offen. Wenn du etwas erleben willst, wähl ein Abenteuer.</p>
+      <div id="start-quest"></div>
+      <p id="start-warnung" role="alert" hidden></p>
+      <div id="start-tun">
+        <div id="ladebalken" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-labelledby="lade-text"><div></div><span id="lade-text">Wird geladen …</span><b aria-hidden="true"></b></div>
+        <div id="start-knoepfe"></div>
+        <p id="start-meldung" aria-live="polite"></p>
+      </div>
+      <section id="start-abenteuer" hidden></section>
+    </div>
+    <aside id="start-lehr"></aside>
+    <div class="credits" id="start-quellen"><details><summary></summary><div><p></p><p id="start-credits"></p></div></details></div>
+  </main>
+  <div id="blende"></div>
+
+  <noscript>Dieses Spiel braucht JavaScript. / This game needs JavaScript.</noscript>
+  <!-- Passt beim Laden auf: Kommt eine Datei nicht an oder steht der Balken lange still, sagt das Spiel in klaren Worten, was los ist, und bietet einen neuen Versuch an -->
+  <script>
+    (function () {
+      var $ = function (i) { return document.getElementById(i); }, stand = '', seit = Date.now(), da = false;
+      function hinweis(fehler, genau) {
+        if (document.body.classList.contains('geladen') || (da && !fehler)) return;
+        var de = !/^en/.test(document.documentElement.lang), weg = navigator.onLine === false, m = $('start-meldung'), k = document.createElement('button'); da = true;
+        if (fehler) document.body.classList.add('lade-fehler');
+        m.textContent = weg ? (de ? 'Du bist gerade offline. ' : 'You are offline right now. ') : fehler ? (de ? 'Das Laden hat nicht geklappt. ' : 'Loading didn’t work. ') : (de ? 'Das Laden dauert ungewöhnlich lange. ' : 'Loading is taking unusually long. ');
+        if (genau) { var g = document.createElement('small'); g.textContent = genau; m.appendChild(g); }
+        k.type = 'button'; k.id = 'nochmal'; k.textContent = de ? 'Noch einmal versuchen' : 'Try again'; k.onclick = function () { location.reload(); }; m.appendChild(k);
+      }
+      window.ladeHinweis = hinweis;
+      addEventListener('error', function (e) { var q = e.target; if (q && (q.tagName === 'SCRIPT' || (q.tagName === 'LINK' && q.rel === 'stylesheet'))) hinweis(true); }, true);
+      addEventListener('online', function () { if (da && !document.body.classList.contains('geladen')) location.reload(); });
+      var uhr = setInterval(function () {
+        if (document.body.classList.contains('geladen')) { clearInterval(uhr); if (da) $('start-meldung').textContent = ''; return; }
+        var b = $('ladebalken').getAttribute('aria-valuenow') || ''; if (b !== stand || document.hidden) { stand = b; seit = Date.now(); } else if (Date.now() - seit > 40000) hinweis(false);
+      }, 1000);
+    })();
+  </script>
+</body>
+</html>

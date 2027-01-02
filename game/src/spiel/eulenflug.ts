@@ -152,7 +152,7 @@ export class Eulenflug {
     this.gSoll = this.gier + klemm(this.gSoll - this.gier, -1.5, 1.5); const alt = this.gier, wende = klemm((this.gSoll - this.gier) * 3.4, -2.3, 2.3); this.gier += wende * dt; const dreht = (this.gier - alt) / Math.max(dt, 1e-3);
     this.neig += (p - this.neig) * Math.min(1, dt * 3.6); this.roll += (klemm(dreht * 0.5, -0.95, 0.95) - this.roll) * Math.min(1, dt * 4.5);
     // Tempo: im Sturzflug schneller, im Steigen langsamer; der Schwung klingt nach
-    const s = Math.sin(this.neig), vS = bremst ? 5 : 10.5 - s * (s < 0 ? 13 : 5) + (schub ? 5.5 : 0); this.v += (vS - this.v) * (1 - Math.exp(-dt * (vS > this.v ? 1.5 : 0.75) * (bremst ? 2.2 : 1)));
+    const s = Math.sin(this.neig), vS = bremst ? 4.3 : 8.4 - s * (s < 0 ? 10.5 : 4) + (schub ? 4.4 : 0); this.v += (vS - this.v) * (1 - Math.exp(-dt * (vS > this.v ? 1.5 : 0.75) * (bremst ? 2.2 : 1)));
     this.richtung(this.vor); this.a.copy(this.pos).addScaledVector(this.vor, this.v * dt); this.stoss(this.a, dt); this.pos.copy(this.a);
     this.kG += mitte(this.gier - this.kG) * (1 - Math.exp(-dt * 4.2)); this.kN += (0.2 - this.neig * 0.62 - this.kN) * (1 - Math.exp(-dt * 3.2));
     if (Math.floor(this.zeit * 8) !== Math.floor((this.zeit - dt) * 8)) this.nahPlatz = this.start > 0 ? null : this.suchePlatz();
@@ -176,7 +176,7 @@ export class Eulenflug {
     const E = this.eule!, g = E.gruppe; E.lebe(dt); let fuss = 0, faecher = 0.35, heben = 0;
     if (this.zustand === 'sitzt') { this.flug += (0 - this.flug) * Math.min(1, dt * 9); if (this.flug < 0.01) this.flug = 0; }
     else if (this.zustand === 'landet') { const t = this.uhr / this.dauer; fuss = THREE.MathUtils.smoothstep(t, 0.35, 0.75); faecher = 0.4 + 0.6 * fuss; heben = 0.75 * THREE.MathUtils.smoothstep(t, 0.3, 0.7); this.flug = 1 - 0.75 * THREE.MathUtils.smoothstep(t, 0.82, 1); this.kraft += (0.95 * THREE.MathUtils.smoothstep(t, 0.15, 0.5) - this.kraft) * Math.min(1, dt * 8); }
-    else { this.flug += (1 - this.flug) * Math.min(1, dt * 9); const arbeitet = schub || this.start > 0 ? 1 : this.neig > 0.1 ? 0.55 + this.neig * 0.6 : this.v < 8 ? 0.75 : this.neig < -0.15 ? 0 : Math.sin(this.zeit * 0.62) > 0.5 ? 0.5 : 0; this.kraft += (arbeitet - this.kraft) * Math.min(1, dt * 3.5); faecher = 0.3 + Math.min(0.6, Math.abs(this.roll) * 0.6 + Math.max(0, 9 - this.v) * 0.1); }
+    else { this.flug += (1 - this.flug) * Math.min(1, dt * 9); const arbeitet = schub || this.start > 0 ? 1 : this.neig > 0.1 ? 0.55 + this.neig * 0.6 : this.v < 6.4 ? 0.75 : this.neig < -0.15 ? 0 : Math.sin(this.zeit * 0.62) > 0.5 ? 0.5 : 0; this.kraft += (arbeitet - this.kraft) * Math.min(1, dt * 3.5); faecher = 0.3 + Math.min(0.6, Math.abs(this.roll) * 0.6 + Math.max(0, 7.2 - this.v) * 0.1); }
     const vorher = this.ph; this.ph += dt * (this.zustand === 'landet' ? 21 : 13 + 4 * this.kraft); const k = this.kraft * this.flug; if (k > 0.3 && Math.floor(vorher / 6.283 + 0.6) !== Math.floor(this.ph / 6.283 + 0.6)) laut.schwinge(k);
     const sturz = klemm(-this.neig * 1.15 - 0.12, 0, 0.8) * this.flug; E.stelle(this.flug, 0.1 + Math.sin(this.ph) * 0.62 * k + (1 - k) * 0.03 * Math.sin(this.zeit * 1.7), 0.02 + Math.sin(this.ph - 0.95) * 0.5 * k - sturz * 0.2, faecher * (1 - sturz * 0.6), fuss, sturz);
     g.position.copy(this.pos); g.position.y -= Math.sin(this.ph) * 0.028 * k; g.rotation.set((this.neig * 0.85 + heben) * this.flug, this.gier, this.roll * this.flug);
@@ -186,14 +186,14 @@ export class Eulenflug {
   }
   /** Kamera dahinter, nie im Haus und nie unter dem Boden */
   private stelle(dt: number, ruhig: boolean) {
-    const sitzt = this.zustand === 'sitzt' ? 1 : 0, hochkant = innerHeight > innerWidth; this.nah += ((sitzt ? 2.1 : hochkant ? 3.5 : 3) + (ruhig ? 0 : (this.v - 10) * 0.035 * (1 - sitzt)) - this.nah) * (dt ? Math.min(1, dt * 2.2) : 1);
+    const sitzt = this.zustand === 'sitzt' ? 1 : 0, hochkant = innerHeight > innerWidth; this.nah += ((sitzt ? 2.1 : hochkant ? 3.5 : 3) + (ruhig ? 0 : (this.v - 8) * 0.035 * (1 - sitzt)) - this.nah) * (dt ? Math.min(1, dt * 2.2) : 1);
     const d = this.nah * this.abstand, c = Math.cos(this.kN), zy = this.pos.y + 0.42 * (1 - this.flug) + 0.12 * this.flug; this.a.set(Math.sin(this.kG) * c, Math.sin(this.kN) + 0.05, Math.cos(this.kG) * c); let w = d;
     const K = this.blick.set(this.pos.x, zy, this.pos.z), wand = this.tun.wand(K, this.a.clone().normalize(), d + 0.3); if (wand !== null) w = Math.min(w, Math.max(0.9, wand - 0.3));
     for (let s = w; s > 0.9; s -= 0.25) { const x = K.x + this.a.x * s, z = K.z + this.a.z * s; if (dachhoehe(x, z) + 0.3 > K.y + this.a.y * s && dachhoehe(x, z) > K.y + 0.6) w = s - 0.25; }
     this.weg += (w - this.weg) * (dt && w > this.weg ? Math.min(1, dt * 3) : 1); this.ort.copy(K).addScaledVector(this.a, this.weg); const u = dachhoehe(this.ort.x, this.ort.z); this.ort.y = Math.max(this.ort.y, 0.35, u < K.y + 0.6 || u - this.ort.y < 1.2 ? u + 0.35 : 0);
     K.x -= Math.sin(this.kG) * 2.4; K.z -= Math.cos(this.kG) * 2.4; K.y += 0.3 - Math.sin(this.kN - 0.2) * 1.9; // der Blick geht über sie hinweg nach vorn
-    this.neigeBild = ruhig ? 0 : this.roll * 0.16 * this.flug; this.fov = ruhig ? 0 : klemm((this.v - 10) * 0.9, -2, 9) * this.flug;
-    this.mitte.set(this.pos.x - Math.sin(this.kG) * 12, 0, this.pos.z - Math.cos(this.kG) * 12); flugwind(this.zustand === 'sitzt' ? 0.05 : klemm(this.v / 20, 0, 1));
+    this.neigeBild = ruhig ? 0 : this.roll * 0.16 * this.flug; this.fov = ruhig ? 0 : klemm((this.v - 8) * 0.9, -2, 9) * this.flug;
+    this.mitte.set(this.pos.x - Math.sin(this.kG) * 12, 0, this.pos.z - Math.cos(this.kG) * 12); flugwind(this.zustand === 'sitzt' ? 0.05 : klemm(this.v / 16, 0, 1));
   }
   private nah = 3; private weg = 3; neigeBild = 0;
   /** Nach dem Stellen der Kamera: Laub und Stämme zwischen ihr und der Eule werden durchsichtig */

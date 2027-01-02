@@ -450,3 +450,4 @@ Maßstab war landakort.com: Es läuft im selben Testbrowser, mit derselben Bibli
 - Im Flug fallen die Schatten des Beweglichen um die Eule, die festen um den Punkt am Boden voraus: `Himmel.update` nimmt dafür einen zweiten Ort. `vonOben(höhe, true)` hält die Schattenweite fest, sonst springt sie bei 20 m.
 - Die Zeitglättung sucht Bewegtes im Umkreis von 60 cm. Für 1,7 m Spannweite reicht das nicht, die Flügelspitzen verschmieren. Größe je Objekt: `userData.umkreis` (`welt/nach.ts`).
 - Testbilder bei angehaltenem Spiel: Die Kamerafahrt zum Dach muss zuerst ablaufen (`spiel.tick(20, .1)`), sonst zeigt das Bild noch die Figur.
+- 3.45.1: Bernhard war der Flug zu schnell. Reisetempo jetzt 8,4 statt 10,5 m/s, Sturz, Steigen, Flügelschlag und Bremsen im selben Verhältnis (`vS` in `fliege()`). Wer das Tempo ändert, zieht Kameraabstand, Bildwinkel, Fächerung und Wind mit, sie rechnen alle mit dem Reisetempo.

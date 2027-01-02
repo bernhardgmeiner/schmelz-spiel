@@ -22,11 +22,11 @@ export function tuerLoecher(flur: string, laengs: 'x' | 'z', fest: number): Oeff
   return RAUMPLAN.flatMap((r): Oeffnung[] => { const t = r.tuer; if (!t || t.flur !== flur || t.duenn || r.offen) return []; const [p, f] = laengs === 'x' ? [t.x, t.z] : [t.z, t.x]; return Math.abs(f - fest) < 0.2 ? [[p, TB, TH]] : []; });
 }
 
-export function baueStockwerke(b: Bauer, haenge: Haenge) {
+export function* baueStockwerke(b: Bauer, haenge: Haenge): Generator<void> {
   const in_ = (n: string, f: () => void) => b.in(`innen-${n}`, 'innen', f);
-  for (const e of ECKEN) in_(e.id, () => verteiler(b, haenge, e));
+  for (const e of ECKEN) in_(e.id, () => verteiler(b, haenge, e)); yield;
   for (const r of RAUMPLAN) {
-    const eck = !r.stock && (r.form === 'arm' || r.form === 'quer'); // die baut erdgeschoss.ts
+    yield; const eck = !r.stock && (r.form === 'arm' || r.form === 'quer'); // die baut erdgeschoss.ts
     if (!eck && (r.art !== 'eigen' || r.form === 'streifen')) in_(r.id, () => huelle(b, r));
     if (r.art !== 'eigen' && !eck) in_(r.id, () => richteEin(b, haenge, r));
     if (r.tuer && !r.offen) in_(r.tuer.flur, () => tuer(b, haenge, r, r.tuer!));

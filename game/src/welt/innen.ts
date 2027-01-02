@@ -27,24 +27,25 @@ const { x0, x1, z0, z1 } = ATRIUM;
 /** Zone → Schilder und Plakate darin */
 export type Schilder = Map<string, THREE.Group>;
 
-export function baueInnen(b: Bauer, szene: THREE.Scene): Schilder {
+/** Baut das Haus in Häppchen: nach jedem yield darf der Browser kurz etwas anderes tun (siehe haeppchen) */
+export function* baueInnen(b: Bauer, szene: THREE.Scene): Generator<void, Schilder> {
   const schilder: Schilder = new Map();
   const haenge: Haenge = (o, x, y, z, drehung = 0) => {
     let g = schilder.get(b.zone);
     if (!g) { g = new THREE.Group(); g.name = `schilder-${b.zone}`; schilder.set(b.zone, g); szene.add(g); }
     [x, y, z] = welt(x, y, z); o.position.set(x, y, z); o.rotation.y = drehung + (versatzJetzt()?.d ?? 0); g.add(o); o.updateMatrixWorld(); o.matrixAutoUpdate = false;
   };
-  baueEingang(b, haenge);
-  baueErdgeschoss(b, haenge);
-  b.in('innen-atrium', 'innen', () => atrium(b, haenge));
+  baueEingang(b, haenge); yield;
+  yield* baueErdgeschoss(b, haenge);
+  b.in('innen-atrium', 'innen', () => atrium(b, haenge)); yield;
   b.in('innen-galerie', 'innen', () => galerie(b, haenge));
-  b.in('innen-stock2', 'innen', () => stock2(b, haenge));
-  b.in('innen-stiege', 'innen', () => stiegenOben(b));
-  baueRaeume(b, haenge);
-  baueStockwerke(b, haenge);
+  b.in('innen-stock2', 'innen', () => stock2(b, haenge)); yield;
+  b.in('innen-stiege', 'innen', () => stiegenOben(b)); yield;
+  yield* baueRaeume(b, haenge);
+  yield* baueStockwerke(b, haenge);
   b.in('innen-gang', 'innen', () => suedgang(b, haenge));
-  b.in('innen-trakt', 'innen', () => trakt(b, haenge));
-  b.in('innen-turnsaal', 'innen', () => turnsaal(b, haenge, 1)); b.in('innen-turnsaal2', 'innen', () => turnsaal(b, haenge, 2));
+  b.in('innen-trakt', 'innen', () => trakt(b, haenge)); yield;
+  b.in('innen-turnsaal', 'innen', () => turnsaal(b, haenge, 1)); yield; b.in('innen-turnsaal2', 'innen', () => turnsaal(b, haenge, 2));
   return schilder;
 }
 

@@ -14,6 +14,7 @@ const KLEIN_WEITE = [9, 20, 45, Infinity], FEIN_WEITE = 7;
 import { baueDachhof } from './dachhof';
 import { Himmel } from './himmel';
 import { baueGebaeude } from './gebaeude';
+import { haeppchen, luft } from '../kern/luft';
 import { baueInnen } from './innen';
 import { baueUmgebung, ladeDraussen } from './umgebung';
 import { vorabGruppe } from './vorab';
@@ -125,7 +126,7 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
   laden(0.1); await vereinfacherDa; await pause();
   baueGebaeude(bauer);
   laden(0.25); await scansDa; await pause();
-  const schilder = baueInnen(bauer, szene);
+  const schilder = await haeppchen(baueInnen(bauer, szene));
   let oberlicht!: THREE.Mesh;
   bauer.in('dachhof', 'matt', () => { oberlicht = baueDachhof(bauer, himmel); });
   laden(0.55); await pause();
@@ -133,10 +134,10 @@ export async function baueWelt(szene: THREE.Scene, physik: RAPIER.World, rendere
   himmel.beiWeite = draussen.schattenWeit;
   await lichtDa;
   laden(0.85);
-  const zonen = await bauer.fertig();
+  const zonen = await bauer.fertig(); await luft();
   zonen.get('dachhof')!.add(oberlicht);
   zonen.get('aussen')!.add(draussen.gruppe);
-  const leben = new Leben(szene), zeiger = uhrZeiger(); let zeigerUhr = 0; szene.add(zeiger.netz);
+  const leben = new Leben(szene); await luft(); const zeiger = uhrZeiger(); let zeigerUhr = 0; szene.add(zeiger.netz);
   himmel.setze();
 
   // Undurchsichtiges im Haus zuerst nur in die Tiefe zeichnen: Verdecktes kostet dann nichts mehr. Nur auf PC-Grafikkarten: Handys, Tablets und

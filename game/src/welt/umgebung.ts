@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Bauer, bildflaeche, NICHT_DRAUF, pseudoZufall, schild, SCHRIFT, type BauOpt } from './bauer';
 import { geraetehuette, glashaus, kompost, laternenmast, lattenzaun, regentonne, TISCHHOEHE, wartehaus } from './geraete';
+import { luft as atme } from '../kern/luft';
 import { Baeume, Gras, type Baum } from './baeume';
 import { schneespuren } from './schneespuren';
 import { bodenPhysik, Lagen, wiese } from './boden';
@@ -59,14 +60,18 @@ export async function baueUmgebung(b: Bauer, physik: RAPIER.World, himmel: Himme
   bodenPhysik(physik);
   karte.huetten = karte.huetten.filter(([x, z]) => Math.abs(x) > 19 || z < 82 || z > 116); // Dort liegt im Spiel der Schulgarten
   gruppe.add(wiese(luft, zeit), baueHaeuser(karte, physik, winter));
-  wegeUndPlaetze(lagen, maske, karte, winter);
-  b.in('aussen', 'matt', () => {
-    LAMPEN.length = 0; vorplatz(b, lagen, winter); universitaet(b, lagen, gruppe, winter); sportplatz(b, lagen, gruppe, zeit); sportplaetze(b, karte);
-    schulgarten(b, gruppe, zeit); kleingaerten(b, karte, zufall, winter); haltestelle(b, gruppe); laternen(b, himmel);
+  await atme(); wegeUndPlaetze(lagen, maske, karte, winter); await atme();
+  const aussen = (f: () => void) => { b.in('aussen', 'matt', f); return atme(); };
+  await aussen(() => { LAMPEN.length = 0; vorplatz(b, lagen, winter); });
+  await aussen(() => { universitaet(b, lagen, gruppe, winter); sportplatz(b, lagen, gruppe, zeit); sportplaetze(b, karte); });
+  await aussen(() => schulgarten(b, gruppe, zeit));
+  for (const g = kleingaerten(b, karte, zufall, winter); ;) { let fertig = false; await aussen(() => { fertig = !!g.next().done; }); if (fertig) break; }
+  await aussen(() => {
+    haltestelle(b, gruppe); laternen(b, himmel);
     if (winter) { lichterkette(b, CHRISTBAUM); b.kollisionRund(CHRISTBAUM[0], 0, CHRISTBAUM[1], 1.55, 5); }
   });
   if (winter) for (const g of FUSSSPUREN) lagen.fussspur(g, zufall);
-  gruppe.add(lagen.fertig());
+  gruppe.add(lagen.fertig()); await atme();
   const liste = sportplatzBaeume(baumliste(karte), zeit).concat(winter ? [CHRISTBAUM] : []), baeume = new Baeume(renderer, physik, liste, zeit), gras = new Gras(maske, zeit, liste);
   for (const [x, z] of liste) if (x > -140 && x < 60 && z > -60 && z < 125) merke('baum', x, 0, z, 1.4);
   gemeinsam.uMaske.value = maske.textur(); aufWiese = (x, z) => maske.frei(x, z);
@@ -303,9 +308,10 @@ function schulgarten(b: Bauer, gruppe: THREE.Group, zeit: Jahreszeit) {
 
 
 // ---------- Kleingärten: echte Hüttenplätze und Parzellen ----------
-function kleingaerten(b: Bauer, k: Karte, zufall: () => number, winter: boolean) {
+function* kleingaerten(b: Bauer, k: Karte, zufall: () => number, winter: boolean): Generator<void> {
   const wandF = [0xf0e4cc, 0xd9b48c, 0xc4d2d4, 0xead79a, 0x9a6f48, 0x7f5a3a, 0xc9d6b8, 0xe8e6de], dachF = [0x9a4a36, 0xa8604a, 0x5d6468, 0x7a3f32, 0x4a5a5e], T = [0x3f7a58, 0x2f5f96, 0x8a4a32, 0xf2efe6];
-  for (const [x, z, br, tf, w] of k.huetten) {
+  let nr = 0; for (const [x, z, br, tf, w] of k.huetten) {
+    if (++nr % 12 === 0) yield;
     const lang = br >= tf, B = lang ? br : tf, D = lang ? tf : br, d = -w + (lang ? 0 : Math.PI / 2), c = Math.cos(d), s = Math.sin(d), fern = Math.hypot(x - 60, z - 40) > 150;
     const H = 2.3 + zufall() * 0.5 + (B > 7 ? 0.5 : 0), G = D * 0.32, P = (p: number, q: number): [number, number] => [x + p * c + q * s, z - p * s + q * c], f = wandF[Math.floor(zufall() * 8)], holz = f === 0x9a6f48 || f === 0x7f5a3a;
     b.box(x, 0, z, B, H, D, f, { drehung: d, kollision: x > 40 && x < 200 && z > -225 && z < 160, stoff: holz ? 'holz' : 'putz' });

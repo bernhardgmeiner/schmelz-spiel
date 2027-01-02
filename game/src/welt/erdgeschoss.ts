@@ -47,15 +47,15 @@ export function raumImErdgeschoss(x: number, z: number): string | null {
   return null;
 }
 
-export function baueErdgeschoss(b: Bauer, haenge: Haenge) {
+export function* baueErdgeschoss(b: Bauer, haenge: Haenge): Generator<void> {
   const in_ = (n: string, f: () => void) => b.in(`innen-${n}`, 'innen', f);
-  in_('halle', () => foyer(b, haenge));
-  in_('verteiler', () => verteilerOst(b, haenge)); in_('speise', () => speisesaal(b, haenge)); in_('bibliothek', () => bibliothek(b, haenge));
+  in_('halle', () => foyer(b, haenge)); yield;
+  in_('verteiler', () => verteilerOst(b, haenge)); in_('speise', () => speisesaal(b, haenge)); yield; in_('bibliothek', () => bibliothek(b, haenge)); yield;
   in_('mehrzweck', () => nachmittag(b, haenge));
-  in_('verteilerw', () => verteilerWest(b, haenge)); in_('klassew', () => klasseWest(b, haenge)); in_('klassen', () => klasseNord(b, haenge));
+  in_('verteilerw', () => verteilerWest(b, haenge)); in_('klassew', () => klasseWest(b, haenge)); in_('klassen', () => klasseNord(b, haenge)); yield;
   in_('gang', () => { for (const s of [-1, 1] as const) verteilerHinten(b, haenge, s); });
   for (const s of [-1, 1] as const) for (const nr of [5, 19]) vorTor(b, haenge, nr, s);
-  for (const e of ECKRAUM) in_(e.id, () => eckklasse(b, haenge, e));
+  for (const e of ECKRAUM) { yield; in_(e.id, () => eckklasse(b, haenge, e)); }
   terrasse(b);
 }
 

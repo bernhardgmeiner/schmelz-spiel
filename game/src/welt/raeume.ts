@@ -21,12 +21,12 @@ const [XI, XA] = RAUM_X, O = -Math.PI / 2, W = Math.PI / 2, S = Math.PI;
 const GRAU_BODEN = 0x8d9499, VORHANG = 0x5f7f68, TUERKIS = 0x8fbab4, MINT = 0xcbdccb;
 type Z = CanvasRenderingContext2D;
 
-export function baueRaeume(b: Bauer, haenge: Haenge) {
+export function* baueRaeume(b: Bauer, haenge: Haenge): Generator<void> {
   const in_ = (n: string, f: () => void) => b.in(`innen-${n}`, 'innen', f);
-  in_('klasse', () => klasse(b, haenge));
-  in_('labor', () => labor(b, haenge)); in_('musik', () => musiksaal(b, haenge));
-  in_('direktion', () => direktion(b, haenge)); in_('sekretariat', () => sekretariat(b, haenge));
-  in_('klasse2', () => klasse2B(b, haenge)); in_('klasse3', () => klasse6A(b, haenge));
+  in_('klasse', () => klasse(b, haenge)); yield;
+  in_('labor', () => labor(b, haenge)); yield; in_('musik', () => musiksaal(b, haenge)); yield;
+  in_('direktion', () => direktion(b, haenge)); in_('sekretariat', () => sekretariat(b, haenge)); yield;
+  in_('klasse2', () => klasse2B(b, haenge)); yield; in_('klasse3', () => klasse6A(b, haenge));
 }
 
 /** Zweiertische in Reihen mit Blick nach vorne (nach Süden zur Tafel) */
